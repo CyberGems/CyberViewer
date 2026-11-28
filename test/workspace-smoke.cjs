@@ -15,7 +15,7 @@ const files = ['one.png', 'two.png', 'three #ñ %.png'].map(name => path.join(da
 const pngAt = (width, height, value = 255) => nativeImage.createFromBitmap(
   Buffer.alloc(width * height * 4, value), { width, height }
 ).toPNG();
-if (phase === 'initial') {
+if (phase === 'initial' || phase === 'history') {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ app: {
     language: 'es', restoreSession: false, closeChoiceMade: true, closeToTray: false,
@@ -55,7 +55,8 @@ app.whenReady().then(async () => {
     await loaded();
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 3);
     assert.equal(await evaluate('return mainImg.naturalWidth;'), 120);
-    await waitFor(() => evaluate('return state.images.length === 3;'), 'folder scan');
+    await waitFor(() => evaluate(`return ['one.png', 'two.png', 'three #ñ %.png'].every(name =>
+      state.images.some(image => image.file.name === name));`), 'folder scan');
 
     fs.writeFileSync(files[0], pngAt(90, 60, 180));
     await evaluate("window.dispatchEvent(new Event('focus'));");
@@ -996,6 +997,268 @@ app.whenReady().then(async () => {
     assert.equal(saved.tabs.length, 1);
     assert.ok(saved.tabs[0].draftId);
     console.log('PASS session close: pasted image stays saved and app closes without an unsaved modal');
+  } else if (phase === 'history') {
+    const historyPath = path.join(dataDir, 'history.png');
+    const otherPath = path.join(dataDir, 'history-other.png');
+    const bitmap = Buffer.alloc(30 * 20 * 4);
+    for (let index = 0; index < 30 * 20; index++) {
+      const offset = index * 4;
+      bitmap[offset] = 40 + index % 30 * 4;
+      bitmap[offset + 1] = 60 + Math.floor(index / 30) * 5;
+      bitmap[offset + 2] = 90;
+      bitmap[offset + 3] = 255;
+    }
+    const historyPng = nativeImage.createFromBitmap(bitmap, { width: 30, height: 20 }).toPNG();
+    const inactiveConflictPng = nativeImage.createFromBitmap(Buffer.alloc(31 * 21 * 4, 170), { width: 31, height: 21 }).toPNG();
+    fs.writeFileSync(historyPath, historyPng);
+    fs.writeFileSync(otherPath, nativeImage.createFromBitmap(Buffer.alloc(40 * 10 * 4, 180), { width: 40, height: 10 }).toPNG());
+    await evaluate('await window.CVWorkspace.openPath(' + JSON.stringify(historyPath) + ');');
+    await loaded();
+    const historyStatus = () => evaluate(`const tab = activeImageHistoryTab();
+      return window.CVWorkspace.history.status(tab);`);
+    const pressHistoryKey = async (key, options = {}) => evaluate(`const event = new KeyboardEvent('keydown', {
+      key: ${JSON.stringify(key)}, bubbles: true, cancelable: true, ...${JSON.stringify(options)}
+    });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;`);
+    const pixel = () => evaluate(`const canvas = document.createElement('canvas');
+      canvas.width = mainImg.naturalWidth; canvas.height = mainImg.naturalHeight;
+      const context = canvas.getContext('2d'); context.drawImage(mainImg, 0, 0);
+      return Array.from(context.getImageData(0, 0, 1, 1).data);`);
+
+    await evaluate('state.settings.app.autoSaveRotation = false; await rotate(90);');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 30, height: 20 });
+    assert.equal(await evaluate('return state.currentRotation === 90 && !$("btn-history-undo").disabled && $("btn-history-redo").disabled;'), true);
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges && $("btn-history-undo").disabled && !$("btn-history-redo").disabled;'), 'keyboard Undo');
+    await evaluate('$("btn-history-redo").click();');
+    await waitFor(() => evaluate('return state.currentRotation === 90 && $("btn-history-undo").disabled === false;'), 'Redo button');
+    await evaluate('$("btn-history-undo").click();');
+    await waitFor(() => evaluate('return state.currentRotation === 0;'), 'Undo button');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 90;'), 'Ctrl+Shift+Z Redo');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0;'), 'second keyboard Undo');
+    assert.equal(await pressHistoryKey('y', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 90;'), 'Ctrl+Y Redo');
+
+    const nativeKeys = await evaluate(`const fields = [
+      Object.assign(document.createElement('input'), { type: 'text', value: 'field' }),
+      Object.assign(document.createElement('textarea'), { value: 'field' }),
+      Object.assign(document.createElement('div'), { contentEditable: 'true', textContent: 'field' }),
+      Object.assign(document.createElement('select'), { innerHTML: '<option>field</option>' })
+    ];
+      document.body.append(...fields);
+      const results = fields.map(field => {
+        field.focus();
+        const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true });
+        field.dispatchEvent(event);
+        return event.defaultPrevented;
+      });
+      const composing = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, isComposing: true, bubbles: true, cancelable: true });
+      document.body.dispatchEvent(composing);
+      results.push(composing.defaultPrevented);
+      fields.forEach(field => field.remove());
+      return results;`);
+    assert.deepEqual(nativeKeys, [false, false, false, false, false], 'editable fields and IME keep native Undo');
+    assert.equal(await evaluate('return state.currentRotation;'), 90);
+
+    await evaluate('await window.CVWorkspace.openPath(' + JSON.stringify(otherPath) + ');');
+    await loaded();
+    await evaluate('await rotate(180);');
+    await evaluate('await window.CVWorkspace.activate("tab-1");');
+    await loaded();
+    assert.equal(await evaluate('return state.currentRotation;'), 90, 'the first tab restores its own rotation');
+    assert.equal((await historyStatus()).canUndo, true);
+    await evaluate('await window.CVWorkspace.activate("tab-2");');
+    await loaded();
+    assert.equal(await evaluate('return state.currentRotation;'), 180, 'the second tab keeps an independent rotation');
+    fs.writeFileSync(historyPath, inactiveConflictPng);
+    await evaluate('await window.CVWorkspace.activate("tab-1");');
+    await loaded();
+    await waitFor(() => evaluate('return state.images[state.current].diskChanged;'), 'inactive tab conflict');
+    assert.equal(await evaluate('return state.currentRotation === 90 && state.hasChanges && mainImg.naturalWidth === 30 && window.CVWorkspace.history.current(activeImageHistoryTab()).external;'), true,
+      'activating an edited tab preserves its pixels and marks the conflict');
+    await evaluate('await window.CVWorkspace.activate("tab-2");');
+    await loaded();
+    await evaluate('window.CVWorkspace.closeTabs(["tab-2"], { discard: true });');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 1 && !window.CVWorkspace.busy;'), 'second history tab cleanup');
+    await evaluate('await window.CVWorkspace.activate("tab-1");');
+    await loaded();
+
+    await evaluate('state.settings.app.autoSaveRotation = true; await rotate(90);');
+    await loaded();
+    await waitFor(() => evaluate('return !!state.images[state.current].diskFingerprint && !state.images[state.current].diskChanged;'), 'autosaved history baseline');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 30, height: 20 });
+    assert.equal(await evaluate('return state.currentRotation === 0 && !state.hasChanges && window.CVWorkspace.history.status(activeImageHistoryTab()).canUndo;'), true);
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 270 && state.hasChanges;'), 'Undo after autosave');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 30, height: 20 }, 'Undo must not rewrite an autosaved file');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges;'), 'Redo after autosave');
+    await evaluate('state.settings.app.autoSaveRotation = false;');
+
+    await evaluate('await rotate(90); await saveCurrent();');
+    await loaded();
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 270 && state.hasChanges;'), 'Undo after explicit save');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 20, height: 30 }, 'Undo must not rewrite an explicitly saved file');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges;'), 'Redo after explicit save');
+
+    fs.writeFileSync(historyPath, historyPng);
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 30 && mainImg.naturalHeight === 20 && window.CVWorkspace.history.status(activeImageHistoryTab()).states === 0;'), 'clean reload before pixel edits');
+    await evaluate('openResizeModal(); resizeState.lockAspect = false; $("resize-width").value = "16"; $("resize-width").dispatchEvent(new Event("input")); $("resize-height").value = "8"; $("resize-height").dispatchEvent(new Event("input")); $("cfg-resize-copy").checked = false; $("btn-confirm-resize").click();');
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy && !$("modal-resize").classList.contains("active") && mainImg.naturalWidth === 16 && mainImg.naturalHeight === 8;'), 'in-place resize');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 16, height: 8 });
+    assert.equal(await evaluate('return window.CVWorkspace.history.current(activeImageHistoryTab()).kind === "pixels" && window.CVWorkspace.history.status(activeImageHistoryTab()).pixelEdits;'), true);
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 30 && mainImg.naturalHeight === 20;'), 'Undo resize');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 16, height: 8 }, 'Undo resize keeps the saved file');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 16 && mainImg.naturalHeight === 8;'), 'Redo resize');
+
+    const preserved = await evaluate(`await rotate(90); openResizeModal();
+      const tab = activeImageHistoryTab();
+      return { states: window.CVWorkspace.history.status(tab).states,
+        rotation: state.currentRotation, changes: state.hasChanges,
+        kind: window.CVWorkspace.history.current(tab).kind,
+        width: mainImg.naturalWidth, height: mainImg.naturalHeight };`);
+    assert.deepEqual(preserved, { states: 2, rotation: 0, changes: false, kind: 'pixels', width: 16, height: 8 },
+      'opening another tool discards only the pending rotation and keeps confirmed history');
+    await evaluate("closeModal('modal-resize');");
+
+    await evaluate('startCrop();');
+    await waitFor(() => evaluate('return state.isCropping && cropState.imgRealRect?.w > 0;'), 'history crop geometry');
+    await evaluate('cropState.x = cropState.imgRealRect.x; cropState.y = cropState.imgRealRect.y; cropState.w = cropState.imgRealRect.w / 2; cropState.h = cropState.imgRealRect.h / 2; updateCropUI(); $("cfg-crop-copy").checked = false; $("btn-crop-confirm").click();');
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy && !state.isCropping && mainImg.naturalWidth === 8 && mainImg.naturalHeight === 4;'), 'in-place crop');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 8, height: 4 });
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 16 && mainImg.naturalHeight === 8;'), 'Undo crop');
+    assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 8, height: 4 }, 'Undo crop keeps the saved file');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 8 && mainImg.naturalHeight === 4;'), 'Redo crop');
+
+    const beforeAdjust = await pixel();
+    await evaluate('openAdjustModal(); $("adj-brightness").value = "40"; $("adj-brightness").dispatchEvent(new Event("input")); $("cfg-adjust-copy").checked = false; $("btn-confirm-adjust").click();');
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy && !$("modal-adjust").classList.contains("active");'), 'in-place adjustment');
+    const afterAdjust = await pixel();
+    assert.notDeepEqual(afterAdjust, beforeAdjust, 'the adjustment changes displayed pixels');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy;'), 'Undo adjustment decoded');
+    assert.deepEqual(await pixel(), beforeAdjust, 'Undo restores the exact previous pixels');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy;'), 'Redo adjustment decoded');
+    assert.deepEqual(await pixel(), afterAdjust, 'Redo restores the exact adjusted pixels');
+
+    await evaluate('await rotate(90);');
+    fs.writeFileSync(historyPath, nativeImage.createFromBitmap(Buffer.alloc(11 * 7 * 4, 210), { width: 11, height: 7 }).toPNG());
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return state.images[state.current].diskChanged;'), 'history external conflict');
+    assert.equal(await evaluate('return mainImg.naturalWidth === 8 && mainImg.naturalHeight === 4 && window.CVWorkspace.history.status(activeImageHistoryTab()).canUndo;'), true,
+      'an external conflict preserves displayed pixels and history');
+    while ((await historyStatus()).canUndo) {
+      const sequence = await evaluate('return window.CVWorkspace.history.current(activeImageHistoryTab()).seq;');
+      await evaluate('$("btn-history-undo").click();');
+      await waitFor(() => evaluate(`return !window.CVWorkspace.busy && window.CVWorkspace.history.current(activeImageHistoryTab())?.seq !== ${sequence};`), 'Undo through external conflict');
+    }
+    assert.equal(await evaluate('return mainImg.naturalWidth === 30 && mainImg.naturalHeight === 20 && state.hasChanges && window.CVWorkspace.history.current(activeImageHistoryTab()).pending;'), true,
+      'the conflicted baseline stays pending after Undo reaches it');
+    await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 11 && mainImg.naturalHeight === 7 && window.CVWorkspace.history.status(activeImageHistoryTab()).states === 0;'), 'external reload clears history');
+
+    await evaluate('await rotate(90);');
+    fs.writeFileSync(historyPath, nativeImage.createFromBitmap(Buffer.alloc(13 * 9 * 4, 220), { width: 13, height: 9 }).toPNG());
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return state.images[state.current].diskChanged && state.currentRotation === 90;'), 'rotation-only external conflict');
+    await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));");
+    await waitFor(() => evaluate('return mainImg.naturalWidth === 13 && mainImg.naturalHeight === 9 && !state.hasChanges && window.CVWorkspace.history.status(activeImageHistoryTab()).states === 0;'),
+      'discarding a rotation-only conflict reloads external pixels');
+
+    await evaluate('openResizeModal(); resizeState.lockAspect = false; $("resize-width").value = "5000"; $("resize-width").dispatchEvent(new Event("input")); $("resize-height").value = "5000"; $("resize-height").dispatchEvent(new Event("input"));');
+    const oversizedCanvases = await evaluate(`const originalCreate = document.createElement;
+      let canvases = 0;
+      document.createElement = function(tag, ...args) {
+        if (String(tag).toLowerCase() === 'canvas') canvases++;
+        return originalCreate.call(this, tag, ...args);
+      };
+      $('btn-confirm-resize').click();
+      await new Promise(resolve => setTimeout(resolve, 120));
+      document.createElement = originalCreate;
+      return canvases;`);
+    assert.equal(oversizedCanvases, 0, 'oversized resize is rejected before allocating a canvas');
+    assert.equal(await evaluate('return mainImg.naturalWidth === 13 && mainImg.naturalHeight === 9;'), true);
+    await evaluate("closeModal('modal-resize');");
+
+    await evaluate('await rotate(90);');
+    const loadingRace = await evaluate(`const tab = activeImageHistoryTab();
+      const before = window.CVWorkspace.history.current(tab).seq;
+      state.transitioning = true;
+      mainImg.onload = () => { state.transitioning = false; };
+      mainImg.onerror = () => { state.transitioning = false; };
+      mainImg.src = mediaUrl(imageDiskPath(state.images[state.current]), Date.now());
+      await moveImageHistory('undo');
+      return { unchanged: window.CVWorkspace.history.current(tab).seq === before, transitioned: !state.transitioning };`);
+    assert.equal(loadingRace.unchanged && loadingRace.transitioned, true, 'Undo waits while a new image decode is still transitioning');
+    await loaded();
+    await evaluate('dismissToasts();');
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate(`applyAppearanceTheme('${theme}','#00d4ff'); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));`);
+      const toolbar = await evaluate(`const cluster = $('edit-cluster').getBoundingClientRect();
+        const undo = $('btn-history-undo').getBoundingClientRect();
+        const redo = $('btn-history-redo').getBoundingClientRect();
+        return { inside: undo.left >= cluster.left && redo.right <= cluster.right + 1,
+          visible: undo.width > 0 && redo.width > 0 && cluster.right <= window.innerWidth + 1,
+          undoDisabled: $('btn-history-undo').disabled, redoDisabled: $('btn-history-redo').disabled };`);
+      assert.equal(toolbar.inside && toolbar.visible, true, `history controls fit the toolbar in ${theme}`);
+      assert.equal(toolbar.undoDisabled, false);
+      assert.equal(toolbar.redoDisabled, true);
+      fs.writeFileSync(path.join(dataDir, `history-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate("applyAppearanceTheme('cyberviewer','#00d4ff');");
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges;'), 'toolbar Undo');
+
+    await evaluate('state.settings.app.restoreSession = true; await window.electronAPI.saveSettings(state.settings.app); window.CVWorkspace.settingsChanged(); await rotate(90); await window.CVWorkspace.flush();');
+    const historySession = JSON.parse(fs.readFileSync(path.join(dataDir, 'session.json'), 'utf8'));
+    assert.doesNotMatch(JSON.stringify(historySession), /"(?:blob|dataUrl|history|snapshot)"/i, 'session files must not contain image history snapshots');
+    assert.equal((await historyStatus()).states, 2, 'flushing a session keeps in-memory history');
+    assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
+    await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges;'), 'Undo after session flush');
+    await evaluate('state.settings.app.restoreSession = false; await window.electronAPI.saveSettings(state.settings.app); window.CVWorkspace.settingsChanged(); await window.CVWorkspace.flush();');
+
+    const pressure = await evaluate(`const history = window.CVWorkspace.history;
+      const tab = activeImageHistoryTab();
+      const current = history.current(tab);
+      const maxTabs = history.limits.maxTabs;
+      const maxTotalBytes = history.limits.maxTotalBytes;
+      history.limits.maxTabs = 1;
+      const tabCandidate = {};
+      const tabResult = history.baseline(tabCandidate, { ...current, blob: new Blob([current.blob]) });
+      const preservedAfterTabs = history.current(tab) === current;
+      history.clear(tabCandidate);
+      history.limits.maxTabs = maxTabs;
+      history.limits.maxTotalBytes = history.status(tab).bytes;
+      const byteCandidate = {};
+      const byteResult = history.baseline(byteCandidate, { blob: new Blob([1]), width: 1, height: 1 });
+      const preservedAfterBytes = history.current(tab) === current;
+      history.clear(byteCandidate);
+      history.limits.maxTotalBytes = maxTotalBytes;
+      return { tabResult: tabResult.reason, byteResult: byteResult.reason, preservedAfterTabs, preservedAfterBytes };`);
+    assert.deepEqual(pressure, { tabResult: 'memory', byteResult: 'memory', preservedAfterTabs: true, preservedAfterBytes: true },
+      'memory and tab limits never evict the visible current state');
+
+    await evaluate(`window.CVWorkspace.history.limits.maxSnapshotBytes = 1;
+      window.CVWorkspace.clearHistory(activeImageHistoryTab());
+      openResizeModal(); resizeState.lockAspect = false;
+      $('resize-width').value = '12'; $('resize-width').dispatchEvent(new Event('input'));
+      $('resize-height').value = '6'; $('resize-height').dispatchEvent(new Event('input'));
+      $('cfg-resize-copy').checked = false; $('btn-confirm-resize').click();`);
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy && !$("modal-resize").classList.contains("active") && mainImg.naturalWidth === 12 && mainImg.naturalHeight === 6;'), 'resize without history capture');
+    assert.equal((await historyStatus()).states, 0, 'a valid edit still succeeds when snapshots are unavailable');
+    await evaluate('window.CVWorkspace.history.limits.maxSnapshotBytes = 24 * 1024 * 1024;');
+    console.log('PASS history: per-tab Undo/Redo, shortcuts and native fields, autosave/save, resize/crop/adjust pixels, external conflicts, memory preflight, three themes, memory-only sessions');
   } else if (phase === 'no-restore-setup') {
     await loaded();
     assert.equal(await evaluate('return window.CVWorkspace.model.active.image.fromClipboard;'), true);

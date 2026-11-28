@@ -128,18 +128,22 @@
   function canvasExport(canvas, filePath) {
     const ext = (String(filePath || '').split('.').pop() || '').toLowerCase();
     if (ext === 'jpg' || ext === 'jpeg') {
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
       return {
-        buffer: canvas.toDataURL('image/jpeg', 0.95).split(',')[1],
-        filePath: filePath
+        buffer: dataUrl.split(',')[1],
+        filePath: filePath,
+        dataUrl
       };
     }
     let outPath = filePath;
     if (ext !== 'png') {
       outPath = String(filePath).replace(/\.[^.]+$/i, '.png');
     }
+    const dataUrl = canvas.toDataURL('image/png');
     return {
-      buffer: canvas.toDataURL('image/png').split(',')[1],
-      filePath: outPath
+      buffer: dataUrl.split(',')[1],
+      filePath: outPath,
+      dataUrl
     };
   }
 

@@ -68,6 +68,8 @@
         </dl>
         <dl class="shortcuts-list">
           <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd data-i18n="shortcuts_rotate">ROTAR 90°</dd></div>
+          <div><dt><kbd>Ctrl</kbd><kbd>Z</kbd></dt><dd data-i18n="edit_undo">DESHACER</dd></div>
+          <div><dt><kbd>Ctrl</kbd><kbd>Y</kbd><span>/</span><kbd>Ctrl</kbd><kbd>⇧</kbd><kbd>Z</kbd></dt><dd data-i18n="edit_redo">REHACER</dd></div>
           <div><dt><kbd>H</kbd></dt><dd data-i18n="shortcuts_flip">VOLTEAR</dd></div>
           <div><dt><kbd>C</kbd></dt><dd data-i18n="crop_hint_txt">RECORTAR</dd></div>
           <div><dt><kbd>R</kbd></dt><dd data-i18n="resize_hint_txt">REDIMENSIONAR</dd></div>
@@ -793,6 +795,12 @@
         </button>
         <div class="kbd-sep needs-image"></div>
         <div class="edit-cluster needs-image" id="edit-cluster">
+          <button class="kbd-btn kbd-icon" id="btn-history-undo" data-i18n-title="history_undo_title" data-i18n-aria="edit_undo" data-tooltip="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>
+            <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+          </button>
+          <button class="kbd-btn kbd-icon" id="btn-history-redo" data-i18n-title="history_redo_title" data-i18n-aria="edit_redo" data-tooltip="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled>
+            <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
+          </button>
           <button class="kbd-btn kbd-icon" id="btn-rot-l" data-i18n-title="rot_l_title" data-i18n-aria="rot_l_title" data-tooltip="Rotar izquierda (Q)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-4.6"/><path d="M3 4v5h5"/></svg></button>
           <button class="kbd-btn kbd-icon" id="btn-rot-r" data-i18n-title="rot_r_title" data-i18n-aria="rot_r_title" data-tooltip="Rotar derecha (E)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2-4.6"/><path d="M21 4v5h-5"/></svg></button>
           <div id="pending-actions" class="pending-actions" role="group" data-i18n-aria="rotation_pending_actions" aria-label="Pending rotation actions" hidden>
@@ -1998,6 +2006,7 @@
 <script src="js/youtube-source.js"></script>
 <script src="js/media-types.js"></script>
 <script src="js/image-files.js"></script>
+<script src="js/image-history.js"></script>
 <script src="js/tab-model.js"></script>
 <script src="js/workspace.js"></script>
 <script src="js/audio-engine.js"></script>

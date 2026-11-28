@@ -4,7 +4,8 @@
    stopSlideshow, getOriginalZoom, viewerFitSize, syncRotationState,
    updateHUDStates, syncFavoritesToggleButtonState,
    showCustomContextMenu, syncCurrentIndex, setCyberTooltipRows, ttBind, ttHide, iconSvg,
-   setSidebarOpen, sidebarStatePerTab, checkImageFileChanges */
+   setSidebarOpen, sidebarStatePerTab, checkImageFileChanges,
+   applyImageFileCheckResult */
 'use strict';
 
 // Tabs retain document metadata and compressed clipboard blobs, never a hidden
@@ -12,6 +13,8 @@
 window.CVWorkspace = (() => {
   const { TabModel, pathKey, defaultView } = window.CVTabs;
   const model = new TabModel();
+  const imageHistory = window.CVImageHistory.create({ onEvict: tab => dropHistoryOverride(tab.image) });
+  const historyOverrides = new WeakMap();
   const ownedImages = new Set();
   let pendingView = null;
   let busy = false;
@@ -36,7 +39,7 @@ window.CVWorkspace = (() => {
   let activationSeq = 0;
 
   const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
-  const edited = tab => tab.view.hasChanges || !tab.image.file.path;
+  const edited = tab => tab.view.hasChanges || !tab.image.file.path || !!imageHistory.current(tab)?.pending;
   function syncTitle() {
     if (!isElectron) return;
     const tab = model.active;
@@ -47,7 +50,9 @@ window.CVWorkspace = (() => {
   const retained = image => model.tabs.some(tab => tab.image === image) || model.closed.some(tab => tab.image === image);
   function release(image) {
     if (retained(image)) return;
-    if (image.url?.startsWith('blob:')) URL.revokeObjectURL(image.url);
+    for (const url of new Set([image.url, image.thumbUrl])) {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    }
     ownedImages.delete(image);
   }
   function prune() { for (const image of ownedImages) release(image); }
@@ -58,6 +63,43 @@ window.CVWorkspace = (() => {
       image.removeAttribute('src');
     }
     state.preloadCache.clear();
+  }
+  function dropHistoryOverride(image) {
+    const override = historyOverrides.get(image);
+    if (!override) return;
+    URL.revokeObjectURL(override.url);
+    if (image.url === override.url) image.url = null;
+    if (image.thumbUrl === override.url) image.thumbUrl = null;
+    historyOverrides.delete(image);
+  }
+  function setHistoryOverride(image, state, url = null) {
+    const previous = historyOverrides.get(image);
+    if (previous && previous.blob === state.blob) {
+      if (url && url !== previous.url) URL.revokeObjectURL(url);
+      url = previous.url;
+    } else {
+      if (!url) url = URL.createObjectURL(state.blob);
+      if (previous) {
+        URL.revokeObjectURL(previous.url);
+        if (image.url === previous.url) image.url = null;
+        if (image.thumbUrl === previous.url) image.thumbUrl = null;
+      }
+    }
+    historyOverrides.set(image, { blob: state.blob, url });
+    image.url = url;
+    image.w = state.width;
+    image.h = state.height;
+    image.loaded = true;
+    delete image.staticUrl;
+  }
+  function clearHistory(tab) {
+    if (!tab) return;
+    imageHistory.clear(tab);
+    dropHistoryOverride(tab.image);
+  }
+  function historyPending(image) {
+    const tab = model.tabs.find(item => item.image === image);
+    return !!imageHistory.current(tab)?.pending;
   }
   function capture() {
     const tab = model.active;
@@ -148,10 +190,12 @@ window.CVWorkspace = (() => {
     if (!tab || (!force && model.active === tab && !suspended)) return !!tab;
     if (!force && !canSwitch()) return false;
     const activation = ++activationSeq;
+    let fileCheck = null;
     if (isElectron && typeof checkImageFileChanges === 'function') {
-      try { await checkImageFileChanges(tab.image); } catch (_) { /* metadata checks are best-effort */ }
+      try { fileCheck = await checkImageFileChanges(tab.image); } catch (_) { /* metadata checks are best-effort */ }
     }
     if (activation !== activationSeq || !model.tabs.includes(tab)) return false;
+    if (fileCheck && typeof applyImageFileCheckResult === 'function') applyImageFileCheckResult(tab.image, fileCheck, tab, { activating: true });
     capture();
     if (model.active) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
     // Per-tab sidebar state: a tab that was collapsed comes back collapsed, so
@@ -263,6 +307,7 @@ window.CVWorkspace = (() => {
       previous.view.currentRotation = 0;
       previous.view.visualRotation = 0;
       previous.view.hasChanges = false;
+      clearHistory(previous);
       model.close(previous.id);
       void openFiles(accepted, 0, { insertAt: position });
     };
@@ -308,6 +353,7 @@ window.CVWorkspace = (() => {
       state.images[index] = image;
     }
     const previous = tab.image;
+    clearHistory(tab);
     tab.image = image;
     ownedImages.add(image);
     tab.view = defaultView();
@@ -396,6 +442,7 @@ window.CVWorkspace = (() => {
       for (const tab of tabs) {
         // Discard is explicit. Reopening must not resurrect a discarded edit.
         tab.view.currentRotation = 0; tab.view.visualRotation = 0; tab.view.hasChanges = false;
+        clearHistory(tab);
         model.close(tab.id, { remember });
       }
       if (previous !== model.activeId) {
@@ -989,7 +1036,7 @@ window.CVWorkspace = (() => {
   function resume() { pendingSuspend = false; if (suspended && model.activeId) void activate(model.activeId, { force: true }); }
   function imageHasPendingEdits(image) {
     const tab = model.tabs.find(item => item.image === image);
-    return !image.file.path || !!tab?.view.hasChanges ||
+    return !image.file.path || !!tab?.view.hasChanges || !!imageHistory.current(tab)?.pending ||
       (model.active?.image === image && state.images[state.current] === image && state.hasChanges);
   }
   function invalidateExternal(image) {
@@ -998,6 +1045,8 @@ window.CVWorkspace = (() => {
     const invalidated = [];
     for (const item of candidates) {
       if (pathKey(item.file.path) !== key || imageHasPendingEdits(item)) continue;
+      const tab = model.tabs.find(entry => entry.image === item);
+      if (tab) clearHistory(tab); else dropHistoryOverride(item);
       item.diskRevision = (item.diskRevision || 0) + 1;
       item.url = null;
       item.thumbUrl = null;
@@ -1010,6 +1059,10 @@ window.CVWorkspace = (() => {
     }
     if (!invalidated.length) return invalidated;
     clearPreloads();
+    for (const item of invalidated) {
+      const itemTab = model.tabs.find(entry => entry.image === item);
+      if (itemTab) dropHistoryOverride(item);
+    }
     const dir = pathKey(folderDirFromPath(image.file.path));
     const cached = folderScanCache.get(dir);
     if (cached) {
@@ -1037,6 +1090,7 @@ window.CVWorkspace = (() => {
     if (!tab) return;
     for (const other of model.tabs) {
       if (other === tab || pathKey(other.image.file.path) !== pathKey(image.file.path)) continue;
+      clearHistory(other);
       other.image.loaded = false;
       other.image.url = null;
       other.image.thumbUrl = null;
@@ -1057,6 +1111,7 @@ window.CVWorkspace = (() => {
     if (!result.registered?.length || !model.tabs.includes(tab)) return;
     const existing = model.findPath(result.registered[0]);
     if (existing && existing !== tab) { await activate(existing.id); return; }
+    clearHistory(tab);
     tab.image.file = { name: result.registered[0].split(/[\\/]/).pop(), path: result.registered[0], size: 0 };
     delete tab.image.diskFingerprint;
     tab.image.diskChanged = false;
@@ -1071,7 +1126,10 @@ window.CVWorkspace = (() => {
     const neighbors = state.images.filter(item => item !== image && (!key || pathKey(item.file.path) !== key));
     const previous = model.activeId;
     for (const tab of [...model.tabs]) {
-      if (tab.image === image || (key && pathKey(tab.image.file.path) === key)) model.close(tab.id, { remember: false });
+      if (tab.image === image || (key && pathKey(tab.image.file.path) === key)) {
+        clearHistory(tab);
+        model.close(tab.id, { remember: false });
+      }
     }
     model.closed = model.closed.filter(tab => tab.image !== image && (!key || pathKey(tab.image.file.path) !== key));
     if (key) folderScanCache.delete(pathKey(folderDirFromPath(image.file.path)));
@@ -1277,8 +1335,9 @@ window.CVWorkspace = (() => {
     if (isElectron) window.electronAPI.onSuspendWorkspace(suspend);
     render();
   }
-  return { model, get busy() { return busy; }, get ready() { return ready; }, capture, render,
+  return { model, history: imageHistory, get busy() { return busy; }, get ready() { return ready; }, capture, render,
     activate, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
-    suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall };
+    suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
+    setHistoryOverride, dropHistoryOverride, clearHistory, historyPending };
 })();

@@ -1067,7 +1067,7 @@ const imageFileSync = window.CVImageFiles.create({
   isTracked: image => !!image.file?.path && !window.CVFormats.isPlayable(image),
   isEdited: image => {
     const tab = window.CVWorkspace.model.tabs.find(item => item.image === image);
-    return !image.file.path || !!tab?.view.hasChanges ||
+    return !image.file.path || !!tab?.view.hasChanges || window.CVWorkspace.historyPending(image) ||
       (window.CVWorkspace.model.active?.image === image && state.images[state.current] === image && state.hasChanges);
   },
   invalidate: image => window.CVWorkspace.invalidateExternal(image)
@@ -3367,6 +3367,8 @@ async function saveAsPath(targetPath) {
   return window.CVWorkspace.edit(async () => {
     if (state.current === -1) return;
     const im = state.images[state.current];
+    const tab = activeImageHistoryTab();
+    const hadHistory = !!window.CVWorkspace.history.current(tab);
     if (!mainImg.complete || mainImg.naturalWidth === 0) {
       const lang = state.settings.app.language || 'en';
       showToast(I18N[lang].toast_image_not_ready, 'error');
@@ -3416,7 +3418,10 @@ async function saveAsPath(targetPath) {
           return;
         }
 
-        bindImageToDiskPath(im, savedPath);
+        await bindImageToDiskPath(im, savedPath);
+        if (tab && hadHistory && window.CVWorkspace.model.active === tab && state.images[state.current] === im) {
+          commitImageHistorySave(tab, im, canvas, exported.dataUrl, rotation);
+        }
 
         state.currentRotation = 0; state.visualRotation = 0;
         state.hasChanges = false;
@@ -4020,36 +4025,337 @@ function preloadAdjacent(idx) {
   }
 }
 // ── IMAGE ROTATION & SAVE ──
-function isRotationPreviewPending() {
-  return state.current >= 0 && !state.isCropping && state.currentRotation !== 0 &&
-    state.hasChanges && state.settings.app.autoSaveRotation !== true;
+function activeImageHistoryTab() {
+  const image = state.images[state.current];
+  return window.CVWorkspace.model.tabs.find(tab => tab.image === image) || null;
 }
 
-async function rotate(deg) {
+function imageHistoryIdentity(image) {
+  return { path: imageDiskPath(image) || '', diskFingerprint: image.diskFingerprint || '' };
+}
+
+function applyImageFileCheckResult(image, result, tab = window.CVWorkspace.model.tabs.find(item => item.image === image) || null, { activating = false } = {}) {
+  if (!result) return;
+  const active = window.CVWorkspace.model.active?.image === image && state.images[state.current] === image;
+  if (!active && !activating) return;
+  if (tab) {
+    window.CVWorkspace.history.syncDisk(tab, imageHistoryIdentity(image));
+    if (active && window.CVWorkspace.history.current(tab)?.pending && !state.hasChanges) {
+      state.hasChanges = true;
+      syncRotationState();
+      updateHUDStates();
+    }
+  }
+  if (result.conflict) {
+    if (tab) tab.view.hasChanges = true;
+    if (tab && window.CVWorkspace.history.markExternal(tab) && active && !state.hasChanges) {
+      state.hasChanges = true;
+      syncRotationState();
+      updateHUDStates();
+    }
+    const lang = state.settings.app.language || 'en';
+    if (!image.diskConflictNotified) {
+      image.diskConflictNotified = true;
+      showToast(I18N[lang].toast_image_external_conflict, 'warning');
+    }
+    return;
+  }
+  const revision = image.diskRevision || 0;
+  if (active && result.changed && revision > (image.fileCheckRevision || 0)) {
+    image.fileCheckRevision = revision;
+    if (window.CVWorkspace.refresh(image) && !result.missing) {
+      showToast(I18N[state.settings.app.language || 'en'].toast_image_reloaded, 'success');
+    }
+  }
+}
+
+function canvasToPngBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Snapshot encoding failed')), 'image/png');
+  });
+}
+
+function dataUrlToBlob(dataUrl) {
+  const [header, base64] = dataUrl.split(',');
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: header.match(/data:([^;]+)/)?.[1] || 'image/png' });
+}
+
+async function captureImageHistorySnapshot(tab, { canvas = null, rotation = state.currentRotation, pending = state.hasChanges, kind = 'metadata' } = {}) {
+  const image = tab.image;
+  const width = canvas?.width || mainImg.naturalWidth;
+  const height = canvas?.height || mainImg.naturalHeight;
+  const reason = window.CVWorkspace.history.validateDimensions(width, height);
+  if (reason) return { ok: false, reason };
+  if (imageDiskPath(image) && !image.diskFingerprint) await imageFileSync.markBaseline(image);
+  let source = canvas;
+  if (!source) {
+    source = document.createElement('canvas');
+    source.width = width;
+    source.height = height;
+    const ctx = source.getContext('2d');
+    if (!ctx) return { ok: false, reason: 'capture-failed' };
+    ctx.drawImage(mainImg, 0, 0);
+  }
+  try {
+    const blob = await canvasToPngBlob(source);
+    return { ok: true, snapshot: { blob, width, height, rotation, pending, kind, ...imageHistoryIdentity(image) } };
+  } catch (_) {
+    return { ok: false, reason: 'capture-failed' };
+  }
+}
+
+function showImageHistoryUnavailable() {
+  const lang = state.settings.app.language || 'en';
+  showToast(I18N[lang].toast_image_history_unavailable, 'warning');
+}
+
+async function ensureImageHistoryBaseline(tab) {
+  if (window.CVWorkspace.history.current(tab)) return true;
+  const captured = await captureImageHistorySnapshot(tab, { pending: state.hasChanges });
+  if (!captured.ok) return false;
+  const result = window.CVWorkspace.history.baseline(tab, captured.snapshot);
+  return result.ok;
+}
+
+async function applySavedImageHistory(tab, image, canvas, exported) {
+  const identity = imageHistoryIdentity(image);
+  const hadHistory = !!window.CVWorkspace.history.current(tab);
+  const recorded = hadHistory ? window.CVWorkspace.history.append(tab, {
+    blob: dataUrlToBlob(exported.dataUrl),
+    width: canvas.width,
+    height: canvas.height,
+    rotation: 0,
+    pending: false,
+    kind: 'pixels',
+    ...identity
+  }) : { ok: false, reason: 'unavailable' };
+  if (!recorded.ok) {
+    window.CVWorkspace.clearHistory(tab);
+    if (hadHistory) showImageHistoryUnavailable();
+  }
+  const url = recorded.ok ? URL.createObjectURL(recorded.state.blob) : mediaUrl(imageDiskPath(image), Date.now());
+  try {
+    mainImg.onload = null;
+    mainImg.onerror = null;
+    mainImg.src = url;
+    await mainImg.decode();
+  } catch (_) {
+    URL.revokeObjectURL(url);
+    window.CVWorkspace.clearHistory(tab);
+    showImageHistoryUnavailable();
+    return false;
+  }
+  if (window.CVWorkspace.model.active !== tab || state.images[state.current] !== image) {
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  if (recorded.ok) window.CVWorkspace.setHistoryOverride(image, recorded.state, url);
+  else {
+    image.url = url;
+    image.loaded = true;
+  }
+  image.w = canvas.width;
+  image.h = canvas.height;
+  state.currentRotation = 0;
+  state.visualRotation = 0;
+  state.hasChanges = false;
+  state.panX = 0;
+  state.panY = 0;
+  mainImg.style.transition = 'none';
+  mainImg.style.transform = 'none';
+  mainImg.style.filter = adjustState.originalFilter || '';
+  syncRotationState();
+  updateHUDStates();
+  updateFileStats();
+  buildSidebar();
+  fitToWindow(image.w, image.h);
+  requestAnimationFrame(() => {
+    mainImg.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+  });
+  return true;
+}
+
+function commitImageHistorySave(tab, image, canvas, dataUrl, rotation) {
+  if (!tab) return;
+  const identity = imageHistoryIdentity(image);
+  const source = {
+    blob: dataUrlToBlob(dataUrl),
+    width: canvas.width,
+    height: canvas.height,
+    ...identity
+  };
+  const result = window.CVWorkspace.history.status(tab).pixelEdits
+    ? window.CVWorkspace.history.replaceCurrent(tab, { ...source, rotation: 0, pending: false, kind: 'pixels' })
+    : window.CVWorkspace.history.rebaseRotation(tab, source, rotation, identity);
+  if (result.ok) {
+    const url = URL.createObjectURL(result.state.blob);
+    window.CVWorkspace.setHistoryOverride(image, result.state, url);
+  } else {
+    window.CVWorkspace.clearHistory(tab);
+    showImageHistoryUnavailable();
+  }
+}
+
+function currentImageHistoryPending() {
+  const snapshot = window.CVWorkspace.history.current(activeImageHistoryTab());
+  return !!snapshot?.pending || state.hasChanges || state.currentRotation !== 0;
+}
+
+function isRotationPreviewPending() {
+  if (state.current < 0 || state.isCropping || !currentImageHistoryPending()) return false;
+  const snapshot = window.CVWorkspace.history.current(activeImageHistoryTab());
+  return !!snapshot?.pending || state.settings.app.autoSaveRotation !== true;
+}
+
+async function restoreImageHistoryPreview(preview) {
+  const tab = preview.tab;
+  const image = tab.image;
+  if (window.CVWorkspace.model.active !== tab || state.images[state.current] !== image) return false;
+  if (state.transitioning || !mainImg.complete || !mainImg.naturalWidth) return false;
+  mainImg.onload = null;
+  mainImg.onerror = null;
+  const url = URL.createObjectURL(preview.state.blob);
+  const rollback = () => {
+    if (mainImg.src !== url) return;
+    mainImg.onload = null;
+    mainImg.onerror = null;
+    mainImg.src = image.url || mediaUrl(imageDiskPath(image), Date.now());
+  };
+  try {
+    mainImg.src = url;
+    await mainImg.decode();
+  } catch (_) {
+    rollback();
+    URL.revokeObjectURL(url);
+    showImageHistoryUnavailable();
+    return false;
+  }
+  if (window.CVWorkspace.model.active !== tab || state.images[state.current] !== image) {
+    rollback();
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  if (!window.CVWorkspace.history.commit(preview)) {
+    rollback();
+    URL.revokeObjectURL(url);
+    return false;
+  }
+  window.CVWorkspace.history.syncDisk(tab, imageHistoryIdentity(image));
+  const restored = window.CVWorkspace.history.current(tab);
+  const sizeChanged = image.w !== restored.width || image.h !== restored.height;
+  window.CVWorkspace.setHistoryOverride(image, restored, url);
+  if (mainImg.src !== image.url) mainImg.src = image.url;
+  state.currentRotation = restored.rotation;
+  state.visualRotation = restored.rotation;
+  state.hasChanges = restored.pending || restored.rotation !== 0;
+  mainImg.style.transition = 'none';
+  mainImg.style.transform = `rotate(${state.visualRotation}deg)`;
+  syncRotationState();
+  updateHUDStates();
+  updateFileStats();
+  buildSidebar();
+  if (sizeChanged) fitToWindow(image.w, image.h); else applyTransform(false);
+  return true;
+}
+
+let imageOperationQueue = Promise.resolve();
+function queueImageOperation(task) {
+  const result = imageOperationQueue.then(async () => {
+    while (imageFileCheckPromise) await imageFileCheckPromise;
+    return task();
+  }).catch(error => {
+    console.error('Unable to update image history:', error);
+    showImageHistoryUnavailable();
+    return false;
+  });
+  imageOperationQueue = result;
+  return result;
+}
+
+function moveImageHistory(direction) {
+  return queueImageOperation(async () => {
+    if (window.CVVideo.active() || state.current < 0 || window.CVWorkspace.busy) return false;
+    const tab = activeImageHistoryTab();
+    if (!tab) return false;
+    const preview = direction === 'undo'
+      ? window.CVWorkspace.history.previewUndo(tab)
+      : window.CVWorkspace.history.previewRedo(tab);
+    if (!preview) return false;
+    return window.CVWorkspace.edit(() => restoreImageHistoryPreview(preview)).finally(updateHUDStates);
+  });
+}
+
+function rotate(deg) {
+  return queueImageOperation(() => rotateNow(deg));
+}
+
+async function rotateNow(deg) {
   if (window.CVVideo.active()) return;
   if (window.CVWorkspace.busy) return;
   if (state.current === -1) return;
-  
+
   // Seguridad: Si estamos recortando, cancelar recorte antes de rotar
   if (state.isCropping) {
     state.isCropping = false;
     $('crop-overlay').classList.remove('active');
   }
 
+  const tab = activeImageHistoryTab();
+  const image = state.images[state.current];
+  let source = tab ? window.CVWorkspace.history.current(tab) : null;
+  if (tab && !source) {
+    const captured = await captureImageHistorySnapshot(tab, { pending: state.hasChanges });
+    if (!captured.ok) {
+      showImageHistoryUnavailable();
+    } else if (window.CVWorkspace.model.active === tab && state.images[state.current] === image) {
+      const result = window.CVWorkspace.history.baseline(tab, captured.snapshot);
+      if (result.ok) {
+        source = result.state;
+        const url = URL.createObjectURL(source.blob);
+        window.CVWorkspace.setHistoryOverride(image, source, url);
+      } else {
+        showImageHistoryUnavailable();
+      }
+    } else {
+      return;
+    }
+  }
+  if (window.CVWorkspace.model.active !== tab || state.images[state.current] !== image) return;
+
   // visualRotation accumulates continuously (no wrap) so the CSS animation always
   // turns the short way toward the pressed direction; currentRotation stays
   // normalized [0,360) for save/dimension logic.
   state.visualRotation += deg;
   state.currentRotation = ((state.visualRotation % 360) + 360) % 360;
-  
+
   mainImg.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
   mainImg.style.transform = `rotate(${state.visualRotation}deg)`;
-  state.hasChanges = state.currentRotation !== 0;
+  state.hasChanges = state.currentRotation !== 0 || !!source?.pending || state.hasChanges;
+  if (tab && source) {
+    const result = window.CVWorkspace.history.append(tab, {
+      ...source,
+      rotation: state.currentRotation,
+      pending: state.hasChanges,
+      ...imageHistoryIdentity(image)
+    });
+    if (result.ok) {
+      const url = URL.createObjectURL(result.state.blob);
+      window.CVWorkspace.setHistoryOverride(image, result.state, url);
+    } else {
+      window.CVWorkspace.clearHistory(tab);
+      showImageHistoryUnavailable();
+    }
+  }
   syncRotationState();
   updateHUDStates();
   const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   showModeHud(lang === 'es' ? 'ROTADA ' + state.currentRotation + '°' : 'ROTATED ' + state.currentRotation + '°', true);
-  if (state.settings.app.autoSaveRotation === true) await saveCurrent();
+  if (state.settings.app.autoSaveRotation === true) {
+    try { await saveCurrent(); } catch (_) { /* the save handler reports failures */ }
+  }
 }
 
 // ── IMAGE FLIP (permanent copy) ──
@@ -4125,14 +4431,45 @@ function syncRotationState() {
   window.CVWorkspace.changed();
 }
 
+function reloadDiscardedHistoryImage(image) {
+  const diskPath = imageDiskPath(image);
+  if (!diskPath) return false;
+  void imageFileSync.markBaseline(image);
+  image.url = mediaUrl(diskPath, Date.now());
+  image.thumbUrl = null;
+  image.loaded = false;
+  delete image.staticUrl;
+  window.CVWorkspace.refresh(image);
+  return true;
+}
+
+function discardPendingImageHistory() {
+  const tab = activeImageHistoryTab();
+  const image = state.images[state.current];
+  const status = tab ? window.CVWorkspace.history.status(tab) : null;
+  const restored = tab ? window.CVWorkspace.history.discardPending(tab) : null;
+  const reload = !restored && (!!status?.pixelEdits || !!image?.diskChanged);
+  if (!restored && tab) window.CVWorkspace.clearHistory(tab);
+  if (restored) {
+    window.CVWorkspace.setHistoryOverride(image, restored);
+    if (mainImg.src !== image.url) mainImg.src = image.url;
+    image.w = restored.width;
+    image.h = restored.height;
+  }
+  state.currentRotation = restored?.rotation || 0;
+  state.visualRotation = state.currentRotation;
+  state.hasChanges = restored ? !!restored.pending || restored.rotation !== 0 : false;
+  if (reload) reloadDiscardedHistoryImage(image);
+  return restored;
+}
+
 /** Silently cancel any pending (unconfirmed) rotation so another action (crop/resize/adjust)
  *  operates on the original orientation. No toast — mirrors the flip behaviour. */
 function discardPendingRotationSilently() {
-  if (!state.hasChanges && state.currentRotation === 0) return;
-  state.currentRotation = 0; state.visualRotation = 0;
-  state.hasChanges = false;
+  if (!currentImageHistoryPending()) return;
+  discardPendingImageHistory();
   mainImg.style.transition = 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
-  mainImg.style.transform = 'none';
+  mainImg.style.transform = state.currentRotation ? `rotate(${state.currentRotation}deg)` : 'none';
   syncRotationState();
   updateHUDStates();
 }
@@ -4146,11 +4483,10 @@ function discardPendingChanges() {
     return;
   }
 
-  const hadRotation = state.currentRotation !== 0 || state.hasChanges;
-  state.currentRotation = 0; state.visualRotation = 0;
-  state.hasChanges = false;
+  const hadRotation = currentImageHistoryPending();
+  discardPendingImageHistory();
   mainImg.style.transition = 'transform 0.35s cubic-bezier(0.4, 0, 0.2, 1)';
-  mainImg.style.transform = 'rotate(0deg)';
+  mainImg.style.transform = state.currentRotation ? `rotate(${state.currentRotation}deg)` : 'rotate(0deg)';
   syncRotationState();
   updateHUDStates();
 
@@ -4542,37 +4878,39 @@ $('btn-crop-confirm').onclick = async () => {
 
     const scale = origW / cropState.imgRealRect.w;
 
-    // 2. Renderizar imagen completa con rotación
-    const fullCanvas = document.createElement('canvas');
-    fullCanvas.width = origW;
-    fullCanvas.height = origH;
-    const fctx = fullCanvas.getContext('2d');
-
-    fctx.translate(fullCanvas.width/2, fullCanvas.height/2);
-    fctx.rotate(state.currentRotation * Math.PI / 180);
-    fctx.drawImage(mainImg, -mainImg.naturalWidth/2, -mainImg.naturalHeight/2);
-
-    // 3. Recorte preciso sobre el canvas rotado
-    // Usamos Math.round para evitar sangrado de píxeles
+    // 2. Render the selected region directly, clipping the rotated source to
+    // the output canvas instead of allocating a second full-size image.
     const relX = Math.round((cropState.x - cropState.imgRealRect.x) * scale);
     const relY = Math.round((cropState.y - cropState.imgRealRect.y) * scale);
     const finalW = Math.round(cropState.w * scale);
     const finalH = Math.round(cropState.h * scale);
 
-    // Validar dimensiones mínimas
+    // Validate dimensions before allocating the output canvas.
     if (finalW < 1 || finalH < 1) {
       showToast(I18N[state.settings.app.language || 'en'].toast_invalid_crop, 'error');
       return;
     }
+    const historyError = window.CVWorkspace.history.validateDimensions(finalW, finalH);
+    if (historyError && historyError !== 'too-large') {
+      showImageHistoryUnavailable();
+      return;
+    }
+
+    const im = state.images[state.current];
+    const tab = activeImageHistoryTab();
+    await ensureImageHistoryBaseline(tab);
 
     const cropCanvas = document.createElement('canvas');
     cropCanvas.width = finalW;
     cropCanvas.height = finalH;
     const cctx = cropCanvas.getContext('2d');
 
-    cctx.drawImage(fullCanvas, relX, relY, finalW, finalH, 0, 0, finalW, finalH);
-
-    const im = state.images[state.current];
+    cctx.save();
+    cctx.translate(-relX, -relY);
+    cctx.translate(origW / 2, origH / 2);
+    cctx.rotate(state.currentRotation * Math.PI / 180);
+    cctx.drawImage(mainImg, -mainImg.naturalWidth / 2, -mainImg.naturalHeight / 2);
+    cctx.restore();
     let fpath = imageDiskPath(im);
     const isPasted = !fpath;
     if (!fpath) {
@@ -4602,40 +4940,16 @@ $('btn-crop-confirm').onclick = async () => {
       }
 
       if (isPasted) {
-        bindImageToDiskPath(im, savedPath, { revokeBlob: true });
-        buildSidebar();
+        await bindImageToDiskPath(im, savedPath);
       } else {
-        bindImageToDiskPath(im, savedPath);
+        await bindImageToDiskPath(im, savedPath);
       }
 
-      // Recargar con cache-buster
-      mainImg.src = mediaUrl(savedPath, Date.now());
-
-      // Esperar a que la imagen cargue para actualizar HUD y dimensiones en el estado
-      mainImg.onload = () => {
-        // RESETEAR TRANSFORMACIONES SOLO CUANDO LA IMAGEN ESTÁ LISTA
-        state.currentRotation = 0; state.visualRotation = 0;
-        state.panX = 0;
-        state.panY = 0;
-        mainImg.style.transition = 'none';
-        mainImg.style.transform = 'none';
-
-        im.w = mainImg.naturalWidth;
-        im.h = mainImg.naturalHeight;
-        state.hasChanges = false;
-        syncRotationState();
-        updateHUDStates();
-        updateFileStats();
-        // Auto-fit de la nueva imagen con dimensiones reales
-        fitToWindow(im.w, im.h);
-
-        // Restaurar transición suave después de un frame
-        requestAnimationFrame(() => {
-          mainImg.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-        });
-
-        mainImg.onload = null; // Limpiar listener
-      };
+      if (tab && window.CVWorkspace.model.active === tab && state.images[state.current] === im) {
+        await applySavedImageHistory(tab, im, cropCanvas, exported);
+      } else {
+        mainImg.src = mediaUrl(savedPath, Date.now());
+      }
     } else {
       showToast('ERROR: ' + result.error, 'error');
     }
@@ -4644,9 +4958,12 @@ $('btn-crop-confirm').onclick = async () => {
 
 async function saveCurrent() {
   if (window.CVVideo.active()) return;
+  if (window.CVWorkspace.busy) return;
   return window.CVWorkspace.edit(async () => {
     if (state.current === -1) return;
     const im = state.images[state.current];
+    const tab = activeImageHistoryTab();
+    const hadHistory = !!window.CVWorkspace.history.current(tab);
     const needsSave = state.hasChanges || !imageDiskPath(im);
     if (!needsSave) return;
 
@@ -4696,7 +5013,7 @@ async function saveCurrent() {
       });
 
       if (result.success) {
-        bindImageToDiskPath(im, result.filePath || fpath);
+        await bindImageToDiskPath(im, result.filePath || fpath);
         if (window.electronAPI.registerPaths) {
           await window.electronAPI.registerPaths([result.filePath || fpath]);
         }
@@ -4717,6 +5034,9 @@ async function saveCurrent() {
 
         im.w = mainImg.naturalWidth;
         im.h = mainImg.naturalHeight;
+        if (tab && hadHistory && window.CVWorkspace.model.active === tab && state.images[state.current] === im) {
+          commitImageHistorySave(tab, im, canvas, dataUrl, rotation);
+        }
         syncRotationState();
         updateHUDStates();
         updateFileStats();
@@ -5350,16 +5670,19 @@ if ($('btn-confirm-adjust')) {
         const iw = mainImg.naturalWidth;
         const ih = mainImg.naturalHeight;
         const rotation = state.currentRotation || 0;
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-
-        if (rotation === 90 || rotation === 270) {
-          canvas.width = ih;
-          canvas.height = iw;
-        } else {
-          canvas.width = iw;
-          canvas.height = ih;
+        const outputW = rotation === 90 || rotation === 270 ? ih : iw;
+        const outputH = rotation === 90 || rotation === 270 ? iw : ih;
+        const historyError = window.CVWorkspace.history.validateDimensions(outputW, outputH);
+        if (historyError && historyError !== 'too-large') {
+          showImageHistoryUnavailable();
+          return;
         }
+        const tab = activeImageHistoryTab();
+        await ensureImageHistoryBaseline(tab);
+        const canvas = document.createElement('canvas');
+        canvas.width = outputW;
+        canvas.height = outputH;
+        const ctx = canvas.getContext('2d');
 
         // Bake pending rotation first, then apply color filters (full-res blurScale = 1)
         ctx.save();
@@ -5383,44 +5706,17 @@ if ($('btn-confirm-adjust')) {
           showToast(i18nLang.toast_adjust_success || 'ADJUSTMENTS APPLIED', 'success');
           closeModal('modal-adjust');
 
-          const reloadAfterSave = (savedPath) => {
-            mainImg.src = mediaUrl(savedPath, Date.now());
-            mainImg.onload = () => {
-              state.currentRotation = 0; state.visualRotation = 0;
-              state.panX = 0;
-              state.panY = 0;
-              mainImg.style.transition = 'none';
-              mainImg.style.transform = 'none';
-
-              im.w = mainImg.naturalWidth;
-              im.h = mainImg.naturalHeight;
-              state.hasChanges = false;
-              syncRotationState();
-              updateHUDStates();
-              updateFileStats();
-              fitToWindow(im.w, im.h);
-
-              requestAnimationFrame(() => {
-                mainImg.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-              });
-              mainImg.onload = null;
-            };
-          };
-
           if (createCopy) {
             await openImagePath(result.filePath, { afterEdit: true });
-          } else if (isPasted) {
-            // Pasted image now lives on disk as the modified output file the user just
-            // picked: bind it as a real disk image, reload, and refresh the sidebar so
-            // the filename + thumbnail reflect the saved file (drops the stale blob).
-            const savedPath = result.filePath || exported.filePath;
-            bindImageToDiskPath(im, savedPath, { revokeBlob: true });
-            reloadAfterSave(savedPath);
-            buildSidebar();
           } else {
             const savedPath = result.filePath || exported.filePath;
-            bindImageToDiskPath(im, savedPath);
-            reloadAfterSave(savedPath);
+            if (isPasted) await bindImageToDiskPath(im, savedPath);
+            else await bindImageToDiskPath(im, savedPath);
+            if (tab && window.CVWorkspace.model.active === tab && state.images[state.current] === im) {
+              await applySavedImageHistory(tab, im, canvas, exported);
+            } else {
+              mainImg.src = mediaUrl(savedPath, Date.now());
+            }
           }
         } else {
           showToast((i18nLang.toast_adjust_error || 'ERROR') + ': ' + (result.error || ''), 'error');
@@ -5458,6 +5754,13 @@ $('btn-confirm-resize').addEventListener('click', async () => {
         showToast(i18nLang.toast_invalid_crop || 'Dimensiones inválidas', 'error');
         return;
       }
+      const historyError = window.CVWorkspace.history.validateDimensions(targetW, targetH);
+      if (historyError) {
+        showImageHistoryUnavailable();
+        return;
+      }
+      const tab = activeImageHistoryTab();
+      await ensureImageHistoryBaseline(tab);
 
       showToast(lang === 'es' ? 'REDIMENSIONANDO IMAGEN...' : 'RESIZING IMAGE...', 'info');
 
@@ -5498,35 +5801,13 @@ $('btn-confirm-resize').addEventListener('click', async () => {
           await openImagePath(result.filePath, { afterEdit: true });
         } else {
           const savedPath = result.filePath || exported.filePath;
-          if (isPasted) {
-            bindImageToDiskPath(im, savedPath, { revokeBlob: true });
-            buildSidebar();
+          if (isPasted) await bindImageToDiskPath(im, savedPath);
+          else await bindImageToDiskPath(im, savedPath);
+          if (tab && window.CVWorkspace.model.active === tab && state.images[state.current] === im) {
+            await applySavedImageHistory(tab, im, canvas, exported);
           } else {
-            bindImageToDiskPath(im, savedPath);
+            mainImg.src = mediaUrl(savedPath, Date.now());
           }
-          // Recargar imagen con cache-buster
-          mainImg.src = mediaUrl(savedPath, Date.now());
-
-          mainImg.onload = () => {
-            state.currentRotation = 0; state.visualRotation = 0;
-            state.panX = 0;
-            state.panY = 0;
-            mainImg.style.transition = 'none';
-            mainImg.style.transform = 'none';
-
-            im.w = mainImg.naturalWidth;
-            im.h = mainImg.naturalHeight;
-            state.hasChanges = false;
-            syncRotationState();
-            updateHUDStates();
-            updateFileStats();
-            fitToWindow(im.w, im.h);
-
-            requestAnimationFrame(() => {
-              mainImg.style.transition = 'transform 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
-            });
-            mainImg.onload = null;
-          };
         }
       } else {
         showToast('ERROR: ' + result.error, 'error');
@@ -6239,7 +6520,7 @@ function syncEmptyState() {
 
   // Nested buttons inside .control-group.needs-image
   ['btn-show-folder', 'btn-fit-hud', 'btn-orig-hud', 'btn-fs-hud', 'btn-slideshow',
-    'btn-rot-l', 'btn-rot-r', 'btn-crop', 'btn-resize', 'btn-adjust', 'btn-props', 'btn-copy', 'btn-trash', 'btn-print', 'btn-fav',
+    'btn-rot-l', 'btn-rot-r', 'btn-history-undo', 'btn-history-redo', 'btn-crop', 'btn-resize', 'btn-adjust', 'btn-props', 'btn-copy', 'btn-trash', 'btn-print', 'btn-fav',
     'btn-center', 'btn-go-start', 'btn-go-end'
   ].forEach((id) => {
     const el = $(id);
@@ -6484,6 +6765,7 @@ viewerWrap.addEventListener('touchend', e => {
 
 // ── KEYBOARD ──
 document.addEventListener('keydown', e => {
+  if (e.isComposing) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && !e.altKey) { e.preventDefault(); window.CVYouTube.openDialog(); return; }
   if (window.CVWorkspace.busy && e.key !== 'F4') { e.preventDefault(); return; }
   // Escape always closes overlays, even when an input has focus
@@ -6543,7 +6825,7 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (editableTextTarget(e.target) || e.target.closest?.('select')) return;
 
   // ── TITLEBAR HOTKEYS (same assignments as the CyberNotes title bar) ──
   // Modifiers are read directly: the shared isCtrl const is declared further
@@ -6629,6 +6911,16 @@ document.addEventListener('keydown', e => {
 
   const pendingRotation = isRotationPreviewPending();
   const isCtrl = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (isCtrl && !e.altKey && (key === 'z' || key === 'y')) {
+    const redo = key === 'y' || e.shiftKey;
+    const status = window.CVWorkspace.history.status(activeImageHistoryTab());
+    if (redo ? status.canRedo : status.canUndo) {
+      e.preventDefault();
+      if (!e.repeat) void moveImageHistory(redo ? 'redo' : 'undo');
+    }
+    return;
+  }
 
   if (window.CVVideo.active() && !isCtrl && !e.altKey && !document.querySelector('.modal-overlay.active') && !$('main-menu').classList.contains('open')) {
     const key = e.key.toLowerCase();
@@ -6895,24 +7187,23 @@ function imageDiskPath(im) {
   return (im.file && im.file.path) || im.path || null;
 }
 
-function bindImageToDiskPath(im, diskPath, { revokeBlob = true, saved = true } = {}) {
-  if (!im || !diskPath) return;
+function bindImageToDiskPath(im, diskPath) {
+  if (!im || !diskPath) return Promise.resolve();
+  window.CVWorkspace.dropHistoryOverride(im);
   const name = diskPath.split(/[\\/]/).pop();
-  if (revokeBlob && im.url && String(im.url).startsWith('blob:')) {
+  if (im.url && String(im.url).startsWith('blob:')) {
     try { URL.revokeObjectURL(im.url); } catch (_) { /* ignore */ }
     im.url = null;
   }
   im.file = { name, path: diskPath, size: im.size || 0 };
   im.path = diskPath;
   im.fromClipboard = false;
-  if (revokeBlob) {
-    im.loaded = false;
-  }
+  im.loaded = false;
   im.url = mediaUrl(diskPath, Date.now());
   im.thumbUrl = null;
   delete im.staticUrl;
   window.CVWorkspace.imageBound(im);
-  if (saved) void imageFileSync.markBaseline(im);
+  return imageFileSync.markBaseline(im);
 }
 
 async function promptSavePathForImage(im) {
@@ -6929,8 +7220,6 @@ async function promptSavePathForImage(im) {
     ]
   });
   if (!result || result.canceled || !result.filePath) return null;
-  // Keep blob URL alive until pixels are written / reloaded from disk
-  bindImageToDiskPath(im, result.filePath, { revokeBlob: false, saved: false });
   return result.filePath;
 }
 
@@ -7141,6 +7430,7 @@ async function syncPasteAffordance() {
   }
 }
 let imageFileCheckRunning = false;
+let imageFileCheckPromise = null;
 let imageFileCheckAgain = false;
 async function refreshActiveImageFile() {
   const image = state.images[state.current];
@@ -7148,30 +7438,25 @@ async function refreshActiveImageFile() {
     state.transitioning || window.CVWorkspace.suspended) return;
   if (imageFileCheckRunning) { imageFileCheckAgain = true; return; }
   imageFileCheckRunning = true;
-  const revision = image.diskRevision || 0;
-  try {
-    const result = await checkImageFileChanges(image);
-    if (!result || window.CVWorkspace.model.active?.image !== image || state.images[state.current] !== image) return;
-    const lang = state.settings.app.language || 'en';
-    if (result.conflict) {
-      if (!image.diskConflictNotified) {
-        image.diskConflictNotified = true;
-        showToast(I18N[lang].toast_image_external_conflict, 'warning');
+  const run = (async () => {
+    try {
+      const result = await checkImageFileChanges(image);
+      const tab = window.CVWorkspace.model.tabs.find(item => item.image === image);
+      if (result) applyImageFileCheckResult(image, result, tab);
+      else if (tab) window.CVWorkspace.history.syncDisk(tab, imageHistoryIdentity(image));
+    } catch (error) {
+      console.error('Unable to check the active image:', error);
+    } finally {
+      imageFileCheckRunning = false;
+      if (imageFileCheckAgain) {
+        imageFileCheckAgain = false;
+        Promise.resolve().then(() => { void refreshActiveImageFile(); });
       }
-      return;
     }
-    if (result.changed && (image.diskRevision || 0) > revision && window.CVWorkspace.refresh(image) && !result.missing) {
-      showToast(I18N[lang].toast_image_reloaded, 'success');
-    }
-  } catch (error) {
-    console.error('Unable to check the active image:', error);
-  } finally {
-    imageFileCheckRunning = false;
-    if (imageFileCheckAgain) {
-      imageFileCheckAgain = false;
-      Promise.resolve().then(() => { void refreshActiveImageFile(); });
-    }
-  }
+  })();
+  imageFileCheckPromise = run;
+  await run;
+  if (imageFileCheckPromise === run) imageFileCheckPromise = null;
 }
 window.addEventListener('focus', () => { void syncPasteAffordance(); void refreshActiveImageFile(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { void syncPasteAffordance(); void refreshActiveImageFile(); } });
@@ -7270,6 +7555,14 @@ $('btn-fs-hud').addEventListener('click', () => {
   toggleFullscreen();
 });
 
+$('btn-history-undo').addEventListener('click', () => {
+  if (!checkImageLoaded()) return;
+  void moveImageHistory('undo');
+});
+$('btn-history-redo').addEventListener('click', () => {
+  if (!checkImageLoaded()) return;
+  void moveImageHistory('redo');
+});
 $('btn-rot-l').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
   void rotate(-90);
@@ -9767,7 +10060,7 @@ if (isElectron) {
 // ── HUD SYNC ──
 function syncRotationPendingState(pending) {
   document.body.classList.toggle('rotation-pending', pending);
-  const allowed = new Set(['btn-rot-l', 'btn-rot-r', 'btn-commit', 'btn-discard']);
+  const allowed = new Set(['btn-rot-l', 'btn-rot-r', 'btn-commit', 'btn-discard', 'btn-history-undo', 'btn-history-redo']);
   document.querySelectorAll('#kbd-hint button, #nav-container button, #sidebar-controls button, #btn-menu, #btn-config, #btn-shortcuts, #titlebar-update-btn, #titlebar-properties-btn').forEach((el) => {
     if (allowed.has(el.id)) return;
     if (pending) {
@@ -9814,6 +10107,21 @@ function updateHUDStates() {
 
   const pendingRotation = isRotationPreviewPending();
   syncRotationPendingState(pendingRotation);
+  const historyStatus = window.CVWorkspace.history.status(activeImageHistoryTab());
+  const historyDisabled = !cur || window.CVFormats.isPlayable(cur) ||
+    document.body.classList.contains('image-error');
+  const undo = $('btn-history-undo');
+  const redo = $('btn-history-redo');
+  if (undo) {
+    undo.disabled = historyDisabled || !historyStatus.canUndo;
+    undo.classList.toggle('is-disabled', undo.disabled);
+    undo.setAttribute('aria-disabled', String(undo.disabled));
+  }
+  if (redo) {
+    redo.disabled = historyDisabled || !historyStatus.canRedo;
+    redo.classList.toggle('is-disabled', redo.disabled);
+    redo.setAttribute('aria-disabled', String(redo.disabled));
+  }
   if (pendingRotation) {
     if (rotL) rotL.classList.add('active');
     if (rotR) rotR.classList.add('active');

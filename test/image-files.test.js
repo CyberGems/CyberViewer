@@ -109,6 +109,16 @@ describe('image file metadata sync', () => {
     assert.equal(calls, 1);
   });
 
+  it('reads fresh metadata after establishing a saved baseline', async () => {
+    const harness = setup();
+    const value = image();
+    assert.equal(await harness.sync.markBaseline(value), true);
+    harness.setInfo({ size: 140, modified: 11, created: 1 });
+    assert.equal((await harness.sync.check(value)).changed, true);
+    assert.equal(harness.calls, 2);
+    assert.deepEqual(harness.invalidated, [value]);
+  });
+
   it('does not let an older baseline request overwrite a newer saved state', async () => {
     const requests = [];
     const sync = create({ getInfo: () => new Promise(resolve => requests.push(resolve)) });
@@ -166,7 +176,8 @@ describe('image file sync wiring', () => {
     assert.match(app, /onWindowRestore\(\(\) => \{ void refreshActiveImageFile\(\); \}\)/);
     assert.match(workspace, /await checkImageFileChanges\(tab\.image\)/);
     assert.match(app, /mediaUrl\(im\.file\.path, im\.diskRevision \|\| null\)/);
-    assert.match(app, /if \(saved\) void imageFileSync\.markBaseline\(im\)/);
+    assert.match(app, /await bindImageToDiskPath\(im, result\.filePath \|\| fpath\);/);
+    assert.match(app, /return imageFileSync\.markBaseline\(im\);/);
     assert.match(app, /if \(type === 'warning'\) \{/);
     assert.match(app, /bg = 'rgba\(var\(--cyber-danger-rgb\), 0\.12\)'/);
     assert.match(app, /color = 'var\(--cyber-danger-ink\)'/);
@@ -175,5 +186,13 @@ describe('image file sync wiring', () => {
       assert.ok(ui[lang].toast_image_reloaded);
       assert.ok(ui[lang].toast_image_external_conflict);
     }
+  });
+
+  it('keeps pasted pixels bound to their blob until a save succeeds', () => {
+    const app = read('js/app.js');
+    const prompt = app.match(/async function promptSavePathForImage\(im\) \{[\s\S]*?\n\}/)?.[0];
+    assert.ok(prompt);
+    assert.doesNotMatch(prompt, /bindImageToDiskPath/);
+    assert.match(prompt, /return result\.filePath;/);
   });
 });

@@ -10,9 +10,10 @@ const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'
 
 describe('optional rotation autosave', () => {
   it('previews by default and saves automatically only when enabled', () => {
-    const rotate = appJs.match(/async function rotate\(deg\) \{[\s\S]*?\n\}/)?.[0];
+    const rotate = appJs.match(/async function rotateNow\(deg\) \{[\s\S]*?\n\}/)?.[0];
     assert.ok(rotate, 'rotation handler should exist');
-    assert.match(rotate, /if \(state\.settings\.app\.autoSaveRotation === true\) await saveCurrent\(\);/);
+    assert.match(rotate, /if \(state\.settings\.app\.autoSaveRotation === true\) \{\s*\n\s*try \{ await saveCurrent\(\); \} catch/);
+    assert.match(appJs, /function rotate\(deg\) \{\s*\n\s*return queueImageOperation\(\(\) => rotateNow\(deg\)\);/);
     assert.match(rotate, /showModeHud\([^\n]+, true\);/);
     assert.match(appJs, /autoSaveRotation: false,/);
     assert.match(appJs, /\$\('cfg-auto-save-rotation'\)\.checked = s\.autoSaveRotation === true;/);

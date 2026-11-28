@@ -36,12 +36,14 @@
     async function markBaseline(image) {
       if (!image?.file?.path || !isTracked(image)) return false;
       const entry = entryFor(image);
+      const request = read(image, entry);
       let result;
       try {
-        result = await read(image, entry);
+        result = await request;
       } catch (_) {
-        if (entry.promise) entry.promise = null;
         return false;
+      } finally {
+        if (entry.promise === request) entry.promise = null;
       }
       if (!result?.value) return false;
       image.diskFingerprint = result.value;
