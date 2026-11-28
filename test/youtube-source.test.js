@@ -1,7 +1,7 @@
 'use strict';
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { parse, copyUrl, isYouTube } = require('../js/youtube-source');
+const { parse, copyUrl, externalUrl, isYouTube } = require('../js/youtube-source');
 const { TabModel } = require('../js/tab-model');
 const { sanitizeSession } = require('../lib/session-store');
 const formats = require('../js/media-types');
@@ -24,6 +24,16 @@ describe('YouTube sources and workspace identity', () => {
     assert.equal(copyUrl({ file: { path: 'https://www.youtube.com/watch?v=M7lc1UVf-VE&list=PLC77007E23FF423C6&index=3&t=12&si=tracking' } }),
       'https://www.youtube.com/playlist?list=PLC77007E23FF423C6');
     assert.equal(copyUrl('https://youtube.com.evil.test/watch?v=M7lc1UVf-VE'), '');
+  });
+  it('opens the current video externally with its playlist and playback time', () => {
+    const playlist = { file: { path: 'https://www.youtube.com/playlist?list=PLC77007E23FF423C6' } };
+    assert.equal(externalUrl(playlist, { videoId: 'M7lc1UVf-VE', time: 12.9 }),
+      'https://www.youtube.com/watch?v=M7lc1UVf-VE&list=PLC77007E23FF423C6&t=12s');
+    assert.equal(externalUrl('https://youtu.be/M7lc1UVf-VE?t=12', { videoId: '', time: 0 }),
+      'https://www.youtube.com/watch?v=M7lc1UVf-VE');
+    assert.equal(externalUrl('https://youtu.be/M7lc1UVf-VE', { videoId: 'bad', time: -5 }),
+      'https://www.youtube.com/watch?v=M7lc1UVf-VE');
+    assert.equal(externalUrl('https://evil.test/watch?v=M7lc1UVf-VE', { videoId: 'M7lc1UVf-VE', time: 12 }), '');
   });
   it('deduplicates equivalent links and keeps case-sensitive video IDs distinct', () => {
     const model = new TabModel();

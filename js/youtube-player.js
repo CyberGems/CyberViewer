@@ -1,5 +1,5 @@
 /* global state, I18N, $, mainImg, spinner, openModal, closeModal,
-   syncFilenameDisplays, toggleFullscreen, applyImmersiveFullscreen, showToast */
+   syncFilenameDisplays, toggleFullscreen, applyImmersiveFullscreen, showToast, openImageDialog */
 'use strict';
 window.CVYouTube = (() => {
   let owner = null, id = 0, timeout = null, error = null, blocked = false, info = null, frame = null, lastBounds = '', lastPlaylistState = '';
@@ -150,12 +150,11 @@ window.CVYouTube = (() => {
     });
     $('youtube-copy').addEventListener('click', () => void copyLink());
     $('youtube-retry').addEventListener('click', () => { if (owner) void window.CVWorkspace.activate(window.CVWorkspace.model.activeId, { force: true }); });
+    $('youtube-import').addEventListener('click', () => { void openImageDialog(); });
     $('youtube-browser').addEventListener('click', () => {
       if (!owner) return;
-      const url = new URL(owner.file.path);
-      if (info?.videoId) { url.pathname = '/watch'; url.searchParams.set('v', info.videoId); }
-      if (info?.time > 0) url.searchParams.set('t', Math.floor(info.time) + 's');
-      void window.electronAPI.openExternal(url.href);
+      const url = window.CVYouTubeSource.externalUrl(owner, { videoId: info?.videoId, time: info?.time });
+      if (url) void window.electronAPI.openExternal(url);
     });
     $('youtube-fullscreen').addEventListener('click', toggleFullscreen);
   }

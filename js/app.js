@@ -8014,10 +8014,6 @@ document.addEventListener('drop', e => {
   else dropOnViewer(files);
 });
 
-if (isElectron && window.electronAPI.onYouTubeFileDrop) {
-  window.electronAPI.onYouTubeFileDrop(files => { clearFileDropZone(); dropOnViewer(files); });
-}
-
 // ── RESIZE ──
 window.addEventListener('resize', () => {
   if (state.images.length && state.current >= 0) {

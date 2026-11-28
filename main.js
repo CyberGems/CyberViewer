@@ -1689,17 +1689,6 @@ ipcMain.on('youtube:resize', (event, id, bounds) => { if (youtubePlayer?.accepts
 ipcMain.on('youtube:command', (event, id, value) => { if (youtubePlayer?.accepts(event)) youtubePlayer.command(id, value); });
 ipcMain.on('youtube:close', (event, id) => { if (youtubePlayer?.accepts(event)) youtubePlayer.close(id); });
 ipcMain.on('youtube:state', (event, value) => youtubePlayer?.report(event, value));
-ipcMain.on('youtube:file-drop', (event, files) => {
-  if (!youtubePlayer?.acceptsDrop(event) || !Array.isArray(files)) return;
-  const entries = files.slice(0, 2000).filter(file => file && typeof file.path === 'string' &&
-    file.path.length > 0 && file.path.length <= 4096).map(file => ({
-      path: file.path,
-      name: typeof file.name === 'string' ? file.name.slice(0, 512) : path.basename(file.path),
-      size: Number.isFinite(file.size) ? Math.max(0, file.size) : 0,
-      type: typeof file.type === 'string' ? file.type.slice(0, 128) : ''
-    }));
-  if (entries.length) win.webContents.send('youtube:file-drop', entries);
-});
 
 ipcMain.handle('tabs:native-context-menu', (event, items) => {
   if (!youtubePlayer?.accepts(event) || !Array.isArray(items) ||

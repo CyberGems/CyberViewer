@@ -1,6 +1,6 @@
 'use strict';
 // Live integration test: requires internet and public, embeddable YouTube items.
-const { app, BrowserWindow, webContents, nativeImage, session, Menu } = require('electron');
+const { app, BrowserWindow, webContents, nativeImage, session, Menu, dialog, shell } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const dir = process.env.CV_YOUTUBE_TEST_DIR, phase = process.env.CV_YOUTUBE_TEST_PHASE;
 if (!dir || !path.basename(dir).startsWith('cyberviewer-youtube-test-')) throw new Error('Isolated profile required');
@@ -114,26 +114,24 @@ app.whenReady().then(async () => {
       /^https:\/\/www\.youtube(?:-nocookie)?\.com\/embed\//.test(frame.url));
     await waitFor(playerFrame, 'YouTube embed frame');
     const embed = playerFrame();
-    await waitFor(() => embed.executeJavaScript('window.__cyberviewerFileDragBridge === true').catch(() => false), 'file drag bridge in embed');
-    const forwarded = await embed.executeJavaScript(`(() => {
+    assert.equal(await embed.executeJavaScript("typeof window.__cyberviewerFileDragBridge === 'undefined'"), true);
+    assert.equal(await embed.executeJavaScript("typeof window.__cyberviewerFullscreenInstalled === 'undefined'"), true);
+    const dragResult = await embed.executeJavaScript(`(() => {
       const transfer = new DataTransfer();
       transfer.items.add(new File(['test'], 'sample.png', { type: 'image/png' }));
       return !document.body.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
     })()`);
-    assert.equal(forwarded, true, 'cross-origin embed accepts the OS file drag');
-    await waitFor(() => child().executeJavaScript(`[...document.body.children].some(el =>
-      el.style.zIndex === '2147483647' && el.style.display === 'block')`), 'file drop shield appears over embed');
-    const dropShield = await child().executeJavaScript(`(() => {
-      const transfer = new DataTransfer();
-      transfer.items.add(new File(['test'], 'sample.png', { type: 'image/png' }));
-      const frame = document.querySelector('iframe');
-      frame.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-      const shield = [...document.body.children].find(el => el.getAttribute('aria-hidden') === 'true' && el.style.zIndex === '2147483647');
-      const visible = shield?.style.display === 'block';
-      shield.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-      return { frame: !!frame, visible, cleared: shield.style.display === 'none' };
-    })()`);
-    assert.deepEqual(dropShield, { frame: true, visible: true, cleared: true }, 'YouTube view accepts file drags over its iframe');
+    assert.equal(dragResult, false, 'YouTube keeps its native drag behavior');
+    assert.equal(await child().executeJavaScript(`[...document.body.children].some(el =>
+      el.style.zIndex === '2147483647' || el.getAttribute('aria-hidden') === 'true' && el.style.position === 'fixed')`), false,
+    'no file-drop shield exists over the embed');
+    assert.equal(await evaluate(`return (() => {
+      $('app').classList.add('drag-over-viewer');
+      const display = getComputedStyle($('drag-overlay')).display;
+      $('app').classList.remove('drag-over-viewer');
+      return display;
+    })()`), 'none', 'the viewer drop overlay stays hidden over YouTube');
+    assert.equal(await evaluate("return $('youtube-import').textContent;"), 'Abrir archivo local...');
     await evaluate("Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async url => { window.__copiedYouTubeLink = url; } }); $('youtube-copy').click();");
     await waitFor(() => evaluate("return window.__copiedYouTubeLink === 'https://www.youtube.com/watch?v=M7lc1UVf-VE';"), 'standalone video link copied');
     const titleParts = await evaluate(`const image = state.images[state.current], previous = image.file.name;
@@ -167,7 +165,19 @@ app.whenReady().then(async () => {
     assert.equal(await playingFrame.executeJavaScript("(()=>{const video=document.querySelector('video');return !!video && !video.paused && video.getVideoPlaybackQuality().totalVideoFrames>0})()"), true, 'YouTube actually decodes video frames');
     await evaluate("window.CVYouTube.command('pause');");
     await waitFor(async () => (await info()).state === 2, 'YouTube pause');
-    console.log('PASS valid/invalid link dialog, URL timestamp, isolated permissions, decoded playback and pause');
+    const openExternal = shell.openExternal;
+    const opened = [];
+    shell.openExternal = async url => { opened.push(url); };
+    try {
+      await evaluate("$('youtube-browser').click();");
+      await waitFor(() => opened.length === 1, 'current video opens externally');
+    } finally { shell.openExternal = openExternal; }
+    const external = new URL(opened[0]);
+    assert.equal(external.hostname, 'www.youtube.com');
+    assert.equal(external.pathname, '/watch');
+    assert.equal(external.searchParams.get('v'), 'M7lc1UVf-VE');
+    assert.equal(external.searchParams.get('t'), '12s');
+    console.log('PASS valid/invalid link dialog, URL timestamp, isolated permissions, decoded playback, pause and external video action');
     fs.writeFileSync(path.join(dir, 'youtube-player.png'), (await child().capturePage()).toPNG());
     const officialFrame = child().mainFrame.frames.find(f => f.url.startsWith('https://www.youtube-nocookie.com/'));
     await officialFrame.executeJavaScript("document.querySelector('.ytmA11yStylesHiddenButton')?.click()", true);
@@ -176,56 +186,35 @@ app.whenReady().then(async () => {
       await waitFor(() => officialFrame.executeJavaScript('!!document.querySelector(' + JSON.stringify(fullscreen) + ')'), 'official fullscreen button ready');
       await officialFrame.executeJavaScript('document.querySelector(' + JSON.stringify(fullscreen) + ').click()', true);
     };
-    await evaluate("$('youtube-fullscreen').click();");
-    await waitFor(() => win.isFullScreen(), 'native fullscreen');
-    await waitFor(() => evaluate("return state.isGhost && getComputedStyle($('youtube-footer')).display==='none';"), 'fullscreen without CyberViewer overlays');
-    await waitFor(() => child().mainFrame.frames[0].executeJavaScript('!!document.fullscreenElement'), 'app fullscreen reaches YouTube document');
-    assert.equal(await evaluate("return getComputedStyle($('ghost-close')).display==='none';"), true);
+    const escapePlayer = async () => {
+      win.show(); win.focus(); child().focus();
+      child().sendInputEvent({ type: 'keyDown', keyCode: 'ESC' });
+      child().sendInputEvent({ type: 'keyUp', keyCode: 'ESC' });
+    };
     await clickOfficialFullscreen();
-    await waitFor(() => !win.isFullScreen(), 'YouTube button exits footer-initiated fullscreen before any native entry');
-    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'YouTube button clears footer fullscreen');
-    await evaluate("$('youtube-fullscreen').click();");
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'footer re-enters fullscreen');
-    child().sendInputEvent({ type: 'keyDown', keyCode: 'ESC' });
-    child().sendInputEvent({ type: 'keyUp', keyCode: 'ESC' });
-    await waitFor(() => !win.isFullScreen(), 'Escape from focused YouTube player');
-    await waitFor(() => officialFrame.executeJavaScript('!!document.querySelector(' + JSON.stringify(fullscreen) + ')'), 'official fullscreen button ready');
-    await officialFrame.executeJavaScript('document.querySelector(' + JSON.stringify(fullscreen) + ').click()', true);
     await waitFor(() => win.isFullScreen(), 'official YouTube fullscreen control');
     await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube document owns fullscreen');
-    await officialFrame.executeJavaScript('document.querySelector(' + JSON.stringify(fullscreen) + ').click()', true);
-    await waitFor(() => !win.isFullScreen(), 'official YouTube button exits fullscreen');
-    await waitFor(() => child().executeJavaScript('!document.fullscreenElement'), 'button clears HTML fullscreen');
-    const doubleClickPlayer = async () => {
-      win.show(); win.focus(); child().focus();
-      // Native window notifications precede the DOM fullscreen promise and
-      // layout. Let Chromium finish both before issuing another gesture.
-      await officialFrame.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
-      // Dispatch inside the cross-origin frame; parent renderer events cannot
-      // bubble into it. Electron supplies the Fullscreen API user activation.
-      await officialFrame.executeJavaScript("(()=>{const r=document.querySelector('video').getBoundingClientRect(),x=r.x+r.width*.3,y=r.y+r.height*.45;document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,view:window,detail:2,button:0,clientX:x,clientY:y}))})()", true);
-    };
-    await doubleClickPlayer();
-    await waitFor(() => win.isFullScreen(), 'double-click enters YouTube fullscreen');
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'double-click fullscreen transition settled');
+    await waitFor(() => evaluate("return state.isGhost && getComputedStyle($('youtube-footer')).display==='none';"), 'fullscreen without CyberViewer overlays');
     await clickOfficialFullscreen();
-    await waitFor(() => !win.isFullScreen(), 'YouTube button exits double-click fullscreen');
-    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'YouTube button clears double-click fullscreen');
-    await doubleClickPlayer();
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'double-click re-enters fullscreen after native button exit');
-    await doubleClickPlayer();
-    await waitFor(() => !win.isFullScreen(), 'double-click exits YouTube fullscreen');
-    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'double-click clears YouTube fullscreen');
+    await waitFor(() => !win.isFullScreen(), 'official YouTube button exits fullscreen');
+    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'button clears HTML fullscreen');
     await evaluate("$('youtube-fullscreen').click();");
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'app button enters YouTube fullscreen');
-    await doubleClickPlayer();
-    await waitFor(() => !win.isFullScreen(), 'double-click exits app-initiated fullscreen');
-    await doubleClickPlayer();
-    await waitFor(() => win.isFullScreen(), 'double-click re-enters YouTube fullscreen');
-    child().sendInputEvent({ type: 'keyDown', keyCode: 'ESC' });
-    child().sendInputEvent({ type: 'keyUp', keyCode: 'ESC' });
-    await waitFor(() => !win.isFullScreen(), 'Escape from official YouTube fullscreen');
-    await waitFor(() => child().executeJavaScript('!document.fullscreenElement'), 'official player leaves HTML fullscreen');
+    await waitFor(() => win.isFullScreen(), 'CyberViewer fullscreen');
+    assert.equal(await officialFrame.executeJavaScript('!!document.fullscreenElement'), false, 'app fullscreen does not modify the embed');
+    await clickOfficialFullscreen();
+    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube can enter its native fullscreen inside app fullscreen');
+    await clickOfficialFullscreen();
+    await waitFor(() => !win.isFullScreen(), 'leaving YouTube fullscreen also leaves app fullscreen');
+    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'native fullscreen state clears');
+    await evaluate("$('youtube-fullscreen').click();");
+    await waitFor(() => win.isFullScreen(), 'CyberViewer fullscreen before Escape');
+    await escapePlayer();
+    await waitFor(() => !win.isFullScreen(), 'Escape exits app fullscreen');
+    await clickOfficialFullscreen();
+    await waitFor(() => win.isFullScreen() && officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube fullscreen before Escape');
+    await escapePlayer();
+    await waitFor(() => !win.isFullScreen(), 'Escape reaches native YouTube fullscreen');
+    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'YouTube handles its own Escape exit');
     await evaluate("window.CVYouTube.openDialog();");
     await delay(200);
     const view = win.contentView.children.find(v => v.webContents === child());
@@ -233,9 +222,25 @@ app.whenReady().then(async () => {
     await evaluate("closeModal('modal-youtube');");
     await waitFor(() => view.getVisible(), 'view after dialog closes');
     const firstId = await evaluate('return window.CVWorkspace.model.activeId;');
+    const png = nativeImage.createFromBitmap(Buffer.alloc(80*60*4,255),{width:80,height:60}).toPNG();
+    const image = path.join(dir,'still.png'); fs.writeFileSync(image,png);
+    const showOpenDialog = dialog.showOpenDialog;
+    let pickerOptions;
+    dialog.showOpenDialog = async (_win, options) => { pickerOptions = options; return { canceled: false, filePaths: [image] }; };
+    try {
+      await evaluate("$('youtube-import').click();");
+      await waitFor(() => evaluate("return window.CVWorkspace.model.active?.image.file.name === 'still.png';"), 'local media action opens the selected file');
+    } finally { dialog.showOpenDialog = showOpenDialog; }
+    assert.deepEqual(pickerOptions.properties, ['openFile', 'multiSelections']);
+    assert.ok(pickerOptions.filters.some(filter => filter.extensions.includes('png')));
+    await waitFor(() => !child(), 'YouTube renderer closes after local media opens');
+    assert.equal(await evaluate("return !$('btn-rot-l').disabled && !window.CVYouTube.active();"), true);
+    await evaluate('window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId],{discard:true,remember:false});');
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(firstId) + ');'); await loaded();
     await evaluate('return await window.CVWorkspace.openYouTube(' + JSON.stringify(process.env.CV_YOUTUBE_PLAYLIST || 'https://www.youtube.com/playlist?list=UU_x5XG1OV2P6uZZ5FSM9Ttw') + ');');
     await waitFor(async () => (await info())?.count > 1, 'complete playlist loaded');
     const playlistUrl = await evaluate('return window.CVYouTubeSource.copyUrl(state.images[state.current]);');
+    const expectedListId = new URL(playlistUrl).searchParams.get('list');
     await evaluate("window.__copiedYouTubeLink = ''; $('youtube-copy').click();");
     await waitFor(() => evaluate('return window.__copiedYouTubeLink === ' + JSON.stringify(playlistUrl) + ';'), 'playlist link copied from footer');
     assert.equal(await evaluate("return $('youtube-copy').textContent;"), 'Copiar enlace de playlist');
@@ -258,6 +263,15 @@ app.whenReady().then(async () => {
     await evaluate('state.settings.app.videoAutoplay=true; await window.electronAPI.saveSettings(state.settings.app);');
     await evaluate("window.CVYouTube.command('pause');");
     await waitFor(async () => (await info()).state === 2, 'playlist paused');
+    const playlistOpened = [];
+    shell.openExternal = async url => { playlistOpened.push(url); };
+    try {
+      await evaluate("$('youtube-browser').click();");
+      await waitFor(() => playlistOpened.length === 1, 'current playlist video opens externally');
+    } finally { shell.openExternal = openExternal; }
+    const playlistExternal = new URL(playlistOpened[0]);
+    assert.equal(playlistExternal.searchParams.get('v'), second);
+    assert.equal(playlistExternal.searchParams.get('list'), expectedListId);
     await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(firstId) + ');'); await loaded();
     await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(listId) + ');');
     await waitFor(async () => (await info())?.videoId === second && (await info())?.index === 1, 'playlist selection across tab switches');
@@ -268,36 +282,13 @@ app.whenReady().then(async () => {
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dir,'settings.json'),'utf8')).app.keepMediaPausedOnTabReturn === true, 'remember-state chip saved on');
     await evaluate('state.settings.app.videoAutoplay=false; state.settings.app.keepMediaPausedOnTabReturn=false; await window.electronAPI.saveSettings(state.settings.app);');
     assert.equal(webContents.getAllWebContents().filter(w => w.getURL().endsWith('/assets/youtube-player.html')).length, 1, 'Only one YouTube renderer stays active');
-    console.log('PASS fullscreen buttons/double-click/Escape, modal layering, full playlist, next video, retained playlist position and decoder release');
+    console.log('PASS native and app fullscreen with Escape, modal layering, local media action, full playlist, external links and retained playback');
     fs.writeFileSync(path.join(dir, 'youtube-playlist.png'), (await child().capturePage()).toPNG());
-    const png = nativeImage.createFromBitmap(Buffer.alloc(80*60*4,255),{width:80,height:60}).toPNG();
-    const image = path.join(dir,'still.png'); fs.writeFileSync(image,png);
-    await child().executeJavaScript(`const input = document.createElement('input'); input.type = 'file';
-      input.id = 'test-file-drop'; document.body.append(input);`);
-    child().debugger.attach('1.3');
-    try {
-      const { root } = await child().debugger.sendCommand('DOM.getDocument');
-      const { nodeId } = await child().debugger.sendCommand('DOM.querySelector', { nodeId: root.nodeId, selector: '#test-file-drop' });
-      await child().debugger.sendCommand('DOM.setFileInputFiles', { nodeId, files: [image] });
-      const accepted = await child().executeJavaScript(`(() => {
-        const transfer = new DataTransfer(); transfer.items.add(document.querySelector('#test-file-drop').files[0]);
-        const frame = document.querySelector('iframe');
-        frame.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-        const shield = [...document.body.children].find(el => el.style.zIndex === '2147483647');
-        return !shield.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-      })()`);
-      assert.equal(accepted, true, 'YouTube drop shield accepts a real local file');
-    } finally { if (child()?.debugger.isAttached()) child().debugger.detach(); }
-    await waitFor(() => evaluate("return window.CVWorkspace.model.active?.image.file.name === 'still.png';"), 'file dropped over YouTube opens in viewer');
-    await waitFor(() => !child(), 'YouTube renderer closes on local image');
-    assert.equal(await evaluate("return !$('btn-rot-l').disabled && !window.CVYouTube.active();"), true);
-    await evaluate('window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId],{discard:true,remember:false});');
-    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(firstId) + ');'); await loaded();
     await evaluate('await window.CVWorkspace.openYouTube("https://youtu.be/M7lc1UVf-VE?t=12");');
     await loaded(); await waitFor(async () => Math.abs((await info()).time - 12) < 1, 'final saved YouTube time');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush(); window.CVWorkspace.suspend(); await window.CVWorkspace.flush();');
     await waitFor(() => !child(), 'suspend releases YouTube renderer');
-    console.log('PASS file drop over YouTube opens a local image, session saves, tray suspension destroys the online player');
+    console.log('PASS session saves and tray suspension destroys the online player without embed bridges or overlays');
     // Real network failure must stay actionable without touching the normal session.
     await session.fromPartition('youtube-player').clearCache();
     const onlineSession = session.fromPartition('youtube-player');

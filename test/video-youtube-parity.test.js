@@ -63,6 +63,16 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(css, /html\[data-theme='gray'\] #video-menu button\[aria-checked="true"\] \.video-menu-switch::before/);
   });
 
+  it('offers local media and official YouTube actions without a player overlay', () => {
+    assert.match(html, /id="youtube-import" data-i18n="youtube_import"/);
+    assert.match(html, /id="youtube-browser" data-i18n="youtube_browser"/);
+    assert.match(read('js/youtube-player.js'), /\$\('youtube-import'\)\.addEventListener\('click', \(\) => \{ void openImageDialog\(\); \}\)/);
+    assert.match(read('js/youtube-player.js'), /window\.CVYouTubeSource\.externalUrl\(owner, \{ videoId: info\?\.videoId, time: info\?\.time \}\)/);
+    assert.match(read('css/youtube.css'), /body\.youtube-active #drag-overlay \{ display: none !important; \}/);
+    const ui = JSON.parse(read('i18n/ui.json'));
+    for (const lang of ['en', 'es']) assert.ok(ui[lang].youtube_import.trim());
+  });
+
   it('shows a video shortcut sheet when a video is active', () => {
     assert.match(html, /id="shortcuts-grid-image"/);
     assert.match(html, /id="shortcuts-grid-video" hidden/);

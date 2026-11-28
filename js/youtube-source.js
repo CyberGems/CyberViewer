@@ -47,5 +47,16 @@
     url.searchParams.set('list', source.playlistId);
     return url.href;
   }
-  return { parse, from, copyUrl, isYouTube: value => !!from(value), VIDEO_ID, PLAYLIST_ID };
+  function externalUrl(value, playback = {}) {
+    const source = from(value);
+    if (!source) return '';
+    const videoId = VIDEO_ID.test(playback.videoId) ? playback.videoId : source.videoId;
+    const url = new URL(videoId ? 'https://www.youtube.com/watch' : 'https://www.youtube.com/playlist');
+    if (videoId) url.searchParams.set('v', videoId);
+    if (source.playlistId) url.searchParams.set('list', source.playlistId);
+    const time = Number.isFinite(playback.time) ? Math.max(0, Math.floor(playback.time)) : source.startSeconds;
+    if (time > 0) url.searchParams.set('t', time + 's');
+    return url.href;
+  }
+  return { parse, from, copyUrl, externalUrl, isYouTube: value => !!from(value), VIDEO_ID, PLAYLIST_ID };
 });
