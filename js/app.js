@@ -1062,6 +1062,18 @@ function clearViewer(opts = {}) {
 }
 
 // ── FILE HANDLING ──
+const imageFileSync = window.CVImageFiles.create({
+  getInfo: filePath => isElectron ? window.electronAPI.getFileInfo(filePath) : Promise.resolve(null),
+  isTracked: image => !!image.file?.path && !window.CVFormats.isPlayable(image),
+  isEdited: image => {
+    const tab = window.CVWorkspace.model.tabs.find(item => item.image === image);
+    return !image.file.path || !!tab?.view.hasChanges ||
+      (window.CVWorkspace.model.active?.image === image && state.images[state.current] === image && state.hasChanges);
+  },
+  invalidate: image => window.CVWorkspace.invalidateExternal(image)
+});
+function checkImageFileChanges(image) { return imageFileSync.check(image); }
+
 function loadFiles(files, initialIdx = 0, internal = false) {
   if (!internal) {
     const entries = Array.from(files).map(file => {
@@ -3692,8 +3704,8 @@ function getUrl(i) {
   if (im.url) return im.url;
 
   if (im.file && im.file.path) {
-    // Stable cvlocal URL (no random bust) so preloadCache / browser cache can hit
-    im.url = mediaUrl(im.file.path);
+    // Stable until the file changes on disk; the revision bypasses stale browser bytes.
+    im.url = mediaUrl(im.file.path, im.diskRevision || null);
   } else if (im.file) {
     im.url = URL.createObjectURL(im.file);
     if (!window.CVFormats.isPlayable(im)) im.thumbUrl = im.url;
@@ -6883,7 +6895,7 @@ function imageDiskPath(im) {
   return (im.file && im.file.path) || im.path || null;
 }
 
-function bindImageToDiskPath(im, diskPath, { revokeBlob = true } = {}) {
+function bindImageToDiskPath(im, diskPath, { revokeBlob = true, saved = true } = {}) {
   if (!im || !diskPath) return;
   const name = diskPath.split(/[\\/]/).pop();
   if (revokeBlob && im.url && String(im.url).startsWith('blob:')) {
@@ -6900,6 +6912,7 @@ function bindImageToDiskPath(im, diskPath, { revokeBlob = true } = {}) {
   im.thumbUrl = null;
   delete im.staticUrl;
   window.CVWorkspace.imageBound(im);
+  if (saved) void imageFileSync.markBaseline(im);
 }
 
 async function promptSavePathForImage(im) {
@@ -6917,7 +6930,7 @@ async function promptSavePathForImage(im) {
   });
   if (!result || result.canceled || !result.filePath) return null;
   // Keep blob URL alive until pixels are written / reloaded from disk
-  bindImageToDiskPath(im, result.filePath, { revokeBlob: false });
+  bindImageToDiskPath(im, result.filePath, { revokeBlob: false, saved: false });
   return result.filePath;
 }
 
@@ -7035,8 +7048,17 @@ function showToast(txt, type = 'info', durationMs = 2500) {
   t.className = 'cyber-toast';
   
   let bg = 'rgba(0, 212, 255, 0.95)'; // Cyan por defecto (info)
+  let color = '#000';
+  let border = 'none';
+  let shadow = '';
   if (type === 'error') bg = 'rgba(255, 80, 80, 0.95)';
   if (type === 'success') bg = 'rgba(0, 255, 170, 0.95)';
+  if (type === 'warning') {
+    bg = 'rgba(var(--cyber-danger-rgb), 0.12)';
+    color = 'var(--cyber-danger-ink)';
+    border = '1px solid rgba(var(--cyber-danger-rgb), 0.45)';
+    shadow = '0 0 20px rgba(var(--cyber-danger-rgb), 0.18)';
+  }
 
   const duration = Math.max(400, Number(durationMs) || 2500);
   const fadeAt = Math.max(200, duration - 300);
@@ -7048,10 +7070,11 @@ function showToast(txt, type = 'info', durationMs = 2500) {
   const toastTop = Math.round(Math.max(64, chromeBottom + 12));
   t.style.cssText = `
     position:fixed;top:${toastTop}px;bottom:auto;left:50%;transform:translateX(-50%);
-    background:${bg};color:#000;padding:8px 24px;
+    background:${bg};color:${color};padding:8px 24px;
+    border:${border};
     border-radius:2px;font-family:var(--font-ui);
     font-size:12px;font-weight:700;z-index:1000010;
-    box-shadow: 0 0 20px ${bg.replace('0.95', '0.4')};
+    box-shadow:${shadow || `0 0 20px ${bg.replace('0.95', '0.4')}`};
     animation: toast-in 220ms ease, toast-out 280ms ease ${fadeAt}ms forwards;
     pointer-events: none;
     letter-spacing: 1px;
@@ -7117,8 +7140,42 @@ async function syncPasteAffordance() {
     label.textContent = t[key] || (ytUrl ? 'Paste YouTube link' : 'Paste image');
   }
 }
-window.addEventListener('focus', () => { void syncPasteAffordance(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) void syncPasteAffordance(); });
+let imageFileCheckRunning = false;
+let imageFileCheckAgain = false;
+async function refreshActiveImageFile() {
+  const image = state.images[state.current];
+  if (!isElectron || !image || document.hidden || window.CVWorkspace.busy || window.CVWorkspace.isEditing() ||
+    state.transitioning || window.CVWorkspace.suspended) return;
+  if (imageFileCheckRunning) { imageFileCheckAgain = true; return; }
+  imageFileCheckRunning = true;
+  const revision = image.diskRevision || 0;
+  try {
+    const result = await checkImageFileChanges(image);
+    if (!result || window.CVWorkspace.model.active?.image !== image || state.images[state.current] !== image) return;
+    const lang = state.settings.app.language || 'en';
+    if (result.conflict) {
+      if (!image.diskConflictNotified) {
+        image.diskConflictNotified = true;
+        showToast(I18N[lang].toast_image_external_conflict, 'warning');
+      }
+      return;
+    }
+    if (result.changed && (image.diskRevision || 0) > revision && window.CVWorkspace.refresh(image) && !result.missing) {
+      showToast(I18N[lang].toast_image_reloaded, 'success');
+    }
+  } catch (error) {
+    console.error('Unable to check the active image:', error);
+  } finally {
+    imageFileCheckRunning = false;
+    if (imageFileCheckAgain) {
+      imageFileCheckAgain = false;
+      Promise.resolve().then(() => { void refreshActiveImageFile(); });
+    }
+  }
+}
+window.addEventListener('focus', () => { void syncPasteAffordance(); void refreshActiveImageFile(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { void syncPasteAffordance(); void refreshActiveImageFile(); } });
+if (isElectron) window.electronAPI.onWindowRestore(() => { void refreshActiveImageFile(); });
 setTimeout(() => { void syncPasteAffordance(); }, 0);
 // Welcome-screen shortcut to open a YouTube link without a file open.
 const btnDropYoutube = $('btn-drop-youtube');

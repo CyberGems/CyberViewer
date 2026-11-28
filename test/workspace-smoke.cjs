@@ -12,6 +12,9 @@ app.setPath('userData', dataDir);
 app.setName('CyberViewer Workspace Test');
 process.argv.push('--startup');
 const files = ['one.png', 'two.png', 'three #ñ %.png'].map(name => path.join(dataDir, name));
+const pngAt = (width, height, value = 255) => nativeImage.createFromBitmap(
+  Buffer.alloc(width * height * 4, value), { width, height }
+).toPNG();
 if (phase === 'initial') {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ app: {
@@ -53,6 +56,35 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 3);
     assert.equal(await evaluate('return mainImg.naturalWidth;'), 120);
     await waitFor(() => evaluate('return state.images.length === 3;'), 'folder scan');
+
+    fs.writeFileSync(files[0], pngAt(90, 60, 180));
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.complete && mainImg.naturalWidth === 90 && !state.transitioning;'), 'clean external reload');
+    assert.equal(await evaluate('return state.images[state.current].diskRevision;'), 1);
+    assert.equal(await evaluate('return state.images[state.current].diskChanged;'), false);
+    assert.equal(await evaluate('return mainImg.src.includes("t=1");'), true);
+
+    await evaluate('await rotate(90);');
+    fs.writeFileSync(files[0], pngAt(100, 50, 210));
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return state.images[state.current].diskChanged;'), 'pending-edit conflict');
+    assert.equal(await evaluate('return mainImg.naturalWidth;'), 90, 'an external change must not replace pending pixels');
+    assert.equal(await evaluate('return state.hasChanges && state.images[state.current].diskConflictNotified;'), true);
+    await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.complete && mainImg.naturalWidth === 100 && !state.images[state.current].diskChanged;'), 'reload after discarding pending edits');
+
+    fs.writeFileSync(files[0], png);
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.complete && mainImg.naturalWidth === 120 && !state.transitioning;'), 'restore original fixture');
+    await evaluate("await window.CVWorkspace.activate('tab-2');");
+    await loaded();
+    fs.writeFileSync(files[0], pngAt(70, 45, 160));
+    await evaluate("await window.CVWorkspace.activate('tab-1');");
+    await loaded();
+    assert.equal(await evaluate('return mainImg.naturalWidth;'), 70, 'tab activation checks external metadata before loading');
+    fs.writeFileSync(files[0], png);
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await waitFor(() => evaluate('return mainImg.complete && mainImg.naturalWidth === 120 && !state.transitioning;'), 'restore fixture after activation check');
 
     const originalOpenDialog = dialog.showOpenDialog;
     const dialogCalls = [];
@@ -174,6 +206,13 @@ app.whenReady().then(async () => {
       'a right-angle PNG rotation preserves every decoded pixel');
     assert.equal(await evaluate("return state.currentRotation === 0 && !state.hasChanges && $('pending-actions').hidden;"), true,
       'autosaved rotation commits and hides the confirmation control');
+    await waitFor(() => evaluate('return !!state.images[state.current].diskFingerprint && !state.images[state.current].diskChanged;'), 'saved-file baseline');
+    const savedRevision = await evaluate('return state.images[state.current].diskRevision;');
+    await evaluate("window.dispatchEvent(new Event('focus'));");
+    await delay(150);
+    assert.equal(await evaluate('return state.images[state.current].diskRevision;'), savedRevision,
+      'a local save must not be mistaken for an external change');
+    assert.equal(await evaluate('return state.images[state.current].diskChanged;'), false);
     await evaluate("state.viewMode = 'custom'; state.zoom = 1.75; state.panX = 31; state.panY = -22; applyTransform(false); await window.CVWorkspace.activate('tab-2');");
     await loaded();
     let result = await evaluate('return { view: window.CVWorkspace.model.tabs[0].view, rotation: state.currentRotation };');

@@ -1,10 +1,10 @@
 /* global state, I18N, $, mainImg, isElectron, mediaUrl, loadFiles,
-   closeImage, clearViewer, mergeNeighbors, folderScanCache,
+   closeImage, clearViewer, mergeNeighbors, folderScanCache, showImage,
    folderDirFromPath, buildSidebar, showToast, showCyberConfirm,
    stopSlideshow, getOriginalZoom, viewerFitSize, syncRotationState,
    updateHUDStates, syncFavoritesToggleButtonState,
    showCustomContextMenu, syncCurrentIndex, setCyberTooltipRows, ttBind, ttHide, iconSvg,
-   setSidebarOpen, sidebarStatePerTab */
+   setSidebarOpen, sidebarStatePerTab, checkImageFileChanges */
 'use strict';
 
 // Tabs retain document metadata and compressed clipboard blobs, never a hidden
@@ -33,6 +33,7 @@ window.CVWorkspace = (() => {
   let deferredActivation = null;
   let pendingSuspend = false;
   let dialogDepth = 0;
+  let activationSeq = 0;
 
   const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
   const edited = tab => tab.view.hasChanges || !tab.image.file.path;
@@ -146,6 +147,11 @@ window.CVWorkspace = (() => {
     const tab = model.tabs.find(item => item.id === id);
     if (!tab || (!force && model.active === tab && !suspended)) return !!tab;
     if (!force && !canSwitch()) return false;
+    const activation = ++activationSeq;
+    if (isElectron && typeof checkImageFileChanges === 'function') {
+      try { await checkImageFileChanges(tab.image); } catch (_) { /* metadata checks are best-effort */ }
+    }
+    if (activation !== activationSeq || !model.tabs.includes(tab)) return false;
     capture();
     if (model.active) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
     // Per-tab sidebar state: a tab that was collapsed comes back collapsed, so
@@ -981,6 +987,51 @@ window.CVWorkspace = (() => {
     void flush();
   }
   function resume() { pendingSuspend = false; if (suspended && model.activeId) void activate(model.activeId, { force: true }); }
+  function imageHasPendingEdits(image) {
+    const tab = model.tabs.find(item => item.image === image);
+    return !image.file.path || !!tab?.view.hasChanges ||
+      (model.active?.image === image && state.images[state.current] === image && state.hasChanges);
+  }
+  function invalidateExternal(image) {
+    const key = pathKey(image.file.path);
+    const candidates = new Set([...model.tabs.map(tab => tab.image), ...state.images]);
+    const invalidated = [];
+    for (const item of candidates) {
+      if (pathKey(item.file.path) !== key || imageHasPendingEdits(item)) continue;
+      item.diskRevision = (item.diskRevision || 0) + 1;
+      item.url = null;
+      item.thumbUrl = null;
+      item.thumbFailed = false;
+      item.loaded = false;
+      item.w = 0;
+      item.h = 0;
+      delete item.staticUrl;
+      invalidated.push(item);
+    }
+    if (!invalidated.length) return invalidated;
+    clearPreloads();
+    const dir = pathKey(folderDirFromPath(image.file.path));
+    const cached = folderScanCache.get(dir);
+    if (cached) {
+      cached.thumbs.delete(key);
+      cached.scannedAt = 0;
+      cached.signature = '';
+    }
+    return invalidated;
+  }
+  function refresh(image) {
+    const tab = model.active;
+    const index = state.images.indexOf(image);
+    if (!tab || tab.image !== image || index < 0 || busy || suspended || state.transitioning || pendingView) return false;
+    capture();
+    pendingView = { tab, view: { ...tab.view } };
+    clearPreloads();
+    showImage(index, null, true);
+    buildSidebar();
+    render();
+    changed();
+    return true;
+  }
   function imageBound(image) {
     const tab = model.tabs.find(item => item.image === image);
     if (!tab) return;
@@ -989,6 +1040,10 @@ window.CVWorkspace = (() => {
       other.image.loaded = false;
       other.image.url = null;
       other.image.thumbUrl = null;
+      other.image.thumbFailed = false;
+      other.image.w = 0;
+      other.image.h = 0;
+      delete other.image.staticUrl;
     }
     folderScanCache.delete(pathKey(folderDirFromPath(image.file.path)));
     if (model.active === tab) buildSidebar();
@@ -1003,6 +1058,9 @@ window.CVWorkspace = (() => {
     const existing = model.findPath(result.registered[0]);
     if (existing && existing !== tab) { await activate(existing.id); return; }
     tab.image.file = { name: result.registered[0].split(/[\\/]/).pop(), path: result.registered[0], size: 0 };
+    delete tab.image.diskFingerprint;
+    tab.image.diskChanged = false;
+    tab.image.diskConflictNotified = false;
     tab.image.url = null; tab.image.unavailable = false; tab.image.missingDraft = false;
     delete tab.image.draftId;
     await activate(id, { force: true });
@@ -1222,5 +1280,5 @@ window.CVWorkspace = (() => {
   return { model, get busy() { return busy; }, get ready() { return ready; }, capture, render,
     activate, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
-    suspend, resume, imageBound, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall };
+    suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall };
 })();
