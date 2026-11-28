@@ -10190,6 +10190,7 @@ $('btn-go-end').addEventListener('click', (e) => {
   document.body.appendChild(updatePopupEl);
 
   let updateStatus = { state: 'idle' };
+  let aboutVersion = '';
   let checkResult = '';
   let checking = false;
   let manualVersion = '';
@@ -10236,13 +10237,23 @@ $('btn-go-end').addEventListener('click', (e) => {
     const line = overlay.querySelector('#about-update-status');
     const t = tAbout();
     const result = checking ? 'checking' : checkResult;
-    line.textContent = {
-      checking: t.about_checking,
-      available: t.update_check_available,
-      latest: t.about_up_to_date,
-      error: t.about_update_err,
-      dev: t.about_dev_hint
-    }[result] || '';
+    if (result === 'latest') {
+      const headline = document.createElement('span');
+      headline.className = 'about-update-headline';
+      headline.textContent = t.about_up_to_date;
+      const detail = document.createElement('span');
+      detail.className = 'about-update-detail';
+      detail.textContent = (t.about_up_to_date_detail || 'You\'re up to date on {version}')
+        .replace('{version}', aboutVersion || '—');
+      line.replaceChildren(headline, detail);
+    } else {
+      line.textContent = {
+        checking: t.about_checking,
+        available: t.update_check_available,
+        error: t.about_update_err,
+        dev: t.about_dev_hint
+      }[result] || '';
+    }
     line.dataset.result = result;
   }
 
@@ -10513,6 +10524,7 @@ $('btn-go-end').addEventListener('click', (e) => {
     const version = (isElectron && window.electronAPI.getVersion)
       ? await window.electronAPI.getVersion()
       : '';
+    aboutVersion = version;
     const versionLabel = (t.about_version_label || 'VERSION {version}')
       .replace('{version}', version || '—');
 

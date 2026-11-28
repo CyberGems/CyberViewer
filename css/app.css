@@ -7474,6 +7474,17 @@
 .about-update-status:empty {
   display: none;
 }
+.about-update-headline,
+.about-update-detail {
+  display: block;
+}
+.about-update-headline {
+  font-weight: 600;
+}
+.about-update-detail {
+  color: var(--cyber-muted);
+  font-size: 10.5px;
+}
 #update-popup {
   position: fixed;
   right: 14px;
