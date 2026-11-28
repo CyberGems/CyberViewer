@@ -804,6 +804,13 @@
           <button class="kbd-btn kbd-icon" id="btn-rot-l" data-i18n-title="rot_l_title" data-i18n-aria="rot_l_title" data-tooltip="Rotar izquierda (Q)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-4.6"/><path d="M3 4v5h5"/></svg></button>
           <button class="kbd-btn kbd-icon" id="btn-rot-r" data-i18n-title="rot_r_title" data-i18n-aria="rot_r_title" data-tooltip="Rotar derecha (E)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2-4.6"/><path d="M21 4v5h-5"/></svg></button>
           <div id="pending-actions" class="pending-actions" role="group" data-i18n-aria="rotation_pending_actions" aria-label="Pending rotation actions" hidden>
+            <div class="pending-copy-row">
+              <label class="pending-copy-label" for="rotation-copy" data-i18n="rotation_create_copy">Guardar copia</label>
+              <label class="switch">
+                <input type="checkbox" id="rotation-copy" data-i18n-aria="rotation_create_copy">
+                <span class="slider"></span>
+              </label>
+            </div>
             <button type="button" class="pending-btn pending-cancel cyber-tooltip" id="btn-discard" data-i18n-title="discard_title" data-i18n-aria="discard_title" data-tooltip="Cancelar rotación (Esc)" aria-label="Cancelar rotación (Esc)">
               <svg class="pending-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>

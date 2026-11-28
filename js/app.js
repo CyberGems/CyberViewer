@@ -4965,6 +4965,7 @@ async function saveCurrent() {
     const tab = activeImageHistoryTab();
     const hadHistory = !!window.CVWorkspace.history.current(tab);
     const needsSave = state.hasChanges || !imageDiskPath(im);
+    const createCopy = isRotationPreviewPending() && !!($('rotation-copy') && $('rotation-copy').checked);
     if (!needsSave) return;
 
     let fpath = imageDiskPath(im);
@@ -5007,15 +5008,26 @@ async function saveCurrent() {
       const dataUrl = canvas.toDataURL('image/png');
       const base64Data = dataUrl.substring(dataUrl.indexOf(',') + 1);
 
+      const copyPath = createCopy ? fpath.replace(/\.[^./\\]+$/, '') + '.png' : fpath;
       const result = await saveWorkspaceImage({
-        filePath: fpath,
-        buffer: base64Data
+        filePath: copyPath,
+        buffer: base64Data,
+        createCopy,
+        copySuffix: '_rotated'
       });
 
       if (result.success) {
-        await bindImageToDiskPath(im, result.filePath || fpath);
+        const savedPath = result.filePath || copyPath;
+        if (createCopy) {
+          discardPendingRotationSilently();
+          const copyToggle = $('rotation-copy');
+          if (copyToggle) copyToggle.checked = false;
+          await openImagePath(savedPath, { afterEdit: true });
+          return;
+        }
+        await bindImageToDiskPath(im, savedPath);
         if (window.electronAPI.registerPaths) {
-          await window.electronAPI.registerPaths([result.filePath || fpath]);
+          await window.electronAPI.registerPaths([savedPath]);
         }
 
         mainImg.src = mediaUrl(imageDiskPath(im), Date.now());
@@ -10084,6 +10096,11 @@ function syncRotationPendingState(pending) {
   if (cluster) cluster.classList.toggle('has-pending', pending);
   const commit = $('btn-commit');
   const discard = $('btn-discard');
+  const copy = $('rotation-copy');
+  if (copy) {
+    copy.disabled = !!window.CVWorkspace.busy;
+    if (!pending) copy.checked = false;
+  }
   if (commit) {
     commit.disabled = !!window.CVWorkspace.busy;
     commit.classList.toggle('active', pending);

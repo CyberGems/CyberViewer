@@ -176,7 +176,7 @@ describe('image file sync wiring', () => {
     assert.match(app, /onWindowRestore\(\(\) => \{ void refreshActiveImageFile\(\); \}\)/);
     assert.match(workspace, /await checkImageFileChanges\(tab\.image\)/);
     assert.match(app, /mediaUrl\(im\.file\.path, im\.diskRevision \|\| null\)/);
-    assert.match(app, /await bindImageToDiskPath\(im, result\.filePath \|\| fpath\);/);
+    assert.match(app, /await bindImageToDiskPath\(im, savedPath\);/);
     assert.match(app, /return imageFileSync\.markBaseline\(im\);/);
     assert.match(app, /if \(type === 'warning'\) \{/);
     assert.match(app, /bg = 'rgba\(var\(--cyber-danger-rgb\), 0\.12\)'/);
