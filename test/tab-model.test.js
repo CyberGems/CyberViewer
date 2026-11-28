@@ -104,6 +104,15 @@ describe('image tab model', () => {
     assert.equal(result.tabs[1].draftId, 'draft.png');
     assert.ok(!('image' in result.tabs[0]));
   });
+  it('serializes each tab sidebar state without inventing one for new tabs', () => {
+    const model = new TabModel();
+    const first = model.open(image('C:/one.png'));
+    const second = model.open(image('C:/two.png'));
+    model.open(image('C:/three.png'));
+    first.sidebarOpen = true;
+    second.sidebarOpen = false;
+    assert.deepEqual(model.snapshot().tabs.map(tab => tab.sidebarOpen), [true, false, null]);
+  });
   it('sanitizes untrusted view values', () => {
     const result = cleanView({ zoom: Infinity, panX: NaN, panY: -Infinity, currentRotation: 91,
       hasChanges: true, viewMode: 'execute', selectedViewMode: 'invalid' });

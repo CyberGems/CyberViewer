@@ -1620,7 +1620,8 @@ ipcMain.on('workspace-close-ready', event => {
 });
 ipcMain.handle('session:load', () => {
   const hasPendingOpen = pendingOpenPaths.length > 0;
-  if (!loadSettings().app.restoreSession) return { ok: true, session: { version: 1, activeId: null, tabs: [] }, hasPendingOpen };
+  const forceSidebarClosed = !instanceHasInitialFile;
+  if (!loadSettings().app.restoreSession) return { ok: true, session: { version: 1, activeId: null, tabs: [] }, hasPendingOpen, forceSidebarClosed };
   const result = sessionStore.read();
   result.session.tabs = result.session.tabs.map(tab => {
     // Inactive paths are validated only when activated. An offline network
@@ -1629,7 +1630,7 @@ ipcMain.handle('session:load', () => {
     if (draftPath) pathAllowlist.allow(draftPath);
     return { ...tab, draftPath };
   });
-  return { ...result, hasPendingOpen };
+  return { ...result, hasPendingOpen, forceSidebarClosed };
 });
 ipcMain.handle('session:save', (_event, snapshot) => {
   if (!loadSettings().app.restoreSession) return { ok: false, error: 'SESSION_DISABLED' };

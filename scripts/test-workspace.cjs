@@ -6,8 +6,16 @@ const { spawnSync } = require('child_process');
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-workspace-test-'));
 const electron = require('electron');
 const runner = path.join(__dirname, '..', 'test', 'workspace-smoke.cjs');
-for (const phase of ['history', 'initial', 'restore', 'overflow', 'session-close', 'no-restore-setup', 'no-restore']) {
+for (const phase of ['history', 'initial', 'sidebar-manual', 'restore', 'overflow', 'session-close', 'no-restore-setup', 'no-restore']) {
   if (phase === 'restore') fs.renameSync(path.join(dataDir, 'three #ñ %.png'), path.join(dataDir, 'three-moved.png'));
+  let originalSession = null;
+  if (phase === 'sidebar-manual') {
+    const sessionPath = path.join(dataDir, 'session.json');
+    originalSession = fs.readFileSync(sessionPath);
+    const session = JSON.parse(originalSession);
+    session.activeId = session.tabs.find(tab => tab.sidebarOpen === true).id;
+    fs.writeFileSync(sessionPath, JSON.stringify(session));
+  }
   if (phase === 'overflow') {
     const settingsFile = path.join(dataDir, 'settings.json');
     const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
@@ -33,6 +41,7 @@ for (const phase of ['history', 'initial', 'restore', 'overflow', 'session-close
     });
   } finally {
     fs.closeSync(outputFd);
+    if (originalSession) fs.writeFileSync(path.join(dataDir, 'session.json'), originalSession);
   }
   console.log(fs.readFileSync(outputPath, 'utf8'));
   if (result.error || result.status !== 0) {

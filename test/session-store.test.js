@@ -28,6 +28,21 @@ describe('workspace session persistence', () => {
     assert.equal(result.session.tabs[0].view.currentRotation, 90);
     assert.equal(result.session.tabs[0].view.panX, 25);
   });
+  it('round-trips sidebar state and normalizes missing or invalid values', t => {
+    const { store } = fixture(t);
+    const input = snapshot('C:/one.png');
+    input.tabs[0].sidebarOpen = true;
+    input.tabs.push(
+      { id: 'tab-2', path: 'C:/two.png', sidebarOpen: false },
+      { id: 'tab-3', path: 'C:/three.png', sidebarOpen: null },
+      { id: 'tab-4', path: 'C:/four.png' },
+      { id: 'tab-5', path: 'C:/five.png', sidebarOpen: 'true' }
+    );
+    store.write(input);
+    const result = store.read();
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.session.tabs.map(tab => tab.sidebarOpen), [true, false, null, null, null]);
+  });
   it('recovers the previous valid snapshot when the latest file is corrupt', t => {
     const { store } = fixture(t);
     store.write(snapshot('C:/first.png'));

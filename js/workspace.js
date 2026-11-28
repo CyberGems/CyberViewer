@@ -202,7 +202,7 @@ window.CVWorkspace = (() => {
     // switching to it never starts a folder scan the user did not ask for.
     // A tab that never recorded a state follows the active tab's current state.
     if (sidebarStatePerTab()) {
-      if (typeof tab.sidebarOpen !== 'boolean') tab.sidebarOpen = !!state.sidebarOpen;
+      if (tab.sidebarOpen == null) tab.sidebarOpen = !!state.sidebarOpen;
       else if (tab.sidebarOpen !== state.sidebarOpen && typeof setSidebarOpen === 'function') {
         setSidebarOpen(tab.sidebarOpen, { persist: false, scan: false });
       }
@@ -957,11 +957,20 @@ window.CVWorkspace = (() => {
           ownedImages.add(image);
           const tab = model.open(image, { activate: false, view: item.view, source: item.source, reusePath: false });
           tab.id = item.id; tab.hiddenPaths = item.hiddenPaths; tab.scrollTop = item.scrollTop;
-          if (typeof item.sidebarOpen === 'boolean') tab.sidebarOpen = item.sidebarOpen;
+          tab.sidebarOpen = typeof item.sidebarOpen === 'boolean' ? item.sidebarOpen : null;
         }
         model.nextId = Math.max(0, ...model.tabs.map(tab => Number(tab.id.slice(4)))) + 1;
         const target = model.tabs.find(tab => tab.id === result.session.activeId) || model.tabs[0];
         if (target) {
+          if (sidebarStatePerTab()) {
+            if (result.forceSidebarClosed) {
+              target.sidebarOpen = false;
+              setSidebarOpen(false, { persist: false, scan: false });
+            } else {
+              if (target.sidebarOpen == null) target.sidebarOpen = !!state.sidebarOpen;
+              setSidebarOpen(target.sidebarOpen, { persist: false, scan: false });
+            }
+          }
           if (result.hasPendingOpen) {
             model.activate(target.id);
             clearViewer({ loading: true });

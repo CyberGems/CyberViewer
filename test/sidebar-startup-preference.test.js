@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const root = path.join(__dirname, '..');
 const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const workspaceJs = fs.readFileSync(path.join(root, 'js', 'workspace.js'), 'utf8');
 
 /** Extract a top-level function body by name (up to the next `function `). */
 function extractFunction(src, name) {
@@ -69,6 +70,31 @@ describe('sidebar startup preference (manual vs external open)', () => {
     assert.equal(assignments.length, 1);
     assert.match(code, /\/\/ Manual launch[\s\S]*?if \(!instanceHasInitialFile && settings\.app\)/);
     assert.match(code, /settings\.app\.sidebarOpen = false;\s*\n\s*\}\s*\n\s*return settings;/);
+  });
+
+  it('session load reports whether a manual launch must keep the sidebar closed', () => {
+    const start = mainJs.indexOf("ipcMain.handle('session:load'");
+    assert.ok(start >= 0);
+    const end = mainJs.indexOf("ipcMain.handle('session:save'", start);
+    assert.ok(end > start);
+    const code = mainJs.slice(start, end);
+    assert.match(code, /const forceSidebarClosed = !instanceHasInitialFile;/);
+    assert.match(code, /session: \{ version: 1, activeId: null, tabs: \[\] \}, hasPendingOpen, forceSidebarClosed/);
+    assert.match(code, /return \{ \.\.\.result, hasPendingOpen, forceSidebarClosed \};/);
+  });
+
+  it('restores tab markers before activation without reopening a manually launched sidebar', () => {
+    const start = workspaceJs.indexOf('async function restore()');
+    const end = workspaceJs.indexOf('async function edit(', start);
+    assert.ok(start >= 0 && end > start);
+    const restore = workspaceJs.slice(start, end);
+    assert.match(restore, /tab\.sidebarOpen = typeof item\.sidebarOpen === 'boolean' \? item\.sidebarOpen : null;/);
+    assert.match(restore, /if \(result\.forceSidebarClosed\) \{\s*target\.sidebarOpen = false;\s*setSidebarOpen\(false, \{ persist: false, scan: false \}\);\s*\} else \{\s*if \(target\.sidebarOpen == null\) target\.sidebarOpen = !!state\.sidebarOpen;\s*setSidebarOpen\(target\.sidebarOpen, \{ persist: false, scan: false \}\);\s*\}/);
+
+    const activateStart = workspaceJs.indexOf('async function activate(');
+    const activateEnd = workspaceJs.indexOf('async function ', activateStart + 1);
+    const activate = workspaceJs.slice(activateStart, activateEnd);
+    assert.match(activate, /if \(tab\.sidebarOpen == null\) tab\.sidebarOpen = !!state\.sidebarOpen;/);
   });
 
   it('applySettings applies the sidebar state from settings at startup', () => {

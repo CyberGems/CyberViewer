@@ -399,13 +399,36 @@ app.whenReady().then(async () => {
     await evaluate("closeModal('modal-config');");
     await evaluate("const bytes = Uint8Array.from(atob('" + png.toString('base64') + "'), value => value.charCodeAt(0)); await insertPastedImage(new Blob([bytes], { type: 'image/png' }));");
     await loaded();
+    const pastedTabId = await evaluate('return window.CVWorkspace.model.activeId;');
+    for (const [id, open] of [['tab-1', true], ['tab-2', false], ['tab-3', true], [pastedTabId, false]]) {
+      await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(id) + ');');
+      await loaded();
+      await evaluate('setSidebarOpen(' + open + ', { scan: false });');
+    }
     assert.equal(await evaluate('return await window.CVWorkspace.flush();'), true);
     const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'session.json'), 'utf8'));
     assert.equal(saved.tabs.length, 4);
     assert.ok(saved.tabs.find(tab => !tab.path).draftId);
     assert.equal(saved.tabs.find(tab => tab.id === 'tab-1').view.currentRotation, 0);
+    assert.deepEqual(Object.fromEntries(saved.tabs.map(tab => [tab.id, tab.sidebarOpen])), {
+      'tab-1': true, 'tab-2': false, 'tab-3': true, [pastedTabId]: false
+    });
     fs.writeFileSync(path.join(dataDir, 'expected-session.json'), JSON.stringify(saved));
     console.log('PASS initial: independent views/edits, 153 tabs/search, close/reopen/reorder, single-instance forwarding, rapid switches, save conflicts, rotation/flip/resize/adjust/crop, favorites, clipboard session');
+  } else if (phase === 'sidebar-manual') {
+    await loaded();
+    const manualSidebar = await evaluate(`const tab = window.CVWorkspace.model.active;
+      return {
+        activeId: tab.id,
+        open: state.sidebarOpen,
+        saved: tab.sidebarOpen,
+        marked: document.querySelector('.image-tab-shell[data-tab-id="' + tab.id + '"]')?.classList.contains('sidebar-open')
+      };`);
+    assert.deepEqual(manualSidebar, { activeId: 'tab-1', open: false, saved: false, marked: false },
+      'a manual launch stays closed even when the restored active tab was saved open');
+    win.close();
+    await waitFor(() => win.isDestroyed(), 'manual-launch sidebar check closes');
+    console.log('PASS sidebar manual launch: restored open state does not reopen the panel');
   } else if (phase === 'restore') {
     await loaded();
     const expected = JSON.parse(fs.readFileSync(path.join(dataDir, 'expected-session.json'), 'utf8'));
@@ -413,8 +436,21 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return window.CVWorkspace.model.activeId;'), expected.activeId);
     assert.equal(await evaluate('return window.CVWorkspace.model.active.image.fromClipboard;'), true);
     assert.equal(await evaluate('return mainImg.naturalWidth;'), 120);
+    const startupSidebar = await evaluate(`return {
+      open: state.sidebarOpen,
+      tabs: window.CVWorkspace.model.tabs.map(tab => ({
+        id: tab.id,
+        saved: tab.sidebarOpen,
+        marked: document.querySelector('.image-tab-shell[data-tab-id="' + tab.id + '"]')?.classList.contains('sidebar-open')
+      }))
+    };`);
+    assert.equal(startupSidebar.open, false, 'the restored active tab controls the sidebar before any manual activation');
+    assert.deepEqual(startupSidebar.tabs, expected.tabs.map(tab => ({
+      id: tab.id, saved: tab.sidebarOpen, marked: tab.sidebarOpen
+    })), 'every restored tab marker matches its saved sidebar state immediately');
     await evaluate("await window.CVWorkspace.activate('tab-1');"); await loaded();
     assert.equal(await evaluate('return state.currentRotation;'), 0);
+    assert.equal(await evaluate('return state.sidebarOpen;'), true, 'activating a restored open-sidebar tab applies its panel state');
     assert.equal(await evaluate('return mainImg.naturalWidth;'), 80);
     assert.equal(await evaluate('return state.zoom;'), 1.75);
     assert.equal(await evaluate('return state.panX;'), 31);
@@ -485,6 +521,19 @@ app.whenReady().then(async () => {
         scrollLeft: list.scrollLeft, viewport: viewport.toJSON(), tab: tab.toJSON() };`);
     assert.equal(position.count, 40);
     assert.equal(position.activeId, 'tab-40');
+    assert.equal(await evaluate('return window.CVWorkspace.model.tabs.find(tab => tab.id === "tab-1").sidebarOpen;'), null,
+      'legacy tabs keep an unrecorded sidebar state for dynamic inheritance');
+    await evaluate('setSidebarOpen(true, { scan: false }); await window.CVWorkspace.activate("tab-1");');
+    await loaded();
+    assert.equal(await evaluate('return state.sidebarOpen && window.CVWorkspace.model.active.sidebarOpen === true;'), true,
+      'a legacy tab inherits the current open sidebar instead of the startup preference');
+    await evaluate('setSidebarOpen(false, { scan: false }); await window.CVWorkspace.activate("tab-2");');
+    await loaded();
+    assert.equal(await evaluate('return !state.sidebarOpen && window.CVWorkspace.model.active.sidebarOpen === false;'), true,
+      'a legacy tab also inherits a subsequently closed sidebar');
+    await evaluate('await window.CVWorkspace.activate("tab-40");');
+    await loaded();
+    await evaluate('setSidebarOpen(false, { scan: false });');
     assert.equal(await evaluate(`const tabs=window.CVWorkspace.model.tabs;
       return tabs[0].image.file.path===tabs[38].image.file.path && tabs[0].image!==tabs[38].image &&
         document.querySelectorAll('.image-tab-shell.duplicate').length===2 &&
@@ -1109,6 +1158,35 @@ app.whenReady().then(async () => {
     fs.writeFileSync(historyPath, historyPng);
     await evaluate("window.dispatchEvent(new Event('focus'));");
     await waitFor(() => evaluate('return mainImg.naturalWidth === 30 && mainImg.naturalHeight === 20 && window.CVWorkspace.history.status(activeImageHistoryTab()).states === 0;'), 'clean reload before pixel edits');
+
+    const originalBytes = fs.readFileSync(historyPath);
+    const rotatedCollision = path.join(dataDir, 'history_rotated.png');
+    const rotatedCopy = path.join(dataDir, 'history_rotated (2).png');
+    fs.writeFileSync(rotatedCollision, pngAt(3, 2, 90));
+    await evaluate('$("rotation-copy").checked = true; await rotate(90); $("btn-commit").click();');
+    await waitFor(() => evaluate('return !window.CVWorkspace.busy && window.CVWorkspace.model.active?.image.file.path === ' + JSON.stringify(rotatedCopy) + ';'), 'rotated copy tab');
+    await loaded();
+    assert.deepEqual(fs.readFileSync(historyPath), originalBytes, 'saving a rotated copy leaves the original bytes untouched');
+    assert.deepEqual(nativeImage.createFromPath(rotatedCopy).getSize(), { width: 20, height: 30 });
+    assert.equal(await evaluate('return state.currentRotation === 0 && !state.hasChanges && !$("rotation-copy").checked && $("pending-actions").hidden;'), true,
+      'the rotated copy is clean and the inline copy switch resets');
+    const rotatedCopyTabId = await evaluate('return window.CVWorkspace.model.activeId;');
+    await evaluate('await window.CVWorkspace.activate("tab-1");');
+    await loaded();
+    const originalState = await evaluate(`const history = window.CVWorkspace.history.status(activeImageHistoryTab());
+      return {
+        rotation: state.currentRotation,
+        changes: state.hasChanges,
+        pending: history.pending,
+        canUndo: history.canUndo,
+        width: mainImg.naturalWidth,
+        height: mainImg.naturalHeight
+      };`);
+    assert.deepEqual(originalState, { rotation: 0, changes: false, pending: false, canUndo: false, width: 30, height: 20 },
+      'the original tab keeps its clean orientation after the copy is saved');
+    await evaluate('await window.CVWorkspace.closeTabs([' + JSON.stringify(rotatedCopyTabId) + '], { discard: true });');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 1 && !window.CVWorkspace.busy;'), 'rotated copy cleanup');
+
     await evaluate('openResizeModal(); resizeState.lockAspect = false; $("resize-width").value = "16"; $("resize-width").dispatchEvent(new Event("input")); $("resize-height").value = "8"; $("resize-height").dispatchEvent(new Event("input")); $("cfg-resize-copy").checked = false; $("btn-confirm-resize").click();');
     await waitFor(() => evaluate('return !window.CVWorkspace.busy && !$("modal-resize").classList.contains("active") && mainImg.naturalWidth === 16 && mainImg.naturalHeight === 8;'), 'in-place resize');
     assert.deepEqual(nativeImage.createFromPath(historyPath).getSize(), { width: 16, height: 8 });
@@ -1214,6 +1292,21 @@ app.whenReady().then(async () => {
       assert.equal(toolbar.inside && toolbar.visible, true, `history controls fit the toolbar in ${theme}`);
       assert.equal(toolbar.undoDisabled, false);
       assert.equal(toolbar.redoDisabled, true);
+      const commitPoint = await evaluate(`const rect = $('btn-commit').getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };`);
+      win.webContents.sendInputEvent({ type: 'mouseMove', ...commitPoint });
+      await waitFor(() => evaluate('return $("btn-commit").matches(":hover");'), `pending commit hover in ${theme}`);
+      const pendingGeometry = await evaluate(`const rect = id => $(id).getBoundingClientRect();
+        const cancel = rect('btn-discard'); const commit = rect('btn-commit'); const actions = rect('pending-actions');
+        return { aligned: Math.abs(cancel.top - commit.top) < 0.5 && Math.abs(cancel.bottom - commit.bottom) < 0.5,
+          sameSize: cancel.width === commit.width && cancel.height === commit.height,
+          transform: getComputedStyle($('btn-commit')).transform,
+          inside: actions.left >= 0 && actions.right <= window.innerWidth + 1,
+          visible: !$('pending-actions').hidden && actions.width > 0 && actions.height > 0 };`);
+      assert.equal(pendingGeometry.aligned && pendingGeometry.sameSize && pendingGeometry.inside && pendingGeometry.visible, true,
+        `pending rotation actions stay aligned and visible in ${theme}: ${JSON.stringify(pendingGeometry)}`);
+      assert.equal(pendingGeometry.transform, 'none', `hovering commit must not shift it in ${theme}`);
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: 0, y: 0 });
       fs.writeFileSync(path.join(dataDir, `history-${theme}.png`), (await win.webContents.capturePage()).toPNG());
     }
     await evaluate("applyAppearanceTheme('cyberviewer','#00d4ff');");
@@ -1258,7 +1351,7 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return !window.CVWorkspace.busy && !$("modal-resize").classList.contains("active") && mainImg.naturalWidth === 12 && mainImg.naturalHeight === 6;'), 'resize without history capture');
     assert.equal((await historyStatus()).states, 0, 'a valid edit still succeeds when snapshots are unavailable');
     await evaluate('window.CVWorkspace.history.limits.maxSnapshotBytes = 24 * 1024 * 1024;');
-    console.log('PASS history: per-tab Undo/Redo, shortcuts and native fields, autosave/save, resize/crop/adjust pixels, external conflicts, memory preflight, three themes, memory-only sessions');
+    console.log('PASS history: per-tab Undo/Redo, shortcuts and native fields, autosave/save, rotated copies, resize/crop/adjust pixels, external conflicts, memory preflight, aligned pending actions in three themes, memory-only sessions');
   } else if (phase === 'no-restore-setup') {
     await loaded();
     assert.equal(await evaluate('return window.CVWorkspace.model.active.image.fromClipboard;'), true);
