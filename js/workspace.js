@@ -187,7 +187,12 @@ window.CVWorkspace = (() => {
   }
   async function activate(id, { force = false, source } = {}) {
     const tab = model.tabs.find(item => item.id === id);
-    if (!tab || (!force && model.active === tab && !suspended)) return !!tab;
+    if (!tab) return false;
+    if (!force && model.active === tab && !suspended) {
+      // A repeated activation still supersedes an older asynchronous switch.
+      activationSeq++;
+      return true;
+    }
     if (!force && !canSwitch()) return false;
     const activation = ++activationSeq;
     let fileCheck = null;

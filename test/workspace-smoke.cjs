@@ -300,6 +300,8 @@ app.whenReady().then(async () => {
     assert.equal(BrowserWindow.getAllWindows().filter(window => window.webContents.getURL().includes('CyberViewer.html')).length, 1);
     await evaluate('window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId], { discard: true });');
     await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 3 && !window.CVWorkspace.busy;'), 'forwarded duplicate cleanup');
+    await evaluate("await window.CVWorkspace.activate('tab-2');");
+    await loaded();
     await evaluate("await Promise.all(['tab-1', 'tab-2', 'tab-3', 'tab-1', 'tab-2'].map(id => window.CVWorkspace.activate(id)));");
     await loaded();
     assert.equal(await evaluate('return window.CVWorkspace.model.activeId;'), 'tab-2');
