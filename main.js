@@ -1685,7 +1685,10 @@ ipcMain.handle('youtube:open', async (event, id, value, bounds) => {
   try { return { ok: await youtubePlayer.open(id, value, bounds) }; }
   catch (_) { return { ok: false }; }
 });
-ipcMain.on('youtube:resize', (event, id, bounds) => { if (youtubePlayer?.accepts(event)) youtubePlayer.resize(id, bounds); });
+ipcMain.on('youtube:resize', (event, id, bounds) => {
+  if (!youtubePlayer?.accepts(event)) { event.returnValue = false; return; }
+  event.returnValue = youtubePlayer.resize(id, bounds);
+});
 ipcMain.on('youtube:command', (event, id, value) => { if (youtubePlayer?.accepts(event)) youtubePlayer.command(id, value); });
 ipcMain.on('youtube:close', (event, id) => { if (youtubePlayer?.accepts(event)) youtubePlayer.close(id); });
 ipcMain.on('youtube:state', (event, value) => youtubePlayer?.report(event, value));

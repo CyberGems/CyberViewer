@@ -73,6 +73,22 @@ describe('video player youtube parity (phase 1)', () => {
     for (const lang of ['en', 'es']) assert.ok(ui[lang].youtube_import.trim());
   });
 
+  it('hides native YouTube before overlays paint without pausing playback', () => {
+    const renderer = read('js/youtube-player.js');
+    const native = read('lib/youtube-player.js');
+    assert.match(renderer, /visible: keepPlaying && !overlay, keepPlaying/);
+    assert.match(renderer, /new MutationObserver\(\(\) => syncResize\(\)\)/);
+    assert.match(renderer, /hideInterfaceMenus\(\);/);
+    assert.match(read('preload.js'), /resizeNow: \(id, bounds\) => ipcRenderer\.sendSync\('youtube:resize', id, bounds\)/);
+    assert.match(read('main.js'), /event\.returnValue = youtubePlayer\.resize\(id, bounds\);/);
+    assert.match(native, /backgroundThrottling: false, disableRendererBackgrounding: true/);
+    assert.match(native, /const active = bounds\?\.keepPlaying === true && width >= 200 && height >= 200;/);
+    assert.match(native, /const visible = active && bounds\?\.visible === true;/);
+    assert.match(native, /this\.view\.setVisible\(visible\);/);
+    assert.match(native, /if \(!active\) this\.command\(id, \{ action: 'pause' \}\);/);
+    assert.doesNotMatch(native, /if \(!visible\) this\.command|setIgnoreMouseEvents/);
+  });
+
   it('shows a video shortcut sheet when a video is active', () => {
     assert.match(html, /id="shortcuts-grid-image"/);
     assert.match(html, /id="shortcuts-grid-video" hidden/);

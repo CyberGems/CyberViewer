@@ -165,6 +165,7 @@ app.whenReady().then(async () => {
     assert.equal(await playingFrame.executeJavaScript("(()=>{const video=document.querySelector('video');return !!video && !video.paused && video.getVideoPlaybackQuality().totalVideoFrames>0})()"), true, 'YouTube actually decodes video frames');
     await evaluate("window.CVYouTube.command('pause');");
     await waitFor(async () => (await info()).state === 2, 'YouTube pause');
+    const pausedTime = (await info()).time;
     const openExternal = shell.openExternal;
     const opened = [];
     shell.openExternal = async url => { opened.push(url); };
@@ -176,9 +177,44 @@ app.whenReady().then(async () => {
     assert.equal(external.hostname, 'www.youtube.com');
     assert.equal(external.pathname, '/watch');
     assert.equal(external.searchParams.get('v'), 'M7lc1UVf-VE');
-    assert.equal(external.searchParams.get('t'), '12s');
+    assert.equal(external.searchParams.get('t'), Math.floor(pausedTime) + 's');
+    assert.ok(pausedTime >= 12, 'External link keeps the actual playback position');
     console.log('PASS valid/invalid link dialog, URL timestamp, isolated permissions, decoded playback, pause and external video action');
+    const view = win.contentView.children.find(v => v.webContents === child());
+    await waitFor(() => view.getVisible(), 'visible player before capture');
+    win.show(); win.focus();
     fs.writeFileSync(path.join(dir, 'youtube-player.png'), (await child().capturePage()).toPNG());
+    const uncovered = () => waitFor(() => view.getVisible(), 'native YouTube view is visible');
+    await evaluate("window.CVYouTube.command('toggle');");
+    await waitFor(async () => { const value = await info(); return value.state === 1 && value.time > 12.5; }, 'playback before overlay checks', 45000);
+    await evaluate("$('btn-menu').click();");
+    assert.equal(view.getVisible(), false, 'Native view is hidden under the titlebar menu before paint');
+    assert.equal(view.getVisible(), false, 'YouTube view is hidden without an explicit pause');
+    const menuTime = (await info()).time;
+    await waitFor(async () => { const value = await info(); return [1, 3].includes(value.state) && value.time > menuTime + 0.5; },
+      'YouTube keeps playing while the titlebar menu is open', 7000);
+    await evaluate("$('btn-menu').click();");
+    await uncovered();
+    await evaluate("$('btn-config').click();");
+    assert.equal(view.getVisible(), false, 'Native view is hidden behind Settings before paint');
+    assert.equal(await evaluate("return $('modal-config').classList.contains('active');"), true);
+    win.show(); win.focus();
+    const previousTheme = await evaluate("return document.documentElement.getAttribute('data-theme');");
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate(`applyAppearanceTheme(${JSON.stringify(theme)}, '#00d4ff');`);
+      assert.equal(view.getVisible(), false, `Native view stays hidden behind Settings in the ${theme} theme`);
+      await delay(50);
+      fs.writeFileSync(path.join(dir, `youtube-settings-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate(`applyAppearanceTheme(${JSON.stringify(previousTheme)}, '#00d4ff');`);
+    const settingsTime = (await info()).time;
+    await waitFor(async () => { const value = await info(); return [1, 3].includes(value.state) && value.time > settingsTime + 0.5; },
+      'YouTube keeps playing while Settings is open', 7000);
+    await evaluate("closeModal('modal-config');");
+    await uncovered();
+    await evaluate("window.CVYouTube.command('pause');");
+    await waitFor(async () => (await info()).state === 2, 'YouTube pause after overlay checks');
+    console.log('PASS titlebar menu and Settings hide YouTube before paint without interrupting playback');
     const officialFrame = child().mainFrame.frames.find(f => f.url.startsWith('https://www.youtube-nocookie.com/'));
     await officialFrame.executeJavaScript("document.querySelector('.ytmA11yStylesHiddenButton')?.click()", true);
     const fullscreen = '.ytp-fullscreen-button, button.fullscreen-icon, button[aria-label*="pantalla completa" i], button[aria-label*="full screen" i], button[aria-label*="fullscreen" i]';
@@ -215,12 +251,17 @@ app.whenReady().then(async () => {
     await escapePlayer();
     await waitFor(() => !win.isFullScreen(), 'Escape reaches native YouTube fullscreen');
     await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'YouTube handles its own Escape exit');
+    await evaluate(`$('btn-menu').click();
+      const category = [...document.querySelectorAll('#main-menu .menu-cat[data-sub]')]
+        .find(item => item.querySelector('[data-action="open-youtube"]'));
+      category.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));`);
+    await waitFor(() => evaluate("return document.querySelectorAll('.menu-sub.submenu-portal-open').length > 0;"), 'File submenu opens');
     await evaluate("window.CVYouTube.openDialog();");
-    await delay(200);
-    const view = win.contentView.children.find(v => v.webContents === child());
-    assert.equal(view.getVisible(), false, 'Native view must not cover dialogs');
+    assert.equal(view.getVisible(), false, 'Native view is hidden behind the YouTube dialog before paint');
+    assert.equal(await evaluate("return !$('main-menu').classList.contains('open') && document.querySelectorAll('.menu-sub.submenu-portal-open').length === 0;"),
+      true, 'Opening the YouTube dialog dismisses the titlebar menu and its submenus');
     await evaluate("closeModal('modal-youtube');");
-    await waitFor(() => view.getVisible(), 'view after dialog closes');
+    await uncovered();
     const firstId = await evaluate('return window.CVWorkspace.model.activeId;');
     const png = nativeImage.createFromBitmap(Buffer.alloc(80*60*4,255),{width:80,height:60}).toPNG();
     const image = path.join(dir,'still.png'); fs.writeFileSync(image,png);

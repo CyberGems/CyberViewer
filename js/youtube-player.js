@@ -1,4 +1,4 @@
-/* global state, I18N, $, mainImg, spinner, openModal, closeModal,
+/* global state, I18N, $, mainImg, spinner, openModal, closeModal, hideInterfaceMenus,
    syncFilenameDisplays, toggleFullscreen, applyImmersiveFullscreen, showToast, openImageDialog */
 'use strict';
 window.CVYouTube = (() => {
@@ -8,17 +8,31 @@ window.CVYouTube = (() => {
   const active = () => window.CVYouTubeSource.isYouTube(state.images[state.current]);
   function bounds() {
     const rect = $('youtube-slot').getBoundingClientRect();
-    const overlay = document.querySelector('.modal-overlay.active, #main-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden])');
-    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible: !!owner && !$('youtube-panel').hidden && !overlay && !document.hidden };
+    const keepPlaying = !!owner && !$('youtube-panel').hidden && !document.hidden;
+    const overlay = document.querySelector('.modal-overlay.active, #main-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden]), #video-menu:not([hidden]), #video-speed-panel:not([hidden]), #audio-equalizer-panel:not([hidden])');
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible: keepPlaying && !overlay, keepPlaying };
+  }
+  function update(sync = false, force = false) {
+    if (!owner) return;
+    const value = bounds(), key = JSON.stringify(value);
+    if (!force && key === lastBounds) return;
+    if (sync) {
+      if (window.electronAPI.youtube.resizeNow(id, value) !== false) lastBounds = key;
+    } else {
+      lastBounds = key;
+      window.electronAPI.youtube.resize(id, value);
+    }
   }
   function resize() {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = null;
-      if (!owner) return;
-      const value = bounds(), key = JSON.stringify(value);
-      if (key !== lastBounds) { lastBounds = key; window.electronAPI.youtube.resize(id, value); }
+      update();
     });
+  }
+  function syncResize(force = false) {
+    if (frame) { cancelAnimationFrame(frame); frame = null; }
+    update(true, force);
   }
   function command(action, extra = {}) { if (owner) window.electronAPI.youtube.command(id, { action, ...extra }); }
   function status() {
@@ -79,7 +93,7 @@ window.CVYouTube = (() => {
     const current = id;
     window.electronAPI.youtube.open(current, value, bounds()).then(result => {
       if (id === current && owner === image && !result.ok) receive({ id: current, error: 'network' });
-      resize();
+      syncResize(true);
     }).catch(() => receive({ id: current, error: 'network' }));
     timeout = setTimeout(() => receive({ id: current, error: 'network' }), 30000);
   }
@@ -112,6 +126,7 @@ window.CVYouTube = (() => {
     // reopening the modal itself skips the guard entirely (no stray toast).
     const reopening = $('modal-youtube').classList.contains('active');
     if (!reopening && !window.CVWorkspace.canSwitch()) return;
+    hideInterfaceMenus();
     $('youtube-url-error').hidden = true;
     $('youtube-autoplay').checked = state.settings.app.videoAutoplay !== false;
     openModal('modal-youtube');
@@ -128,9 +143,9 @@ window.CVYouTube = (() => {
   function initialize() {
     window.electronAPI.youtube.onState(receive);
     new ResizeObserver(resize).observe($('youtube-slot'));
-    new MutationObserver(resize).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
+    new MutationObserver(() => syncResize()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
     window.addEventListener('resize', resize);
-    document.addEventListener('visibilitychange', resize);
+    document.addEventListener('visibilitychange', () => syncResize());
     $('video-youtube').addEventListener('click', () => { window.CVVideo.closeMenu(); openDialog(); });
     $('youtube-form').addEventListener('submit', async event => {
       event.preventDefault();
