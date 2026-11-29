@@ -197,6 +197,27 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.ok(uiI18n.es.about_auto_updates_hint);
   });
 
+  it('shows installed and latest badges with a muted arrow in the update notice', () => {
+    const start = appJs.indexOf('updatePopupEl.innerHTML = `');
+    const end = appJs.indexOf('renderedKey = key', start);
+    assert.ok(start >= 0 && end > start);
+    const tpl = appJs.slice(start, end);
+    assert.match(tpl, /class="update-popup-version-tags"/);
+    assert.match(tpl, /class="update-popup-badge update-popup-badge-current" aria-label="\$\{\(t\.update_installed_version/);
+    assert.match(tpl, /class="update-popup-version-arrow" aria-hidden="true">&#8594;</);
+    assert.match(tpl, /class="update-popup-badge update-popup-badge-latest" aria-label="\$\{\(t\.update_available_version/);
+    // The installed version is read once from the native bridge and kept for the renderer.
+    assert.match(appJs, /let installedVersion = '';/);
+    assert.match(appJs, /installedVersion = String\(version \|\| ''\)\.replace\(\/\^v\/i, ''\)/);
+    assert.match(css, /\.update-popup-version-tags\s*\{/);
+    assert.match(css, /\.update-popup-badge-current\s*\{/);
+    assert.match(css, /\.update-popup-badge-latest\s*\{/);
+    assert.equal(uiI18n.en.update_installed_version, 'Installed version {version}');
+    assert.equal(uiI18n.es.update_installed_version, 'Versión instalada {version}');
+    assert.equal(uiI18n.en.update_available_version, 'Available version {version}');
+    assert.equal(uiI18n.es.update_available_version, 'Versión disponible {version}');
+  });
+
   it('keeps About actions sentence-case with shared CyberLauncher button styling', () => {
     // .top-btn is uppercase app-wide; About uses sentence-case shared modal buttons.
     assert.match(css, /\.about-action-btn\s*\{[\s\S]*?text-transform: none;/);

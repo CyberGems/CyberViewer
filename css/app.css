@@ -7588,10 +7588,15 @@ body:not(:has(#about-overlay.active)):has(.modal-overlay.active) #update-popup {
   color: var(--cyber-text);
   line-height: 1.3;
 }
-.update-popup-badge {
+.update-popup-version-tags {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
+  gap: 5px;
+}
+.update-popup-badge {
+  display: inline-flex;
+  align-items: center;
   padding: 0 6px;
   border-radius: 4px;
   border: 1px solid var(--cyber-border);
@@ -7603,7 +7608,17 @@ body:not(:has(#about-overlay.active)):has(.modal-overlay.active) #update-popup {
   line-height: 1.6;
   white-space: nowrap;
 }
-.update-popup-badge {
+.update-popup-badge-current {
+  border-color: var(--cyber-border);
+  background: rgba(var(--cyber-tint-rgb), 0.04);
+  color: var(--cyber-muted);
+}
+.update-popup-version-arrow {
+  color: var(--cyber-muted);
+  font-size: 11px;
+  user-select: none;
+}
+.update-popup-badge-latest {
   border-color: rgba(var(--cyber-accent-rgb), 0.4);
   background: rgba(var(--cyber-accent-rgb), 0.08);
   color: var(--cyber-accent-ink);

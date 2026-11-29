@@ -10247,6 +10247,10 @@ $('btn-go-end').addEventListener('click', (e) => {
 
   let updateStatus = { state: 'idle' };
   let aboutVersion = '';
+  // Installed version for the update notice badges. Fetched once through the
+  // same native API the About panel uses, so the notice works without About.
+  let installedVersion = '';
+  let installedVersionRequested = false;
   let checkResult = '';
   let checking = false;
   let manualVersion = '';
@@ -10260,6 +10264,19 @@ $('btn-go-end').addEventListener('click', (e) => {
   function tAbout() {
     return I18N[state.settings.app.language] || I18N.en;
   }
+
+  async function loadInstalledVersion() {
+    if (installedVersionRequested || !isElectron || !window.electronAPI?.getVersion) return;
+    installedVersionRequested = true;
+    try {
+      const version = await window.electronAPI.getVersion();
+      installedVersion = String(version || '').replace(/^v/i, '');
+      syncUpdatePopup();
+    } catch (_) {
+      // Keep the latest-only notice when the native bridge is unavailable.
+    }
+  }
+  loadInstalledVersion();
 
   function pendingUpdate() {
     const { state: phase, version } = updateStatus;
@@ -10385,7 +10402,7 @@ $('btn-go-end').addEventListener('click', (e) => {
     const rawNotes = updateStatus.releaseBody || updateStatus.releaseNotes || '';
     const error = actionError || (updateStatus.downloadFailed && 'update_download_failed')
       || (updateStatus.installFailed && 'update_install_failed');
-    const key = [phase, version, lang, cancelling, notesLoading, portableUrl, error].join(':');
+    const key = [phase, version, installedVersion, lang, cancelling, notesLoading, portableUrl, error].join(':');
     if (renderedKey === key && renderedNotes === rawNotes) {
       if (phase === 'downloading') updatePopupProgress();
       return;
@@ -10429,7 +10446,12 @@ $('btn-go-end').addEventListener('click', (e) => {
         }[phase])}</span>
         <div class="update-popup-title-group">
           <h2 class="update-popup-title" id="update-popup-title">${title}</h2>
-          <span class="update-popup-badge">v${escapePopupHtml(version)}</span>
+          <div class="update-popup-version-tags">
+            ${installedVersion ? `
+            <span class="update-popup-badge update-popup-badge-current" aria-label="${(t.update_installed_version || 'Installed version {version}').replace('{version}', escapePopupHtml(installedVersion))}">v${escapePopupHtml(installedVersion)}</span>
+            <span class="update-popup-version-arrow" aria-hidden="true">&#8594;</span>` : ''}
+            <span class="update-popup-badge update-popup-badge-latest" aria-label="${(t.update_available_version || 'Available version {version}').replace('{version}', escapePopupHtml(version))}">v${escapePopupHtml(version)}</span>
+          </div>
         </div>
         <button type="button" class="update-popup-close" data-popup-action="dismiss"
           aria-label="${phase === 'downloading' ? t.update_background : t.update_later}"${phase === 'installing' ? ' disabled' : ''}>&#10005;</button>
