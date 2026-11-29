@@ -9,7 +9,7 @@ window.CVYouTube = (() => {
   function bounds() {
     const rect = $('youtube-slot').getBoundingClientRect();
     const keepPlaying = !!owner && !$('youtube-panel').hidden && !document.hidden;
-    const overlay = document.querySelector('.modal-overlay.active, #main-menu.open, .menu-sub.submenu-portal-open, #custom-ctx-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden]), #video-menu:not([hidden]), #video-speed-panel:not([hidden]), #audio-equalizer-panel:not([hidden])');
+    const overlay = document.querySelector('.modal-overlay.active, #update-popup.visible, #main-menu.open, .menu-sub.submenu-portal-open, #custom-ctx-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden]), #video-menu:not([hidden]), #video-speed-panel:not([hidden]), #audio-equalizer-panel:not([hidden])');
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible: keepPlaying && !overlay, keepPlaying };
   }
   function updatePoster(videoId) {

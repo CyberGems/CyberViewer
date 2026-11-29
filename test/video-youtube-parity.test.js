@@ -77,6 +77,7 @@ describe('video player youtube parity (phase 1)', () => {
     const renderer = read('js/youtube-player.js');
     const native = read('lib/youtube-player.js');
     assert.match(renderer, /visible: keepPlaying && !overlay, keepPlaying/);
+    assert.match(renderer, /\.modal-overlay\.active, #update-popup\.visible, #main-menu\.open/);
     assert.match(renderer, /\.menu-sub\.submenu-portal-open, #custom-ctx-menu\.open/);
     assert.match(renderer, /new MutationObserver\(\(\) => syncResize\(\)\)/);
     assert.match(renderer, /hideInterfaceMenus\(\);/);

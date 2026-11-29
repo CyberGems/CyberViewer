@@ -236,9 +236,33 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate("return state.settings.app.modalOverlayOpacity === 84;"), 'default opacity restored after YouTube check');
     await evaluate("closeModal('modal-config');");
     await uncovered();
+    await evaluate("state.settings.app.checkUpdatesOnStartup = true;");
+    win.webContents.send('update:status', { state: 'available', version: '99.0.0-test', releaseBody: '' });
+    await waitFor(() => !view.getVisible(), 'native YouTube view hides under the update notice');
+    assert.equal(await evaluate("return $('update-popup').classList.contains('visible');"), true);
+    assert.equal(await evaluate("return !$('youtube-poster').hidden && $('youtube-poster').naturalWidth>=240;"), true,
+      'The current thumbnail remains visible behind the update notice');
+    win.show(); win.focus();
+    const updateTheme = await evaluate("return document.documentElement.getAttribute('data-theme');");
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate(`applyAppearanceTheme(${JSON.stringify(theme)}, '#00d4ff');`);
+      await waitFor(() => !view.getVisible(), `native YouTube view stays hidden under the update notice in the ${theme} theme`);
+      assert.equal(await evaluate("return $('update-popup').classList.contains('visible') && !$('youtube-poster').hidden && $('youtube-poster').naturalWidth>=240;"),
+        true, `The update notice and thumbnail remain visible in the ${theme} theme`);
+      await evaluate("return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));");
+      fs.writeFileSync(path.join(dir, `youtube-update-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate(`applyAppearanceTheme(${JSON.stringify(updateTheme)}, '#00d4ff');`);
+    const updateTime = (await info()).time;
+    await waitFor(async () => { const value = await info(); return [1, 3].includes(value.state) && value.time > updateTime + 0.5; },
+      'YouTube keeps playing while the update notice is open', 7000);
+    await evaluate("document.querySelector('#update-popup [data-popup-action=\"dismiss\"]').click();");
+    await uncovered();
+    win.webContents.send('update:status', { state: 'idle' });
+    await evaluate("state.settings.app.checkUpdatesOnStartup = false;");
     await evaluate("window.CVYouTube.command('pause');");
     await waitFor(async () => (await info()).state === 2, 'YouTube pause after overlay checks');
-    console.log('PASS titlebar menu and Settings hide YouTube before paint without interrupting playback');
+    console.log('PASS titlebar menu, Settings and update notice hide YouTube before paint without interrupting playback');
     const officialFrame = child().mainFrame.frames.find(f => f.url.startsWith('https://www.youtube-nocookie.com/'));
     await officialFrame.executeJavaScript("document.querySelector('.ytmA11yStylesHiddenButton')?.click()", true);
     const fullscreen = '.ytp-fullscreen-button, button.fullscreen-icon, button[aria-label*="pantalla completa" i], button[aria-label*="full screen" i], button[aria-label*="fullscreen" i]';
