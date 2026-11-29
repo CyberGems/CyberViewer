@@ -2145,6 +2145,8 @@ function hideInterfaceMenus() {
     btnMenu.classList.remove('open');
     btnMenu.setAttribute('aria-expanded', 'false');
   }
+  const focused = document.activeElement;
+  if (mainMenu && focused && submenuPortal.contains(mainMenu, focused)) focused.blur();
   hideCustomContextMenu();
 }
 
@@ -8200,6 +8202,7 @@ function openModal(id) {
   // open, and the load/unload paths pause only when files actually change.
   const el = $(id);
   if (!el) return;
+  hideInterfaceMenus();
   el.classList.add('active');
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
@@ -11197,6 +11200,11 @@ $('btn-config').addEventListener('click', openConfig);
   function clearTimer(el) { if (el[TKEY]) { clearTimeout(el[TKEY]); el[TKEY] = 0; } }
   function openSub(cat) {
     clearTimer(cat);
+    const root = cat._submenuPortalRoot || cat.closest('.menu-panel');
+    if (!root || !root.classList.contains('open') || document.body.classList.contains('modal-open')) {
+      submenuPortal.close(cat);
+      return;
+    }
     // Switching to a sibling category replaces the current flyout immediately
     // (no overlap). Re-adding .sub-open retriggers the CSS open animation.
     const sib = cat.parentElement ? cat.parentElement.querySelectorAll(':scope > .menu-cat.sub-open') : null;

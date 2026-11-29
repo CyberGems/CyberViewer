@@ -77,6 +77,7 @@ describe('video player youtube parity (phase 1)', () => {
     const renderer = read('js/youtube-player.js');
     const native = read('lib/youtube-player.js');
     assert.match(renderer, /visible: keepPlaying && !overlay, keepPlaying/);
+    assert.match(renderer, /\.menu-sub\.submenu-portal-open, #custom-ctx-menu\.open/);
     assert.match(renderer, /new MutationObserver\(\(\) => syncResize\(\)\)/);
     assert.match(renderer, /hideInterfaceMenus\(\);/);
     assert.match(read('preload.js'), /resizeNow: \(id, bounds\) => ipcRenderer\.sendSync\('youtube:resize', id, bounds\)/);
@@ -87,6 +88,27 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(native, /this\.view\.setVisible\(visible\);/);
     assert.match(native, /if \(!active\) this\.command\(id, \{ action: 'pause' \}\);/);
     assert.doesNotMatch(native, /if \(!visible\) this\.command|setIgnoreMouseEvents/);
+  });
+
+  it('dismisses and defocuses menus before opening dialogs', () => {
+    assert.match(appJs, /if \(mainMenu && focused && submenuPortal\.contains\(mainMenu, focused\)\) focused\.blur\(\);/);
+    assert.match(appJs, /function openModal\(id\) \{[\s\S]*?hideInterfaceMenus\(\);\s*el\.classList\.add\('active'\);/);
+    assert.match(appJs, /const root = cat\._submenuPortalRoot \|\| cat\.closest\('\.menu-panel'\);\s*if \(!root \|\| !root\.classList\.contains\('open'\) \|\| document\.body\.classList\.contains\('modal-open'\)\) \{/);
+  });
+
+  it('shows the current thumbnail while the native YouTube view is hidden', () => {
+    const renderer = read('js/youtube-player.js');
+    assert.match(html, /<img id="youtube-poster" alt="" aria-hidden="true" decoding="async" hidden>/);
+    assert.match(renderer, /function updatePoster\(videoId\) \{/);
+    assert.match(renderer, /https:\/\/i\.ytimg\.com\/vi\/\$\{encodeURIComponent\(videoId\)\}\//);
+    assert.match(renderer, /const hidden = value\.visible \|\| !value\.keepPlaying \|\| !poster\.complete \|\| !poster\.naturalWidth;\s*if \(poster\.hidden !== hidden\) poster\.hidden = hidden;/);
+    assert.match(read('css/youtube.css'), /#youtube-poster \{[^}]*object-fit: contain;[^}]*pointer-events: none;/);
+  });
+
+  it('lightens the shared modal backdrop with theme tokens', () => {
+    const styles = read('css/app.css');
+    assert.match(styles, /\.modal-overlay \{[^}]*background: rgba\(var\(--cyber-shell-deep-rgb\),0\.84\);/);
+    assert.match(styles, /#modal-config \{[^}]*background: rgba\(var\(--cyber-shell-void2-rgb\), 0\.70\);/);
   });
 
   it('shows a video shortcut sheet when a video is active', () => {

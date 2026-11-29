@@ -187,9 +187,15 @@ app.whenReady().then(async () => {
     const uncovered = () => waitFor(() => view.getVisible(), 'native YouTube view is visible');
     await evaluate("window.CVYouTube.command('toggle');");
     await waitFor(async () => { const value = await info(); return value.state === 1 && value.time > 12.5; }, 'playback before overlay checks', 45000);
+    await waitFor(() => evaluate("const poster=$('youtube-poster'); return poster.complete && poster.naturalWidth>=240;"), 'YouTube poster thumbnail loads');
     await evaluate("$('btn-menu').click();");
     assert.equal(view.getVisible(), false, 'Native view is hidden under the titlebar menu before paint');
     assert.equal(view.getVisible(), false, 'YouTube view is hidden without an explicit pause');
+    assert.equal(await evaluate("return !$('youtube-poster').hidden && getComputedStyle($('youtube-poster')).objectFit==='contain';"),
+      true, 'The current thumbnail replaces the black surface under the titlebar menu');
+    await waitFor(() => evaluate("return $('main-menu').classList.contains('open') && getComputedStyle($('main-menu')).opacity==='1';"), 'titlebar menu finishes opening');
+    await evaluate("return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));");
+    fs.writeFileSync(path.join(dir, 'youtube-menu-poster.png'), (await win.webContents.capturePage()).toPNG());
     const menuTime = (await info()).time;
     await waitFor(async () => { const value = await info(); return [1, 3].includes(value.state) && value.time > menuTime + 0.5; },
       'YouTube keeps playing while the titlebar menu is open', 7000);
@@ -203,7 +209,11 @@ app.whenReady().then(async () => {
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       await evaluate(`applyAppearanceTheme(${JSON.stringify(theme)}, '#00d4ff');`);
       assert.equal(view.getVisible(), false, `Native view stays hidden behind Settings in the ${theme} theme`);
-      await delay(50);
+      assert.equal(await evaluate("return !$('youtube-poster').hidden && $('youtube-poster').naturalWidth>=240;"),
+        true, `The YouTube thumbnail remains visible behind Settings in the ${theme} theme`);
+      assert.equal(await evaluate("return Number(getComputedStyle($('modal-config')).backgroundColor.match(/([\\d.]+)\\)$/)[1]);"),
+        0.70, `The Settings backdrop keeps its lighter opacity in the ${theme} theme`);
+      await delay(300);
       fs.writeFileSync(path.join(dir, `youtube-settings-${theme}.png`), (await win.webContents.capturePage()).toPNG());
     }
     await evaluate(`applyAppearanceTheme(${JSON.stringify(previousTheme)}, '#00d4ff');`);
@@ -256,11 +266,20 @@ app.whenReady().then(async () => {
         .find(item => item.querySelector('[data-action="open-youtube"]'));
       category.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));`);
     await waitFor(() => evaluate("return document.querySelectorAll('.menu-sub.submenu-portal-open').length > 0;"), 'File submenu opens');
-    await evaluate("window.CVYouTube.openDialog();");
+    await evaluate(`document.querySelector('.menu-sub.submenu-portal-open [data-action="open-youtube"]').click();`);
+    await waitFor(() => evaluate("return $('modal-youtube').classList.contains('active') && document.activeElement.id==='youtube-url';"), 'YouTube dialog opens from the real menu action');
     assert.equal(view.getVisible(), false, 'Native view is hidden behind the YouTube dialog before paint');
     assert.equal(await evaluate("return !$('main-menu').classList.contains('open') && document.querySelectorAll('.menu-sub.submenu-portal-open').length === 0;"),
       true, 'Opening the YouTube dialog dismisses the titlebar menu and its submenus');
-    await evaluate("closeModal('modal-youtube');");
+    await evaluate("document.querySelector('#modal-youtube [data-close-modal]').click();");
+    await waitFor(() => evaluate("return !$('modal-youtube').classList.contains('active');"), 'YouTube dialog cancels');
+    await delay(350);
+    await evaluate(`const category = [...document.querySelectorAll('#main-menu .menu-cat[data-sub]')]
+      .find(item => item.querySelector('[data-action="open-youtube"]'));
+      category.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+      category.focus();`);
+    assert.equal(await evaluate("return !$('main-menu').classList.contains('open') && document.querySelectorAll('.menu-sub.submenu-portal-open').length === 0;"),
+      true, 'Hover and focus cannot reopen a submenu after the dialog is cancelled');
     await uncovered();
     const firstId = await evaluate('return window.CVWorkspace.model.activeId;');
     const png = nativeImage.createFromBitmap(Buffer.alloc(80*60*4,255),{width:80,height:60}).toPNG();

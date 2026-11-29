@@ -4151,7 +4151,7 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(var(--cyber-shell-deep-rgb),0.9);
+    background: rgba(var(--cyber-shell-deep-rgb),0.84);
     backdrop-filter: blur(8px);
     /* Above frameless topbar/statusbar (z-index 999999) so dimming + center are true */
     z-index: 1000000;
@@ -5412,7 +5412,7 @@
     align-items: stretch;
     justify-content: flex-end;
     padding: 0;
-    background: rgba(var(--cyber-shell-void2-rgb), 0.76);
+    background: rgba(var(--cyber-shell-void2-rgb), 0.70);
     overflow: hidden;
   }
 

@@ -3,18 +3,39 @@
 'use strict';
 window.CVYouTube = (() => {
   let owner = null, id = 0, timeout = null, error = null, blocked = false, info = null, frame = null, lastBounds = '', lastPlaylistState = '';
-  let onReady = null;
+  let onReady = null, posterId = '', posterToken = 0;
   const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
   const active = () => window.CVYouTubeSource.isYouTube(state.images[state.current]);
   function bounds() {
     const rect = $('youtube-slot').getBoundingClientRect();
     const keepPlaying = !!owner && !$('youtube-panel').hidden && !document.hidden;
-    const overlay = document.querySelector('.modal-overlay.active, #main-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden]), #video-menu:not([hidden]), #video-speed-panel:not([hidden]), #audio-equalizer-panel:not([hidden])');
+    const overlay = document.querySelector('.modal-overlay.active, #main-menu.open, .menu-sub.submenu-portal-open, #custom-ctx-menu.open, #about-overlay.active, #tab-switcher:not([hidden]), #shortcuts-popover:not([hidden]), #video-menu:not([hidden]), #video-speed-panel:not([hidden]), #audio-equalizer-panel:not([hidden])');
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, visible: keepPlaying && !overlay, keepPlaying };
+  }
+  function updatePoster(videoId) {
+    if (!window.CVYouTubeSource.VIDEO_ID.test(videoId) || videoId === posterId) return;
+    const poster = $('youtube-poster');
+    posterId = videoId;
+    const token = ++posterToken;
+    const candidates = ['hqdefault', 'mqdefault'];
+    const load = index => {
+      if (token !== posterToken || posterId !== videoId) return;
+      if (index >= candidates.length) { poster.hidden = true; return; }
+      poster.onload = () => { if (token === posterToken) syncPosterVisibility(); };
+      poster.onerror = () => load(index + 1);
+      poster.src = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/${candidates[index]}.jpg`;
+    };
+    load(0);
+  }
+  function syncPosterVisibility(value = bounds()) {
+    const poster = $('youtube-poster');
+    const hidden = value.visible || !value.keepPlaying || !poster.complete || !poster.naturalWidth;
+    if (poster.hidden !== hidden) poster.hidden = hidden;
   }
   function update(sync = false, force = false) {
     if (!owner) return;
     const value = bounds(), key = JSON.stringify(value);
+    syncPosterVisibility(value);
     if (!force && key === lastBounds) return;
     if (sync) {
       if (window.electronAPI.youtube.resizeNow(id, value) !== false) lastBounds = key;
@@ -70,6 +91,9 @@ window.CVYouTube = (() => {
     clearTimeout(timeout);
     if (owner) window.electronAPI.youtube.close(id);
     owner = null; info = null; error = null; onReady = null; lastBounds = ''; lastPlaylistState = '';
+    posterId = ''; posterToken++;
+    $('youtube-poster').removeAttribute('src');
+    $('youtube-poster').hidden = true;
     $('youtube-panel').hidden = true;
     document.body.classList.remove('youtube-active');
     document.body.classList.remove('youtube-error');
@@ -91,6 +115,7 @@ window.CVYouTube = (() => {
       autoplay: window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image),
       language: state.settings.app.language };
     const current = id;
+    updatePoster(view?.youtubeVideoId || source.videoId);
     window.electronAPI.youtube.open(current, value, bounds()).then(result => {
       if (id === current && owner === image && !result.ok) receive({ id: current, error: 'network' });
       syncResize(true);
@@ -105,6 +130,7 @@ window.CVYouTube = (() => {
     } else if (value.blocked) { blocked = true; clearTimeout(timeout); }
     else if (value.ready) {
       clearTimeout(timeout); error = null; info = value;
+      updatePoster(value.videoId);
       const playlistState = `${value.videoId || ''}:${value.index ?? ''}:${value.count ?? ''}`;
       if (playlistState !== lastPlaylistState) {
         lastPlaylistState = playlistState;
