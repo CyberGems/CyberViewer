@@ -2,6 +2,48 @@
 
 All notable changes to CyberViewer are documented here.
 
+## [1.26.0] - 2026-11-29
+
+### 🇺🇸 English
+
+- Audio visualizations add Prism and more responsive frequency-driven motion. Tunnel and Oscilloscope now ease their travel, gain and traces; Spectrum, Matrix and Terrain use the space above the caption, and picker tooltips sit closer to their arrows.
+- A shared ten-band Equalizer opens from the media toolbar for local audio and video, with a translucent panel, preamp, limiter, presets, reusable custom mixes, reset and DSP bypass. YouTube stays outside the processing path.
+- Sidebar audio cards refresh when background cover scans finish. File-name marquees start only when captions actually overflow.
+- Explicitly opened files and reopened tabs honor the insert-beside-active-tab preference. Repeated files open in independent tabs by default, and rapid repeated activation no longer races pending switches.
+- Close duplicate tabs is available from the tab strip and tab context menu. It closes one tab per duplicate group and separates the action with a themed divider.
+- The tab strip scrolls smoothly with the mouse wheel, tooltips use structured icon rows, and per-tab collapsed-sidebar markers restore correctly at launch.
+- Images modified by another application are detected when CyberViewer regains focus, without background polling, so they can be reloaded without stale content.
+- Image editing gains bounded per-tab Undo and Redo for pixel changes and rotations, available from the toolbar and keyboard shortcuts. Memory limits keep large histories from growing unchecked.
+- Rotation keeps the preview-and-save workflow by default, with optional autosave, a rotate-to-copy toggle, compact actions and feedback clear of image controls. Export limitations for metadata, animation and advanced color data are documented.
+- YouTube playback and its thumbnail poster remain stable behind menus, Settings and dialogs instead of pausing, blacking out or sitting above overlays. Integration remains limited to the official embedded player.
+- Modal backdrop opacity is configurable from 40% to 95% in Settings → Appearance. General, Settings, About and video-confirmation backdrops stay proportional across all themes.
+- Unavailable volume and equalizer controls match disabled toolbar colors and expose useful tooltips. The playback menu stays within short windows.
+- Tooltips hide while context menus are open, context-header arrows align precisely, and sidebar tooltips show full file paths.
+- Portable builds keep settings, sessions, backups and cache in a `data` folder beside the executable.
+- The native Open dialog remembers its last folder, `Alt+O` opens folders, About and Help gain a hybrid GitHub star action, and About uses the updated up-to-date status.
+- Closing no longer warns about pasted images that an enabled session will restore; tab-close warnings remain intact.
+- Every release now includes `SHA256SUMS.txt` and clearer VirusTotal guidance. Both READMEs gain bilingual screenshots and updated audio and sidebar documentation.
+
+### 🇪🇸 Español
+
+- Las visualizaciones de audio añaden Prism y movimiento más reactivo a la frecuencia. Túnel y Osciloscopio suavizan avance, ganancia y trazas; Spectrum, Matrix y Terrain aprovechan el espacio sobre el rótulo, y los tooltips del selector quedan más cerca de sus flechas.
+- El ecualizador compartido de diez bandas se abre desde la barra de herramientas para audio y video locales, con panel semitransparente, preamplificación, limitador, preajustes, mezclas personalizadas reutilizables, reinicio y bypass DSP. YouTube queda fuera del procesamiento.
+- Las tarjetas de audio de la barra lateral se actualizan cuando terminan los escaneos de carátulas en segundo plano. Los nombres con desplazamiento se mueven solo cuando el rótulo realmente desborda la tarjeta.
+- Los archivos abiertos explícitamente y las pestañas reabiertas respetan la preferencia de insertarlas junto a la activa. Los archivos repetidos se abren en pestañas independientes por defecto y activar uno repetidamente ya no compite con cambios pendientes.
+- Cerrar pestañas duplicadas está disponible en la fila de pestañas y en su menú contextual. Cierra una pestaña por cada grupo duplicado y separa la acción con un divisor temático.
+- La fila de pestañas se desplaza suavemente con la rueda del ratón, los tooltips usan filas de iconos estructuradas y los indicadores de barra lateral contraída por pestaña se restauran correctamente al iniciar.
+- Las imágenes modificadas por otra aplicación se detectan cuando CyberViewer recupera el foco, sin sondeos en segundo plano, para poder recargarlas sin dejar contenido obsoleto.
+- La edición de imágenes añade Deshacer y Rehacer limitados por pestaña para cambios de píxeles y rotaciones, disponibles desde la barra de herramientas y los atajos de teclado. Los límites de memoria evitan que el historial crezca sin control.
+- La rotación conserva el flujo de vista previa y guardado por defecto, con autoguardado opcional, un interruptor para rotar una copia, acciones compactas y avisos que no tapan los controles. Se documentan los límites de exportación de metadatos, animación y datos de color avanzados.
+- La reproducción de YouTube y su miniatura de fondo permanecen estables detrás de menús, Configuración y diálogos, sin pausarse, ponerse negras ni superponerse a las capas. La integración sigue limitada al reproductor oficial incrustado.
+- La opacidad del fondo de los modales se configura del 40% al 95% en Configuración → Apariencia. Los fondos generales, de Configuración, Acerca de y confirmaciones de video mantienen proporciones coherentes en todos los temas.
+- Los controles de volumen y ecualizador no disponibles usan los colores deshabilitados de la barra y muestran tooltips útiles. El menú de reproducción permanece dentro de ventanas bajas.
+- Los tooltips se ocultan mientras hay menús contextuales abiertos, las flechas de las cabeceras contextuales quedan alineadas y los tooltips de la barra lateral muestran rutas completas.
+- Las compilaciones portátiles guardan configuración, sesiones, respaldos y caché en una carpeta `data` junto al ejecutable.
+- El diálogo nativo Abrir recuerda su última carpeta, `Alt+O` abre carpetas, Acerca de y Ayuda añaden una acción híbrida de estrella de GitHub, y Acerca de usa el estado actualizado de versión al día.
+- Al cerrar ya no se avisa sobre imágenes pegadas que una sesión activada restaurará; los avisos al cerrar pestañas siguen intactos.
+- Cada release incluye ahora `SHA256SUMS.txt` y una explicación más clara de VirusTotal. Ambos README añaden capturas bilingües y documentación actualizada de audio y barra lateral.
+
 ## [1.25.0] - 2026-11-26
 
 ### 🇺🇸 English
