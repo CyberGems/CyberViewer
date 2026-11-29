@@ -112,14 +112,15 @@ Most image viewers are either bloated with features you never use or so barebone
 ## ✨ Key Features
 
 ### 🖼️ Viewing
-- **Image tabs:** open multiple files together, reorder tabs, search by name or path, and reopen closed tabs. Each tab keeps its zoom and pan. Folder navigation stays in the current tab; use the thumbnail context menu or middle-click to open another tab. A tab with unsaved changes stays open when navigating to another image.
-- **Tab strip extras:** double-click the empty strip to open files, right-click it for a context menu with reopen-closed-tab and close-all, use the edge arrows while the tabs overflow, and open the switcher for a searchable list with a close-all footer.
+- **Image tabs:** open multiple files together, reorder tabs, search by name or path, and reopen closed tabs. Repeated files open in independent tabs when tab reuse is disabled; new and reopened tabs follow **Configuration → Interface → Open new tabs next to the current tab**, except when you drop them at a specific position. Each tab keeps its zoom and pan. Folder navigation stays in the current tab; use the thumbnail context menu or middle-click to open another tab. A tab with unsaved changes stays open when navigating to another image.
+- **Tab strip extras:** double-click the empty strip to open files, right-click a tab for close and close-duplicates actions, and right-click the empty strip for reopen-closed-tab and close-all. Overflow tabs scroll smoothly with the wheel or the edge arrows. The searchable switcher has separate close-all and close-duplicates actions; close-duplicates removes one tab per file group.
 - **Media tabs:** optional type icons distinguish images, video, audio, and YouTube. In **Configuration → Interface**, you can hide them. **Configuration → General → Remember playback state between tabs** is on by default, so media resumes or stays paused when you return.
 - **Drag and drop:** the center of the viewer opens dropped files in new tabs by default, or can replace the current tab. Dropping on the tab strip always opens files at the release position.
 - **Optional session restore:** enable **Configuration → General → Restore previous session** to recover tab order, the active image, views, and pasted images after restarting. Missing files stay in their tabs and can be located again. Session data stays local and separate from settings backups; disabling the option removes the saved session.
 - **Lightning-fast open:** custom streaming protocol loads images without hogging RAM
 - **Supported formats:** JPG, JPEG, PNG, GIF, WebP, BMP, TIFF, TIF, ICO, and AVIF
-- **Folder browsing:** thumbnail sidebar with lazy loading, priority queue, and scan progress indicator. Every card carries its file name under the preview, and a name that does not fit scrolls while it is hovered instead of staying cut, unless reduced motion is enabled. Enable **Compact Sidebar Cards** in **Configuration → Interface**, or from the thumbnail context menu, to hide the name strip so more files fit at once; hovering a card then reveals the name.
+- **Folder browsing:** thumbnail sidebar with lazy loading, priority queue, and scan progress indicator. Every card carries its file name under the preview, and its tooltip exposes the full path. A name that does not fit scrolls while it is hovered instead of staying cut, unless reduced motion is enabled. Enable **Compact Sidebar Cards** in **Configuration → Interface**, or from the thumbnail context menu, to hide the name strip so more files fit at once; hovering a card then reveals the name.
+- **External image changes:** CyberViewer checks the active image's size and timestamps when the window regains focus or you activate its tab. Clean images reload automatically, including their sidebar previews; images with pending edits keep those edits and show a warning instead.
 - **Sidebar state:** **Remember the sidebar state per tab** is enabled by default, so each tab keeps the panel open or closed without starting unnecessary folder scans. The panel slides between states, and a tab with a collapsed sidebar carries a marker whose tooltip explains it.
 - **Zoom and pan:** 5% to 2000%, fit-to-window, original size (1:1), mouse wheel, and drag
 - **Animated GIF support:** toggle playback on or off
@@ -131,7 +132,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - Open MP4, M4V, WebM, MOV, and MKV through the file picker, drag and drop, folder navigation, or tabs. Support depends on the video and audio codecs inside each file and the computer's decoder capabilities.
 - Play/pause, seek, adjust volume, mute, and loop. Videos play automatically on open by default; turn **Autoplay on open** off in the **…** menu for manual playback. The preference is saved. Press **Space** to play/pause, **Left/Right** to skip 5 seconds, or **M** to mute. **Up/Down** still navigates between files.
 - **YouTube-style touches:** click the video to pause or resume and double-click it for fullscreen; use the previous/next buttons to jump between videos in the folder; open the speed panel (0.25×–3×) from the **…** menu or cycle it with `>` / `<`; and hover the seek bar for a timestamp with a frame preview. Loop, volume, mute, and speed persist between sessions.
-- Open the ten-band **Equalizer** from the toolbar for local audio and video. It includes a preamp, limiter, six presets, reset and DSP bypass; settings persist and YouTube stays outside the processing path.
+- Open the ten-band **Equalizer** from the toolbar for local audio and video. It includes a preamp, limiter, six presets, reusable custom mixes, reset and DSP bypass; settings persist and YouTube stays outside the processing path.
 - Compact controls sit over the video and hide during playback after inactivity. The **…** menu provides loop, properties, open, and audio information. Image editing bars are hidden while viewing video.
 - Use the fullscreen button or **Ctrl+F** for native fullscreen with the complete frame fitted to the screen. Only the video remains after the controls and cursor hide; moving the pointer or pressing a key reveals the controls. **Esc** returns to the window (or closes the playback menu first).
 - One active player keeps inactive tabs lightweight. Playback position survives tab changes and, when session restore is enabled, restarts.
@@ -143,7 +144,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - The seek bar shows the waveform of the whole track, decoded once from the file, with the played part highlighted and a playhead marking the position. Hovering the bar shows the timestamp at that position. Seeking, shortcuts and keyboard control keep working as before.
 - Tracks over 160 MB skip the waveform and keep the plain bar. The decoded shape is cached per file, so returning to a track redraws it instantly.
 - Audio shares the video playback controls, shortcuts, volume, loop, speed and optional session position restoration. The transport stays visible in windowed mode; only fullscreen auto-hides it.
-- The toolbar **Equalizer** applies the same ten-band DSP to local tracks, with preamp, limiter, presets, reset and bypass. Preferences persist; YouTube playback is not processed.
+- The toolbar **Equalizer** applies the same ten-band DSP to local tracks, with preamp, limiter, six presets, reusable custom mixes, reset and bypass. Preferences persist; YouTube playback is not processed.
 - Previous/next stays within audio files and opens the neighboring track in the same tab; enable "Open previous/next in a new tab" in the player menu to keep one tab per track.
 - When the file carries title, artist or album tags, the caption replaces the file name with the title and lists the artist and album below it. A track without tags keeps its plain file name.
 - Embedded cover art appears beside the caption and on sidebar cards, including art found during background scans. Tags are read in the background after playback is already running, so a slow or damaged file never delays it.
@@ -185,7 +186,9 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 ### ✏️ Editing
 - **Rotate:** left 90° (`Q`) or right 90° (`E`). By default, rotation is a preview: use the floating **Save** button or `Enter` to commit it, and **Discard** or `Escape` to cancel it.
 - **Optional rotation autosave:** enable **Configuration > Interface > Save Rotations Automatically** to write each turn immediately. Saving keeps the current filename and exports PNG at full resolution without resizing or another lossy pass.
+- **Rotate to a copy:** enable **Save copy** beside the pending rotation controls to export a deduplicated `_rotated.png`; the original stays untouched.
 - **Rotation export limits:** decoded pixels and transparency are preserved, but metadata, animation, 16-bit/HDR/wide-gamut data, and advanced color profiles may be lost. Keep an original copy when those properties matter.
+- **Undo/Redo:** image edits keep a bounded in-memory history per tab. Use `Ctrl+Z` to undo and `Ctrl+Y` to redo; snapshots are not restored after restarting.
 - **Crop:** interactive overlay with handles and optional create-copy mode
 - **Resize:** width and height controls with aspect lock, presets (720p, 1080p, 25%, 50%, 200%), and quality resampling
 - **Adjust:** brightness, contrast, saturation, blur, grayscale, and invert with live A/B preview
@@ -206,9 +209,11 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **Set as wallpaper** with Fill, Fit, Center, or Span styles, even directly from pasted or dropped images
 - **Favorites** with dedicated add, remove, and view actions
 - **Recent history** with up to 10 files and 10 folders
+- **Open dialog:** remembers the last folder used; `Alt+O` opens a folder for browsing
 
 ### ⚙️ System Integration
 - **System tray:** suite-standard popup menu anchored to the tray icon with show/hide, open file, recent files with thumbnails, help links, and other CyberGems suite apps (optional, also hidden from About via Configuration); minimize/close-to-tray behavior and a first-close dialog that asks whether to stay in the tray or quit
+- **GitHub star:** About and Help include a hybrid action that stars the repository when possible or opens GitHub to finish the action
 - **Auto-start with Windows:** launch minimized on sign-in
 - **Global hotkey:** configurable show/hide shortcut, default `Alt+Shift+V`
 - **Explorer context menu:** right-click supported images to open them in CyberViewer
@@ -222,7 +227,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **Themes:** CyberViewer (dark with accent), Gray (refined grayscale, no colour), and Light (light with accent)
 - **Accent colors:** Cyan, Pink, Green, Orange, Violet, Blue, Red, and Mint
 - **Background styles:** Auto (follows the theme), Checker-dark, Checker-light, or Solid
-- **Modal backdrop:** adjustable opacity in Settings → Appearance, with lighter Settings, About, and video-confirmation backdrops
+- **Modal backdrop:** adjustable from 40% to 95% in Settings → Appearance, with 84% as the default and lighter Settings, About, and video-confirmation backdrops
 - **Interface tweaks:** sidebar, toolbar, status bar, tooltips, shortcut guide, auto-hide delays, and double-click behavior
 - **Tabbed settings:** General, Appearance, Interface, Slideshow, System, and Backup & Data
 
@@ -238,7 +243,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 
 ### 💼 Portable Edition
 
-The portable executable needs no installer. Settings, session and backups live in a `data` folder beside the executable, so the whole setup can travel on a USB stick. It does not apply the installer's file associations automatically; use Windows Default apps for that. Portable builds cannot install updates in-app; the release page links to the new portable file.
+The portable executable needs no installer. Settings, session, backups and thumbnail cache live in a `data` folder beside the executable, so the whole setup can travel on a USB stick. It does not apply the installer's file associations automatically; use Windows Default apps for that. Portable builds cannot install updates in-app; the release page links to the new portable file.
 
 ### 🛡️ Windows SmartScreen
 
@@ -261,7 +266,7 @@ Windows shows this warning for any installer without a paid code-signing certifi
 
 3. Click **Run anyway**. The installer starts normally.
 
-You can verify the file independently: compare the SHA with the GitHub release, scan it on VirusTotal, or build from source. More details: [SmartScreen guide on the website](https://cybergems.org/download#smartscreen).
+You can verify the file independently: compare it with the release's `SHA256SUMS.txt`, scan it on VirusTotal, or build from source. Antivirus flags are not conclusive; check the report and source. More details: [SmartScreen guide on the website](https://cybergems.org/download#smartscreen).
 
 </details>
 
@@ -298,11 +303,20 @@ CyberViewer/
 ├── css/app.css          Styles
 ├── js/
 │   ├── app.js           Renderer UI logic
+│   ├── workspace.js     Tabs, sidebar, editing and session workflows
+│   ├── image-history.js Bounded per-tab image snapshots
+│   ├── audio-engine.js  Shared Web Audio DSP graph
+│   ├── audio-equalizer.js Ten-band equalizer and custom presets
+│   ├── audio-visualizer.js Reactive audio visualizations
+│   ├── video-player.js  Local media playback controls
+│   ├── youtube-embed.js Isolated embedded YouTube view
 │   └── media-helpers.js Pure helpers (mediaUrl, canvasExport, filters)
 ├── lib/                 Shared Node helpers
 │   ├── paths.js         Path normalization, allowlist, MIME types
 │   ├── thumb-cache.js   Thumbnail caching/eviction
 │   ├── window-bounds.js Window bounds clamping/DPI awareness
+│   ├── portable-data.js Portable userData redirection
+│   ├── github-star.js   Hybrid GitHub star action
 │   ├── updater.js       electron-updater integration
 │   ├── session-store.js Tab session persistence for restore
 │   ├── youtube-player.js Isolated YouTube playback state
@@ -413,6 +427,7 @@ Portable builds cannot self-update in-app; use **Open releases page**.
 | `V` | Next audio visualization |
 | `Shift+V` | Previous audio visualization |
 | `Q` / `E` | Rotate left / right 90° |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo image edits |
 | `C` | Crop |
 | `R` | Resize |
 | `J` | Adjust (color/tone) |

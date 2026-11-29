@@ -112,14 +112,15 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 ## ✨ Funciones principales
 
 ### 🖼️ Visualización
-- **Pestañas de imágenes:** abre varios archivos a la vez, reordena pestañas, busca por nombre o ruta y reabre las cerradas. Cada pestaña conserva su zoom y desplazamiento. La navegación por carpeta permanece en la pestaña actual; usa el menú contextual de una miniatura o el clic central para abrir otra pestaña. Si hay cambios sin guardar, la pestaña se conserva al navegar a otra imagen.
-- **Extras de la franja:** doble clic sobre la zona vacía para abrir archivos, clic derecho para el menú con reabrir cerradas y cerrar todas, flechas en los extremos cuando las pestañas desbordan, y el listador con búsqueda y cierre total.
+- **Pestañas de imágenes:** abre varios archivos a la vez, reordena pestañas, busca por nombre o ruta y reabre las cerradas. Los archivos repetidos se abren en pestañas independientes cuando la reutilización está desactivada; las nuevas y reabiertas siguen **Configuración → Interfaz → Abrir pestañas nuevas junto a la actual**, salvo que las sueltes en una posición concreta. Cada pestaña conserva su zoom y desplazamiento. La navegación por carpeta permanece en la pestaña actual; usa el menú contextual de una miniatura o el clic central para abrir otra pestaña. Si hay cambios sin guardar, la pestaña se conserva al navegar a otra imagen.
+- **Extras de la franja:** doble clic sobre la zona vacía para abrir archivos, clic derecho en una pestaña para cerrarla o cerrar duplicadas, y clic derecho en la zona vacía para reabrir o cerrar todas. Las pestañas desbordadas se desplazan suavemente con la rueda o las flechas de los extremos. El listador con búsqueda tiene acciones separadas para cerrar todas y cerrar duplicadas; esta última elimina una pestaña por grupo de archivo.
 - **Pestañas de medios:** los iconos opcionales distinguen imágenes, videos, audio y YouTube. Puedes ocultarlos en **Configuración → Interfaz**. **Configuración → General → Conservar reproducción o pausa entre pestañas** viene activado; el medio se reanuda o permanece pausado al volver.
 - **Arrastrar y soltar:** por defecto, soltar en el centro del visor abre pestañas nuevas; también puedes reemplazar la pestaña actual. Soltar sobre la barra abre los archivos en la posición donde los sueltes.
 - **Restauración opcional de sesión:** activa **Configuración → General → Restaurar sesión anterior** para recuperar el orden, la pestaña activa, las vistas y las imágenes pegadas al reiniciar. Los archivos ausentes conservan su pestaña y se pueden localizar de nuevo. La sesión se almacena localmente, separada de los respaldos de configuración; desactivar la opción elimina la sesión guardada.
 - **Apertura ultrarrápida:** protocolo de streaming propio que carga imágenes sin agotar la RAM
 - **Formatos admitidos:** JPG, JPEG, PNG, GIF, WebP, BMP, TIFF, TIF, ICO y AVIF
-- **Navegación de carpetas:** barra lateral de miniaturas con carga diferida, cola de prioridad e indicador de progreso de escaneo. Cada tarjeta lleva el nombre del archivo bajo la vista previa, y un nombre que no cabe se desplaza mientras se pasa el cursor en lugar de quedar cortado, salvo que el movimiento reducido esté activado. Activa **Tarjetas compactas en la barra lateral** en **Configuración → Interfaz**, o desde el menú contextual de una miniatura, para ocultar la franja del nombre y que quepan más archivos a la vez; al pasar el cursor sobre una tarjeta, el nombre reaparece.
+- **Navegación de carpetas:** barra lateral de miniaturas con carga diferida, cola de prioridad e indicador de progreso de escaneo. Cada tarjeta lleva el nombre del archivo bajo la vista previa, y su tooltip muestra la ruta completa. Un nombre que no cabe se desplaza mientras se pasa el cursor en lugar de quedar cortado, salvo que el movimiento reducido esté activado. Activa **Tarjetas compactas en la barra lateral** en **Configuración → Interfaz**, o desde el menú contextual de una miniatura, para ocultar la franja del nombre y que quepan más archivos a la vez; al pasar el cursor sobre una tarjeta, el nombre reaparece.
+- **Cambios externos en imágenes:** CyberViewer comprueba el tamaño y las fechas de la imagen activa cuando la ventana recupera el foco o activas su pestaña. Las imágenes limpias se recargan automáticamente, incluida su vista previa en la barra lateral; las que tienen ediciones pendientes las conservan y muestran una advertencia en su lugar.
 - **Estado de la barra lateral:** **Mantener el estado del panel por pestaña** viene activado, así que cada pestaña conserva el panel abierto o cerrado sin iniciar escaneos innecesarios. El panel se desliza entre ambos estados, y una pestaña con la barra lateral cerrada lleva un marcador cuyo tooltip lo explica.
 - **Zoom y desplazamiento:** del 5 % al 2000 %, ajuste a la ventana, tamaño original (1:1), rueda del ratón y arrastre
 - **Soporte de GIF animado:** activa o desactiva la reproducción
@@ -131,7 +132,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - Abre MP4, M4V, WebM, MOV y MKV desde el selector, arrastrando archivos, navegando por carpetas o mediante pestañas. La compatibilidad depende de los códecs de video y audio del archivo y de los decodificadores del equipo.
 - Reproduce/pausa, busca una posición, ajusta el volumen, silencia y repite. Los videos se reproducen al abrirlos por defecto; desactiva **Reproducir al abrir** en el menú **…** para iniciarlos manualmente. La preferencia se conserva. Pulsa **Espacio** para reproducir/pausar, **Izquierda/Derecha** para saltar 5 segundos o **M** para silenciar. **Arriba/Abajo** sigue navegando entre archivos.
 - **Detalles estilo YouTube:** haz clic sobre el video para pausar o reanudar y doble clic para pantalla completa; usa los botones anterior/siguiente para saltar entre videos de la carpeta; abre el panel de velocidad (0.25×–3×) desde el menú **…** o ciclalo con `>` / `<`; y pasa el cursor por la barra de progreso para ver la marca de tiempo con una miniatura del fotograma. Repetir, volumen, silencio y velocidad se conservan entre sesiones.
-- Abre el **Ecualizador** de diez bandas desde la barra de herramientas para audio y video locales. Incluye preamplificador, limitador, seis preajustes, restablecimiento y bypass de DSP; los ajustes se conservan y YouTube queda fuera del procesamiento.
+- Abre el **Ecualizador** de diez bandas desde la barra de herramientas para audio y video locales. Incluye preamplificador, limitador, seis preajustes, mezclas personalizadas reutilizables, restablecimiento y bypass de DSP; los ajustes se conservan y YouTube queda fuera del procesamiento.
 - Los controles compactos se superponen al video y se ocultan durante la reproducción tras un periodo de inactividad. El menú **…** reúne repetir, propiedades, abrir e información de audio. Las barras de edición de imágenes se ocultan al ver videos.
 - Usa el botón de pantalla completa o **Ctrl+F** para entrar en pantalla completa nativa con el fotograma completo ajustado a la pantalla. Solo queda el video cuando se ocultan los controles y el cursor; mover el ratón o pulsar una tecla revela los controles. **Esc** vuelve a la ventana (o cierra primero el menú de reproducción).
 - Un solo reproductor activo mantiene ligeras las pestañas inactivas. La posición se conserva al cambiar de pestaña y, si activas la restauración de sesión, al reiniciar.
@@ -143,7 +144,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - La barra de progreso muestra la forma de onda de toda la pista, decodificada una vez desde el archivo, con la parte reproducida resaltada y un cursor que marca la posición. Al pasar el cursor por la barra aparece la marca de tiempo de esa posición. La búsqueda, los atajos y el control por teclado siguen funcionando igual.
 - Las pistas de más de 160 MB omiten la onda y conservan la barra simple. La forma decodificada se guarda por archivo, así que volver a una pista la redibuja al instante.
 - El audio comparte los controles, atajos, volumen, repetición, velocidad y restauración opcional de posición del video. Los controles permanecen visibles en modo ventana; solo se ocultan automáticamente en pantalla completa.
-- El **Ecualizador** de la barra de herramientas aplica el mismo DSP de diez bandas a las pistas locales, con preamplificador, limitador, preajustes, restablecimiento y bypass. Las preferencias se conservan; el audio de YouTube no se procesa.
+- El **Ecualizador** de la barra de herramientas aplica el mismo DSP de diez bandas a las pistas locales, con preamplificador, limitador, seis preajustes, mezclas personalizadas reutilizables, restablecimiento y bypass. Las preferencias se conservan; el audio de YouTube no se procesa.
 - Anterior/siguiente recorre solo archivos de audio y abre la pista vecina en la misma pestaña; activa "Abrir anterior/siguiente en pestaña nueva" en el menú del reproductor para conservar el comportamiento anterior de una pestaña por pista.
 - Cuando el archivo trae etiquetas de título, artista o álbum, el rótulo reemplaza el nombre del archivo por el título y lista el artista y el álbum debajo. Una pista sin etiquetas conserva su nombre de archivo.
 - La carátula integrada aparece junto al rótulo y en las tarjetas de la barra lateral, incluida la encontrada durante los escaneos en segundo plano. Las etiquetas se leen en segundo plano cuando la reproducción ya está en marcha, así que un archivo lento o dañado nunca la retrasa.
@@ -185,7 +186,9 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 ### ✏️ Edición
 - **Rotar:** 90° a la izquierda (`Q`) o a la derecha (`E`). Por defecto, la rotación es una vista previa: usa el botón flotante **Guardar** o `Intro` para aplicarla, y **Descartar** o `Escape` para cancelarla.
 - **Autoguardado opcional:** activa **Configuración > Interfaz > Guardar rotaciones automáticamente** para escribir cada giro de inmediato. El guardado conserva el nombre actual y exporta PNG a resolución completa, sin redimensionar ni aplicar otra pasada con pérdida.
+- **Rotar a una copia:** activa **Guardar copia** junto a los controles de rotación pendiente para exportar un `_rotated.png` deduplicado; el original permanece intacto.
 - **Límites de la exportación:** se conservan los píxeles decodificados y la transparencia, pero pueden perderse metadatos, animación, datos de 16 bits/HDR/gama amplia y perfiles avanzados de color. Conserva una copia original si esas propiedades importan.
+- **Deshacer/Rehacer:** los cambios de imagen mantienen un historial acotado en memoria por pestaña. Usa `Ctrl+Z` para deshacer y `Ctrl+Y` para rehacer; las instantáneas no se restauran tras reiniciar.
 - **Recortar:** superposición interactiva con tiradores y modo opcional de creación de copia
 - **Redimensionar:** controles de ancho y alto con bloqueo de proporción, preajustes (720p, 1080p, 25 %, 50 %, 200 %) y remuestreo de calidad
 - **Ajustar:** brillo, contraste, saturación, desenfoque, escala de grises e invertir con vista previa A/B en vivo
@@ -206,9 +209,11 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Establecer como fondo de escritorio** con estilos Rellenar, Ajustar, Centrar o Extender, incluso directamente desde imágenes pegadas o soltadas
 - **Favoritos** con acciones dedicadas de añadir, quitar y ver
 - **Historial reciente** con hasta 10 archivos y 10 carpetas
+- **Diálogo de apertura:** recuerda la última carpeta utilizada; `Alt+O` abre una carpeta para explorarla
 
 ### ⚙️ Integración con el sistema
 - **Bandeja del sistema:** menú emergente al estándar de la suite, anclado al icono de la bandeja, con mostrar/ocultar, abrir archivo, archivos recientes con miniaturas, enlaces de ayuda y las demás apps de CyberGems (opcional, también se oculta en Acerca de desde Configuración); comportamiento de minimizar o cerrar a la bandeja y un diálogo de primer cierre que pregunta si quedarse en la bandeja o salir
+- **Estrella en GitHub:** Acerca de y Ayuda incluyen una acción híbrida que añade la estrella cuando es posible o abre GitHub para completarla
 - **Inicio automático con Windows:** inicia minimizado al iniciar sesión
 - **Atajo global:** atajo configurable para mostrar u ocultar, predeterminado `Alt+Shift+V`
 - **Menú contextual del Explorador:** haz clic derecho en imágenes admitidas para abrirlas en CyberViewer
@@ -222,7 +227,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Temas:** CyberViewer (oscuro con acento), Gris (escala de grises sobria, sin color) y Claro (interfaz clara con acento)
 - **Colores de acento:** Cian, Rosa, Verde, Naranja, Violeta, Azul, Rojo y Menta
 - **Estilos de fondo:** Automático (sigue el tema), Cuadriculado oscuro, Cuadriculado claro o Sin cuadriculado
-- **Fondo de los modales:** opacidad ajustable en Configuración → Apariencia, con fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
+- **Fondo de los modales:** opacidad ajustable del 40 % al 95 % en Configuración → Apariencia, con 84 % como predeterminada y fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
 - **Ajustes de interfaz:** barra lateral, barra de herramientas, barra de estado, tooltips, guía de atajos, retrasos de ocultación automática y comportamiento del doble clic
 - **Configuración con pestañas:** General, Apariencia, Interfaz, Presentación, Sistema y Respaldo y datos
 
@@ -238,7 +243,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 
 ### 💼 Edición portable
 
-El ejecutable portable no necesita instalador. Los ajustes, la sesión y las copias de seguridad viven en una carpeta `data` junto al ejecutable, así que todo el conjunto puede viajar en un USB. No aplica automáticamente las asociaciones de archivos del instalador; usa Aplicaciones predeterminadas de Windows. Las builds portables no pueden actualizarse dentro de la app; la página de releases enlaza el archivo nuevo.
+El ejecutable portable no necesita instalador. Los ajustes, la sesión, las copias de seguridad y la caché de miniaturas viven en una carpeta `data` junto al ejecutable, así que todo el conjunto puede viajar en un USB. No aplica automáticamente las asociaciones de archivos del instalador; usa Aplicaciones predeterminadas de Windows. Las builds portables no pueden actualizarse dentro de la app; la página de releases enlaza el archivo nuevo.
 
 ### 🛡️ Windows SmartScreen
 
@@ -261,7 +266,7 @@ Windows muestra este aviso para cualquier instalador sin un certificado de firma
 
 3. Haz clic en **Ejecutar de todos modos**. El instalador arranca con normalidad.
 
-Puedes verificar el archivo de forma independiente: compara el SHA con el release de GitHub, escanéalo en VirusTotal o compila desde el código fuente. Más detalles: [guía de SmartScreen en el sitio web](https://cybergems.org/es/download#smartscreen).
+Puedes verificar el archivo de forma independiente: compáralo con el `SHA256SUMS.txt` del release, escanéalo en VirusTotal o compila desde el código fuente. Los avisos de antivirus no son concluyentes; revisa el informe y el código. Más detalles: [guía de SmartScreen en el sitio web](https://cybergems.org/es/download#smartscreen).
 
 </details>
 
@@ -298,11 +303,20 @@ CyberViewer/
 ├── css/app.css          Estilos
 ├── js/
 │   ├── app.js           Lógica de UI del renderer
+│   ├── workspace.js     Pestañas, barra lateral, edición y sesión
+│   ├── image-history.js Instantáneas de imagen acotadas por pestaña
+│   ├── audio-engine.js  Grafo DSP compartido de Web Audio
+│   ├── audio-equalizer.js Ecualizador de diez bandas y preajustes propios
+│   ├── audio-visualizer.js Visualizaciones de audio reactivas
+│   ├── video-player.js  Controles de reproducción local
+│   ├── youtube-embed.js Vista aislada de YouTube insertado
 │   └── media-helpers.js Funciones puras (mediaUrl, canvasExport, filtros)
 ├── lib/                 Ayudantes de Node compartidos
 │   ├── paths.js         Normalización de rutas, lista de permitidos, tipos MIME
 │   ├── thumb-cache.js   Caché y expulsión de miniaturas
 │   ├── window-bounds.js Límites de ventana y conciencia de DPI
+│   ├── portable-data.js Redirección de userData en portable
+│   ├── github-star.js   Acción híbrida de estrella en GitHub
 │   ├── updater.js       Integración con electron-updater
 │   ├── session-store.js Persistencia de la sesión de pestañas para restaurar
 │   ├── youtube-player.js Estado de la reproducción aislada de YouTube
@@ -413,6 +427,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `V` | Visualización de audio siguiente |
 | `Shift+V` | Visualización de audio anterior |
 | `Q` / `E` | Rotar 90° a la izquierda / derecha |
+| `Ctrl+Z` / `Ctrl+Y` | Deshacer / rehacer cambios de imagen |
 | `C` | Recortar |
 | `R` | Redimensionar |
 | `J` | Ajustar (color/tono) |
