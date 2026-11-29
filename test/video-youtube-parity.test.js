@@ -105,10 +105,15 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(read('css/youtube.css'), /#youtube-poster \{[^}]*object-fit: contain;[^}]*pointer-events: none;/);
   });
 
-  it('lightens the shared modal backdrop with theme tokens', () => {
+  it('drives every modal backdrop from the configurable opacity tokens', () => {
     const styles = read('css/app.css');
-    assert.match(styles, /\.modal-overlay \{[^}]*background: rgba\(var\(--cyber-shell-deep-rgb\),0\.84\);/);
-    assert.match(styles, /#modal-config \{[^}]*background: rgba\(var\(--cyber-shell-void2-rgb\), 0\.70\);/);
+    assert.match(styles, /--cyber-modal-overlay-opacity:\s*0\.84;/);
+    assert.match(styles, /--cyber-modal-settings-opacity:\s*0\.70;/);
+    assert.match(styles, /--cyber-modal-soft-opacity:\s*0\.55;/);
+    assert.match(styles, /\.modal-overlay \{[^}]*background: rgba\(var\(--cyber-shell-deep-rgb\), var\(--cyber-modal-overlay-opacity\)\);/);
+    assert.match(styles, /#modal-config \{[^}]*background: rgba\(var\(--cyber-shell-void2-rgb\), var\(--cyber-modal-settings-opacity\)\);/);
+    assert.match(styles, /body\.video-active #modal-cyber-confirm \{[^}]*background: rgba\(var\(--cyber-shell-deep-rgb\), var\(--cyber-modal-soft-opacity\)\);/);
+    assert.match(styles, /#about-overlay \{[^}]*background: rgba\(var\(--cyber-shell-deep-rgb\), var\(--cyber-modal-soft-opacity\)\);/);
   });
 
   it('shows a video shortcut sheet when a video is active', () => {

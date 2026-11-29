@@ -48,6 +48,9 @@
     --cyber-shell-panel-rgb: 17, 22, 32;
     --cyber-modal-rgb: 13, 17, 23;
     --cyber-modal-soft-rgb: 12, 16, 22;
+    --cyber-modal-overlay-opacity: 0.84;
+    --cyber-modal-settings-opacity: 0.70;
+    --cyber-modal-soft-opacity: 0.55;
     --cyber-raise-rgb: 18, 24, 32;
     --cyber-raise-2-rgb: 24, 30, 45;
     --cyber-rail-rgb: 48, 64, 88;
@@ -4151,7 +4154,7 @@
   .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(var(--cyber-shell-deep-rgb),0.84);
+    background: rgba(var(--cyber-shell-deep-rgb), var(--cyber-modal-overlay-opacity));
     backdrop-filter: blur(8px);
     /* Above frameless topbar/statusbar (z-index 999999) so dimming + center are true */
     z-index: 1000000;
@@ -4171,7 +4174,7 @@
   }
   /* In video mode keep the paused frame recognizable behind the dialog. */
   body.video-active #modal-cyber-confirm {
-    background: rgba(var(--cyber-shell-deep-rgb), 0.55);
+    background: rgba(var(--cyber-shell-deep-rgb), var(--cyber-modal-soft-opacity));
     backdrop-filter: blur(3px);
   }
 
@@ -5094,6 +5097,21 @@
     flex-shrink: 0;
   }
 
+  .cfg-range-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .cfg-range-value {
+    min-width: 34px;
+    color: var(--cyber-muted);
+    font-family: var(--font-digits);
+    font-size: 11px;
+    text-align: right;
+  }
+
   /* ── FILE ASSOCIATION STATUS (System tab) ── */
   .cfg-file-assoc {
     display: flex;
@@ -5412,7 +5430,7 @@
     align-items: stretch;
     justify-content: flex-end;
     padding: 0;
-    background: rgba(var(--cyber-shell-void2-rgb), 0.70);
+    background: rgba(var(--cyber-shell-void2-rgb), var(--cyber-modal-settings-opacity));
     overflow: hidden;
   }
 
@@ -7067,7 +7085,7 @@
 /* ── About modal ── */
 /* Lighter, more transparent backdrop than the other modals (CyberFeeds pattern) */
 #about-overlay {
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(var(--cyber-shell-deep-rgb), var(--cyber-modal-soft-opacity));
   backdrop-filter: blur(4px);
 }
 .about-modal {

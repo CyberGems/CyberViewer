@@ -4,6 +4,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const css = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
@@ -24,6 +25,36 @@ const THEME_KEYS = [
   'cfg_theme_light_desc'
 ];
 
+const MODAL_OPACITY_KEYS = [
+  'cfg_modal_overlay_opacity',
+  'cfg_modal_overlay_opacity_desc'
+];
+
+function runThemeBoot({ search = '', stored = {} } = {}) {
+  const properties = new Map();
+  const attributes = new Map();
+  const root = {
+    style: {
+      setProperty: (name, value) => properties.set(name, value),
+      removeProperty: name => properties.delete(name)
+    },
+    setAttribute: (name, value) => attributes.set(name, value)
+  };
+  const meta = { setAttribute: () => {} };
+  const context = {
+    window: {
+      location: { search },
+      localStorage: { getItem: key => stored[key] || '' }
+    },
+    document: {
+      documentElement: root,
+      querySelector: selector => selector === 'meta[name="color-scheme"]' ? meta : null
+    }
+  };
+  vm.runInNewContext(bootJs, context);
+  return { properties, attributes };
+}
+
 describe('Appearance themes', () => {
   it('defines a theme block for gray and light', () => {
     assert.match(css, /html\[data-theme='gray'\]\s*\{/);
@@ -35,6 +66,7 @@ describe('Appearance themes', () => {
       '--cyber-tint-rgb', '--cyber-scrim-rgb', '--cyber-shell-rgb', '--cyber-modal-rgb',
       '--cyber-accent-ink', '--cyber-accent2-ink', '--cyber-star-ink', '--cyber-danger-ink',
       '--cyber-text-on-panel', '--cyber-on-accent', '--cyber-ring', '--cyber-knob',
+      '--cyber-modal-overlay-opacity', '--cyber-modal-settings-opacity', '--cyber-modal-soft-opacity',
       '--cyber-color-scheme'
     ]) {
       assert.match(css, new RegExp(token.replace(/-/g, '\\-') + '\\s*:'), `missing ${token}`);
@@ -107,6 +139,79 @@ describe('Appearance themes', () => {
   it('ships the theme strings in both languages', () => {
     for (const lang of ['en', 'es']) {
       for (const key of THEME_KEYS) {
+        assert.ok(i18n[lang] && i18n[lang][key], `missing ${lang}.${key}`);
+      }
+    }
+  });
+});
+
+describe('Modal backdrop opacity', () => {
+  it('exposes a bounded percentage slider in Appearance', () => {
+    assert.match(html, /id="cfg-modal-overlay-opacity-row"/);
+    assert.match(html, /<input type="range" id="cfg-modal-overlay-opacity"[^>]*min="40"[^>]*max="95"[^>]*step="1"[^>]*value="84"/);
+    assert.match(html, /<output id="cfg-modal-overlay-opacity-val"[^>]*>84%<\/output>/);
+    assert.match(html, /for="cfg-modal-overlay-opacity" data-i18n="cfg_modal_overlay_opacity"/);
+  });
+
+  it('defaults to 84 percent in renderer, main process, and factory settings', () => {
+    assert.equal((appJs.match(/modalOverlayOpacity:\s*84/g) || []).length, 2);
+    assert.match(mainJs, /modalOverlayOpacity:\s*84/);
+    assert.match(appJs, /function normalizeModalOverlayOpacity\(value\) \{[\s\S]*?Math\.max\(40, Math\.min\(95, Math\.round\(number\)\)\) : 84;/);
+    assert.match(mainJs, /function normalizeModalOverlayOpacity\(value\) \{[\s\S]*?Math\.max\(40, Math\.min\(95, Math\.round\(number\)\)\) : 84;/);
+    assert.match(mainJs, /data\.app\.modalOverlayOpacity = normalizeModalOverlayOpacity/);
+    assert.match(mainJs, /merged\.app\.modalOverlayOpacity = normalizeModalOverlayOpacity/);
+  });
+
+  it('previews immediately, autosaves, and reapplies after restore or reset', () => {
+    assert.match(appJs, /function applyModalOverlayOpacity\(value\) \{/);
+    assert.match(appJs, /root\.style\.setProperty\('--cyber-modal-overlay-opacity', String\(alpha\)\)/);
+    assert.match(appJs, /root\.style\.setProperty\('--cyber-modal-settings-opacity', \(alpha \* 0\.70 \/ 0\.84\)\.toFixed\(4\)\)/);
+    assert.match(appJs, /root\.style\.setProperty\('--cyber-modal-soft-opacity', \(alpha \* 0\.55 \/ 0\.84\)\.toFixed\(4\)\)/);
+    assert.match(appJs, /window\.localStorage\.setItem\('cv_modal_overlay_opacity', String\(percentage\)\)/);
+    assert.match(appJs, /\$\('cfg-modal-overlay-opacity'\)\.addEventListener\('input',[\s\S]*?applyModalOverlayOpacity\(e\.target\.value\);\s*scheduleConfigAutosave\(\);/);
+    assert.match(appJs, /modalOverlayOpacity:\s*normalizeModalOverlayOpacity\(\$\('cfg-modal-overlay-opacity'\)/);
+    assert.match(appJs, /function applySettings\(\) \{[\s\S]*?applyModalOverlayOpacity\(s\.modalOverlayOpacity\);/);
+    assert.match(appJs, /function openConfig\(\) \{[\s\S]*?applyModalOverlayOpacity\(s\.modalOverlayOpacity\);/);
+  });
+
+  it('passes the saved value to the pre-paint bootstrap', () => {
+    assert.match(mainJs, /modalOpacity:\s*normalizeModalOverlayOpacity\(settings\.app && settings\.app\.modalOverlayOpacity\)/);
+    assert.match(bootJs, /readParam\('modalOpacity'\) \|\| readStored\('cv_modal_overlay_opacity'\)/);
+    assert.match(bootJs, /--cyber-modal-overlay-opacity/);
+    assert.match(bootJs, /--cyber-modal-settings-opacity/);
+    assert.match(bootJs, /--cyber-modal-soft-opacity/);
+  });
+
+  it('boots with the current defaults and preserves proportional lighter backdrops', () => {
+    const defaults = runThemeBoot();
+    assert.equal(defaults.properties.get('--cyber-modal-overlay-opacity'), '0.84');
+    assert.equal(defaults.properties.get('--cyber-modal-settings-opacity'), '0.7000');
+    assert.equal(defaults.properties.get('--cyber-modal-soft-opacity'), '0.5500');
+
+    const customized = runThemeBoot({ search: '?theme=light&modalOpacity=60' });
+    assert.equal(customized.attributes.get('data-theme'), 'light');
+    assert.equal(customized.properties.get('--cyber-modal-overlay-opacity'), '0.6');
+    assert.equal(customized.properties.get('--cyber-modal-settings-opacity'), '0.5000');
+    assert.equal(customized.properties.get('--cyber-modal-soft-opacity'), '0.3929');
+  });
+
+  it('clamps boot values and falls back safely for invalid input', () => {
+    assert.equal(runThemeBoot({ search: '?modalOpacity=5' }).properties.get('--cyber-modal-overlay-opacity'), '0.4');
+    assert.equal(runThemeBoot({ search: '?modalOpacity=120' }).properties.get('--cyber-modal-overlay-opacity'), '0.95');
+    assert.equal(runThemeBoot({ search: '?modalOpacity=invalid' }).properties.get('--cyber-modal-overlay-opacity'), '0.84');
+    assert.equal(runThemeBoot({ stored: { cv_modal_overlay_opacity: '72' } }).properties.get('--cyber-modal-overlay-opacity'), '0.72');
+  });
+
+  it('persists the preference through settings backup', () => {
+    assert.match(backup, /const opacityValue = src\.modalOverlayOpacity/);
+    assert.match(backup, /const overlayOpacity = Number\(opacityValue\)/);
+    assert.match(backup, /typeof opacityValue === 'number' \|\| typeof opacityValue === 'string'/);
+    assert.match(backup, /if \(n >= 40 && n <= 95\) out\.modalOverlayOpacity = n;/);
+  });
+
+  it('ships the control strings in both languages', () => {
+    for (const lang of ['en', 'es']) {
+      for (const key of MODAL_OPACITY_KEYS) {
         assert.ok(i18n[lang] && i18n[lang][key], `missing ${lang}.${key}`);
       }
     }

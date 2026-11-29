@@ -222,6 +222,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **Themes:** CyberViewer (dark with accent), Gray (refined grayscale, no colour), and Light (light with accent)
 - **Accent colors:** Cyan, Pink, Green, Orange, Violet, Blue, Red, and Mint
 - **Background styles:** Auto (follows the theme), Checker-dark, Checker-light, or Solid
+- **Modal backdrop:** adjustable opacity in Settings → Appearance, with lighter Settings, About, and video-confirmation backdrops
 - **Interface tweaks:** sidebar, toolbar, status bar, tooltips, shortcut guide, auto-hide delays, and double-click behavior
 - **Tabbed settings:** General, Appearance, Interface, Slideshow, System, and Backup & Data
 

@@ -125,8 +125,8 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
   });
 
   it('styles the modal like CyberFeeds: transparent overlay and gradient card', () => {
-    // lighter backdrop so the app shows through (the requested transparency)
-    assert.match(css, /#about-overlay\s*\{\s*background: rgba\(0, 0, 0, 0\.55\);\s*backdrop-filter: blur\(4px\);/);
+    // lighter, theme-aware backdrop so the app shows through
+    assert.match(css, /#about-overlay\s*\{\s*background: rgba\(var\(--cyber-shell-deep-rgb\), var\(--cyber-modal-soft-opacity\)\);\s*backdrop-filter: blur\(4px\);/);
     // 440px gradient card with accent-tinted border
     assert.match(css, /\.about-modal\s*\{\s*max-width: 440px;/);
     assert.match(css, /\.about-modal\s*\{[\s\S]*?background: linear-gradient\(160deg, var\(--cyber-panel\), var\(--cyber-panel-dark\)\);/);

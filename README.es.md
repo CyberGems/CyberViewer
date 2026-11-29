@@ -222,6 +222,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Temas:** CyberViewer (oscuro con acento), Gris (escala de grises sobria, sin color) y Claro (interfaz clara con acento)
 - **Colores de acento:** Cian, Rosa, Verde, Naranja, Violeta, Azul, Rojo y Menta
 - **Estilos de fondo:** Automático (sigue el tema), Cuadriculado oscuro, Cuadriculado claro o Sin cuadriculado
+- **Fondo de los modales:** opacidad ajustable en Configuración → Apariencia, con fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
 - **Ajustes de interfaz:** barra lateral, barra de herramientas, barra de estado, tooltips, guía de atajos, retrasos de ocultación automática y comportamiento del doble clic
 - **Configuración con pestañas:** General, Apariencia, Interfaz, Presentación, Sistema y Respaldo y datos
 

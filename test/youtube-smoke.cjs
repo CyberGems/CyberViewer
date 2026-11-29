@@ -205,6 +205,7 @@ app.whenReady().then(async () => {
     assert.equal(view.getVisible(), false, 'Native view is hidden behind Settings before paint');
     assert.equal(await evaluate("return $('modal-config').classList.contains('active');"), true);
     win.show(); win.focus();
+    await evaluate("applyModalOverlayOpacity(84);");
     const previousTheme = await evaluate("return document.documentElement.getAttribute('data-theme');");
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       await evaluate(`applyAppearanceTheme(${JSON.stringify(theme)}, '#00d4ff');`);
@@ -216,10 +217,23 @@ app.whenReady().then(async () => {
       await delay(300);
       fs.writeFileSync(path.join(dir, `youtube-settings-${theme}.png`), (await win.webContents.capturePage()).toPNG());
     }
-    await evaluate(`applyAppearanceTheme(${JSON.stringify(previousTheme)}, '#00d4ff');`);
+    await evaluate(`applyAppearanceTheme(${JSON.stringify(previousTheme)}, '#00d4ff');
+      setActiveConfigTab('appearance');
+      $('cfg-modal-overlay-opacity').value = '60';
+      $('cfg-modal-overlay-opacity').dispatchEvent(new Event('input', { bubbles: true }));`);
+    await waitFor(() => evaluate("return state.settings.app.modalOverlayOpacity === 60;"), 'custom opacity saves behind YouTube');
+    assert.equal(await evaluate("return Number(getComputedStyle($('modal-config')).backgroundColor.match(/([\\d.]+)\\)$/)[1]);"),
+      0.50, 'The Settings backdrop follows the custom opacity while YouTube stays hidden');
+    assert.equal(await evaluate("return !$('youtube-poster').hidden && $('youtube-poster').naturalWidth>=240;"), true,
+      'The YouTube thumbnail remains visible behind the customized Settings backdrop');
+    await delay(300);
+    fs.writeFileSync(path.join(dir, 'youtube-settings-custom-opacity.png'), (await win.webContents.capturePage()).toPNG());
     const settingsTime = (await info()).time;
     await waitFor(async () => { const value = await info(); return [1, 3].includes(value.state) && value.time > settingsTime + 0.5; },
       'YouTube keeps playing while Settings is open', 7000);
+    await evaluate(`$('cfg-modal-overlay-opacity').value = '84';
+      $('cfg-modal-overlay-opacity').dispatchEvent(new Event('input', { bubbles: true }));`);
+    await waitFor(() => evaluate("return state.settings.app.modalOverlayOpacity === 84;"), 'default opacity restored after YouTube check');
     await evaluate("closeModal('modal-config');");
     await uncovered();
     await evaluate("window.CVYouTube.command('pause');");

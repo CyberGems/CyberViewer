@@ -8,9 +8,9 @@
  * then repainting. main.js passes the saved theme and accent on the load URL;
  * the localStorage mirror covers reloads where the query is absent.
  *
- * Only the tokens that JS owns inline (the accent family) and the early
- * background are set here. Everything else comes from the theme blocks in
- * app.css, keyed off the data-theme attribute set below.
+ * Only the tokens that JS owns inline (the accent family and modal opacity)
+ * and the early background are set here. Everything else comes from the theme
+ * blocks in app.css, keyed off the data-theme attribute set below.
  */
 (function () {
   const THEMES = ['cyberviewer', 'gray', 'light'];
@@ -35,6 +35,13 @@
 
   let accent = readParam('accent') || readStored('cv_accent');
   if (!/^#[0-9a-fA-F]{6}$/.test(accent)) accent = '#00d4ff';
+
+  const storedOpacity = readParam('modalOpacity') || readStored('cv_modal_overlay_opacity');
+  const parsedOpacity = Number(storedOpacity);
+  const modalOpacity = storedOpacity.trim() !== '' && Number.isFinite(parsedOpacity)
+    ? Math.max(40, Math.min(95, Math.round(parsedOpacity)))
+    : 84;
+  const overlayAlpha = modalOpacity / 100;
 
   function hexToRgb(hex) {
     return {
@@ -99,9 +106,12 @@
     root.style.setProperty('--cyber-accent-ink', theme === 'gray' ? GRAY_ACCENT_INK : accent);
   }
 
-  // Paint the frame in the theme's base colour before the stylesheets land.
+  // Paint the frame and modal backdrops before the stylesheets land.
   root.style.setProperty('--cyber-black', BASE[theme] || BASE.cyberviewer);
   root.style.setProperty('--cyber-color-scheme', theme === 'light' ? 'light' : 'dark');
+  root.style.setProperty('--cyber-modal-overlay-opacity', String(overlayAlpha));
+  root.style.setProperty('--cyber-modal-settings-opacity', (overlayAlpha * 0.70 / 0.84).toFixed(4));
+  root.style.setProperty('--cyber-modal-soft-opacity', (overlayAlpha * 0.55 / 0.84).toFixed(4));
 
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? 'light' : 'dark');

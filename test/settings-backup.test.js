@@ -23,6 +23,7 @@ describe('pickSettings', () => {
       centerDropAction: 'replace',
       language: 'es',
       accentColor: '#FF2D78',
+      modalOverlayOpacity: 72,
       extra: 'nope',
       hudAutoHideDelay: 2500
     });
@@ -34,8 +35,19 @@ describe('pickSettings', () => {
     assert.equal(out.centerDropAction, 'replace');
     assert.equal(out.language, 'es');
     assert.equal(out.accentColor, '#ff2d78');
+    assert.equal(out.modalOverlayOpacity, 72);
     assert.equal(out.hudAutoHideDelay, 2500);
     assert.equal(out.extra, undefined);
+  });
+
+  it('sanitizes modal backdrop opacity and rejects invalid values', () => {
+    assert.equal(pickSettings({ modalOverlayOpacity: 40 }).modalOverlayOpacity, 40);
+    assert.equal(pickSettings({ modalOverlayOpacity: 95 }).modalOverlayOpacity, 95);
+    assert.equal(pickSettings({ modalOverlayOpacity: 72.6 }).modalOverlayOpacity, 73);
+    assert.equal(pickSettings({ modalOverlayOpacity: '84' }).modalOverlayOpacity, 84);
+    for (const value of [undefined, null, '', ' ', 'invalid', NaN, Infinity, 39, 96, true, {}, [], [84]]) {
+      assert.equal(pickSettings({ modalOverlayOpacity: value }).modalOverlayOpacity, undefined);
+    }
   });
 
   it('sanitizes and keeps the audio equalizer', () => {
@@ -125,6 +137,7 @@ describe('buildBackup / parseBackup', () => {
       showTabMediaIcons: false,
       language: 'en',
       accentColor: '#00d4ff',
+      modalOverlayOpacity: 68,
       audioEqualizer: {
         enabled: true, preset: 'vocal', preamp: -2, gains: [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1],
         customPresets: [{ id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }]
@@ -139,6 +152,7 @@ describe('buildBackup / parseBackup', () => {
     assert.equal(backup.appVersion, '1.11.1');
     assert.equal(backup.settings.closeToTray, true);
     assert.equal(backup.settings.showTabMediaIcons, false);
+    assert.equal(backup.settings.modalOverlayOpacity, 68);
     assert.equal(backup.settings.recentFiles, undefined);
     assert.deepEqual(backup.favorites, ['C:\\pics\\one.png', 'C:\\pics\\two.jpg']);
 
@@ -147,6 +161,7 @@ describe('buildBackup / parseBackup', () => {
     assert.equal(parsed.settings.closeToTray, true);
     assert.equal(parsed.settings.videoAutoplay, false);
     assert.equal(parsed.settings.keepMediaPausedOnTabReturn, true);
+    assert.equal(parsed.settings.modalOverlayOpacity, 68);
     assert.equal(parsed.settings.audioEqualizer.preset, 'vocal');
     assert.deepEqual(parsed.settings.audioEqualizer.gains, [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1]);
     assert.deepEqual(parsed.settings.audioEqualizer.customPresets, [{
@@ -186,12 +201,13 @@ describe('applyBackup', () => {
     }, parseBackup({
       format: FORMAT,
       version: 1,
-      settings: { language: 'es', closeToTray: true },
+      settings: { language: 'es', closeToTray: true, modalOverlayOpacity: 61 },
       favorites: ['new.png']
     }));
     assert.equal(applied.ok, true);
     assert.equal(applied.app.language, 'es');
     assert.equal(applied.app.closeToTray, true);
+    assert.equal(applied.app.modalOverlayOpacity, 61);
     assert.deepEqual(applied.app.favorites, ['new.png']);
     assert.deepEqual(applied.app.recentFiles, ['keep.jpg']);
   });

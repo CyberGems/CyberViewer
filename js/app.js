@@ -377,6 +377,7 @@ const state = {
       autoStart: false, 
       accentColor: '#00d4ff',
       appearanceTheme: 'cyberviewer',
+      modalOverlayOpacity: 84,
       language: 'en',
       favorites: [],
       animateGifs: true,
@@ -8260,6 +8261,35 @@ function normalizeAppearanceTheme(value) {
   return CV_THEMES.includes(value) ? value : 'cyberviewer';
 }
 
+function normalizeModalOverlayOpacity(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return 84;
+  if (typeof value === 'string' && value.trim() === '') return 84;
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(40, Math.min(95, Math.round(number))) : 84;
+}
+
+function applyModalOverlayOpacity(value) {
+  const percentage = normalizeModalOverlayOpacity(value);
+  const alpha = percentage / 100;
+  const root = document.documentElement;
+  root.style.setProperty('--cyber-modal-overlay-opacity', String(alpha));
+  root.style.setProperty('--cyber-modal-settings-opacity', (alpha * 0.70 / 0.84).toFixed(4));
+  root.style.setProperty('--cyber-modal-soft-opacity', (alpha * 0.55 / 0.84).toFixed(4));
+
+  const control = $('cfg-modal-overlay-opacity');
+  if (control) {
+    control.value = String(percentage);
+    control.setAttribute('aria-valuetext', percentage + '%');
+  }
+  const output = $('cfg-modal-overlay-opacity-val');
+  if (output) output.textContent = percentage + '%';
+
+  try {
+    window.localStorage.setItem('cv_modal_overlay_opacity', String(percentage));
+  } catch (_) { /* storage may be unavailable in restricted contexts */ }
+  return percentage;
+}
+
 /** Darken a hex colour by a factor; fallback for accent text on the light theme. */
 function darkenHex(hex, factor) {
   const h = String(hex || '').replace('#', '');
@@ -8665,6 +8695,7 @@ const CONFIG_CONTROL_ICON_BY_ID = {
   'cfg-lang': 'globe',
   'cfg-monitor': 'fullscreen',
   'cfg-alpha-bg': 'grid',
+  'cfg-modal-overlay-opacity': 'sliders',
   'cfg-image-outline': 'eye',
   'cfg-sidebar': 'panel-left',
   'cfg-sidebar-per-tab': 'panel-left',
@@ -8801,6 +8832,7 @@ function openConfig() {
   $('cfg-hud-delay-val').textContent = (s.hudAutoHideDelay / 1000).toFixed(1) + 's';
   const alphaBg = normalizeAlphaBackground(s.alphaBackground);
   if ($('cfg-alpha-bg')) $('cfg-alpha-bg').value = alphaBg;
+  applyModalOverlayOpacity(s.modalOverlayOpacity);
   if ($('cfg-image-outline')) $('cfg-image-outline').checked = s.imageOutline === true;
   refreshFileAssociations();
 
@@ -8931,6 +8963,7 @@ function collectConfigSettings() {
     disableTooltips: $('cfg-disable-tooltips').checked,
     hudAutoHideDelay: parseInt($('cfg-hud-delay').value, 10),
     alphaBackground: normalizeAlphaBackground($('cfg-alpha-bg') && $('cfg-alpha-bg').value),
+    modalOverlayOpacity: normalizeModalOverlayOpacity($('cfg-modal-overlay-opacity') && $('cfg-modal-overlay-opacity').value),
     alphaBgMigrated: !!(state.settings && state.settings.app && state.settings.app.alphaBgMigrated),
     imageOutline: !!($('cfg-image-outline') && $('cfg-image-outline').checked),
     dblClickAction: normalizeDblClickAction(($('cfg-dbl-click') && $('cfg-dbl-click').value) || 'fullscreen'),
@@ -8972,6 +9005,7 @@ function getFactoryAppSettings() {
     disableTooltips: false,
     showShortcutGuide: true,
     alphaBackground: 'auto',
+    modalOverlayOpacity: 84,
     imageOutline: false,
     slideshowIntervalMs: 3000,
     slideshowLoop: true,
@@ -9107,8 +9141,13 @@ $('cfg-hud-delay').addEventListener('input', (e) => {
   scheduleConfigAutosave();
 });
 
+$('cfg-modal-overlay-opacity').addEventListener('input', (e) => {
+  applyModalOverlayOpacity(e.target.value);
+  scheduleConfigAutosave();
+});
+
 document.querySelectorAll('#modal-config input, #modal-config select').forEach(ctrl => {
-  if (ctrl.id === 'cfg-hud-delay' || ctrl.id === 'cfg-hotkey') return;
+  if (ctrl.id === 'cfg-hud-delay' || ctrl.id === 'cfg-modal-overlay-opacity' || ctrl.id === 'cfg-hotkey') return;
   ctrl.addEventListener('change', () => scheduleConfigAutosave({ immediate: true }));
 });
 
@@ -9771,6 +9810,7 @@ function applySettings() {
 
   // Transparency / alpha checkerboard behind transparent pixels
   applyAlphaBackground(s.alphaBackground);
+  applyModalOverlayOpacity(s.modalOverlayOpacity);
   applyImageOutline(s.imageOutline);
 
   // Animated GIF playback

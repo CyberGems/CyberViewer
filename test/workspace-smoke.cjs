@@ -849,6 +849,76 @@ app.whenReady().then(async () => {
       Math.abs(item.panelLeft - firstConfigTab.panelLeft) < 1 &&
       Math.abs(item.panelWidth - firstConfigTab.panelWidth) < 1), true,
     `settings panels should not jump when their scrollbar appears: ${JSON.stringify(configTabGeometry)}`);
+
+    await evaluate("setActiveConfigTab('appearance');");
+    const opacityDefaults = await evaluate(`const alpha = id => Number(getComputedStyle($(id)).backgroundColor.match(/([\\d.]+)\\)$/)[1]);
+      return { value: $('cfg-modal-overlay-opacity').value, min: $('cfg-modal-overlay-opacity').min,
+        max: $('cfg-modal-overlay-opacity').max, step: $('cfg-modal-overlay-opacity').step,
+        output: $('cfg-modal-overlay-opacity-val').textContent,
+        valueText: $('cfg-modal-overlay-opacity').getAttribute('aria-valuetext'),
+        general: alpha('modal-cyber-confirm'), settings: alpha('modal-config'), about: alpha('about-overlay') };`);
+    assert.deepEqual(opacityDefaults, { value: '84', min: '40', max: '95', step: '1', output: '84%',
+      valueText: '84%', general: 0.84, settings: 0.70, about: 0.55 },
+    'the opacity control exposes the current defaults and lighter special backdrops');
+    assert.deepEqual(await evaluate(`return [undefined, null, '', 'invalid', 5, 120, 72.6]
+      .map(normalizeModalOverlayOpacity);`), [84, 84, 84, 84, 40, 95, 73],
+    'renderer opacity normalization is bounded and safe');
+
+    await evaluate("$('cfg-modal-overlay-opacity').focus();");
+    const debuggerWasAttached = win.webContents.debugger.isAttached();
+    if (!debuggerWasAttached) win.webContents.debugger.attach('1.3');
+    const pressRangeKey = async key => {
+      const virtualKey = key === 'Home' ? 36 : 39;
+      const code = key === 'Home' ? 'Home' : 'ArrowRight';
+      for (const type of ['keyDown', 'keyUp']) {
+        await win.webContents.debugger.sendCommand('Input.dispatchKeyEvent', {
+          type, key, code, windowsVirtualKeyCode: virtualKey, nativeVirtualKeyCode: virtualKey
+        });
+      }
+    };
+    try {
+      await pressRangeKey('Home');
+      await waitFor(() => evaluate("return $('cfg-modal-overlay-opacity').value === '40';"),
+        'Home moves modal opacity to its minimum');
+      for (let index = 0; index < 20; index++) await pressRangeKey('ArrowRight');
+      await waitFor(() => evaluate("return $('cfg-modal-overlay-opacity').value === '60';"),
+        'keyboard adjusts modal opacity to 60 percent');
+    } finally {
+      if (!debuggerWasAttached) win.webContents.debugger.detach();
+    }
+    const opacityPreview = await evaluate(`const alpha = id => Number(getComputedStyle($(id)).backgroundColor.match(/([\\d.]+)\\)$/)[1]);
+      return { output: $('cfg-modal-overlay-opacity-val').textContent,
+        valueText: $('cfg-modal-overlay-opacity').getAttribute('aria-valuetext'),
+        general: alpha('modal-cyber-confirm'), settings: alpha('modal-config'), about: alpha('about-overlay') };`);
+    assert.deepEqual({ output: opacityPreview.output, valueText: opacityPreview.valueText },
+      { output: '60%', valueText: '60%' }, 'the slider updates its visible and accessible percentage');
+    assert.ok(Math.abs(opacityPreview.general - 0.60) < 0.001 &&
+      Math.abs(opacityPreview.settings - 0.50) < 0.001 &&
+      Math.abs(opacityPreview.about - 0.3929) < 0.001,
+    'the slider previews every backdrop immediately and keeps special backdrops proportional');
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.modalOverlayOpacity === 60,
+      'modal opacity autosaves to settings.json');
+    await evaluate("closeModal('modal-config'); openConfig(); setActiveConfigTab('appearance');");
+    assert.equal(await evaluate("return $('cfg-modal-overlay-opacity').value;"), '60',
+      'reopening Settings restores the saved opacity');
+
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate(`document.querySelector('[data-theme-opt="${theme}"]').click();`);
+      await waitFor(() => evaluate(`return state.settings.app.appearanceTheme === '${theme}';`),
+        `${theme} theme selection saves`);
+      const themedOpacity = await evaluate(`return {
+        general: Number(getComputedStyle($('modal-cyber-confirm')).backgroundColor.match(/([\\d.]+)\\)$/)[1]),
+        settings: Number(getComputedStyle($('modal-config')).backgroundColor.match(/([\\d.]+)\\)$/)[1]),
+        stored: state.settings.app.modalOverlayOpacity };`);
+      assert.deepEqual(themedOpacity, { general: 0.60, settings: 0.50, stored: 60 },
+        `custom modal opacity survives the ${theme} theme`);
+      fs.writeFileSync(path.join(dataDir, `modal-opacity-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate("document.querySelector('[data-theme-opt=\"cyberviewer\"]').click();");
+    await waitFor(() => evaluate("return state.settings.app.appearanceTheme === 'cyberviewer';"),
+      'default theme restored after opacity theme checks');
+    console.log('PASS modal opacity keyboard preview, autosave, reopen, and all themes');
+
     await evaluate("setActiveConfigTab('general');");
     assert.equal(await evaluate(`return $('config-tab-general').querySelector('.config-row select')?.id;`),
       'cfg-lang', 'language selector is first in General');
@@ -869,11 +939,23 @@ app.whenReady().then(async () => {
       2, 'language dropdown opens with two options');
     await evaluate("document.querySelectorAll('#cfg-select-listbox [role=option]')[1].click();");
     await waitFor(() => evaluate("return document.documentElement.lang === 'es';"), 'custom language dropdown switches to Spanish');
+    await evaluate("setActiveConfigTab('appearance');");
+    assert.deepEqual(await evaluate(`return { label: document.querySelector('label[for="cfg-modal-overlay-opacity"]').textContent,
+      aria: $('cfg-modal-overlay-opacity').getAttribute('aria-label') };`),
+    { label: 'Opacidad del fondo de los modales', aria: 'Opacidad del fondo de los modales' },
+    'the opacity control is localized in Spanish');
+    await evaluate("setActiveConfigTab('general');");
     await evaluate("document.querySelector('#cfg-lang + .cfg-select-trigger').click();");
     assert.equal(await evaluate("return document.querySelectorAll('#cfg-select-listbox [role=option]').length;"),
       2, 'language dropdown reopens after applying Spanish');
     await evaluate("document.querySelectorAll('#cfg-select-listbox [role=option]')[0].click();");
     await waitFor(() => evaluate("return document.documentElement.lang === 'en';"), 'custom language dropdown switches back to English');
+    await evaluate("setActiveConfigTab('appearance');");
+    assert.deepEqual(await evaluate(`return { label: document.querySelector('label[for="cfg-modal-overlay-opacity"]').textContent,
+      aria: $('cfg-modal-overlay-opacity').getAttribute('aria-label') };`),
+    { label: 'Modal backdrop opacity', aria: 'Modal backdrop opacity' },
+    'the opacity control is localized in English');
+    await evaluate("setActiveConfigTab('general');");
     await evaluate("document.querySelector('#cfg-lang + .cfg-select-trigger').click();");
     assert.equal(await evaluate("return !!document.querySelector('#cfg-select-listbox');"), true,
       'language dropdown opens before Escape');
@@ -1030,6 +1112,13 @@ app.whenReady().then(async () => {
     console.log('PASS clipboard close setup: one pasted image is saved in the session');
   } else if (phase === 'session-close') {
     await loaded();
+    const restoredOpacity = await evaluate(`return { stored: state.settings.app.modalOverlayOpacity,
+      mirror: localStorage.getItem('cv_modal_overlay_opacity'),
+      boot: new URLSearchParams(location.search).get('modalOpacity'),
+      inline: document.documentElement.style.getPropertyValue('--cyber-modal-overlay-opacity'),
+      settings: Number(getComputedStyle($('modal-config')).backgroundColor.match(/([\\d.]+)\\)$/)[1]) };`);
+    assert.deepEqual(restoredOpacity, { stored: 60, mirror: '60', boot: '60', inline: '0.6', settings: 0.50 },
+    'a new process restores modal opacity through the boot parameter and localStorage mirror');
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 1);
     assert.equal(await evaluate('return window.CVWorkspace.model.active.image.fromClipboard;'), true);
     await evaluate('window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId]);');

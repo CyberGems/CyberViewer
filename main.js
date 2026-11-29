@@ -153,6 +153,13 @@ function tMenu(key, lang) {
   return pack[key] != null ? pack[key] : (menuI18n.en && menuI18n.en[key]) || key;
 }
 
+function normalizeModalOverlayOpacity(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return 84;
+  if (typeof value === 'string' && value.trim() === '') return 84;
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(40, Math.min(95, Math.round(number))) : 84;
+}
+
 function loadSettings() {
   try {
     if (fs.existsSync(settingsPath)) {
@@ -183,6 +190,7 @@ function loadSettings() {
         }
         if (data.app.alphaBackground === undefined) data.app.alphaBackground = 'auto';
         if (data.app.imageOutline === undefined) data.app.imageOutline = false;
+        data.app.modalOverlayOpacity = normalizeModalOverlayOpacity(data.app.modalOverlayOpacity);
         if (!Array.isArray(data.app.recentFiles)) data.app.recentFiles = [];
         if (!Array.isArray(data.app.recentFolders)) data.app.recentFolders = [];
         if (data.app.slideshowIntervalMs === undefined) data.app.slideshowIntervalMs = 3000;
@@ -226,6 +234,7 @@ function loadSettings() {
       autoStart: false,
       accentColor: '#00d4ff',
       appearanceTheme: 'cyberviewer',
+      modalOverlayOpacity: 84,
       sidebarOpen: false,
       sidebarStatePerTab: true,
       statusbarVisible: true,
@@ -273,6 +282,7 @@ function saveSettings(data) {
       window: { ...current.window, ...(data.window || {}) },
       app: { ...current.app, ...(data.app || {}) }
     };
+    merged.app.modalOverlayOpacity = normalizeModalOverlayOpacity(merged.app.modalOverlayOpacity);
     fs.writeFileSync(settingsPath, JSON.stringify(merged, null, 2));
   } catch (e) {
     console.error('Error guardando settings:', e);
@@ -695,7 +705,8 @@ function createWindow() {
     theme: themeName,
     accent: (settings.app && /^#[0-9A-Fa-f]{6}$/.test(settings.app.accentColor || ''))
       ? settings.app.accentColor
-      : '#00d4ff'
+      : '#00d4ff',
+    modalOpacity: normalizeModalOverlayOpacity(settings.app && settings.app.modalOverlayOpacity)
   });
   const loadUrl = !app.isPackaged
     ? pathToFileURL(htmlPath).href + '?v=' + Date.now() + '&' + bootParams.toString()
