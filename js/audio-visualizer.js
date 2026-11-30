@@ -805,9 +805,10 @@ window.CVAudioVisuals = (() => {
   let tagToken = 0;
   async function showTags(track) {
     const token = ++tagToken;
-    const nameEl = document.getElementById('audio-name');
+    const nameEl = document.getElementById('audio-name-btn');
     const tagsEl = document.getElementById('audio-tags');
     const coverEl = document.getElementById('audio-cover');
+    const coverBtn = document.getElementById('audio-cover-btn');
     if (!track || !window.electronAPI?.getAudioTags) return;
     let tags;
     try {
@@ -819,17 +820,17 @@ window.CVAudioVisuals = (() => {
     if (token !== tagToken || image !== track || !tags || !tags.ok) return;
     // Cover art is independent of the text tags: a track with a picture but no
     // title still gets its art, and a track with neither keeps the plain caption.
-    if (coverEl) {
+    if (coverEl && coverBtn) {
       if (tags.cover) {
         coverEl.src = tags.cover;
-        coverEl.hidden = false;
+        coverBtn.hidden = false;
       } else {
         coverEl.removeAttribute('src');
-        coverEl.hidden = true;
+        coverBtn.hidden = true;
       }
     }
     if (!tags.title && !tags.artist && !tags.album) return;
-    nameEl.textContent = tags.title || track.file.name;
+    if (nameEl) nameEl.textContent = tags.title || track.file.name;
     // Artist and album are shown next to the format, never as a hidden tooltip:
     // the same line every track already has, so nothing new has to be learned.
     const detail = [tags.artist, tags.album].filter(Boolean).join(' · ');
@@ -851,20 +852,23 @@ window.CVAudioVisuals = (() => {
     document.getElementById('audio-visualizer-row').hidden = !image;
     const tagsEl = document.getElementById('audio-tags');
     const coverEl = document.getElementById('audio-cover');
+    const coverBtn = document.getElementById('audio-cover-btn');
     if (image) {
-      const nameEl = document.getElementById('audio-name');
-      nameEl.textContent = image.file.name;
+      const nameEl = document.getElementById('audio-name-btn');
+      if (nameEl) nameEl.textContent = image.file.name;
       if (tagsEl) { tagsEl.textContent = ''; tagsEl.hidden = true; }
       // Reset the art with the rest of the caption so a previous track's cover
       // never flashes over the new one while its tags load.
-      if (coverEl) { coverEl.removeAttribute('src'); coverEl.hidden = true; }
+      if (coverEl) coverEl.removeAttribute('src');
+      if (coverBtn) coverBtn.hidden = true;
       document.getElementById('audio-format').textContent = image.file.name.split('.').pop().toUpperCase();
       // Deliberately not awaited: tags arrive after playback is already live.
       void showTags(image);
     } else {
       tagToken++;
       if (tagsEl) { tagsEl.textContent = ''; tagsEl.hidden = true; }
-      if (coverEl) { coverEl.removeAttribute('src'); coverEl.hidden = true; }
+      if (coverEl) coverEl.removeAttribute('src');
+      if (coverBtn) coverBtn.hidden = true;
     }
     resize(); refresh();
   }

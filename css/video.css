@@ -12,7 +12,15 @@
 #video-speed-panel[hidden], #audio-equalizer-panel[hidden] { display: none !important; }
 body.video-active #kbd-hint, body.video-active #toolbar-handle,
 body.video-active #statusbar, body.video-active #viewer-filename,
-body.video-active #nav-container, body.video-active #mode-hud { display: none !important; }
+body.video-active #mode-hud { display: none !important; }
+/* Side arrows: the same #nav-container the image viewer uses, so navigation
+   feels identical in every mode. The player backdrop is always black, so the
+   glyphs and the hover chip use the player's own overlay material instead of
+   the panel tokens (the latter turn pale in the light theme). */
+body.video-active .nav-btn { color: #f2f5fa; }
+body.video-active .nav-btn:hover { color: #fff; background: rgba(0, 0, 0, 0.62); }
+body.video-active .nav-btn:focus-visible:not(:hover) { color: #f2f5fa; }
+
 body.video-active #viewer-wrap { margin-bottom: 0 !important; background: #000; cursor: default; --dock-h: 0px; }
 body.video-active #viewer-wrap::before { display: none; }
 body.video-active #canvas-layer { bottom: 0 !important; }
@@ -51,9 +59,17 @@ body.ghost-mode #video-heading { display: block; }
   inset: auto 0 0;
   padding: 48px 26px 15px;
   background: linear-gradient(transparent, #0009 45%, #050a12e8);
-  pointer-events: auto;
+  /* Only the real control rows take the pointer. The transparent 48px band
+     above them is painted for the gradient but must not swallow clicks: it
+     covered the bottom of the audio caption (title and cover open Properties)
+     and turned the lower edge of the video into a dead zone that neither
+     paused playback nor revealed the controls. */
+  pointer-events: none;
 }
 .video-timeline, .video-actions, .video-sound { display: flex; align-items: center; }
+.video-timeline, .video-actions { pointer-events: auto; }
+/* Popovers hang from the transport but paint outside its rows. */
+#video-menu, #video-speed-panel, #audio-equalizer-panel { pointer-events: auto; }
 .video-timeline { margin: 0 5px 6px; }
 /* Full-track waveform sits behind the seek input, which keeps its own track,
    thumb and pointer behaviour. Only audio displays it. */
@@ -346,6 +362,9 @@ html[data-theme='gray'] #video-menu button[aria-checked="true"] .video-menu-swit
 .video-menu-divider { margin: 5px 6px; border-top: 1px solid #ffffff16; }
 body.video-active #ghost-close { border: 0; border-radius: 50%; background: #0004; box-shadow: none; color: #fff; }
 body.video-idle #video-controls, body.video-idle #ghost-close { opacity: 0 !important; pointer-events: none !important; }
+/* The side arrows are player chrome now: they leave with the transport bar
+   instead of staying lit over an idle video. */
+body.video-idle #nav-container { opacity: 0 !important; pointer-events: none !important; }
 /* The sidebar toggle follows the same auto-hide rhythm as the video controls. */
 body.video-idle #sidebar-handle { opacity: 0 !important; pointer-events: none !important; }
 body.video-idle #video-controls * { pointer-events: none !important; }

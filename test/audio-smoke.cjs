@@ -299,7 +299,15 @@ app.whenReady().then(async () => {
       window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.image.file.path?.includes('navigation')).map(tab => tab.id));`);
     await ready();
     console.log('PASS local audio siblings stay in the chosen tab or open an explicit duplicate tab');
-    assert.equal(await evaluate("return document.body.classList.contains('audio-active') && !$('audio-stage').hidden && !$('video-controls').hidden;"), true);
+    // The side arrows are the same surface the image viewer uses; on audio they
+    // must be reachable, styled for the dark player and labelled as files.
+    assert.equal(await evaluate(`const nav=$('nav-container'), style=getComputedStyle(nav);
+      return !nav.hidden && !nav.classList.contains('nav-useless') && style.display !== 'none' &&
+        $('btn-prev').getAttribute('aria-label') === 'Archivo anterior' &&
+        $('btn-next').getAttribute('aria-label') === 'Archivo siguiente' &&
+        $('btn-prev').dataset.tooltip === 'Archivo anterior';`), true,
+    'audio keeps the shared side arrows visible and labelled for files');
+    assert.equal(await evaluate('return document.body.classList.contains("audio-active") && !$("audio-stage").hidden && !$("video-controls").hidden;'), true);
     assert.equal(await evaluate('return window.CVVideo.element.videoWidth;'), 0);
     await evaluate('state.settings.app.hudAutoHideDelay=150; window.CVVideo.element.pause(); window.CVVideo.reveal();');
     win.webContents.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
@@ -894,7 +902,7 @@ app.whenReady().then(async () => {
     await open('Tagged.mp3'); await ready();
     // attach() must paint the file name synchronously, before any await, so
     // playback never waits on the tag lookup.
-    const synchronousCaption = await evaluate(`const el=$('audio-name');
+    const synchronousCaption = await evaluate(`const el=$('audio-name-btn');
       let seen=null;
       const observer=new MutationObserver(() => { if (seen===null) seen=el.textContent; });
       observer.observe(el, { childList: true, characterData: true, subtree: true });
@@ -905,7 +913,7 @@ app.whenReady().then(async () => {
     console.log('caption at attach: ' + JSON.stringify(synchronousCaption));
     assert.equal(synchronousCaption.painted, 'Tagged.mp3', 'attach paints the file name synchronously');
     assert.equal(synchronousCaption.tagsHidden, true, 'the tag line stays hidden until tags arrive');
-    await waitFor(() => evaluate(`return $('audio-name').textContent === 'Tagged Track'
+    await waitFor(() => evaluate(`return $('audio-name-btn').textContent === 'Tagged Track'
       && $('audio-tags').textContent === 'Tagged Artist · Tagged Album' && !$('audio-tags').hidden;`), 'ID3 tags reach the caption');
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime > .15 && window.CVVideo.element.audioTracks !== undefined || window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'tagged MP3 still plays');
@@ -919,10 +927,48 @@ app.whenReady().then(async () => {
     // A track without tags keeps the plain name and hides the extra line.
     await open('Silence.mp3'); await ready();
     await delay(300);
-    assert.equal(await evaluate(`return $('audio-name').textContent === 'Silence.mp3' && $('audio-tags').hidden
+    assert.equal(await evaluate(`return $('audio-name-btn').textContent === 'Silence.mp3' && $('audio-tags').hidden
       && $('audio-tags').textContent === '';`), true, 'an untagged track keeps the plain file name');
     console.log('PASS ID3 title, artist and album enrich the caption after playback is already live');
     await open('Cover.mp3'); await ready();
+    await waitFor(() => evaluate("return !$('audio-cover-btn').hidden && $('audio-cover').complete && $('audio-cover').naturalWidth > 0;"), 'embedded cover visible in the caption');
+    // The title and the cover are the audio caption's own Properties entry
+    // points; clicking either one opens the same inspector as P.
+    for (const id of ['audio-name-btn', 'audio-cover-btn']) {
+      await evaluate(`$('${id}').click();`);
+      await waitFor(() => evaluate("return $('modal-properties').classList.contains('active');"), id + ' opens Properties');
+      assert.equal(await evaluate("return $('modal-properties').dataset.previewKind === 'audio' && $('props-name').textContent === 'Cover.mp3';"), true,
+        id + ' inspects the playing track');
+      await evaluate("closeModal('modal-properties');");
+    }
+    // The caption buttons must receive a real pointer over a stage that
+    // otherwise ignores the pointer, and the press must not reach the wrap's
+    // play/pause click handler.
+    win.focus();
+    await waitFor(() => evaluate('return document.hasFocus();'), 'window focused for the caption click');
+    await waitFor(() => evaluate("return !$('modal-properties').classList.contains('active');"), 'previous inspector closed');
+    await delay(200);
+    const wasPlaying = await evaluate('return !window.CVVideo.element.paused;');
+    const coverPoint = await evaluate(`const rect=$('audio-cover-btn').getBoundingClientRect();
+      const x=Math.round(rect.left+rect.width/2), y=Math.round(rect.top+rect.height/2);
+      const hit=document.elementFromPoint(x,y);
+      return {x, y, hit: hit ? (hit.id || hit.className) : null};`);
+    assert.equal(coverPoint.hit, 'audio-cover', 'the cover is the topmost element at its own center: ' + JSON.stringify(coverPoint));
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: coverPoint.x, y: coverPoint.y });
+    win.webContents.sendInputEvent({ type: 'mouseDown', x: coverPoint.x, y: coverPoint.y, button: 'left', clickCount: 1 });
+    win.webContents.sendInputEvent({ type: 'mouseUp', x: coverPoint.x, y: coverPoint.y, button: 'left', clickCount: 1 });
+    await waitFor(() => evaluate("return $('modal-properties').classList.contains('active');"), 'a real click on the cover opens Properties');
+    await evaluate("closeModal('modal-properties');");
+    await delay(400);
+    assert.equal(await evaluate('return !window.CVVideo.element.paused;'), wasPlaying,
+      'the caption press does not toggle playback behind the inspector');
+    // The button keeps its keyboard contract: Space opens Properties instead of
+    // advancing to the next file through the global shortcut handler.
+    await evaluate(`$('audio-name-btn').focus(); $('audio-name-btn').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));`);
+    await waitFor(() => evaluate("return $('modal-properties').classList.contains('active');"), 'Space on the title opens Properties');
+    await evaluate("closeModal('modal-properties');");
+    assert.equal(await evaluate("return state.images[state.current].file.name;"), 'Cover.mp3', 'Space on the title does not change files');
+    console.log('PASS the audio title and cover open Properties by click and keyboard');
     await evaluate('openPropertiesForCurrent();');
     await waitFor(() => evaluate(`const stageElement=$('props-preview-stage'); const stage=stageElement.getBoundingClientRect();
       const image=$('props-preview'); const rect=image.getBoundingClientRect();
@@ -1017,6 +1063,17 @@ app.whenReady().then(async () => {
       window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.image.file.path?.includes('video-navigation')).map(tab => tab.id));`);
     await ready();
     console.log('PASS local video siblings stay in the chosen tab or open an explicit duplicate tab');
+    // The side arrows are visible in the video player too, styled for the dark
+    // surface and labelled for files rather than images. They follow the
+    // player's reveal/idle rhythm, so reveal first like a pointer move would.
+    assert.equal(await evaluate(`window.CVVideo.reveal();
+      const nav=$('nav-container'), style=getComputedStyle(nav);
+      const pack=window.CV_I18N[state.settings.app.language] || window.CV_I18N.en;
+      return !nav.hidden && style.display !== 'none' && style.opacity === '1' &&
+        $('btn-prev').getAttribute('aria-label') === pack.prev_file_title &&
+        $('btn-next').getAttribute('aria-label') === pack.next_file_title &&
+        !document.body.classList.contains('video-idle');`), true,
+    'video keeps the shared side arrows visible and labelled for files');
     assert.equal(await evaluate("return !$('audio-stage').hidden || !$('audio-visualizer-row').hidden || document.body.classList.contains('audio-active');"), false);
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime>.1 && window.CVVideo.element.webkitAudioDecodedByteCount>0;'), 'video with audio after audio playback');

@@ -298,7 +298,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'btn-config', 'btn-menu', 'btn-about', 'win-min', 'win-max', 'win-close',
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
-  'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle'
+  'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle',
+  'audio-name-btn', 'audio-cover-btn'
 ].forEach(id => ttBind($(id)));
 
 const ZOOM_MIN = 0.05;
@@ -6640,6 +6641,9 @@ viewerWrap.addEventListener('mousedown', e => {
   // drag would only confuse (CSS also resets the cursor there).
   if (document.body.classList.contains('image-error')) return;
   if (e.target.closest('#kbd-hint') || e.target.closest('#topbar') || e.target.closest('#sidebar')) return;
+  // The side arrows are navigation, not a pan surface: a press on them must not
+  // start a drag of the frame underneath (visible in the video player too).
+  if (e.target.closest('#nav-container')) return;
   if (e.button !== 0 || state.images.length === 0 || state.isCropping) return;
   state.dragging = true;
   state.dragStartX = e.clientX;
@@ -6672,6 +6676,9 @@ viewerWrap.addEventListener('dblclick', e => {
   if (document.body.classList.contains('image-error')) return;
   if (window.CVYouTube.active()) return;
   if (e.target.closest('#video-controls')) return;
+  // The side arrows are player chrome too: a double-click on an arrow must not
+  // fullscreen the video behind it.
+  if (e.target.closest('#nav-container')) return;
   // In video mode double-click always fullscreens (YouTube behavior); the
   // single-click pause lives in the video player with its own timer.
   if (window.CVVideo.active()) { window.CVVideo.handleVideoDblClick(); return; }
@@ -6725,7 +6732,7 @@ viewerWrap.addEventListener('touchstart', e => {
   if (window.CVFormats.isAudio(state.images[state.current])) return;
   if (e.target.closest('#video-controls')) return;
   if (window.CVVideo.active() && state.isGhost) return;
-  if (e.target.closest('#kbd-hint') || e.target.closest('#topbar') || e.target.closest('#sidebar')) return;
+  if (e.target.closest('#kbd-hint') || e.target.closest('#topbar') || e.target.closest('#sidebar') || e.target.closest('#nav-container')) return;
   if (e.touches.length === 2) {
     lastPinchDist = Math.hypot(
       e.touches[0].clientX - e.touches[1].clientX,

@@ -65,6 +65,18 @@ window.CVVideo = (() => {
       // still jump files; Space pauses playback instead of advancing.
       navPrev.dataset.tooltipKbd = video ? '↑ Backspace' : '← ↑ Backspace';
       navNext.dataset.tooltipKbd = video ? '↓' : '→ ↓ Space';
+      // The same side arrows serve images and the players, but in media they
+      // move between files of any type, so their labels stop saying "image".
+      const prevKey = video ? 'prev_file_title' : 'prev_title';
+      const nextKey = video ? 'next_file_title' : 'next_title';
+      for (const [button, key] of [[navPrev, prevKey], [navNext, nextKey]]) {
+        // The i18n attributes are kept in sync too: updateLanguage() re-applies
+        // them after localize(), and a stale "image" key would win.
+        button.dataset.i18nTooltip = key;
+        button.dataset.i18nAria = key;
+        button.dataset.tooltip = text(key);
+        button.setAttribute('aria-label', text(key));
+      }
     }
     imageButtons.forEach(id => {
       const button = $(id);
@@ -221,6 +233,9 @@ window.CVVideo = (() => {
     controls.inert = false;
     $('ghost-close').inert = false;
     if (!active()) return;
+    // The side arrows are part of the player chrome in media, so they follow
+    // this same reveal/idle rhythm instead of the image HUD timer.
+    $('nav-container').classList.remove('hud-hidden-fade');
     if (!state.isGhost) $('topbar').classList.remove('hud-hidden-top');
     controls.classList.remove('hud-hidden-fade');
     $('ghost-close').classList.remove('hud-hidden-fade');
@@ -238,7 +253,7 @@ window.CVVideo = (() => {
       // go away together with the rest of the chrome.
       if (!active() || interacting || !$('video-menu').hidden || !$('video-speed-panel').hidden || window.CVAudioEqualizer.isOpen()) return;
       if (document.querySelector('.modal-overlay.active, #main-menu.open') || !$('shortcuts-popover').hidden) return;
-      if (document.querySelector('.video-transport:hover, #ghost-close:hover')) return;
+      if (document.querySelector('.video-transport:hover, #ghost-close:hover, #nav-container:hover')) return;
       if (keyboardFocus && (controls.contains(document.activeElement) || document.activeElement === $('ghost-close'))) return;
       // Audio has no frame to reveal and its waveform is the content, so the bar
       // is useful at all times; only fullscreen keeps the auto-hide behaviour.
@@ -682,6 +697,32 @@ window.CVVideo = (() => {
       if (!overPopup) { closeMenu(); window.CVAudioEqualizer.setOpen(false); }
     }, true);
     $('video-play').addEventListener('click', () => void toggle());
+    // The audio caption's cover art and title are the nearest thing an audio
+    // track has to an image, so clicking either one opens the same Properties
+    // inspector (P). Both buttons live inside #audio-stage, which otherwise
+    // ignores the pointer, so the rest of the caption keeps toggling playback.
+    for (const id of ['audio-name-btn', 'audio-cover-btn']) {
+      const propsTarget = $(id);
+      if (!propsTarget) continue;
+      const openProps = (event) => {
+        event.stopPropagation();
+        if (!active()) return;
+        openPropertiesForCurrent();
+      };
+      propsTarget.addEventListener('click', openProps);
+      // A double-click on the caption would otherwise reach the wrap handler
+      // and fullscreen the player behind the Properties dialog.
+      propsTarget.addEventListener('dblclick', (event) => event.stopPropagation());
+      // Space would otherwise advance to the next file through the global
+      // shortcut handler; the focused caption button keeps its native meaning.
+      propsTarget.addEventListener('keydown', (event) => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!active()) return;
+        openPropertiesForCurrent();
+      });
+    }
     // A pan on the zoomed frame also ends with a click on the wrap. That
     // release belongs to the drag, not to play/pause, so only a press that
     // stays within the click slop counts as a click.

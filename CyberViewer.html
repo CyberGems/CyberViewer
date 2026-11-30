@@ -392,10 +392,14 @@
         <div class="audio-caption">
           <div class="audio-caption-row">
             <!-- Cover art from the file tags. Hidden unless the track carries an
-                 embedded picture, so tagless tracks keep the plain caption. -->
-            <img id="audio-cover" alt="" hidden draggable="false">
+                 embedded picture, so tagless tracks keep the plain caption.
+                 The cover and the title are buttons that open Properties, so the
+                 inspector is one click away from the track that is playing. -->
+            <button type="button" class="audio-cover-btn" id="audio-cover-btn" data-i18n-aria="audio_props_hint" data-i18n-tooltip="audio_props_hint" data-tooltip-kbd="P" hidden>
+              <img id="audio-cover" alt="" draggable="false">
+            </button>
             <div class="audio-caption-text">
-              <h2 id="audio-name"></h2>
+              <h2 id="audio-name"><button type="button" class="audio-name-btn" id="audio-name-btn" data-i18n-tooltip="audio_props_hint" data-tooltip-kbd="P"></button></h2>
               <p id="audio-tags" hidden></p>
               <p class="audio-meta">
                 <span id="audio-format"></span>

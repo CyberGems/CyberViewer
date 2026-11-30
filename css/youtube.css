@@ -40,6 +40,9 @@
 body.youtube-active #canvas-layer, body.youtube-active #spinner,
 body.youtube-active #sidebar, body.youtube-active #sidebar-handle, body.youtube-active #sidebar-edge-rail,
 body.youtube-active #video-controls, body.youtube-active #ghost-close { display: none !important; }
+/* The embed has its own playlist arrows in the footer; the local side arrows
+   would navigate folder files instead, so they stay out of this surface. */
+body.youtube-active #nav-container { display: none !important; }
 body.youtube-active.ghost-mode #youtube-footer { display: none; }
 body.youtube-active #drag-overlay { display: none !important; }
 body.youtube-active #viewer-wrap { margin: 0 !important; }

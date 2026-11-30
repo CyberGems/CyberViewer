@@ -8,6 +8,7 @@ const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
 const videoJs = fs.readFileSync(path.join(root, 'js', 'video-player.js'), 'utf8');
 const videoCss = fs.readFileSync(path.join(root, 'css', 'video.css'), 'utf8');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 function tagById(id) {
   const match = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`));
@@ -168,5 +169,54 @@ describe('nav arrow badge tooltips', () => {
     // the badges may only list the keys that still jump between files.
     assert.match(videoJs, /navPrev\.dataset\.tooltipKbd = video \? '↑ Backspace' : '← ↑ Backspace'/);
     assert.match(videoJs, /navNext\.dataset\.tooltipKbd = video \? '↓' : '→ ↓ Space'/);
+  });
+
+  it('keeps the side arrows in the media players instead of hiding them', () => {
+    // Images, video and audio share one navigation surface, so the arrows no
+    // longer disappear in the players; only YouTube keeps its own playlist
+    // arrows, and the idle/reveal rhythm is the player's, not the image HUD's.
+    assert.doesNotMatch(videoCss, /body\.video-active[^{]*#nav-container[^{]*\{[^}]*display: none/);
+    assert.match(videoCss, /body\.video-idle #nav-container \{ opacity: 0 !important; pointer-events: none !important; \}/);
+    assert.match(read('css/youtube.css'), /body\.youtube-active #nav-container \{ display: none !important; \}/);
+    assert.match(videoJs, /\$\('nav-container'\)\.classList\.remove\('hud-hidden-fade'\)/);
+    assert.match(videoJs, /#ghost-close:hover, #nav-container:hover/);
+    // Player-side glyphs and hover chip use the overlay material, which reads
+    // on black in every theme.
+    assert.match(videoCss, /body\.video-active \.nav-btn \{ color: #f2f5fa; \}/);
+    assert.match(videoCss, /body\.video-active \.nav-btn:hover \{ color: #fff; background: rgba\(0, 0, 0, 0\.62\); \}/);
+    // The media labels stop saying "image" while a player is active.
+    assert.match(videoJs, /const prevKey = video \? 'prev_file_title' : 'prev_title'/);
+    assert.match(videoJs, /const nextKey = video \? 'next_file_title' : 'next_title'/);
+    assert.match(videoJs, /button\.dataset\.i18nTooltip = key/);
+    const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
+    for (const lang of ['en', 'es']) {
+      assert.ok(ui[lang].prev_file_title.trim(), `${lang}.prev_file_title`);
+      assert.ok(ui[lang].next_file_title.trim(), `${lang}.next_file_title`);
+    }
+    assert.doesNotMatch(ui.en.prev_file_title, /image/i);
+  });
+
+  it('opens Properties from the audio title and cover art', () => {
+    // The track title and its embedded cover are the closest thing audio has to
+    // an image, so both open the same inspector with a click or the keyboard.
+    assert.match(html, /<button type="button" class="audio-name-btn" id="audio-name-btn"[^>]*data-i18n-tooltip="audio_props_hint"/);
+    assert.match(html, /<button type="button" class="audio-cover-btn" id="audio-cover-btn"[^>]*data-i18n-tooltip="audio_props_hint"[^>]*hidden/);
+    assert.match(html, /id="audio-cover" alt="" draggable="false"/);
+    assert.match(videoJs, /for \(const id of \['audio-name-btn', 'audio-cover-btn'\]\)/);
+    assert.match(videoJs, /propsTarget\.addEventListener\('click', openProps\)/);
+    assert.match(videoJs, /propsTarget\.addEventListener\('dblclick', \(event\) => event\.stopPropagation\(\)\)/);
+    assert.match(videoJs, /if \(event\.key !== ' ' && event\.key !== 'Enter'\) return;/);
+    assert.match(appJs, /'audio-name-btn', 'audio-cover-btn'/);
+    // The visualizer writes into the button, and the wrapper only appears when
+    // the file really carries a picture.
+    const visuals = fs.readFileSync(path.join(root, 'js', 'audio-visualizer.js'), 'utf8');
+    assert.match(visuals, /document\.getElementById\('audio-name-btn'\)/);
+    assert.match(visuals, /coverBtn\.hidden = false/);
+    assert.match(visuals, /coverBtn\.hidden = true/);
+    const audioCss = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
+    assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent\); \}/);
+    assert.match(audioCss, /\.audio-cover-btn\[hidden\] \{ display: none; \}/);
+    const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
+    for (const lang of ['en', 'es']) assert.ok(ui[lang].audio_props_hint.trim(), `${lang}.audio_props_hint`);
   });
 });
