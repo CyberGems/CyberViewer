@@ -466,6 +466,7 @@ const MENU_ICON_BY_I18N = {
   menu_updates: 'download',
   menu_open: 'image', menu_open_folder: 'folder', menu_recent: 'clock', youtube_open: 'play',
   menu_recent_folders: 'folder', menu_paste: 'clipboard', menu_close_image: 'close',
+  tabs_reopen: 'restore',
   menu_show: 'folder-open', menu_open_containing_folder: 'folder-open', menu_save: 'save', menu_copy: 'copy',
   menu_copy_path: 'link', menu_copy_file_path: 'copy', menu_copy_file_name: 'file', menu_save_as: 'save',
   video_play: 'play', video_pause: 'pause', tabs_open_new: 'tab-new',
