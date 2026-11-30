@@ -141,6 +141,8 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.match(css, /\.about-modal \.modal-close-btn:hover\s*\{\s*color: var\(--cyber-text\) !important;\s*background: rgba\(var\(--cyber-tint-rgb\), 0\.07\) !important;\s*box-shadow: none !important;/);
     // close tooltip renders below + right-aligned (inside the modal)
     assert.match(css, /\.about-modal \.modal-close-btn\.cyber-tooltip::after\s*\{\s*bottom: auto !important;\s*top: calc\(100% \+ 8px\) !important;/);
+    // every About tooltip keeps its full localized label on one line
+    assert.match(css, /\.about-modal \.cyber-tooltip::after\s*\{\s*width: max-content;\s*max-width: none !important;\s*white-space: nowrap !important;/);
     // slim visible scrollbar so overflow is discoverable
     assert.match(css, /\.about-modal \.modal-body::-webkit-scrollbar\s*\{\s*width: 6px;\s*display: block;/);
     assert.doesNotMatch(css, /scrollbar-width: none/);

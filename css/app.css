@@ -7163,6 +7163,12 @@
 .about-modal .modal-close-btn.cyber-tooltip:hover::before {
   transform: translateX(0) translateY(0) !important;
 }
+/* About tooltips keep their full localized label on one line. */
+.about-modal .cyber-tooltip::after {
+  width: max-content;
+  max-width: none !important;
+  white-space: nowrap !important;
+}
 .about-header-spacer {
   flex: 1;
 }

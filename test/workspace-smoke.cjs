@@ -919,6 +919,17 @@ app.whenReady().then(async () => {
       'default theme restored after opacity theme checks');
     console.log('PASS modal opacity keyboard preview, autosave, reopen, and all themes');
 
+    await evaluate("openAbout();");
+    const aboutTooltipStyles = await evaluate(`return [...document.querySelectorAll('#about-overlay .cyber-tooltip')].map(el => {
+      const style = getComputedStyle(el, '::after');
+      return { whiteSpace: style.whiteSpace, maxWidth: style.maxWidth, width: style.width };
+    });`);
+    assert.ok(aboutTooltipStyles.length > 0, 'About exposes tooltip controls');
+    assert.ok(aboutTooltipStyles.every(item => item.whiteSpace === 'nowrap' && item.maxWidth === 'none'),
+      `About tooltips must stay on one line: ${JSON.stringify(aboutTooltipStyles)}`);
+    await evaluate("$('about-close-btn').click();");
+    console.log('PASS About tooltips stay on one line');
+
     await evaluate("setActiveConfigTab('general');");
     assert.equal(await evaluate(`return $('config-tab-general').querySelector('.config-row select')?.id;`),
       'cfg-lang', 'language selector is first in General');
