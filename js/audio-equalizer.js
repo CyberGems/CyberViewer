@@ -262,8 +262,10 @@ window.CVAudioEqualizer = (() => {
   }
 
   function setAvailable(value) {
-    toggle.disabled = value !== true;
-    if (toggle.disabled) setOpen(false);
+    const disabled = value !== true;
+    if (toggle.disabled === disabled) return;
+    toggle.disabled = disabled;
+    if (disabled) setOpen(false);
   }
 
   function initialize() {

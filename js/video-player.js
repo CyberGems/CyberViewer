@@ -173,10 +173,11 @@ window.CVVideo = (() => {
   function positionVideoMenu() {
     const menu = $('video-menu');
     const hostRect = (menu.offsetParent || document.body).getBoundingClientRect();
+    const stageRect = $('viewer-wrap').getBoundingClientRect();
     const tabs = $('image-tabs');
     const tabsVisible = tabs && !tabs.hidden && getComputedStyle(tabs).display !== 'none';
-    const topLimit = (tabsVisible ? tabs.getBoundingClientRect().bottom : hostRect.top) + 8;
-    const bottomLimit = hostRect.bottom - 12;
+    const topLimit = (tabsVisible ? tabs.getBoundingClientRect().bottom : stageRect.top) + 8;
+    const bottomLimit = stageRect.bottom - 12;
     menu.style.maxHeight = `${Math.max(0, Math.floor(bottomLimit - topLimit))}px`;
     const height = menu.getBoundingClientRect().height;
     const preferredTop = $('video-more').getBoundingClientRect().top - height - 10;

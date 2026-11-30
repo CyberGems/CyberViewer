@@ -32,6 +32,20 @@ app.whenReady().then(async () => {
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
   const open = async name => { await evaluate('await openImagePath(' + JSON.stringify(path.join(dataDir,name)) + ');'); };
   const loaded = () => waitFor(() => evaluate('return window.CVWorkspace.ready && !state.transitioning && window.CVVideo.element.readyState >= 2 && window.CVVideo.element.videoWidth === 320;'), 'video ready');
+  const openMoreMenu = async () => {
+    win.focus();
+    await waitFor(() => evaluate('return document.hasFocus();'), 'main window focused');
+    await evaluate("if ($('video-menu').hidden) $('video-more').click();");
+    await waitFor(() => evaluate("return !$('video-menu').hidden;"), 'More menu open');
+  };
+  const assertWindowedIdle = async label => {
+    await evaluate('state.settings.app.hudAutoHideDelay=200; window.CVVideo.reveal();');
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
+    await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '0';"), label);
+    assert.equal(await evaluate("return $('video-controls').inert && !state.isGhost;"), true, label + ' makes the controls inert');
+    await evaluate('state.settings.app.hudAutoHideDelay=2000; window.CVVideo.reveal();');
+    await waitFor(() => evaluate("return !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1';"), label + ' restores the controls');
+  };
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace ready');
   if (phase === 'restore') {
     await loaded();
@@ -51,7 +65,7 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime > .2;'), 'autoplay is enabled by default');
     assert.equal(await evaluate("return $('titlebar-filename').querySelector('.titlebar-filename-extension').textContent;"), '.mp4', 'Local extension keeps its accent');
     assert.equal(await evaluate("return state.settings.app.videoAutoplay && $('video-autoplay').getAttribute('aria-checked') === 'true';"), true);
-    await evaluate("window.CVVideo.element.pause(); $('video-more').click();");
+    await evaluate("window.CVVideo.element.pause();"); await openMoreMenu();
     assert.equal(await evaluate("return getComputedStyle($('video-more'),'::after').display === 'none' && getComputedStyle($('video-more'),'::before').display === 'none';"), true, 'More tooltip is suppressed while its menu is open');
     assert.equal(await evaluate("const m=getComputedStyle($('video-menu')), c=getComputedStyle($('main-menu')); return m.backdropFilter === c.backdropFilter && m.backgroundImage === c.backgroundImage;"), true, 'Playback menu shares existing glass surfaces');
     win.setSize(1100, 520);
@@ -242,6 +256,14 @@ app.whenReady().then(async () => {
     await evaluate("delete window.CVVideo.element.videoWidth; delete window.CVVideo.element.videoHeight; $('video-seek').dispatchEvent(new Event('mouseleave',{bubbles:true}));");
     console.log('PASS high-quality seek previews wait for the pointer to settle');
 
+    await evaluate(`const video=window.CVVideo.element;
+      video.pause(); video.currentTime=1;
+      await new Promise(resolve => { if(!video.seeking) resolve(); else video.addEventListener('seeked',resolve,{once:true}); });
+      await video.play(); window.CVVideo.reveal();`);
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime>1.05;'), 'playing video before windowed idle');
+    await assertWindowedIdle('playing windowed video idles');
+    console.log('PASS playing windowed video hides its controls after inactivity');
+
     // Paused playback idles the windowed bar too, and the held pause badge
     // leaves with it instead of fading on its own after half a second.
     await evaluate('state.settings.app.hudAutoHideDelay=900; window.CVVideo.element.pause(); window.CVVideo.reveal();');
@@ -268,10 +290,25 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(dataDir,'video-fullscreen-clean.png'), (await win.webContents.capturePage()).toPNG());
     win.webContents.sendInputEvent({type:'mouseMove',x:center.x+5,y:center.y+5});
     await waitFor(() => evaluate("return !document.body.classList.contains('video-idle');"), 'pointer reveals controls');
-    await evaluate("$('video-more').click();");
+    await openMoreMenu();
     await delay(500);
-    assert.equal(await evaluate("return !document.body.classList.contains('video-idle') && !$('video-menu').hidden;"), true, 'Open menus keep controls available');
-    fs.writeFileSync(path.join(dataDir,'video-playback-menu.png'), (await win.webContents.capturePage()).toPNG());
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ", state.settings.app.accentColor);");
+      await delay(200);
+      const geometry = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
+        const stage=$('viewer-wrap').getBoundingClientRect();
+        return {top:rect.top,bottom:rect.bottom,stageTop:stage.top,stageBottom:stage.bottom,
+          scrollHeight:menu.scrollHeight,clientHeight:menu.clientHeight,overflow:getComputedStyle(menu).overflowY,
+          hidden:menu.hidden,idle:document.body.classList.contains('video-idle'),opacity:getComputedStyle($('video-controls')).opacity};`);
+      assert.ok(geometry.top >= geometry.stageTop + 7 && geometry.bottom <= geometry.stageBottom - 11, JSON.stringify(geometry));
+      assert.ok(geometry.scrollHeight <= geometry.clientHeight + 1, 'Fullscreen More uses the available height in ' + theme + ': ' + JSON.stringify(geometry));
+      assert.equal(geometry.hidden, false, 'More menu remains open in fullscreen ' + theme);
+      assert.equal(geometry.idle, false, 'More controls remain visible in fullscreen ' + theme);
+      assert.equal(geometry.opacity, '1', 'More controls stay opaque in fullscreen ' + theme);
+      assert.equal(geometry.overflow, 'auto', 'Fullscreen More retains scrolling for smaller viewports');
+      fs.writeFileSync(path.join(dataDir,'video-playback-menu-' + theme + '.png'), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate("applyAppearanceTheme('cyberviewer', state.settings.app.accentColor);");
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));");
     assert.equal(win.isFullScreen(), true, 'First Escape closes the playback menu');
     assert.equal(await evaluate("return $('video-menu').hidden;"), true);
@@ -291,8 +328,38 @@ app.whenReady().then(async () => {
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));");
     await waitFor(() => !win.isFullScreen(), 'Escape leaves native fullscreen');
     await waitFor(() => evaluate("return !state.isGhost && getComputedStyle($('topbar')).opacity === '1';"), 'normal window restored');
+    await delay(250);
     await evaluate('state.settings.app.hudAutoHideDelay=2000;');
     console.log('PASS native fullscreen, complete frame, controls/cursor idle hide, pointer/keyboard reveal, menus and Escape');
+
+    const normalBounds = win.getBounds();
+    const normalMinimum = win.getMinimumSize();
+    win.setMinimumSize(0, 0);
+    win.setSize(960, 320);
+    await waitFor(() => evaluate('return innerHeight <= 340;'), 'very short window');
+    await evaluate("window.CVVideo.reveal();"); await openMoreMenu();
+    await delay(150);
+    const shortMenu = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
+      const stage=$('viewer-wrap').getBoundingClientRect();
+      return {top:rect.top,bottom:rect.bottom,stageTop:stage.top,stageBottom:stage.bottom,
+        scrollHeight:menu.scrollHeight,clientHeight:menu.clientHeight,overflow:getComputedStyle(menu).overflowY,hidden:menu.hidden};`);
+    assert.ok(shortMenu.top >= shortMenu.stageTop + 7 && shortMenu.bottom <= shortMenu.stageBottom - 11, JSON.stringify(shortMenu));
+    assert.ok(shortMenu.scrollHeight > shortMenu.clientHeight + 1, 'Very short More menu must overflow: ' + JSON.stringify(shortMenu));
+    assert.equal(shortMenu.overflow, 'auto', 'Very short More menu keeps vertical scrolling');
+    assert.equal(shortMenu.hidden, false, 'Very short More menu remains open');
+    await evaluate("$('video-menu').scrollTop=$('video-menu').scrollHeight;");
+    await delay(50);
+    assert.equal(await evaluate(`const menu=$('video-menu'), last=$('video-menu-main').lastElementChild;
+      const menuRect=menu.getBoundingClientRect(), lastRect=last.getBoundingClientRect();
+      return menu.scrollTop>0 && lastRect.top>=menuRect.top-1 && lastRect.bottom<=menuRect.bottom+1;`), true,
+    'The last More action is reachable by scrolling in a very short window');
+    fs.writeFileSync(path.join(dataDir,'video-playback-menu-short.png'), (await win.webContents.capturePage()).toPNG());
+    await openMoreMenu();
+    win.setMinimumSize(normalMinimum[0], normalMinimum[1]);
+    win.setBounds(normalBounds);
+    await waitFor(() => evaluate('return innerHeight > 400;'), 'normal window size restored');
+    console.log('PASS More menu stays in bounds and scrolls in a very short window');
+
     await open('long.mp4'); await loaded();
     assert.ok(await evaluate('return window.CVVideo.element.duration>=599;'));
     await evaluate('window.CVVideo.element.currentTime=590;');
@@ -352,6 +419,7 @@ app.whenReady().then(async () => {
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true}));");
     assert.equal(await evaluate('return window.CVVideo.element.muted;'), true, 'Mute hotkey respects unavailable audio');
     assert.equal(await evaluate("return $('video-menu').hidden && $('video-mute').dataset.tooltip === 'Video sin audio';"), true, 'Unavailable audio is a card hint, never an automatic notice');
+    await assertWindowedIdle('silent windowed video idles while playing');
     await evaluate('window.CVVideo.element.pause(); window.CVVideo.reveal(); await new Promise(resolve => setTimeout(resolve, 150));');
     fs.writeFileSync(path.join(dataDir,'silent.mp4-controls.png'), (await win.webContents.capturePage()).toPNG());
     await evaluate("state.settings.app.language='en'; updateLanguage('en');");
@@ -365,6 +433,7 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate("return window.CVVideo.element.currentTime > .8 && $('video-mute').disabled && $('video-volume').disabled;"), 'unsupported-audio.mkv disables the undecodable audio controls');
     assert.equal(await evaluate("return $('audio-equalizer-toggle').disabled;"),true,'Undecodable video audio disables the equalizer');
     assert.equal(await evaluate('return window.CVVideo.element.webkitAudioDecodedByteCount === 0 && !window.CVVideo.element.paused && window.CVVideo.element.videoWidth === 320;'), true, 'The video keeps playing while its codec decodes no audio');
+    await assertWindowedIdle('undecodable-audio windowed video idles while playing');
     fs.writeFileSync(path.join(dataDir,'unsupported-audio.mkv-controls.png'), (await win.webContents.capturePage()).toPNG());
     console.log('PASS silent and undecodable audio report icon-only controls, hints and localization');
     await open('delayed-audio.mp4'); await loaded();
