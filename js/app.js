@@ -298,7 +298,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'btn-config', 'btn-menu', 'btn-about', 'win-min', 'win-max', 'win-close',
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
-  'video-prev', 'video-next', 'audio-equalizer-toggle'
+  'video-prev', 'video-next', 'video-auto-advance', 'audio-equalizer-toggle'
 ].forEach(id => ttBind($(id)));
 
 const ZOOM_MIN = 0.05;
@@ -404,6 +404,7 @@ const state = {
       slideshowEnterFullscreen: true,
       restoreSession: false,
       videoAutoplay: true,
+      mediaAutoAdvance: true,
       keepMediaPausedOnTabReturn: true,
       showTabMediaIcons: true,
       reuseOpenPath: false,
@@ -9013,6 +9014,7 @@ function getFactoryAppSettings() {
     slideshowEnterFullscreen: true,
     restoreSession: false,
     videoAutoplay: true,
+    mediaAutoAdvance: true,
     keepMediaPausedOnTabReturn: true,
     showTabMediaIcons: true,
     reuseOpenPath: false,

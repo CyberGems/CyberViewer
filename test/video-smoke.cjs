@@ -60,14 +60,19 @@ app.whenReady().then(async () => {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ", '#00d4ff');");
       await delay(250);
       const geometry = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
+        const auto=$('video-auto-advance'), track=auto.querySelector('.video-auto-advance-track'), icon=auto.querySelector('svg');
         return {top:rect.top,bottom:rect.bottom,tabsBottom:$('image-tabs').getBoundingClientRect().bottom,
           innerHeight,scrollHeight:menu.scrollHeight,clientHeight:menu.clientHeight,overflow:getComputedStyle(menu).overflowY,
-          hidden:menu.hidden,idle:document.body.classList.contains('video-idle'),opacity:getComputedStyle($('video-controls')).opacity};`);
+          hidden:menu.hidden,idle:document.body.classList.contains('video-idle'),opacity:getComputedStyle($('video-controls')).opacity,
+          autoWidth:auto.getBoundingClientRect().width,autoTrack:getComputedStyle(track).backgroundColor,autoIcon:getComputedStyle(icon).fill};`);
       assert.ok(geometry.top >= geometry.tabsBottom && geometry.bottom <= geometry.innerHeight - 11, JSON.stringify(geometry));
       assert.equal(geometry.hidden, false, 'More menu remains open in a short ' + theme + ' window');
       assert.equal(geometry.idle, false, 'More menu remains visible in a short ' + theme + ' window');
       assert.equal(geometry.opacity, '1', 'More controls remain visible in a short ' + theme + ' window');
       assert.equal(geometry.overflow, 'auto', 'More menu can scroll when constrained');
+      assert.equal(geometry.autoWidth, 46, 'Autoplay-next keeps its pill width in ' + theme);
+      assert.notEqual(geometry.autoTrack, 'rgba(0, 0, 0, 0)', 'Autoplay-next track is themed in ' + theme);
+      assert.notEqual(geometry.autoIcon, 'rgba(0, 0, 0, 0)', 'Autoplay-next icon is themed in ' + theme);
       fs.writeFileSync(path.join(dataDir, 'video-menu-short-' + theme + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     await evaluate(`const wrap=$('viewer-wrap'); wrap.style.flex='none'; wrap.style.height='260px';
@@ -426,6 +431,50 @@ app.whenReady().then(async () => {
     await open(path.basename(file)); await loaded();
     assert.equal(await evaluate('return window.CVVideo.element.paused;'), true, 'Disabled autoplay applies to the next loaded video');
     console.log('PASS default autoplay, persisted on/off switch and manual playback after changing preference');
+    const beforeAutoAdvanceTab = await evaluate('return window.CVWorkspace.model.activeId;');
+    const autoAdvanceDir = path.join(dataDir, 'auto-advance');
+    fs.mkdirSync(autoAdvanceDir);
+    const autoAdvanceFiles = ['a.mp4', 'b.mp4'].map(name => path.join(autoAdvanceDir, name));
+    for (const target of autoAdvanceFiles) fs.copyFileSync(file, target);
+    await evaluate('await window.CVWorkspace.openFiles(' + JSON.stringify(autoAdvanceFiles.map(filePath => ({ path: filePath, name: path.basename(filePath), size: 0 }))) + ', 0);');
+    await loaded();
+    await waitFor(() => evaluate("return state.images.length === 2 && state.images[state.current].file.name === 'a.mp4';"), 'video autoplay-next folder ready');
+    await evaluate("state.settings.app.mediaAutoAdvance=true; state.settings.app.videoAutoplay=false; await window.electronAPI.saveSettings(state.settings.app); window.CVVideo.sync();");
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'false');
+    await evaluate("$('video-auto-advance').click();");
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === false, 'video autoplay-next off saved');
+    await evaluate("window.CVVideo.element.loop=false; await window.CVVideo.toggle(); window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;");
+    await waitFor(() => evaluate('return window.CVVideo.element.ended;'), 'video ends with autoplay-next off');
+    await delay(250);
+    assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.mp4', 'Autoplay-next off keeps the ended video open');
+    await evaluate("window.CVVideo.element.currentTime=0; await new Promise(resolve => { if (!window.CVVideo.element.seeking) resolve(); else window.CVVideo.element.addEventListener('seeked', resolve, {once:true}); }); $('video-auto-advance').click();");
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === true, 'video autoplay-next on saved');
+    await evaluate("await window.CVVideo.toggle();");
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime > .1;'), 'ended video restarts before autoplay-next');
+    await evaluate("window.CVVideo.element.currentTime=window.CVVideo.element.duration-.2;");
+    let autoAdvanceState;
+    try {
+      await waitFor(async () => {
+        autoAdvanceState = await evaluate(`return {name:state.images[state.current]?.file.name,paused:window.CVVideo.element.paused,ended:window.CVVideo.element.ended,
+          time:window.CVVideo.element.currentTime,duration:window.CVVideo.element.duration,seeking:window.CVVideo.element.seeking,
+          playbackRate:window.CVVideo.element.playbackRate,defaultPlaybackRate:window.CVVideo.element.defaultPlaybackRate,
+          readyState:window.CVVideo.element.readyState,networkState:window.CVVideo.element.networkState,error:window.CVVideo.element.error?.code,
+          buffered:Array.from({length:window.CVVideo.element.buffered.length},(_,i)=>[window.CVVideo.element.buffered.start(i),window.CVVideo.element.buffered.end(i)]),
+          muted:window.CVVideo.element.muted,volume:window.CVVideo.element.volume,audio:window.CVAudioEngine.inspect(),
+          visibility:document.visibilityState,transitioning:state.transitioning,autoplay:state.settings.app.videoAutoplay,autoAdvance:state.settings.app.mediaAutoAdvance,
+          loop:window.CVVideo.element.loop,src:window.CVVideo.element.src,images:state.images.map(image=>image.file.name)};`);
+        return autoAdvanceState.name === 'b.mp4' && !autoAdvanceState.paused && autoAdvanceState.time > .05;
+      }, 'video auto-advances and plays with autoplay-on-open disabled');
+    } catch (error) {
+      console.error('Autoplay-next state:', autoAdvanceState);
+      throw error;
+    }
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'true');
+    assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No next video in this folder');
+    await evaluate(`window.CVVideo.element.pause(); await window.CVWorkspace.activate(${JSON.stringify(beforeAutoAdvanceTab)});
+      await window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.image.file.path?.includes('auto-advance')).map(tab => tab.id));`);
+    await loaded();
+    console.log('PASS video autoplay-next persists, respects its switch and disables after the last folder video');
     await evaluate("window.CVVideo.element.currentTime=6;");
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'reset position after keyboard test');
     await evaluate("state.settings.app.language='es'; updateLanguage('es'); window.CVVideo.element.currentTime=6;");

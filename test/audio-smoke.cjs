@@ -113,20 +113,28 @@ app.whenReady().then(async () => {
   // and every animation assertion would fail for the wrong reason.
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
+  await evaluate(`const connect=AudioContext.prototype.createMediaElementSource;
+    window.__sourceCount=0;
+    AudioContext.prototype.createMediaElementSource=function(element){
+      window.__audioContext=this; window.__sourceCount++; return connect.call(this,element);
+    };`);
   const errors = [];
   win.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
   const wav = path.join(dataDir, 'Tone #ñ %.wav');
   const open = name => evaluate('await openImagePath(' + JSON.stringify(path.join(dataDir, name)) + ');');
+  const openOrActivate = name => evaluate(`const filePath=${JSON.stringify(path.join(dataDir, name))};
+    const tab=window.CVWorkspace.model.tabs.find(item => window.CVTabs.pathKey(item.image.file.path) === window.CVTabs.pathKey(filePath));
+    if (tab) await window.CVWorkspace.activate(tab.id); else await openImagePath(filePath);`);
   const ready = () => waitFor(() => evaluate('return !state.transitioning && window.CVVideo.element.readyState >= 2 && state.images[state.current]?.loaded;'), 'audio loaded');
   async function checkFormat(name, restoringPosition = false) {
     const label = name.split('.').pop().toUpperCase();
-    await open(sampleName(name)); await ready();
+    await openOrActivate(sampleName(name)); await ready();
     const info = await evaluate(`return {audio:document.body.classList.contains('audio-active'), label:$('audio-format').textContent,
       duration:window.CVVideo.element.duration, time:window.CVVideo.element.currentTime, paused:window.CVVideo.element.paused};`);
     assert.equal(info.audio, true, name);
     assert.equal(info.label, label, name);
     assert.ok(info.duration >= 11.5 && info.duration < 13, name + ' has a usable duration: ' + info.duration);
-    assert.equal(info.paused, true, name + ' opens paused with autoplay disabled');
+    assert.equal(info.paused, true, name + ' opens paused');
     if (restoringPosition) {
       assert.ok(Math.abs(info.time - 4) < .2, name + ' restores four seconds after a real restart: ' + info.time);
       console.log('PASS ' + name + ' position restored after restart');
@@ -154,12 +162,13 @@ app.whenReady().then(async () => {
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime>2.65 && !window.CVVideo.element.paused;'), name + ' resumes after seeking');
     await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.currentTime=4;');
-    await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), name + ' saved position');
+    await waitFor(() => evaluate('return !window.CVVideo.element.seeking && Math.abs(state.videoTime-4)<.1;'), name + ' saved position');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
-    // Reopen another tab and return, exercising restoration before restarting.
-    await open('Tone #ñ %.wav'); await ready();
-    await open(sampleName(name)); await ready();
-    assert.ok(await evaluate('return Math.abs(window.CVVideo.element.currentTime-4)<.2;'), name + ' restores across tabs');
+    // Reopen another tab and return to the original one, exercising restoration before restarting.
+    await openOrActivate('Tone #ñ %.wav'); await ready();
+    await openOrActivate(sampleName(name)); await ready();
+    const restored = await evaluate('return {time:window.CVVideo.element.currentTime,name:state.images[state.current].file.name};');
+    assert.ok(Math.abs(restored.time - 4) < .2 && restored.name === sampleName(name), name + ' restores across tabs: ' + JSON.stringify(restored));
     console.log('PASS ' + name + ' decoding, visualization, seeking, +/-5s and tab position');
   }
   if (restoring) {
@@ -237,7 +246,7 @@ app.whenReady().then(async () => {
     await ready();
     console.log('PASS More opens new and reused images next to the active audio tab');
   } else {
-    await open('Tone #ñ %.wav'); await ready();
+    await openOrActivate('Tone #ñ %.wav'); await ready();
     const originalId = await evaluate('return window.CVWorkspace.model.activeId;');
     const navDir = path.join(dataDir, 'navigation');
     fs.mkdirSync(navDir);
@@ -254,6 +263,32 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return document.querySelectorAll('.image-tab-shell.duplicate').length;"), 2);
     await evaluate("window.CVVideo.sync(); $('video-prev').click();");
     await ready();
+    assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.wav');
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'false');
+    await evaluate("$('video-auto-advance').click();");
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.mediaAutoAdvance === false, 'autoplay-next off saved');
+    await evaluate("window.CVVideo.element.loop=false; await window.CVVideo.toggle(); window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;");
+    await waitFor(() => evaluate('return window.CVVideo.element.ended;'), 'audio ends with autoplay-next off');
+    await delay(250);
+    assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.wav', 'Autoplay-next off keeps the ended track open');
+    await evaluate("window.CVVideo.element.currentTime=0; await new Promise(resolve => { if (!window.CVVideo.element.seeking) resolve(); else window.CVVideo.element.addEventListener('seeked', resolve, {once:true}); }); $('video-auto-advance').click();");
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.mediaAutoAdvance === true, 'autoplay-next on saved');
+    await evaluate("await window.CVVideo.toggle();");
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime > .1;'), 'ended audio restarts before autoplay-next');
+    await evaluate("window.CVVideo.element.currentTime=window.CVVideo.element.duration-.2;");
+    await waitFor(() => evaluate("return state.images[state.current].file.name==='b.wav' && !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.05;"), 'audio auto-advances and plays with autoplay-on-open disabled');
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'true');
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-checked');"), 'true');
+    assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No hay otra pista de audio en esta carpeta');
+    await evaluate("state.settings.app.language='en'; updateLanguage('en');");
+    assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No next audio file in this folder');
+    await evaluate("state.settings.app.language='es'; updateLanguage('es');");
+    await evaluate("$('video-auto-advance').click();");
+    assert.equal(await evaluate("return state.settings.app.mediaAutoAdvance;"), true, 'Disabled autoplay-next keeps the saved preference');
+    await evaluate("window.CVVideo.element.pause(); $('video-prev').click();");
+    await ready();
+    assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.wav');
+    console.log('PASS audio autoplay-next persists, respects its switch and disables after the last folder track');
     const tabCount = await evaluate('return window.CVWorkspace.model.tabs.length;');
     await evaluate("state.settings.app.mediaSiblingsNewTab = true; window.CVVideo.sync(); $('video-next').click();");
     await waitFor(() => evaluate(`return window.CVWorkspace.model.tabs.length === ${tabCount + 1};`), 'audio sibling in new tab');
@@ -266,6 +301,22 @@ app.whenReady().then(async () => {
     console.log('PASS local audio siblings stay in the chosen tab or open an explicit duplicate tab');
     assert.equal(await evaluate("return document.body.classList.contains('audio-active') && !$('audio-stage').hidden && !$('video-controls').hidden;"), true);
     assert.equal(await evaluate('return window.CVVideo.element.videoWidth;'), 0);
+    await evaluate('state.settings.app.hudAutoHideDelay=150; window.CVVideo.element.pause(); window.CVVideo.reveal();');
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: 1, y: 1 });
+    await delay(450);
+    assert.equal(await evaluate("return !document.body.classList.contains('video-idle') && !$('video-controls').inert && getComputedStyle($('video-controls')).opacity === '1';"), true,
+      'Windowed audio keeps its transport controls visible after inactivity');
+    await evaluate("$('video-fullscreen').click();");
+    await waitFor(() => win.isFullScreen(), 'audio fullscreen enabled');
+    await waitFor(() => evaluate('return state.isGhost;'), 'audio fullscreen viewport');
+    const center = await evaluate('return {x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2)};');
+    win.webContents.sendInputEvent({ type: 'mouseMove', ...center });
+    await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0';"), 'fullscreen audio controls idle');
+    await evaluate("window.CVVideo.reveal(); $('video-fullscreen').click();");
+    await waitFor(() => !win.isFullScreen(), 'audio fullscreen disabled');
+    await waitFor(() => evaluate('return !state.isGhost;'), 'windowed audio restored');
+    await evaluate('state.settings.app.hudAutoHideDelay=2000; window.CVVideo.reveal();');
+    console.log('PASS audio controls stay visible in window and idle only in fullscreen');
     const thumb = await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(wav) + ');');
     assert.ok(thumb.endsWith('audio-thumbnail.svg'));
     assert.equal(await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(wav) + ', { coverArt: true });'), null,
@@ -285,11 +336,6 @@ app.whenReady().then(async () => {
     await evaluate(`
       const read = AnalyserNode.prototype.getByteFrequencyData;
       const readWaveform = AnalyserNode.prototype.getByteTimeDomainData;
-      const connect = AudioContext.prototype.createMediaElementSource;
-      window.__sourceCount=0;
-      AudioContext.prototype.createMediaElementSource=function(element){
-        window.__audioContext=this; window.__sourceCount++; return connect.call(this,element);
-      };
       window.__audioPeak=0; window.__analysisReads=0;
       AnalyserNode.prototype.getByteFrequencyData=function(bytes){
         if(window.__silenceVisualizer) bytes.fill(0); else read.call(this,bytes);
@@ -993,19 +1039,19 @@ app.whenReady().then(async () => {
     await open('Broken.wav');
     await waitFor(() => evaluate('return document.body.classList.contains("image-error");'), 'damaged audio error');
     assert.ok(await evaluate("return $('error-banner-sub').textContent.includes('audio');"));
-    await open('Tone #ñ %.wav'); await ready();
+    await openOrActivate('Tone #ñ %.wav'); await ready();
     assert.ok(await evaluate('return Math.abs(window.CVVideo.element.currentTime-4)<.2;'));
     await evaluate('window.CVVideo.element.currentTime=4;');
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'session seek');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
     await evaluate('state.settings.app.videoAutoplay=true; state.settings.app.keepMediaPausedOnTabReturn=true; await window.electronAPI.saveSettings(state.settings.app);');
     await open('Silence.mp3'); await ready();
-    await open('Tone #ñ %.wav'); await ready();
+    await openOrActivate('Tone #ñ %.wav'); await ready();
     assert.equal(await evaluate('return window.CVVideo.element.paused;'), true, 'Optional pause is preserved across audio tabs');
     await evaluate('state.settings.app.videoAutoplay=false; await window.electronAPI.saveSettings(state.settings.app); await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return !window.CVVideo.element.paused;'), 'audio plays before leaving tab');
     await open('Silence.mp3'); await ready();
-    await open('Tone #ñ %.wav'); await ready();
+    await openOrActivate('Tone #ñ %.wav'); await ready();
     await waitFor(() => evaluate('return !window.CVVideo.element.paused;'), 'playing audio resumes on tab return with new-media autoplay off');
     await evaluate('state.settings.app.videoAutoplay=true; await window.electronAPI.saveSettings(state.settings.app);');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');

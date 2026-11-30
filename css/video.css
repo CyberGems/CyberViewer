@@ -121,6 +121,27 @@ body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-ac
 #video-back svg, #video-forward svg { width: 22px !important; height: 22px !important; }
 #video-play { margin-right: 6px; }
 #video-play svg { fill: currentColor !important; stroke: none !important; }
+#video-controls #video-auto-advance { width: 46px; padding: 7px 3px; }
+.video-auto-advance-track {
+  position: relative; display: block; width: 40px; height: 20px; border-radius: 10px;
+  background: var(--cyber-media-switch-off); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25);
+  transition: background .2s ease;
+}
+.video-auto-advance-track::before {
+  content: ''; position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+  width: 16px; height: 16px; border-radius: 50%; background: var(--cyber-media-switch-knob);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  transition: transform .2s ease;
+}
+#video-controls #video-auto-advance svg {
+  position: absolute; left: 5px; top: 5px; width: 10px; height: 10px;
+  fill: var(--cyber-media-switch-icon); stroke: none; transition: transform .2s ease;
+}
+#video-auto-advance[aria-checked="true"] .video-auto-advance-track { background: var(--cyber-media-switch-on); }
+#video-auto-advance[aria-checked="true"] .video-auto-advance-track::before { transform: translate(20px, -50%); }
+#video-controls #video-auto-advance[aria-checked="true"] svg { transform: translateX(20px); }
+#video-auto-advance.is-disabled { opacity: .38; cursor: default; }
+#video-auto-advance.is-disabled:hover { background: transparent; }
 .video-icon-pause, .video-icon-muted { display: none; }
 .video-playing .video-icon-play, .video-muted .video-icon-sound { display: none; }
 .video-playing .video-icon-pause, .video-muted .video-icon-muted { display: initial; }
@@ -378,7 +399,7 @@ html[data-theme='light'] #video-menu .video-menu-divider {
 }
 
 /* ── YouTube-style refinements ── */
-#video-prev[hidden], #video-next[hidden] { display: none; }
+#video-prev[hidden], #video-next[hidden], #video-auto-advance[hidden] { display: none; }
 /* Without a sibling video the arrows stay in the bar, dimmed and inert. */
 #video-prev.is-disabled, #video-next.is-disabled { opacity: .38; cursor: default; }
 #video-prev.is-disabled:hover, #video-next.is-disabled:hover { background: transparent; }

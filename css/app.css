@@ -120,6 +120,10 @@
     --cyber-knob: #12161e;             /* switch knob (off) */
     --cyber-knob-on: #ffffff;          /* switch knob (on) */
     --cyber-switch-off: #5e6672;
+    --cyber-media-switch-off: rgba(255, 255, 255, 0.3);
+    --cyber-media-switch-knob: #f5fbff;
+    --cyber-media-switch-icon: #111820;
+    --cyber-media-switch-on: var(--cyber-accent);
     --cyber-check-a: #1c1c1e;
     --cyber-check-b: #252528;
 
@@ -8052,6 +8056,8 @@ html[data-theme='gray'] {
   --cyber-knob: #1a1a1a;
   --cyber-knob-on: #1a1a1a;
   --cyber-switch-off: #5c5c5c;
+  --cyber-media-switch-knob: #f4f4f4;
+  --cyber-media-switch-on: var(--cyber-accent);
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -8149,6 +8155,8 @@ html[data-theme='light'] {
   --cyber-knob: #ffffff;
   --cyber-knob-on: #ffffff;
   --cyber-switch-off: #cbd5e1;
+  --cyber-media-switch-knob: #ffffff;
+  --cyber-media-switch-on: var(--cyber-accent-bright);
 }
 
 /* The viewer canvas keeps a light backdrop, so the drop shadow around the

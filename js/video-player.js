@@ -26,6 +26,7 @@ window.CVVideo = (() => {
   let previewStarted = false;
   let previewPendingTime = -1;
   let loadedAt = 0;
+  let pendingAutoPlayPath = '';
   // Timeline of the latest local media open, in ms since load() started:
   // metadata parsed, first frame decoded, saved position restored and the
   // moment the spinner gave way to the frame. Read it with
@@ -33,6 +34,12 @@ window.CVVideo = (() => {
   let openTiming = null;
   const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
   const active = () => window.CVFormats.isPlayable(state.images[state.current]);
+  const mediaPathKey = value => String(value || '').replace(/\\/g, '/').toLowerCase();
+  const mediaFolderKey = image => {
+    const key = mediaPathKey(image?.file?.path);
+    const slash = key.lastIndexOf('/');
+    return slash > 0 ? key.slice(0, slash) : '';
+  };
   const imageActions = new Set(['save', 'save-as', 'export-pdf', 'print', 'copy',
     'rotate-left', 'rotate-right', 'crop', 'resize', 'adjust', 'flip-h', 'flip-v',
     'set-wallpaper', 'set-wallpaper-fill', 'set-wallpaper-fit', 'set-wallpaper-center', 'set-wallpaper-span',
@@ -287,6 +294,8 @@ window.CVVideo = (() => {
 
   function load(image, url, onReady) {
     const savedTime = window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
+    const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey(image.file.path) === pendingAutoPlayPath;
+    pendingAutoPlayPath = '';
     unload();
     const token = generation;
     owner = image;
@@ -371,7 +380,7 @@ window.CVVideo = (() => {
           sync();
         }).catch(() => { /* keep pending */ });
       }
-      if (live() && window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image)) void play();
+      if (live() && (playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
     };
     const metadata = () => { if (live()) stamp('metadata'); };
     element.addEventListener('loadedmetadata', metadata);
@@ -508,10 +517,13 @@ window.CVVideo = (() => {
   // ── Prev/next video in the folder ──
   function videoSibling(direction) {
     const list = state.images || [];
+    const folder = mediaFolderKey(owner);
+    if (!folder) return null;
     let index = state.current + direction;
     while (index >= 0 && index < list.length) {
       const candidate = list[index];
-      if (candidate && candidate.file && candidate.file.path && (window.CVFormats.isAudio(owner) ? window.CVFormats.isAudio(candidate.file.path) : window.CVFormats.isVideo(candidate.file.path))) return candidate;
+      if (candidate && candidate.file && candidate.file.path && mediaFolderKey(candidate) === folder &&
+        (window.CVFormats.isAudio(owner) ? window.CVFormats.isAudio(candidate.file.path) : window.CVFormats.isVideo(candidate.file.path))) return candidate;
       index += direction;
     }
     return null;
@@ -520,13 +532,15 @@ window.CVVideo = (() => {
     const audio = window.CVFormats.isAudio(owner);
     const prev = $('video-prev');
     const next = $('video-next');
-    if (!prev || !next) return;
-    if (window.CVYouTube.active()) { prev.hidden = true; next.hidden = true; return; }
+    const auto = $('video-auto-advance');
+    if (!prev || !next || !auto) return;
+    if (window.CVYouTube.active()) { prev.hidden = true; next.hidden = true; auto.hidden = true; return; }
     // Both arrows stay visible: without a sibling they render disabled with
     // their own hint instead of vanishing from the bar. Card tooltips clamp
     // to the viewport, unlike the CSS bubble that clipped at the left edge.
     prev.hidden = false;
     next.hidden = false;
+    auto.hidden = false;
     const hasPrev = !!videoSibling(-1);
     const hasNext = !!videoSibling(1);
     prev.classList.toggle('is-disabled', !hasPrev);
@@ -537,18 +551,35 @@ window.CVVideo = (() => {
     next.setAttribute('aria-disabled', String(!hasNext));
     next.dataset.tooltip = hasNext ? text(audio ? 'audio_next' : 'video_next') : text('video_no_next');
     next.querySelector('span').textContent = text(audio ? 'audio_next' : 'video_next');
+    const autoEnabled = state.settings.app.mediaAutoAdvance !== false;
+    auto.classList.toggle('is-disabled', !hasNext);
+    auto.setAttribute('aria-disabled', String(!hasNext));
+    auto.setAttribute('aria-checked', String(autoEnabled));
+    const autoHint = !hasNext ? text(audio ? 'media_auto_advance_no_audio' : 'media_auto_advance_no_video') :
+      text(autoEnabled ? 'media_auto_advance_on' : 'media_auto_advance_off');
+    auto.dataset.tooltip = autoHint;
+    auto.setAttribute('aria-label', autoHint);
   }
-  function openSibling(direction) {
+  function openSibling(direction, { playAfterOpen = false } = {}) {
     const sibling = videoSibling(direction);
     if (!sibling || !sibling.file.path) return;
+    if (playAfterOpen) pendingAutoPlayPath = mediaPathKey(sibling.file.path);
     if (state.settings.app.mediaSiblingsNewTab) {
-      void window.openImagePath(sibling.file.path, { reusePath: false });
+      void window.openImagePath(sibling.file.path, { reusePath: false }).then(opened => {
+        if (!opened) pendingAutoPlayPath = '';
+      });
       return;
     }
     // Same tab by default, including when another tab shows the target file.
     const index = state.images.indexOf(sibling);
     if (index >= 0 && showImage) showImage(index, direction > 0 ? 'left' : 'right');
-    else void window.openImagePath(sibling.file.path);
+    else void window.openImagePath(sibling.file.path).then(opened => {
+      if (!opened) pendingAutoPlayPath = '';
+    });
+  }
+  function advanceOnEnded() {
+    if (!owner || element.loop || state.settings.app.mediaAutoAdvance === false || !videoSibling(1)) return;
+    openSibling(1, { playAfterOpen: true });
   }
 
   // ── Center overlay flash (YouTube-style play/pause and speed feedback) ──
@@ -673,6 +704,12 @@ window.CVVideo = (() => {
     // that loading and unloading perform must not leave a stale pause badge.
     element.addEventListener('pause', () => { if (owner?.loaded) flashOverlay(FLASH_PAUSE, true); });
     $('video-prev').addEventListener('click', () => openSibling(-1));
+    $('video-auto-advance').addEventListener('click', () => {
+      if ($('video-auto-advance').getAttribute('aria-disabled') === 'true') return;
+      state.settings.app.mediaAutoAdvance = state.settings.app.mediaAutoAdvance === false;
+      window.electronAPI?.saveSettings(state.settings.app);
+      sync();
+    });
     $('video-next').addEventListener('click', () => openSibling(1));
     $('video-speed').addEventListener('click', () => {
       setSpeedPanel($('video-speed-panel').hidden);
@@ -884,6 +921,7 @@ window.CVVideo = (() => {
     });
     ['timeupdate', 'play', 'pause', 'ended', 'volumechange', 'durationchange', 'seeked', 'loadedmetadata'].forEach(event => element.addEventListener(event, sync));
     ['play', 'pause', 'ended'].forEach(event => element.addEventListener(event, reveal));
+    element.addEventListener('ended', advanceOnEnded);
     localize();
   }
   return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,

@@ -26,6 +26,36 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /\$\('video-prev'\)\.addEventListener\('click', \(\) => openSibling\(-1\)\)/);
   });
 
+  it('adds a persistent same-folder autoplay-next switch for video and audio', () => {
+    assert.match(html, /id="video-auto-advance" role="switch" aria-checked="true" aria-disabled="false"/);
+    assert.match(html, /class="video-auto-advance-track"/);
+    assert.match(player, /const mediaFolderKey = image => \{/);
+    assert.match(player, /mediaFolderKey\(candidate\) === folder/);
+    assert.match(player, /auto\.setAttribute\('aria-disabled', String\(!hasNext\)\)/);
+    assert.match(player, /auto\.setAttribute\('aria-checked', String\(autoEnabled\)\)/);
+    assert.match(player, /media_auto_advance_no_audio' : 'media_auto_advance_no_video/);
+    assert.match(player, /const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey\(image\.file\.path\) === pendingAutoPlayPath;/);
+    assert.match(player, /playAfterOpen \|\| window\.CVMedia\.shouldPlayMediaOnOpen/);
+    assert.match(player, /openSibling\(1, \{ playAfterOpen: true \}\)/);
+    assert.match(player, /element\.addEventListener\('ended', advanceOnEnded\)/);
+    assert.match(player, /state\.settings\.app\.mediaAutoAdvance = state\.settings\.app\.mediaAutoAdvance === false;/);
+    assert.match(appJs, /'video-prev', 'video-next', 'video-auto-advance', 'audio-equalizer-toggle'/);
+    assert.match(appJs, /videoAutoplay: true,\s*mediaAutoAdvance: true,/);
+    assert.match(read('main.js'), /typeof data\.app\.mediaAutoAdvance !== 'boolean'\) data\.app\.mediaAutoAdvance = true;/);
+    assert.match(read('main.js'), /videoAutoplay: true,\s*mediaAutoAdvance: true,/);
+    const styles = read('css/app.css');
+    assert.match(styles, /--cyber-media-switch-off:/);
+    assert.match(styles, /--cyber-media-switch-knob:/);
+    assert.match(styles, /--cyber-media-switch-on:/);
+    assert.match(css, /#video-auto-advance\[aria-checked="true"\] \.video-auto-advance-track \{ background: var\(--cyber-media-switch-on\); \}/);
+    const ui = JSON.parse(read('i18n/ui.json'));
+    for (const lang of ['en', 'es']) {
+      for (const key of ['media_auto_advance_on', 'media_auto_advance_off', 'media_auto_advance_no_video', 'media_auto_advance_no_audio']) {
+        assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].trim(), `${lang}.${key} should be defined`);
+      }
+    }
+  });
+
   it('pauses on video click with double-click discrimination', () => {
     assert.match(player, /\$\('viewer-wrap'\)\.addEventListener\('click', \(event\) => \{\s*if \(!active\(\) \|\| window\.CVYouTube\.active\(\)\) return;/);
     assert.match(player, /if \(videoClickTimer\) return;\s*videoClickTimer = setTimeout\(\(\) => \{\s*videoClickTimer = null;\s*void toggle\(\);\s*\}, 230\);/);
