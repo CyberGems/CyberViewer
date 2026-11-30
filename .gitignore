@@ -10,6 +10,7 @@ artifacts/
 
 # Frontend build output
 dist/
+dist-*-verify*/
 
 # Generated release artifacts
 *.exe
