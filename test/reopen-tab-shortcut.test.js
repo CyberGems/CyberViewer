@@ -20,9 +20,11 @@ function sliceBetween(text, startMarker, endMarker) {
 const mainMenu = sliceBetween(html, '<div id="main-menu"', '<button class="win-btn');
 const shortcutsSheet = sliceBetween(html, '<section id="shortcuts-popover"', '<button type="button" class="win-btn" id="btn-config"');
 
-// Modifier glyphs (⇧, ⌘…) are rejected suite-wide by the shared shortcut
-// guard, so this file only pins the CyberViewer chord and its icon.
-describe('shortcut labels', () => {
+// The reopen-tab chord in the main menu, the same chord in the shortcut
+// sheet, and the icon that marks the menu item. Modifier glyphs (⇧, ⌘…) are
+// rejected suite-wide by the shared shortcut guard, so nothing here scans for
+// them any more.
+describe('reopen-tab shortcut', () => {
   it('labels the reopen-tab menu item as Ctrl+Shift+T', () => {
     const item = mainMenu.match(/<button[^>]*data-action="reopen-tab"[^>]*>[\s\S]*?<\/button>/);
     assert.ok(item, 'main menu should offer reopening a closed tab');
