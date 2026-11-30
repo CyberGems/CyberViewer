@@ -3364,6 +3364,7 @@ function deleteContextMenuMarker() {
 async function applyContextMenuRegistration(enable, lang) {
   const exePath = getContextMenuExePath();
   if (enable && !fs.existsSync(exePath)) {
+    if (!app.isPackaged) return { success: true, skipped: true };
     return { success: false, error: 'No se encontró el ejecutable. Construye la app primero.' };
   }
   const result = await runRegCommands(buildContextMenuCommands(enable, lang, exePath));

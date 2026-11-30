@@ -48,4 +48,8 @@ describe('explorer context menu registration', () => {
     assert.match(appJs, /const langChanged = prevContextMenu && contextMenuEnabled && lang !== prevLang;/);
     assert.match(appJs, /prevContextMenu !== contextMenuEnabled \|\| langChanged/);
   });
+
+  it('skips an unavailable development executable without warning', () => {
+    assert.match(mainJs, /if \(enable && !fs\.existsSync\(exePath\)\) \{\s*if \(!app\.isPackaged\) return \{ success: true, skipped: true \};/);
+  });
 });
