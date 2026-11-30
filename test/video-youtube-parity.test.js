@@ -31,15 +31,17 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(html, /class="video-auto-advance-track"/);
     assert.match(player, /const mediaFolderKey = image => \{/);
     assert.match(player, /mediaFolderKey\(candidate\) === folder/);
-    assert.match(player, /auto\.setAttribute\('aria-disabled', String\(!hasNext\)\)/);
-    assert.match(player, /auto\.setAttribute\('aria-checked', String\(autoEnabled\)\)/);
+    assert.match(player, /const autoDisabled = !hasNext \|\| element\.loop;/);
+    assert.match(player, /auto\.setAttribute\('aria-disabled', String\(autoDisabled\)\)/);
+    assert.match(player, /auto\.setAttribute\('aria-checked', String\(autoEnabled && !element\.loop\)\)/);
+    assert.match(player, /media_auto_advance_loop_audio' : 'media_auto_advance_loop_video/);
     assert.match(player, /media_auto_advance_no_audio' : 'media_auto_advance_no_video/);
     assert.match(player, /const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey\(image\.file\.path\) === pendingAutoPlayPath;/);
     assert.match(player, /playAfterOpen \|\| window\.CVMedia\.shouldPlayMediaOnOpen/);
     assert.match(player, /openSibling\(1, \{ playAfterOpen: true \}\)/);
     assert.match(player, /element\.addEventListener\('ended', advanceOnEnded\)/);
-    assert.match(player, /state\.settings\.app\.mediaAutoAdvance = state\.settings\.app\.mediaAutoAdvance === false;/);
-    assert.match(appJs, /'video-prev', 'video-next', 'video-auto-advance', 'audio-equalizer-toggle'/);
+    assert.match(player, /const enabled = state\.settings\.app\.mediaAutoAdvance === false;\s*state\.settings\.app\.mediaAutoAdvance = enabled;/);
+    assert.match(appJs, /'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle'/);
     assert.match(appJs, /videoAutoplay: true,\s*mediaAutoAdvance: true,/);
     assert.match(read('main.js'), /typeof data\.app\.mediaAutoAdvance !== 'boolean'\) data\.app\.mediaAutoAdvance = true;/);
     assert.match(read('main.js'), /videoAutoplay: true,\s*mediaAutoAdvance: true,/);
@@ -50,10 +52,12 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(css, /#video-auto-advance\[aria-checked="true"\] \.video-auto-advance-track \{ background: var\(--cyber-media-switch-on\); \}/);
     const ui = JSON.parse(read('i18n/ui.json'));
     for (const lang of ['en', 'es']) {
-      for (const key of ['media_auto_advance_on', 'media_auto_advance_off', 'media_auto_advance_no_video', 'media_auto_advance_no_audio']) {
+      for (const key of ['media_auto_advance_on', 'media_auto_advance_off', 'media_auto_advance_no_video', 'media_auto_advance_no_audio', 'media_auto_advance_loop_video', 'media_auto_advance_loop_audio']) {
         assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].trim(), `${lang}.${key} should be defined`);
       }
     }
+    assert.match(ui.en.media_auto_advance_on, /next file in this folder/);
+    assert.match(ui.es.media_auto_advance_on, /siguiente archivo de esta carpeta/);
   });
 
   it('pauses on video click with double-click discrimination', () => {
@@ -85,12 +89,17 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /localStorage\.setItem\('cv_video_rate', String\(rate\)\)/);
   });
 
-  it('uses app-style switches for autoplay and loop in the More menu', () => {
-    assert.match(html, /id="video-loop" role="switch" aria-checked="false"/);
-    assert.doesNotMatch(html, /video-loop-check/);
-    assert.match(player, /\$\('video-loop'\)\.setAttribute\('aria-checked', String\(element\.loop\)\)/);
-    assert.match(css, /#video-menu button\[aria-checked="true"\] \.video-menu-switch \{ background: var\(--cyber-accent\); \}/);
-    assert.match(css, /html\[data-theme='gray'\] #video-menu button\[aria-checked="true"\] \.video-menu-switch::before/);
+  it('keeps Loop in the transport bar as a themed toggle instead of a More menu switch', () => {
+    assert.match(html, /<div class="video-actions">[\s\S]*?id="video-loop" aria-pressed="false"/);
+    assert.doesNotMatch(html, /id="video-loop" role="switch"/);
+    assert.match(player, /\$\('video-loop'\)\.setAttribute\('aria-pressed', String\(element\.loop\)\)/);
+    assert.match(css, /#video-loop\[aria-pressed="true"\][\s\S]*?var\(--cyber-accent-ink\)/);
+  });
+
+  it('keeps Loop and autoplay-next mutually exclusive', () => {
+    assert.match(player, /if \(element\.loop\) state\.settings\.app\.mediaAutoAdvance = false;/);
+    assert.match(player, /if \(enabled && element\.loop\) \{\s*element\.loop = false;\s*persistVideoPrefs\(\);/);
+    assert.match(player, /if \(element\.loop && prefs\.mediaAutoAdvance !== false\) \{\s*prefs\.mediaAutoAdvance = false;/);
   });
 
   it('offers local media and official YouTube actions without a player overlay', () => {
@@ -190,7 +199,7 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /function persistVideoPrefs\(\) \{/);
     assert.match(player, /app\.videoLoop = element\.loop;/);
     assert.match(player, /app\.videoMuted = element\.muted;/);
-    assert.match(player, /video-loop'\)\.addEventListener\('click', \(\) => \{ element\.loop = !element\.loop; persistVideoPrefs\(\); sync\(\); \}\)/);
+    assert.match(player, /video-loop'\)\.addEventListener\('click', \(\) => \{\s*element\.loop = !element\.loop;\s*if \(element\.loop\) state\.settings\.app\.mediaAutoAdvance = false;\s*persistVideoPrefs\(\);\s*sync\(\);\s*\}\)/);
     assert.match(player, /element\.volume = Number\(event\.target\.value\); element\.muted = element\.volume === 0;\s*persistVideoPrefs\(\);/);
     assert.match(player, /element\.loop = prefs\.videoLoop === true;/);
     assert.match(player, /element\.muted = prefs\.videoMuted === true;/);
@@ -213,7 +222,7 @@ describe('video player youtube parity (phase 1)', () => {
   });
 
   it('keeps every More menu row iconized and the confirm overlay readable on video', () => {
-    for (const id of ['video-open', 'video-youtube', 'video-properties', 'video-autoplay', 'video-loop']) {
+    for (const id of ['video-open', 'video-youtube', 'video-properties', 'video-autoplay']) {
       const row = html.match(new RegExp(`id="${id}"[\\s\\S]*?</button>`));
       assert.ok(row && row[0].includes('menu-ico'), `${id} must carry a menu icon`);
     }

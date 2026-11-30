@@ -102,7 +102,7 @@ window.CVVideo = (() => {
     $('video-play').dataset.tooltip = text(playing ? 'video_pause_shortcut' : 'video_play_shortcut');
     $('video-mute-label').textContent = text(element.muted ? 'video_unmute' : 'video_mute');
     $('video-mute').setAttribute('aria-pressed', String(element.muted));
-    $('video-loop').setAttribute('aria-checked', String(element.loop));
+    $('video-loop').setAttribute('aria-pressed', String(element.loop));
     $('video-autoplay').setAttribute('aria-checked', String(state.settings.app.videoAutoplay !== false));
     $('video-remember-state').setAttribute('aria-checked', String(state.settings.app.keepMediaPausedOnTabReturn !== false));
     $('video-sibling-tabs').setAttribute('aria-checked', String(state.settings.app.mediaSiblingsNewTab === true));
@@ -564,10 +564,12 @@ window.CVVideo = (() => {
     next.dataset.tooltip = hasNext ? text(audio ? 'audio_next' : 'video_next') : text('video_no_next');
     next.querySelector('span').textContent = text(audio ? 'audio_next' : 'video_next');
     const autoEnabled = state.settings.app.mediaAutoAdvance !== false;
-    auto.classList.toggle('is-disabled', !hasNext);
-    auto.setAttribute('aria-disabled', String(!hasNext));
-    auto.setAttribute('aria-checked', String(autoEnabled));
-    const autoHint = !hasNext ? text(audio ? 'media_auto_advance_no_audio' : 'media_auto_advance_no_video') :
+    const autoDisabled = !hasNext || element.loop;
+    auto.classList.toggle('is-disabled', autoDisabled);
+    auto.setAttribute('aria-disabled', String(autoDisabled));
+    auto.setAttribute('aria-checked', String(autoEnabled && !element.loop));
+    const autoHint = element.loop ? text(audio ? 'media_auto_advance_loop_audio' : 'media_auto_advance_loop_video') :
+      !hasNext ? text(audio ? 'media_auto_advance_no_audio' : 'media_auto_advance_no_video') :
       text(autoEnabled ? 'media_auto_advance_on' : 'media_auto_advance_off');
     auto.dataset.tooltip = autoHint;
     auto.setAttribute('aria-label', autoHint);
@@ -718,8 +720,12 @@ window.CVVideo = (() => {
     $('video-prev').addEventListener('click', () => openSibling(-1));
     $('video-auto-advance').addEventListener('click', () => {
       if ($('video-auto-advance').getAttribute('aria-disabled') === 'true') return;
-      state.settings.app.mediaAutoAdvance = state.settings.app.mediaAutoAdvance === false;
-      window.electronAPI?.saveSettings(state.settings.app);
+      const enabled = state.settings.app.mediaAutoAdvance === false;
+      state.settings.app.mediaAutoAdvance = enabled;
+      if (enabled && element.loop) {
+        element.loop = false;
+        persistVideoPrefs();
+      } else window.electronAPI?.saveSettings(state.settings.app);
       sync();
     });
     $('video-next').addEventListener('click', () => openSibling(1));
@@ -768,6 +774,10 @@ window.CVVideo = (() => {
       // Restore the persisted playback prefs before the first sync paints them.
       const prefs = state.settings.app;
       element.loop = prefs.videoLoop === true;
+      if (element.loop && prefs.mediaAutoAdvance !== false) {
+        prefs.mediaAutoAdvance = false;
+        window.electronAPI?.saveSettings(prefs);
+      }
       if (Number.isFinite(prefs.videoVolume)) element.volume = Math.max(0, Math.min(1, prefs.videoVolume));
       element.muted = prefs.videoMuted === true;
       $('video-preview').removeAttribute('src');
@@ -778,7 +788,12 @@ window.CVVideo = (() => {
     $('video-back').addEventListener('click', () => seekBy(-5));
     $('video-forward').addEventListener('click', () => seekBy(5));
     $('video-mute').addEventListener('click', toggleMute);
-    $('video-loop').addEventListener('click', () => { element.loop = !element.loop; persistVideoPrefs(); sync(); });
+    $('video-loop').addEventListener('click', () => {
+      element.loop = !element.loop;
+      if (element.loop) state.settings.app.mediaAutoAdvance = false;
+      persistVideoPrefs();
+      sync();
+    });
     $('video-autoplay').addEventListener('click', () => {
       state.settings.app.videoAutoplay = state.settings.app.videoAutoplay === false;
       window.electronAPI?.saveSettings(state.settings.app);

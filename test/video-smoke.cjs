@@ -70,15 +70,19 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("const m=getComputedStyle($('video-menu')), c=getComputedStyle($('main-menu')); return m.backdropFilter === c.backdropFilter && m.backgroundImage === c.backgroundImage;"), true, 'Playback menu shares existing glass surfaces');
     win.setSize(1100, 520);
     await waitFor(() => evaluate('return innerHeight < 550;'), 'short playback window');
+    await evaluate("if (!window.CVVideo.element.loop) $('video-loop').click();");
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ", '#00d4ff');");
       await delay(250);
       const geometry = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
         const auto=$('video-auto-advance'), track=auto.querySelector('.video-auto-advance-track'), icon=auto.querySelector('svg');
+        const loop=$('video-loop'), loopIcon=loop.querySelector('svg');
         return {top:rect.top,bottom:rect.bottom,tabsBottom:$('image-tabs').getBoundingClientRect().bottom,
           innerHeight,scrollHeight:menu.scrollHeight,clientHeight:menu.clientHeight,overflow:getComputedStyle(menu).overflowY,
           hidden:menu.hidden,idle:document.body.classList.contains('video-idle'),opacity:getComputedStyle($('video-controls')).opacity,
-          autoWidth:auto.getBoundingClientRect().width,autoTrack:getComputedStyle(track).backgroundColor,autoIcon:getComputedStyle(icon).fill};`);
+          autoWidth:auto.getBoundingClientRect().width,autoTrack:getComputedStyle(track).backgroundColor,autoIcon:getComputedStyle(icon).fill,
+          loopBackground:getComputedStyle(loop).backgroundColor,loopColor:getComputedStyle(loop).color,loopIconStroke:getComputedStyle(loopIcon).stroke,
+          loopPressed:loop.getAttribute('aria-pressed'),loopAccent:getComputedStyle(document.documentElement).getPropertyValue('--cyber-accent-rgb').trim()};`);
       assert.ok(geometry.top >= geometry.tabsBottom && geometry.bottom <= geometry.innerHeight - 11, JSON.stringify(geometry));
       assert.equal(geometry.hidden, false, 'More menu remains open in a short ' + theme + ' window');
       assert.equal(geometry.idle, false, 'More menu remains visible in a short ' + theme + ' window');
@@ -87,8 +91,11 @@ app.whenReady().then(async () => {
       assert.equal(geometry.autoWidth, 46, 'Autoplay-next keeps its pill width in ' + theme);
       assert.notEqual(geometry.autoTrack, 'rgba(0, 0, 0, 0)', 'Autoplay-next track is themed in ' + theme);
       assert.notEqual(geometry.autoIcon, 'rgba(0, 0, 0, 0)', 'Autoplay-next icon is themed in ' + theme);
+      assert.notEqual(geometry.loopBackground, 'rgba(0, 0, 0, 0)', 'Active Loop background is themed in ' + theme + ': ' + JSON.stringify(geometry));
+      assert.equal(geometry.loopIconStroke, geometry.loopColor, 'Active Loop icon follows the themed ink in ' + theme);
       fs.writeFileSync(path.join(dataDir, 'video-menu-short-' + theme + '.png'), (await win.webContents.capturePage()).toPNG());
     }
+    await evaluate("$('video-loop').click();");
     await evaluate(`const wrap=$('viewer-wrap'); wrap.style.flex='none'; wrap.style.height='260px';
       window.dispatchEvent(new Event('resize'));`);
     await delay(50);
@@ -186,6 +193,8 @@ app.whenReady().then(async () => {
     console.log('PASS MOV, MKV, M4V, WebM and playback position across tabs');
     await evaluate("$('video-loop').click();");
     assert.equal(await evaluate('return window.CVVideo.element.loop;'),true);
+    assert.equal(await evaluate("return $('video-loop').getAttribute('aria-pressed');"),'true');
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.videoLoop === true, 'loop preference saved');
     await evaluate("$('video-loop').click(); $('video-volume').value='0.35'; $('video-volume').dispatchEvent(new Event('input'));");
     assert.equal(await evaluate('return window.CVVideo.element.volume;'),.35);
     await evaluate("$('video-mute').click();");
@@ -346,7 +355,7 @@ app.whenReady().then(async () => {
     await evaluate("window.dispatchEvent(new Event('pointerup')); $('video-play').blur();");
     await delay(150);
     fs.writeFileSync(path.join(dataDir,'video-fullscreen-controls.png'), (await win.webContents.capturePage()).toPNG());
-    await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.loop=false;');
+    await evaluate("window.CVVideo.element.pause(); if (window.CVVideo.element.loop) $('video-loop').click();");
     await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0' && getComputedStyle($('video-overlay-flash')).opacity === '0';"), 'paused fullscreen controls and badge fade out');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));");
     await waitFor(() => !win.isFullScreen(), 'Escape leaves native fullscreen');
@@ -541,7 +550,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'false');
     await evaluate("$('video-auto-advance').click();");
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === false, 'video autoplay-next off saved');
-    await evaluate("window.CVVideo.element.loop=false; await window.CVVideo.toggle(); window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;");
+    await evaluate("if (window.CVVideo.element.loop) $('video-loop').click(); await window.CVVideo.toggle(); window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;");
     await waitFor(() => evaluate('return window.CVVideo.element.ended;'), 'video ends with autoplay-next off');
     await delay(250);
     assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.mp4', 'Autoplay-next off keeps the ended video open');
@@ -569,6 +578,24 @@ app.whenReady().then(async () => {
     }
     assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'true');
     assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No next video in this folder');
+    await evaluate("window.CVVideo.element.pause(); $('video-prev').click();");
+    await loaded();
+    await waitFor(() => evaluate("return state.images[state.current].file.name === 'a.mp4';"), 'back to first autoplay-next video');
+    await evaluate("$('video-loop').click();");
+    assert.equal(await evaluate('return window.CVVideo.element.loop;'), true);
+    assert.equal(await evaluate('return state.settings.app.mediaAutoAdvance;'), false);
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'true');
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-checked');"), 'false');
+    assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'Turn off Loop to autoplay the next video in this folder');
+    await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === false, 'loop disables autoplay-next in settings');
+    await evaluate("$('video-loop').click();");
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'false');
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-checked');"), 'false');
+    await evaluate("$('video-auto-advance').click();");
+    assert.equal(await evaluate('return window.CVVideo.element.loop;'), false);
+    assert.equal(await evaluate('return state.settings.app.mediaAutoAdvance;'), true);
+    assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-checked');"), 'true');
+    console.log('PASS Loop disables autoplay-next and both controls persist without conflicting');
     await evaluate(`window.CVVideo.element.pause(); await window.CVWorkspace.activate(${JSON.stringify(beforeAutoAdvanceTab)});
       await window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.image.file.path?.includes('auto-advance')).map(tab => tab.id));`);
     await loaded();

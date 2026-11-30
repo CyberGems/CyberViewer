@@ -51,7 +51,7 @@ describe('audio equalizer interface', () => {
     assert.match(styles, /html\[data-theme='light'\] #audio-equalizer-power/);
     assert.match(styles, /#audio-equalizer-toggle:disabled:hover \{ background: transparent; color: inherit; \}/);
     assert.match(styles, /\.video-sound\.audio-unavailable #video-mute svg \{ opacity: \.38; \}/);
-    assert.match(app, /'video-next', 'video-auto-advance', 'audio-equalizer-toggle'/);
+    assert.match(app, /'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle'/);
     assert.match(player, /window\.CVAudioEqualizer\.isOpen\(\)/);
     assert.match(player, /#audio-equalizer-toggle, #audio-equalizer-panel/);
     assert.match(player, /window\.CVAudioEqualizer\.setOpen\(false\)/);
