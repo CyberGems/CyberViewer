@@ -250,11 +250,34 @@ app.whenReady().then(async () => {
       await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${sweepBar.left} + ${sweepBar.width} * ${ratio},clientY:${sweepBar.top}})); })()`);
       await delay(60);
     }
-    assert.equal(await evaluate("return !$('video-preview').hasAttribute('src');"), true, 'A high-quality thumb is not decoded while the pointer sweeps');
-    assert.equal(await evaluate("return $('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '0';"), true, 'The stale thumb hides while the pointer sweeps');
-    await waitFor(() => evaluate("return $('video-preview').hasAttribute('src') && $('video-preview').currentTime > 0 && !$('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '1';"), 'high-quality thumb renders after the pointer settles');
+    assert.equal(await evaluate("return !$('video-preview').hasAttribute('src') && !$('video-preview-frame').hasAttribute('src');"), true, 'A high-quality thumb is not decoded while the pointer sweeps');
+    assert.equal(await evaluate("return $('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '0' && getComputedStyle($('video-preview-frame')).opacity === '0';"), true, 'The stale thumb hides while the pointer sweeps');
+    await waitFor(() => evaluate("return $('video-preview-frame').hasAttribute('src') && !$('video-preview-frame').hidden && getComputedStyle($('video-preview-frame')).opacity === '1' && !$('video-preview').hasAttribute('src') && !$('video-seek-preview').classList.contains('preview-pending');"), 'dedicated high-quality thumb renders after the pointer settles');
+    assert.equal(await evaluate("return $('video-preview-frame').src.startsWith('data:image/jpeg');"), true, 'The dedicated preview returns a JPEG frame');
+
+    const fallbackPath = await evaluate('return state.images[state.current].file.path;');
+    await evaluate("state.images[state.current].file.path = '';");
+    await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${sweepBar.left} + ${sweepBar.width} * 0.8,clientY:${sweepBar.top}})); })()`);
+    await waitFor(() => evaluate("return $('video-preview').hasAttribute('src') && !$('video-preview').hidden && $('video-preview-frame').hidden && !$('video-seek-preview').classList.contains('preview-pending');"), 'dedicated preview falls back to the twin decoder');
+    await evaluate(`state.images[state.current].file.path = ${JSON.stringify(fallbackPath)};`);
     await evaluate("delete window.CVVideo.element.videoWidth; delete window.CVVideo.element.videoHeight; $('video-seek').dispatchEvent(new Event('mouseleave',{bubbles:true}));");
-    console.log('PASS high-quality seek previews wait for the pointer to settle');
+    console.log('PASS high-quality seek previews use the dedicated decoder with a twin fallback');
+
+    await open('4k.mp4');
+    await waitFor(() => evaluate('return window.CVWorkspace.ready && !state.transitioning && window.CVVideo.element.readyState >= 2 && window.CVVideo.element.videoWidth === 3840 && window.CVVideo.element.videoHeight === 2160;'), 'real 4K video ready', 30000);
+    await waitFor(() => BrowserWindow.getAllWindows().some(item => item.webContents.getURL().endsWith('video-thumbnail.html')), 'hidden preview window prepared before hover');
+    await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle(); window.CVVideo.reveal();');
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime > .1;'), 'real 4K playback');
+    const before4kPreview = await evaluate('return window.CVVideo.element.currentTime;');
+    const bar4k = await evaluate("return (() => { const r=$('video-seek').getBoundingClientRect(); return { left:r.left, top:r.top + r.height/2, width:r.width }; })();");
+    await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${bar4k.left} + ${bar4k.width} * .55,clientY:${bar4k.top}})); })()`);
+    assert.equal(await evaluate("return $('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '0' && getComputedStyle($('video-preview-frame')).opacity === '0';"), true, 'The 4K preview never flashes an empty black frame while preparing');
+    await waitFor(() => evaluate("return $('video-preview-frame').hasAttribute('src') && !$('video-preview-frame').hidden && $('video-preview-frame').naturalWidth === 160 && $('video-preview-frame').naturalHeight === 90 && !$('video-preview').hasAttribute('src') && !$('video-seek-preview').classList.contains('preview-pending');"), 'real 4K dedicated preview', 30000);
+    const after4kPreview = await evaluate('return {time:window.CVVideo.element.currentTime,paused:window.CVVideo.element.paused};');
+    assert.ok(after4kPreview.time > before4kPreview + .05 && !after4kPreview.paused, '4K playback advances while the dedicated preview is generated: ' + JSON.stringify({before4kPreview,after4kPreview}));
+    await evaluate("$('video-seek').dispatchEvent(new Event('mouseleave',{bubbles:true}));");
+    console.log('PASS real 4K preview uses the hidden window without stopping playback');
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(originalVideoTab) + ');'); await loaded();
 
     await evaluate(`const video=window.CVVideo.element;
       video.pause(); video.currentTime=1;
@@ -370,6 +393,12 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return !state.transitioning && window.CVVideo.element.videoWidth===1920 && window.CVVideo.element.readyState>=2;'), '1080p decoded');
     await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime>.2;'), '1080p playback');
+    await evaluate("$('video-preview').removeAttribute('src'); $('video-preview').load(); $('video-preview-frame').hidden=true; $('video-preview-frame').removeAttribute('src');");
+    const bar1080 = await evaluate("return (() => { const r=$('video-seek').getBoundingClientRect(); return { left:r.left, top:r.top + r.height/2, width:r.width }; })();");
+    await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${bar1080.left} + ${bar1080.width} * .45,clientY:${bar1080.top}})); })()`);
+    assert.equal(await evaluate("return $('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '0';"), true, 'The first 1080p preview hides the empty decoder instead of flashing black');
+    await waitFor(() => evaluate("return $('video-preview').readyState >= 2 && !$('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '1';"), '1080p twin preview renders after its first seek');
+    await evaluate("$('video-seek').dispatchEvent(new Event('mouseleave',{bubbles:true}));");
     console.log('PASS ten-minute video with late seek and 1080p playback');
     const png = nativeImage.createFromBitmap(Buffer.alloc(80*60*4,255),{width:80,height:60}).toPNG();
     fs.writeFileSync(path.join(dataDir,'still.png'),png);

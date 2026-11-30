@@ -23,6 +23,7 @@ window.CVVideo = (() => {
   let previewSettleTimer = 0;
   let previewRevealTimer = 0;
   let previewGeneration = 0;
+  let previewTwinGeneration = -1;
   let previewStarted = false;
   let previewPendingTime = -1;
   let loadedAt = 0;
@@ -33,6 +34,7 @@ window.CVVideo = (() => {
   // CVVideo.openTiming() or as the cv-media-open measure in DevTools.
   let openTiming = null;
   const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
+  const PREVIEW_BULK_PIXELS = 2560 * 1440;
   const active = () => window.CVFormats.isPlayable(state.images[state.current]);
   const mediaPathKey = value => String(value || '').replace(/\\/g, '/').toLowerCase();
   const mediaFolderKey = image => {
@@ -268,6 +270,7 @@ window.CVVideo = (() => {
     previewSettleTimer = 0;
     previewRevealTimer = 0;
     previewGeneration = 0;
+    previewTwinGeneration = -1;
     previewStarted = false;
     previewPendingTime = -1;
     previewLast = -1;
@@ -282,6 +285,9 @@ window.CVVideo = (() => {
     element.pause();
     $('video-preview').removeAttribute('src');
     $('video-preview').load();
+    $('video-preview').hidden = false;
+    $('video-preview-frame').hidden = true;
+    $('video-preview-frame').removeAttribute('src');
     $('video-seek-preview').classList.remove('preview-pending');
     $('video-seek-preview').hidden = true;
     element.removeAttribute('src');
@@ -367,6 +373,11 @@ window.CVVideo = (() => {
       element.pause();
       syncTools(); sync(); reveal();
       window.CVAudioVisuals.refresh();
+      if (!audio && image.w * image.h >= PREVIEW_BULK_PIXELS && window.electronAPI?.primeVideoPreview) {
+        const prime = () => window.electronAPI.primeVideoPreview();
+        if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(prime, { timeout: 1000 });
+        else setTimeout(prime, 0);
+      }
       settle();
       onReady();
       // Defer container track probing until frame 0 is on screen so initial
@@ -801,14 +812,13 @@ window.CVVideo = (() => {
     $('video-seek').addEventListener('input', event => {
       if (owner && Number.isFinite(element.duration)) element.currentTime = Math.max(0, Math.min(element.duration, Number(event.target.value)));
     });
-    // Seek bar hover: timestamp chip plus a cheap frame preview from a muted
-    // twin decoder. The chip follows the cursor live, but the twin is only
-    // asked for a frame after a short hover intent and then at most ~4 times
-    // per second, always landing on the latest hovered position. High-quality
-    // files pay decoder time for every keyframe seek, so generating fewer
-    // thumbnails keeps playback smooth; the 160px hint does not need more.
+    // Seek bar hover: timestamp chip plus a frame preview. Normal files use a
+    // muted twin decoder; QHD and above use a dedicated hidden window so a
+    // full-resolution seek does not stall the main renderer. The twin remains
+    // the fallback when the auxiliary decoder is unavailable.
     const previewBox = $('video-seek-preview');
     const previewVideo = $('video-preview');
+    const previewFrame = $('video-preview-frame');
     const PREVIEW_INTENT_MS = 200;
     const PREVIEW_SEEK_MS = 250;
     const PREVIEW_MIN_DELTA = 0.15;
@@ -819,10 +829,12 @@ window.CVVideo = (() => {
     // 1080p and below keep the live cadence.
     const PREVIEW_SETTLE_MS = 160;
     const PREVIEW_REVEAL_MS = 700;
-    const PREVIEW_BULK_PIXELS = 2560 * 1440;
     const previewSettlesOnly = () => (element.videoWidth || 0) * (element.videoHeight || 0) >= PREVIEW_BULK_PIXELS;
     const seekPreviewTo = (time) => {
       if (window.CVFormats.isAudio(owner)) return;
+      previewTwinGeneration = previewGeneration;
+      previewFrame.hidden = true;
+      previewVideo.hidden = false;
       try {
         const assigned = previewVideo.src !== element.currentSrc;
         if (assigned) previewVideo.src = element.currentSrc;
@@ -834,24 +846,48 @@ window.CVVideo = (() => {
       } catch (_) { /* ignore */ }
     };
     const revealPreview = (generation) => {
+      if (generation !== previewGeneration) return;
       clearTimeout(previewRevealTimer);
       previewRevealTimer = 0;
-      if (generation !== previewGeneration) return;
-      previewBox.classList.remove('preview-pending');
+      const ready = previewFrame.hidden ? previewVideo.readyState >= 2 : previewFrame.complete && previewFrame.naturalWidth > 0;
+      if (ready) previewBox.classList.remove('preview-pending');
     };
-    const seekSettledPreview = (time) => {
+    const requestDedicatedPreview = async (time, generation) => {
+      const filePath = owner?.file?.path;
+      if (!filePath || !window.electronAPI?.getVideoPreviewFrame) return false;
+      previewLast = time;
+      previewFrame.hidden = true;
+      previewVideo.hidden = true;
+      try {
+        const result = await window.electronAPI.getVideoPreviewFrame(filePath, time);
+        if (generation !== previewGeneration || owner?.file?.path !== filePath || result?.stale) return true;
+        if (!result?.ok || !result.dataUrl) return false;
+        previewFrame.src = result.dataUrl;
+        try { await previewFrame.decode(); }
+        catch (_) { return generation === previewGeneration ? false : true; }
+        if (generation !== previewGeneration || owner?.file?.path !== filePath || result?.stale) return true;
+        previewFrame.hidden = false;
+        previewBox.classList.remove('preview-pending');
+        return true;
+      } catch (_) {
+        return generation === previewGeneration ? false : true;
+      }
+    };
+    const seekTwinPreview = (time) => {
       const generation = previewGeneration;
-      const onSeeked = () => {
-        previewVideo.removeEventListener('seeked', onSeeked);
-        revealPreview(generation);
-      };
-      previewVideo.addEventListener('seeked', onSeeked);
       seekPreviewTo(time);
       clearTimeout(previewRevealTimer);
-      previewRevealTimer = setTimeout(() => {
-        previewVideo.removeEventListener('seeked', onSeeked);
-        revealPreview(generation);
-      }, PREVIEW_REVEAL_MS);
+      previewRevealTimer = setTimeout(() => revealPreview(generation), PREVIEW_REVEAL_MS);
+    };
+    previewVideo.addEventListener('seeked', () => {
+      if (previewTwinGeneration === previewGeneration) revealPreview(previewGeneration);
+    });
+    const seekSettledPreview = (time) => {
+      const generation = previewGeneration;
+      if (!previewSettlesOnly()) { seekTwinPreview(time); return; }
+      void requestDedicatedPreview(time, generation).then(handled => {
+        if (!handled && generation === previewGeneration) seekTwinPreview(time);
+      });
     };
     const pumpPreview = () => {
       previewSeekTimer = 0;
@@ -869,9 +905,10 @@ window.CVVideo = (() => {
       $('video-seek-preview-time').textContent = window.CVFormats.formatTime(time);
       if (window.CVFormats.isAudio(owner)) return;
       previewPendingTime = time;
-      if (previewSettlesOnly()) {
-        previewGeneration++;
-        previewBox.classList.add('preview-pending');
+      previewGeneration++;
+      const settlesOnly = previewSettlesOnly();
+      if (settlesOnly || previewVideo.readyState < 2) previewBox.classList.add('preview-pending');
+      if (settlesOnly) {
         clearTimeout(previewSettleTimer);
         previewSettleTimer = setTimeout(() => {
           previewSettleTimer = 0;
@@ -893,7 +930,7 @@ window.CVVideo = (() => {
           previewIntentTimer = 0;
           previewStarted = true;
           if (previewPendingTime < 0) return;
-          seekPreviewTo(previewPendingTime);
+          seekTwinPreview(previewPendingTime);
           previewSeekTimer = setTimeout(pumpPreview, PREVIEW_SEEK_MS);
         }, PREVIEW_INTENT_MS);
       }
@@ -913,6 +950,9 @@ window.CVVideo = (() => {
       previewPendingTime = -1;
       previewLast = -1;
       previewVideo.pause();
+      previewVideo.hidden = false;
+      previewFrame.hidden = true;
+      previewFrame.removeAttribute('src');
       previewBox.hidden = true;
     });
     $('video-volume').addEventListener('input', event => {

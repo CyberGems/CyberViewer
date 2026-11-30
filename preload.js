@@ -92,6 +92,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openNativeProperties: (path) => ipcRenderer.send('open-native-properties', path),
   getFileInfo: (path) => ipcRenderer.invoke('get-file-info', path),
   getVideoAudioCodec: (path) => ipcRenderer.invoke('get-video-audio-codec', path),
+  primeVideoPreview: () => ipcRenderer.send('prime-video-preview'),
+  getVideoPreviewFrame: (path, time) => ipcRenderer.invoke('get-video-preview-frame', path, time),
   getAudioTags: (path) => ipcRenderer.invoke('get-audio-tags', path),
   validatePaths: (paths) => ipcRenderer.invoke('validate-paths', paths),
   showSaveDialog: (options) => ipcRenderer.invoke('show-save-dialog', options),

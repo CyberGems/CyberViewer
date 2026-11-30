@@ -1580,6 +1580,7 @@ function applyToggleHotkey(accelerator) {
 
 app.on('will-quit', () => {
   try { globalShortcut.unregisterAll(); } catch (_) { /* nothing registered */ }
+  destroyVideoPreviewWindow();
 });
 
 ipcMain.handle('open-taskbar-settings', async () => {
@@ -2563,6 +2564,70 @@ const thumbSlots = createSlotQueue(THUMB_CONCURRENCY);
 // Video thumbnails spawn a hidden BrowserWindow decoder; running only one at a
 // time avoids starving hardware decode slots during folder scans or switches.
 const videoThumbSlots = createSlotQueue(1);
+
+let videoPreviewWin = null;
+let videoPreviewReady = null;
+let videoPreviewQueue = Promise.resolve();
+let videoPreviewLatest = 0;
+
+function destroyVideoPreviewWindow() {
+  videoPreviewLatest++;
+  const preview = videoPreviewWin;
+  videoPreviewWin = null;
+  videoPreviewReady = null;
+  if (preview && !preview.isDestroyed()) preview.destroy();
+}
+
+async function ensureVideoPreviewWindow() {
+  if (videoPreviewWin && !videoPreviewWin.isDestroyed()) {
+    if (videoPreviewWin.webContents.isLoading()) await videoPreviewReady;
+    return videoPreviewWin;
+  }
+  const preview = new BrowserWindow({
+    width: 160, height: 90, show: false, skipTaskbar: true, focusable: false,
+    title: 'CyberViewer Video Preview',
+    webPreferences: {
+      nodeIntegration: false, contextIsolation: true, sandbox: true,
+      webSecurity: true, backgroundThrottling: false
+    }
+  });
+  videoPreviewWin = preview;
+  videoPreviewReady = preview.loadFile(path.join(__dirname, 'assets', 'video-thumbnail.html'));
+  preview.webContents.setAudioMuted(true);
+  preview.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  preview.webContents.on('render-process-gone', () => {
+    if (videoPreviewWin === preview) { videoPreviewWin = null; videoPreviewReady = null; }
+  });
+  try { await videoPreviewReady; }
+  catch (error) { destroyVideoPreviewWindow(); throw error; }
+  return preview;
+}
+
+ipcMain.on('prime-video-preview', () => {
+  ensureVideoPreviewWindow().catch(() => {});
+});
+
+ipcMain.handle('get-video-preview-frame', (_event, filePath, time) => {
+  const request = ++videoPreviewLatest;
+  const run = async () => {
+    if (request !== videoPreviewLatest) return { ok: false, stale: true };
+    try {
+      const abs = resolveAllowedPath(filePath);
+      if (!isVideoPath(abs)) return { ok: false };
+      const preview = await ensureVideoPreviewWindow();
+      if (request !== videoPreviewLatest) return { ok: false, stale: true };
+      const dataUrl = await preview.webContents.executeJavaScript(
+        `window.captureVideoPreviewFrame(${JSON.stringify(toMediaUrl(abs))},${Number(time) || 0})`, true);
+      if (request !== videoPreviewLatest) return { ok: false, stale: true };
+      return dataUrl ? { ok: true, dataUrl } : { ok: false };
+    } catch (_) {
+      destroyVideoPreviewWindow();
+      return { ok: false };
+    }
+  };
+  videoPreviewQueue = videoPreviewQueue.then(run, run);
+  return videoPreviewQueue;
+});
 
 async function renderAudioCoverThumb(filePath) {
   try {
@@ -3681,7 +3746,7 @@ if (!gotTheLock) {
     ensureContextMenuRegistration();
 
     app.on('activate', () => {
-      const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin);
+      const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== videoPreviewWin);
       if (!hasAppWindow) createWindow();
     });
   }).catch((error) => {
@@ -3696,9 +3761,10 @@ if (!gotTheLock) {
 }
 
 app.on('window-all-closed', () => {
-  // The frameless tray popup is a helper window, not an app window: it must
-  // not keep the process alive after the main window has really closed.
-  const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin);
+  // Hidden decoder and tray popup windows are helpers, not app windows: they
+  // must not keep the process alive after the main window has really closed.
+  destroyVideoPreviewWindow();
+  const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== videoPreviewWin);
   if (!hasAppWindow && process.platform !== 'darwin') app.quit();
 });
 

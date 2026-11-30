@@ -42,3 +42,64 @@ window.renderVideoThumbnail = url => new Promise(resolve => {
   video.onerror = () => finish(null);
   video.src = url; video.load();
 });
+
+const previewVideo = document.getElementById('source');
+const previewCanvas = document.getElementById('frame');
+let previewCaptureGeneration = 0;
+
+window.captureVideoPreviewFrame = (url, time) => new Promise(resolve => {
+  const generation = ++previewCaptureGeneration;
+  let settled = false;
+  let frameFallback = 0;
+  const finish = value => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    clearTimeout(frameFallback);
+    previewVideo.onloadeddata = null;
+    previewVideo.onseeked = null;
+    previewVideo.onerror = null;
+    previewVideo.pause();
+    resolve(value);
+  };
+  const timer = setTimeout(() => finish(null), 8000);
+  const draw = () => {
+    if (settled || generation !== previewCaptureGeneration || !previewVideo.videoWidth || previewVideo.readyState < 2) return;
+    try {
+      const width = 160, height = 90;
+      previewCanvas.width = width; previewCanvas.height = height;
+      const ctx = previewCanvas.getContext('2d');
+      const scale = Math.max(width / previewVideo.videoWidth, height / previewVideo.videoHeight);
+      const sourceWidth = width / scale, sourceHeight = height / scale;
+      const sourceX = (previewVideo.videoWidth - sourceWidth) / 2;
+      const sourceY = (previewVideo.videoHeight - sourceHeight) / 2;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(previewVideo, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
+      finish(previewCanvas.toDataURL('image/jpeg', 0.82));
+    } catch (_) { finish(null); }
+  };
+  const present = () => {
+    if (settled) return;
+    if (typeof previewVideo.requestVideoFrameCallback === 'function') {
+      previewVideo.requestVideoFrameCallback(draw);
+      previewVideo.play().catch(() => {});
+      frameFallback = setTimeout(draw, 600);
+    } else draw();
+  };
+  const seek = () => {
+    if (settled || previewVideo.readyState < 2) return;
+    const duration = Number.isFinite(previewVideo.duration) ? previewVideo.duration : 0;
+    const target = Math.max(0, Math.min(Number(time) || 0, duration ? duration - 0.05 : Infinity));
+    if (Math.abs(previewVideo.currentTime - target) > 0.05) {
+      previewVideo.onseeked = present;
+      previewVideo.currentTime = target;
+    } else present();
+  };
+  const ready = () => { if (previewVideo.readyState >= 2) seek(); };
+  previewVideo.onerror = () => finish(null);
+  if (previewVideo.getAttribute('src') !== url) {
+    previewVideo.onloadeddata = ready;
+    previewVideo.src = url;
+    previewVideo.load();
+  } else ready();
+});

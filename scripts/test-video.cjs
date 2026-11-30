@@ -45,6 +45,7 @@ sample('delayed-audio.mp4', ['-i',base,'-itsoffset','3','-i',base,'-map','0:v:0'
 fs.copyFileSync(base, path.join(dataDir, 'autoplay.mp4'));
 sample('long.mp4', ['-stream_loop','-1','-i',base,'-t','600','-c','copy','-movflags','+faststart']);
 sample('1080p.mp4', ['-f','lavfi','-i','testsrc2=size=1920x1080:rate=24','-t','3','-an','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-movflags','+faststart']);
+sample('4k.mp4', ['-f','lavfi','-i','testsrc2=size=3840x2160:rate=24','-t','2','-an','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-movflags','+faststart']);
 fs.writeFileSync(path.join(dataDir, 'damaged.mp4'), 'Not a video');
 const environment = { ...process.env, CV_VIDEO_TEST_DIR: dataDir };
 delete environment.ELECTRON_RUN_AS_NODE;

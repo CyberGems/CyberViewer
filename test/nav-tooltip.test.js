@@ -135,10 +135,10 @@ describe('nav arrow badge tooltips', () => {
     // which subtly churns the main video's rendered size on GPU decode.
     assert.match(videoCss, /#video-seek-preview\[hidden\] \{ visibility: hidden; \}/);
     assert.doesNotMatch(videoCss, /#video-seek-preview\[hidden\] \{ display: none; \}/);
-    // And the twin decoder only runs after a hover intent, then seeks at most
-    // ~4 times per second, landing on the latest hovered position via cheap
-    // keyframe fastSeek. Fewer keyframe decodes keep high-quality playback
-    // smooth, and a 160px hint gains nothing from a higher-quality thumb.
+    // Normal files use the twin decoder after hover intent and seek at most
+    // ~4 times per second. QHD and above request one 160x90 JPEG from the
+    // hidden preview window after the pointer settles, with the twin decoder
+    // retained as the fallback.
     assert.match(videoJs, /if \(typeof previewVideo\.fastSeek === 'function'\) previewVideo\.fastSeek\(target\);/);
     assert.match(videoJs, /const PREVIEW_INTENT_MS = 200;/);
     assert.match(videoJs, /const PREVIEW_SEEK_MS = 250;/);
@@ -151,11 +151,13 @@ describe('nav arrow badge tooltips', () => {
     assert.match(videoJs, /const PREVIEW_SETTLE_MS = 160;/);
     assert.match(videoJs, /const PREVIEW_REVEAL_MS = 700;/);
     assert.match(videoJs, /const previewSettlesOnly = \(\) =>/);
-    assert.match(videoJs, /if \(previewSettlesOnly\(\)\) \{/);
+    assert.match(videoJs, /if \(settlesOnly\) \{/);
+    assert.match(videoJs, /await previewFrame\.decode\(\);/);
+    assert.match(videoJs, /primeVideoPreview/);
     assert.match(videoJs, /previewSettleTimer = setTimeout\(\(\) => \{/);
     assert.match(videoJs, /previewBox\.classList\.add\('preview-pending'\)/);
     assert.match(videoJs, /previewBox\.classList\.remove\('preview-pending'\)/);
-    assert.match(videoCss, /#video-seek-preview\.preview-pending #video-preview \{ opacity: 0; \}/);
+    assert.match(videoCss, /#video-seek-preview\.preview-pending #video-preview,\s*\n\s*#video-seek-preview\.preview-pending #video-preview-frame \{ opacity: 0; transition: none; \}/);
     assert.match(videoJs, /\$\('video-seek'\)\.addEventListener\('mouseleave', \(\) => \{/);
     assert.match(videoJs, /previewPendingTime = -1;/);
     assert.match(videoJs, /previewVideo\.pause\(\);/);
