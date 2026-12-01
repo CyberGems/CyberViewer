@@ -38,6 +38,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Translation and installer guards
+        run: |
+          npm run i18n:check
+          npm run installer:check
+
       - name: Unit Tests
         run: npm test
 
