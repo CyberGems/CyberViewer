@@ -384,7 +384,7 @@ npm run build:portable   # portable only
 - Optional "Set CyberViewer as default image viewer" (checked by default)
 - Per-user (HKCU) file associations
 - Desktop/Start Menu shortcuts
-- Installer screens in English and Spanish; the app itself ships English, Spanish, German, French, Italian and Portuguese
+- Installer screens in English, Spanish, German, French, Italian and Portuguese, detected from the Windows display language
 
 ### 🔒 Security
 

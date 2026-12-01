@@ -384,7 +384,7 @@ npm run build:portable   # solo portable
 - Opción «Establecer CyberViewer como visor de imágenes predeterminado» (activada de forma predeterminada)
 - Asociaciones de archivo por usuario (HKCU)
 - Accesos directos de Escritorio y Menú Inicio
-- Pantallas del instalador en inglés y español; la app en sí incluye inglés, español, alemán, francés, italiano y portugués
+- Pantallas del instalador en inglés, español, alemán, francés, italiano y portugués, según el idioma de presentación de Windows
 
 ### 🔒 Seguridad
 
