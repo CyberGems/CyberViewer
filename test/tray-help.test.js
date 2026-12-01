@@ -13,6 +13,10 @@ const {
 
 const root = path.join(__dirname, '..');
 const trayMenuJs = fs.readFileSync(path.join(root, 'js', 'tray-menu.js'), 'utf8');
+// Tray strings live in the shared catalogs, not inline in the popup script.
+const trayStrings = code => JSON.parse(
+  fs.readFileSync(path.join(root, 'i18n', 'locales', `${code}.json`), 'utf8')
+).tray;
 
 describe('tray Help view', () => {
   it('lists pin, docs, faq, changelog, website, donate, about and updates in the help view', () => {
@@ -31,16 +35,19 @@ describe('tray Help view', () => {
   });
 
   it('carries the help labels in English and Spanish', () => {
-    assert.match(trayMenuJs, /pin: 'Pin icon to taskbar\.\.\.'/);
-    assert.match(trayMenuJs, /pin: 'Anclar icono en la barra de tareas\.\.\.'/);
-    assert.match(trayMenuJs, /docs: 'Documentation \(Wiki\)'/);
-    assert.match(trayMenuJs, /docs: 'Documentación \(Wiki\)'/);
-    assert.match(trayMenuJs, /faq: 'Frequently Asked Questions'/);
-    assert.match(trayMenuJs, /faq: 'Preguntas frecuentes \(FAQ\)'/);
-    assert.match(trayMenuJs, /about: 'About CyberViewer\.\.\.'/);
-    assert.match(trayMenuJs, /about: 'Acerca de CyberViewer\.\.\.'/);
-    assert.match(trayMenuJs, /updates: 'Check for updates\.\.\.'/);
-    assert.match(trayMenuJs, /updates: 'Buscar actualizaciones\.\.\.'/);
+    const en = trayStrings('en');
+    const es = trayStrings('es');
+    const pairs = [
+      ['pin', 'Pin icon to taskbar...', 'Anclar icono en la barra de tareas...'],
+      ['docs', 'Documentation (Wiki)', 'Documentación (Wiki)'],
+      ['faq', 'Frequently Asked Questions', 'Preguntas frecuentes (FAQ)'],
+      ['about', 'About CyberViewer...', 'Acerca de CyberViewer...'],
+      ['updates', 'Check for updates...', 'Buscar actualizaciones...']
+    ];
+    for (const [key, english, spanish] of pairs) {
+      assert.equal(en[key], english, `English "${key}" label`);
+      assert.equal(es[key], spanish, `Spanish "${key}" label`);
+    }
   });
 
   it('exposes only the intended external destinations', () => {

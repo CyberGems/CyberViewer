@@ -8,7 +8,6 @@ const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const appCss = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
-const trayMenuJs = fs.readFileSync(path.join(root, 'js', 'tray-menu.js'), 'utf8');
 const uiI18n = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
 const { BOOLEAN_KEYS } = require(path.join(root, 'lib', 'settings-backup.js'));
 
@@ -36,13 +35,18 @@ describe('tray and interface recent images (10 items)', () => {
   });
 
   it('contains bilingual recents strings in the tray menu popup and ui i18n', () => {
-    // js/tray-menu.js (suite-standard popup)
-    assert.ok(trayMenuJs.includes("recentsTitle: 'Recent Files'"));
-    assert.ok(trayMenuJs.includes("recentsTitle: 'Archivos Recientes'"));
-    assert.ok(trayMenuJs.includes("noRecents: 'No recent files'"));
-    assert.ok(trayMenuJs.includes("noRecents: 'Sin archivos recientes'"));
-    assert.ok(trayMenuJs.includes("clearRecents: 'Clear recent list'"));
-    assert.ok(trayMenuJs.includes("clearRecents: 'Limpiar lista reciente'"));
+    // The popup's strings live in the shared catalogs under the tray namespace.
+    const trayStrings = code => JSON.parse(
+      fs.readFileSync(path.join(root, 'i18n', 'locales', `${code}.json`), 'utf8')
+    ).tray;
+    const en = trayStrings('en');
+    const es = trayStrings('es');
+    assert.equal(en.recentsTitle, 'Recent Files');
+    assert.equal(es.recentsTitle, 'Archivos Recientes');
+    assert.equal(en.noRecents, 'No recent files');
+    assert.equal(es.noRecents, 'Sin archivos recientes');
+    assert.equal(en.clearRecents, 'Clear recent list');
+    assert.equal(es.clearRecents, 'Limpiar lista reciente');
 
     // ui.json
     assert.ok(uiI18n.en.tray_recent_images);

@@ -171,7 +171,9 @@ describe('localized release notes', () => {
 
   it('is wired into the floating notice with the interface language', () => {
     assert.match(appJs, /window\.CVReleaseNotes\.parseChangelogPeek\(rawNotes, lang, 4\)/);
-    assert.match(appJs, /const lang = \(state\.settings\.app && state\.settings\.app\.language\) \|\| 'en';/);
+    // The interface language is the runtime's resolved code, so 'auto' and
+    // regional tags follow the same rule as the rest of the UI.
+    assert.match(appJs, /const lang = CVI18n\.language\(\);/);
     // Loaded before app.js in the renderer
     const releaseScriptIdx = html.indexOf('<script src="js/release-notes.js"></script>');
     const appScriptIdx = html.indexOf('<script src="js/app.js"></script>');

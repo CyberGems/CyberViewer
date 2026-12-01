@@ -86,8 +86,9 @@ describe('wallpaper from in-memory images (pasted / no disk path)', () => {
     const end = appJs.indexOf('function buildPropsBadges', start);
     assert.ok(start >= 0 && end > start);
     const fn = appJs.slice(start, end);
-    assert.match(fn, /if \(await setWallpaperFromMemory\(im, style, lang\)\) return;/);
-    assert.match(fn, /if \(!p\) \{[\s\S]*?setWallpaperFromMemory[\s\S]*?CARGA UNA IMAGEN PRIMERO/);
+    assert.match(fn, /if \(await setWallpaperFromMemory\(im, style\)\) return;/);
+    // The banner is the last resort and its text comes from the shared catalog.
+    assert.match(fn, /if \(!p\) \{[\s\S]*?setWallpaperFromMemory[\s\S]*?CVI18n\.t\('toast_load_image_first'\)/);
   });
 
   it('maps clipboard mimes to cache extensions and converts base64 in chunks', () => {

@@ -54,7 +54,8 @@
     "wallpaper_center": "Center",
     "wallpaper_span": "Span",
     "dialog_open_filter_media": "Images, videos and audio",
-    "video_edit_unsupported": "Video and audio editing is not supported"
+    "video_edit_unsupported": "Video and audio editing is not supported",
+    "explorer_verb": "View with CyberViewer"
   },
   "es": {
     "file": "Archivo",
@@ -111,6 +112,7 @@
     "wallpaper_center": "Centrar",
     "wallpaper_span": "Extender",
     "dialog_open_filter_media": "Imágenes, videos y audio",
-    "video_edit_unsupported": "La edición de video y audio no está disponible"
+    "video_edit_unsupported": "La edición de video y audio no está disponible",
+    "explorer_verb": "Ver con CyberViewer"
   }
 }

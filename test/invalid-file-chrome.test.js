@@ -349,10 +349,11 @@ describe('modal flag ownership and save feedback', () => {
   });
 
   it('reports save success through the view HUD', () => {
-    assert.match(appJs, /showModeHud\(lang === 'es' \? 'COPIA GUARDADA' : 'COPY SAVED'\);/);
-    assert.match(appJs, /showModeHud\(lang === 'es' \? 'IMAGEN GUARDADA' : 'IMAGE SAVED'\);/);
+    // The HUD text comes from the shared catalog now, not an inline pair.
+    assert.match(appJs, /showModeHud\(CVI18n\.t\('hud_copy_saved'\)\);/);
+    assert.match(appJs, /showModeHud\(CVI18n\.t\('hud_image_saved'\)\);/);
     // Progress and errors stay as toasts.
-    assert.match(appJs, /'GUARDANDO COPIA\.\.\.' : 'SAVING COPY\.\.\.', 'info'/);
+    assert.match(appJs, /showToast\(CVI18n\.t\('toast_saving_copy'\), 'info'\)/);
     assert.match(appJs, /showToast\(result\.error \|\| 'ERROR', 'error'\);/);
   });
 
