@@ -105,7 +105,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 | Visualización inmersiva | Modo de pantalla completa con interfaz que se oculta sola, presentación con bucle |
 | Establecer el fondo de escritorio | Rellenar, Ajustar, Centrar o Extender la imagen actual en Windows |
 | Mantén tu flujo de trabajo | Bandeja del sistema, imágenes recientes, inicio automático, atajo global, menú contextual del Explorador |
-| Bilingüe (EN / ES) | Localización completa de la interfaz con cambio de idioma instantáneo |
+| Tres idiomas | Inglés, español y alemán, con detección automática del idioma del sistema |
 
 ---
 
@@ -325,9 +325,12 @@ CyberViewer/
 │   ├── auto-backup.js   Copias programadas con purga y restauración
 │   └── settings-backup.js Importación/exportación de configuración
 ├── i18n/
-│   ├── menu.json        Cadenas de menú, bandeja y diálogos (EN/ES)
-│   ├── ui.json          Cadenas de la UI del renderer (fuente de verdad)
-│   └── ui.js            Cargador generado (npm run i18n:sync)
+│   ├── languages.js     Registro de idiomas (códigos, nombres, etiquetas Intl, auto)
+│   ├── locales/         Catálogos fuente, un JSON por idioma (en, es, de)
+│   ├── ui.json          Cadenas generadas del renderer (npm run i18n:sync)
+│   ├── menu.json        Cadenas generadas de menú, bandeja y diálogos
+│   ├── ui.js            Copia del navegador de ui.json, generada
+│   └── tray.js          Cadenas generadas del menú de bandeja
 ├── assets/              Iconos
 └── test/                Tests unitarios de Node
 ```
@@ -357,8 +360,11 @@ npm run lint
 npm run test:workspace # regresión de imágenes y pestañas con perfil aislado
 npm run test:video     # pruebas de video aisladas; requiere FFmpeg en PATH (solo desarrollo)
 npm run test:youtube   # pruebas reales de YouTube/playlists con perfil aislado; requiere internet
-npm run i18n:sync       # regenera i18n/ui.js desde i18n/ui.json
+npm run i18n:sync       # regenera los catálogos desde i18n/locales/
+npm run i18n:check      # falla ante traducciones ausentes, huérfanas o desalineadas
 ```
+
+Las traducciones viven en `i18n/locales/<code>.json`; el resto de archivos bajo `i18n/` se generan. Añadir un idioma es un archivo de idioma nuevo más una entrada en `i18n/languages.js`.
 
 #### Compilación (producción)
 
@@ -378,7 +384,7 @@ npm run build:portable   # solo portable
 - Opción «Establecer CyberViewer como visor de imágenes predeterminado» (activada de forma predeterminada)
 - Asociaciones de archivo por usuario (HKCU)
 - Accesos directos de Escritorio y Menú Inicio
-- Instalador bilingüe (en_US, es_ES)
+- Pantallas del instalador en inglés y español; la app en sí incluye inglés, español y alemán
 
 ### 🔒 Seguridad
 

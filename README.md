@@ -105,7 +105,7 @@ Most image viewers are either bloated with features you never use or so barebone
 | Immersive viewing | Fullscreen mode with auto-hiding UI, slideshow with loop |
 | Set the desktop wallpaper | Fill, Fit, Center, or Span the current image across Windows |
 | Stay in your workflow | System tray, recent images, auto-start, global hotkey, Explorer context menu |
-| Bilingual (EN / ES) | Complete UI localization with instant language switching |
+| Three languages | English, Spanish and German, with automatic system-language detection |
 
 ---
 
@@ -325,9 +325,12 @@ CyberViewer/
 │   ├── auto-backup.js   Scheduled backups with pruning and restore
 │   └── settings-backup.js Import/export settings
 ├── i18n/
-│   ├── menu.json        Menu, tray, and dialog strings (EN/ES)
-│   ├── ui.json          Renderer UI strings (source of truth)
-│   └── ui.js            Generated loader (npm run i18n:sync)
+│   ├── languages.js     Language registry (codes, names, Intl tags, auto)
+│   ├── locales/         Source catalogs, one JSON per language (en, es, de)
+│   ├── ui.json          Generated renderer strings (npm run i18n:sync)
+│   ├── menu.json        Generated menu, tray and dialog strings
+│   ├── ui.js            Generated browser copy of ui.json
+│   └── tray.js          Generated tray popup strings
 ├── assets/              Icons
 └── test/                Node unit tests
 ```
@@ -357,8 +360,11 @@ npm run lint
 npm run test:workspace # isolated image/tab regression tests
 npm run test:video     # isolated video tests; requires FFmpeg on PATH (development only)
 npm run test:youtube   # live YouTube/playlist tests with an isolated profile; requires internet
-npm run i18n:sync       # regenerate i18n/ui.js from i18n/ui.json
+npm run i18n:sync       # regenerate the catalogs from i18n/locales/
+npm run i18n:check      # fail on missing, orphaned or mismatched translations
 ```
+
+Translations live in `i18n/locales/<code>.json`; the other files under `i18n/` are generated. Adding a language means a new locale file plus one entry in `i18n/languages.js`.
 
 #### Build (Production)
 
@@ -378,7 +384,7 @@ npm run build:portable   # portable only
 - Optional "Set CyberViewer as default image viewer" (checked by default)
 - Per-user (HKCU) file associations
 - Desktop/Start Menu shortcuts
-- Bilingual installer (en_US, es_ES)
+- Installer screens in English and Spanish; the app itself ships English, Spanish and German
 
 ### 🔒 Security
 
