@@ -105,7 +105,8 @@ describe('pickSettings', () => {
 
   it('rejects invalid enums and colors', () => {
     const out = pickSettings({
-      language: 'fr',
+      // 'fr' is a shipped language now, so use a code that will never be one.
+      language: 'ja',
       accentColor: 'cyan',
       navZoomMode: 'zoom-forever',
       centerDropAction: 'delete-all',

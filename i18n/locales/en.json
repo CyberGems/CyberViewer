@@ -259,7 +259,6 @@
     "toast_hidden": "HIDDEN: ",
     "toast_restored": "IMAGES RESTORED",
     "about_title": "About",
-    "about_subtitle": "v1.13.0",
     "about_desc": "Copyright (C) 2026 By CyberGems<br><span style=\"color:var(--cyber-muted);font-size:11px\">Full-featured image viewer</span>",
     "about_copyright": "Copyright © 2026 CyberGems",
     "about_tagline": "Full-featured image and video viewer for Windows",
