@@ -30,7 +30,9 @@
     { code: 'es', nativeName: 'Español', htmlLang: 'es', intlLocale: 'es-ES' },
     { code: 'de', nativeName: 'Deutsch', htmlLang: 'de', intlLocale: 'de-DE' },
     { code: 'fr', nativeName: 'Français', htmlLang: 'fr', intlLocale: 'fr-FR' },
-    { code: 'it', nativeName: 'Italiano', htmlLang: 'it', intlLocale: 'it-IT' }
+    { code: 'it', nativeName: 'Italiano', htmlLang: 'it', intlLocale: 'it-IT' },
+    // Brazilian Portuguese, matching the suite's `pt` convention.
+    { code: 'pt', nativeName: 'Português (Brasil)', htmlLang: 'pt-BR', intlLocale: 'pt-BR' }
   ];
 
   const CODES = LANGUAGES.map((language) => language.code);
