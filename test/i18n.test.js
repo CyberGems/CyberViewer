@@ -45,7 +45,7 @@ describe('language registry', () => {
     assert.equal(languages.resolveLanguage('auto', 'es-MX'), 'es');
     assert.equal(languages.resolveLanguage('auto', 'ja-JP'), languages.DEFAULT_LANGUAGE);
     assert.equal(languages.resolveLanguage('es-419', 'en-US'), 'es');
-    assert.equal(languages.resolveLanguage('de', 'es-ES'), 'es', 'unsupported codes fall back to the system language');
+    assert.equal(languages.resolveLanguage('ja', 'es-ES'), 'es', 'unsupported codes fall back to the system language');
     assert.equal(languages.resolveLanguage('', ''), languages.DEFAULT_LANGUAGE);
     assert.equal(languages.resolveLanguage(null, null), languages.DEFAULT_LANGUAGE);
   });
@@ -53,7 +53,7 @@ describe('language registry', () => {
   it('validates stored settings without accepting unknown languages', () => {
     assert.equal(languages.isValidSetting('auto'), true);
     for (const code of languages.CODES) assert.equal(languages.isValidSetting(code), true);
-    assert.equal(languages.isValidSetting('de'), false);
+    assert.equal(languages.isValidSetting('ja'), false);
     assert.equal(languages.isValidSetting(''), false);
     assert.equal(languages.isValidSetting(null), false);
   });
@@ -164,7 +164,11 @@ describe('language setting', () => {
     const backup = require(path.join(root, 'lib', 'settings-backup'));
     assert.equal(backup.pickSettings({ language: 'en' }).language, 'en');
     assert.equal(backup.pickSettings({ language: 'auto' }).language, 'auto');
-    assert.equal(backup.pickSettings({ language: 'de' }).language, undefined);
+    assert.equal(backup.pickSettings({ language: 'ja' }).language, undefined);
+    // Every shipped language round-trips, German included.
+    for (const code of languages.CODES) {
+      assert.equal(backup.pickSettings({ language: code }).language, code);
+    }
   });
 });
 

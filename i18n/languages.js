@@ -27,7 +27,8 @@
 
   const LANGUAGES = [
     { code: 'en', nativeName: 'English', htmlLang: 'en', intlLocale: 'en-US' },
-    { code: 'es', nativeName: 'Español', htmlLang: 'es', intlLocale: 'es-ES' }
+    { code: 'es', nativeName: 'Español', htmlLang: 'es', intlLocale: 'es-ES' },
+    { code: 'de', nativeName: 'Deutsch', htmlLang: 'de', intlLocale: 'de-DE' }
   ];
 
   const CODES = LANGUAGES.map((language) => language.code);
