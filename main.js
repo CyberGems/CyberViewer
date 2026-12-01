@@ -138,19 +138,34 @@ function resolveToggleHotkey(value) {
 
 const pathAllowlist = createPathAllowlist([__dirname]);
 
+// The language registry is shared with the renderer, so 'auto' and the list of
+// shipped codes have exactly one definition.
+const languages = require('./i18n/languages');
+
+/** System locale, used when the setting is 'auto' and as the last resort. */
+function getSystemLang() {
+  try {
+    return app.getLocale() || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+/** Stored setting, normalized to the code the UI should render. */
 function getUiLang() {
   try {
     const s = loadSettings();
-    return (s.app && s.app.language) || 'en';
+    return languages.resolveLanguage(s.app && s.app.language, getSystemLang());
   } catch (_) {
-    return 'en';
+    return languages.resolveLanguage(null, getSystemLang());
   }
 }
 
 function tMenu(key, lang) {
-  const l = lang || getUiLang();
-  const pack = menuI18n[l] || menuI18n.en || {};
-  return pack[key] != null ? pack[key] : (menuI18n.en && menuI18n.en[key]) || key;
+  const l = languages.normalize(lang) || getUiLang();
+  const pack = menuI18n[l] || menuI18n[languages.DEFAULT_LANGUAGE] || {};
+  const fallback = menuI18n[languages.DEFAULT_LANGUAGE] || {};
+  return pack[key] != null ? pack[key] : (fallback[key] != null ? fallback[key] : key);
 }
 
 function normalizeModalOverlayOpacity(value) {
@@ -2345,7 +2360,7 @@ ipcMain.handle('export-image-pdf', async (event, { dataUrl, width, height, title
     let targetPath = savePath;
     if (!targetPath) {
       const lang = getUiLang();
-      const t = menuI18n[lang] || menuI18n.en;
+      const t = menuI18n[lang] || menuI18n[languages.DEFAULT_LANGUAGE];
       const baseName = (title || 'image').replace(/[\\/:*?"<>|]/g, '_');
       const result = await dialog.showSaveDialog(win, {
         title: t.export_pdf || 'Export PDF',
@@ -3334,7 +3349,7 @@ function buildContextMenuCommands(enable, lang, exePath) {
   }
 
   if (enable) {
-    const label = lang === 'es' ? 'Ver con CyberViewer' : 'View with CyberViewer';
+    const label = tMenu('explorer_verb', lang);
     for (const ext of extensions) {
       const regPath = `HKCU\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\CyberViewer`;
       commands.push(['reg', 'add', regPath, '/ve', '/d', label, '/f']);
@@ -3381,7 +3396,7 @@ async function applyContextMenuRegistration(enable, lang) {
 
 ipcMain.handle('register-context-menu', async (event, enable, lang) => {
   try {
-    return await applyContextMenuRegistration(!!enable, lang === 'es' ? 'es' : 'en');
+    return await applyContextMenuRegistration(!!enable, languages.resolveLanguage(lang, getSystemLang()));
   } catch (e) {
     console.error('Error in register-context-menu handler:', e);
     return { success: false, error: e.message };
@@ -3403,7 +3418,9 @@ async function ensureContextMenuRegistration() {
     regQueryStringValue(CONTEXT_MENU_MARKER_KEY, 'Lang'),
     regQueryStringValue(CONTEXT_MENU_MARKER_KEY, 'Version')
   ]);
-  const lang = (settings.app.language || 'en') === 'es' ? 'es' : 'en';
+  // The caption is written in the resolved language, so an 'auto' setting that
+  // follows a changed system locale re-registers too.
+  const lang = languages.resolveLanguage(settings.app.language, getSystemLang());
   if (markerExe === exePath && markerLang === lang && markerVersion === app.getVersion()) return;
   const result = await applyContextMenuRegistration(true, lang);
   if (!result.success) {
@@ -3454,9 +3471,8 @@ ipcMain.on('save-settings', (event, newSettings) => {
 });
 
 ipcMain.on('show-context-menu', (event, props) => {
-  const settings = loadSettings();
-  const lang = settings.app.language || 'en';
-  const t = menuI18n[lang] || menuI18n.en;
+  const lang = getUiLang();
+  const t = menuI18n[lang] || menuI18n[languages.DEFAULT_LANGUAGE];
   const browserWin = BrowserWindow.fromWebContents(event.sender);
   let template = [];
 

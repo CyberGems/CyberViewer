@@ -31,10 +31,12 @@ window.CVAudioEqualizer = (() => {
   let initialized = false, opened = false, saveTimer = 0, presetSignature = '';
   let editing = null;
 
-  const language = () => document.documentElement.lang || state?.settings?.app?.language || 'en';
   const text = (key, values = {}) => {
-    const table = window.CV_I18N?.[language()] || window.CV_I18N?.en || {};
-    return String(table[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+    // Preset names interpolate counted values, so an unknown placeholder leaves
+    // an empty string here instead of vanishing the way the runtime's default
+    // would. The template still comes from the shared catalog.
+    const template = window.CVI18n.t(key);
+    return String(template).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
   };
   const frequencyLabel = frequency => frequency < 1000 ? `${frequency} Hz`
     : `${Number((frequency / 1000).toFixed(2))} kHz`;

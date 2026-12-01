@@ -1,4 +1,3 @@
-/* global state, I18N */
 'use strict';
 
 // One bounded canvas and one lazy audio graph. Gradients, bands and particle
@@ -68,7 +67,7 @@ window.CVAudioVisuals = (() => {
   // the caption's narrow column, which the earlier 10% inset did by accident.
   const inset = .04;
   const frameMs = 1000 / 30;
-  const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
+  const text = key => window.CVI18n.t(key);
   const enabled = () => !!image && mode !== 'off' && !reducedMotion.matches;
   const visible = () => enabled() && !document.hidden;
   const playing = () => visible() && image.loaded && !media.paused && !media.ended && !!analyser;

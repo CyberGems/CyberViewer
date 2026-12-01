@@ -139,68 +139,11 @@ function closeFlyoutAndReturnFocus() {
   }
 }
 
-const I18N = {
-  en: {
-    back: 'Back',
-    show: 'Show CyberViewer',
-    hide: 'Hide CyberViewer',
-    openFile: 'Open file...',
-    settings: 'Settings...',
-    statusVisible: 'On screen · Visible',
-    statusHidden: 'In tray · Hidden',
-    recentsTitle: 'Recent Files',
-    viewAllRecents: 'View all ({count})',
-    noRecents: 'No recent files',
-    clearRecents: 'Clear recent list',
-    help: 'Help',
-    suite: 'More from CyberGems',
-    quit: 'Exit',
-    pin: 'Pin icon to taskbar...',
-    docs: 'Documentation (Wiki)',
-    star: 'Star on GitHub',
-    faq: 'Frequently Asked Questions',
-    changelog: 'Changelog',
-    website: 'Official Website',
-    donate: 'Donate',
-    about: 'About CyberViewer...',
-    updates: 'Check for updates...',
-    viewAllSuite: 'More details online...',
-  },
-  es: {
-    back: 'Volver',
-    show: 'Mostrar CyberViewer',
-    hide: 'Ocultar CyberViewer',
-    openFile: 'Abrir archivo...',
-    settings: 'Configuración...',
-    statusVisible: 'En pantalla · Visible',
-    statusHidden: 'En bandeja · Oculto',
-    recentsTitle: 'Archivos Recientes',
-    viewAllRecents: 'Ver todos ({count})',
-    noRecents: 'Sin archivos recientes',
-    clearRecents: 'Limpiar lista reciente',
-    help: 'Ayuda',
-    suite: 'Más de CyberGems',
-    quit: 'Salir',
-    pin: 'Anclar icono en la barra de tareas...',
-    docs: 'Documentación (Wiki)',
-    star: 'Dar una estrella en GitHub',
-    faq: 'Preguntas frecuentes (FAQ)',
-    changelog: 'Registro de cambios',
-    website: 'Sitio web oficial',
-    donate: 'Donar',
-    about: 'Acerca de CyberViewer...',
-    updates: 'Buscar actualizaciones...',
-    viewAllSuite: 'Más detalles online...',
-  },
-};
 
 function t(key, vars = {}) {
-  const lang = (currentState && currentState.lang === 'es') ? 'es' : 'en';
-  let text = (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
-  for (const [k, v] of Object.entries(vars)) {
-    text = text.replace(`{${k}}`, String(v));
-  }
-  return text;
+  // The popup owns its own namespace; the main process pushes the language it
+  // already resolved, and the runtime handles fallback and interpolation.
+  return window.CVI18n.t(key, vars, 'tray');
 }
 
 function makeSeparator() {
@@ -797,6 +740,9 @@ function initIpc() {
     api.onState((state) => {
       if (state) {
         currentState = { ...currentState, ...state };
+        // The main process resolves 'auto' and sends the code it settled on, so
+        // the popup never guesses at the system language itself.
+        window.CVI18n.setLanguage(state.lang);
         if (state.resetView) {
           cancelFlyoutTimers();
           activeFlyout = null;

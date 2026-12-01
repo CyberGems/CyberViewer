@@ -1,4 +1,4 @@
-/* global state, I18N, $, mainImg, isElectron, mediaUrl, loadFiles,
+/* global state, $, mainImg, isElectron, mediaUrl, loadFiles,
    closeImage, clearViewer, mergeNeighbors, folderScanCache, showImage,
    folderDirFromPath, buildSidebar, showToast, showCyberConfirm,
    stopSlideshow, getOriginalZoom, viewerFitSize, syncRotationState,
@@ -38,7 +38,7 @@ window.CVWorkspace = (() => {
   let dialogDepth = 0;
   let activationSeq = 0;
 
-  const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
+  const text = key => window.CVI18n.t(key);
   const edited = tab => tab.view.hasChanges || !tab.image.file.path || !!imageHistory.current(tab)?.pending;
   function syncTitle() {
     if (!isElectron) return;

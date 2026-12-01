@@ -1,10 +1,10 @@
-/* global state, I18N, $, mainImg, spinner, openModal, closeModal, hideInterfaceMenus,
+/* global state, $, mainImg, spinner, openModal, closeModal, hideInterfaceMenus,
    syncFilenameDisplays, toggleFullscreen, applyImmersiveFullscreen, showToast, openImageDialog */
 'use strict';
 window.CVYouTube = (() => {
   let owner = null, id = 0, timeout = null, error = null, blocked = false, info = null, frame = null, lastBounds = '', lastPlaylistState = '';
   let onReady = null, posterId = '', posterToken = 0;
-  const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
+  const text = key => window.CVI18n.t(key);
   const active = () => window.CVYouTubeSource.isYouTube(state.images[state.current]);
   function bounds() {
     const rect = $('youtube-slot').getBoundingClientRect();
@@ -113,7 +113,8 @@ window.CVYouTube = (() => {
     const value = { ...source, videoId: view?.youtubeVideoId || source.videoId,
       index: view?.youtubeIndex ?? source.index, startSeconds: view?.videoTime ?? source.startSeconds,
       autoplay: window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image),
-      language: state.settings.app.language };
+      language: window.CVI18n.language(),
+      playerLabel: window.CVI18n.t('youtube_player_label') };
     const current = id;
     updatePoster(view?.youtubeVideoId || source.videoId);
     window.electronAPI.youtube.open(current, value, bounds()).then(result => {

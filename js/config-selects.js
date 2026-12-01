@@ -19,13 +19,11 @@ window.CVConfigSelects = (() => {
 
   function scrollButton(direction) {
     const key = direction < 0 ? 'cfg_select_scroll_up' : 'cfg_select_scroll_down';
-    const tables = window.CV_I18N || {};
-    const language = document.documentElement.lang || (navigator.language.startsWith('es') ? 'es' : 'en');
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'cfg-select-scroll';
     button.dataset.i18nAria = key;
-    button.setAttribute('aria-label', (tables[language] || tables.en || {})[key] || key);
+    button.setAttribute('aria-label', window.CVI18n.t(key));
     button.hidden = true;
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'
       + (direction < 0 ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') + '"/></svg>';

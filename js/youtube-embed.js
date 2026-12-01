@@ -31,7 +31,7 @@
     const frame = player.getIframe();
     if (!frame) return;
     frame.removeAttribute('title');
-    frame.setAttribute('aria-label', options.language === 'es' ? 'Reproductor de YouTube' : 'YouTube player');
+    frame.setAttribute('aria-label', options.playerLabel || 'YouTube player');
   }
   function create() {
     if (!options || !window.YT?.Player || player) return;

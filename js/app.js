@@ -120,16 +120,11 @@ let ttCard = null;
 let ttAnchor = null;
 let ttShowTimer = null;
 
-function ttLanguage() {
-  return (state.settings && state.settings.app && state.settings.app.language) || 'en';
-}
-
 function ttTextFor(el) {
   if (el.dataset.tooltip) return el.dataset.tooltip;
   const key = el.dataset.i18nTt;
   if (key) {
-    const pack = I18N[ttLanguage()] || I18N.en || {};
-    return pack[key] || '';
+    return CVI18n.t(key);
   }
   return '';
 }
@@ -429,8 +424,9 @@ const RECENT_MAX = 10;
 /** Max entries for right-click menus and tray menu. */
 const RECENT_CTX_MAX = 10;
 
-// UI strings: i18n/ui.js → window.CV_I18N (source: i18n/ui.json)
-const I18N = (typeof window !== 'undefined' && window.CV_I18N) ? window.CV_I18N : { en: {}, es: {} };
+// UI strings come from the shared runtime: js/i18n.js over the catalogs in
+// i18n/locales (generated into i18n/ui.js). Nothing here reads a raw catalog.
+const CVI18n = window.CVI18n;
 window.CVVideo.initialize();
 window.CVAudioEqualizer.initialize();
 if (isElectron) window.CVYouTube.initialize();
@@ -593,9 +589,10 @@ function glyphIconClass(danger) {
 // resolves to the base entry.
 const LABEL_TO_ICON = (() => {
   const map = {};
-  ['en', 'es'].forEach(l => {
-    const t = I18N[l];
-    if (!t) return;
+  // Every shipped language contributes its label spellings, so a label in any
+  // of them resolves to the same icon.
+  (CVI18n.languages ? CVI18n.languages.CODES : ['en']).forEach(code => {
+    const t = CVI18n.packFor(code);
     Object.keys(MENU_ICON_BY_I18N).forEach(k => {
       const v = t[k];
       if (v) map[normalizeMenuLabel(v)] = MENU_ICON_BY_I18N[k];
@@ -706,8 +703,7 @@ function syncWindowCloseMenuItem() {
   const lbl = btn.querySelector('.menu-label');
   if (lbl) {
     lbl.dataset.i18n = spec.key;
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = (I18N[lang] && I18N[lang][spec.key]) || (I18N.en && I18N.en[spec.key]) || '';
+    const t = CVI18n.t(spec.key);
     if (t) lbl.textContent = t;
   }
   const oldIco = btn.querySelector(':scope > .menu-ico');
@@ -743,11 +739,11 @@ function decorateModalHeaderIcons() {
 }
 decorateModalHeaderIcons();
 
-function renderTrayPinDescription(lang = 'en') {
+function renderTrayPinDescription() {
   const description = $('tray-pin-desc');
   if (!description) return;
 
-  const translations = I18N[lang] || I18N.en || {};
+  const translations = CVI18n.pack();
   const text = translations.tray_pin_desc ||
     'Windows may place new tray icons behind the overflow (^). Use Windows Settings to choose whether CyberViewer stays visible next to the clock.';
   const marker = '(^)';
@@ -780,56 +776,65 @@ function renderTrayPinDescription(lang = 'en') {
   description.appendChild(document.createTextNode(afterMarker));
 }
 
-function updateLanguage(lang = 'en') {
+/**
+ * Re-apply the active language across the static markup.
+ *
+ * The runtime already knows the language, so this only re-walks the DOM. The
+ * `lang` argument is kept because callers inside a language change pass the new
+ * code before settings settle; it is forwarded to the module localizers.
+ */
+function updateLanguage(lang = CVI18n.language()) {
+  const pack = CVI18n.pack();
   window.CVVideo.localize();
   window.CVYouTube.localize();
-  document.documentElement.lang = lang;
+  document.documentElement.lang = CVI18n.htmlLang();
   window.CVAudioEqualizer.localize();
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      if (I18N[lang][key].includes('<')) {
-        el.innerHTML = I18N[lang][key];
+    const value = pack[key];
+    if (value !== undefined) {
+      if (String(value).includes('<')) {
+        el.innerHTML = value;
       } else {
-        el.textContent = I18N[lang][key];
+        el.textContent = value;
       }
     }
   });
   window.CVConfigSelects.sync();
-  renderTrayPinDescription(lang);
+  renderTrayPinDescription();
 
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     const key = el.dataset.i18nTitle;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      setCyberTooltip(el, I18N[lang][key]);
+    if (pack[key] !== undefined) {
+      setCyberTooltip(el, pack[key]);
     }
   });
 
   document.querySelectorAll('[data-i18n-aria]').forEach(el => {
     const key = el.dataset.i18nAria;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      el.setAttribute('aria-label', I18N[lang][key]);
+    if (pack[key] !== undefined) {
+      el.setAttribute('aria-label', pack[key]);
     }
   });
 
   document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
     const key = el.dataset.i18nTooltip;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      el.setAttribute('data-tooltip', I18N[lang][key]);
+    if (pack[key] !== undefined) {
+      el.setAttribute('data-tooltip', pack[key]);
     }
   });
 
   document.querySelectorAll('[data-i18n-tt]').forEach(el => {
     const key = el.dataset.i18nTt;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      el.setAttribute('data-tooltip', I18N[lang][key]);
+    if (pack[key] !== undefined) {
+      el.setAttribute('data-tooltip', pack[key]);
     }
   });
 
   document.querySelectorAll('[data-i18n-alt]').forEach(el => {
     const key = el.dataset.i18nAlt;
-    if (I18N[lang] && I18N[lang][key] !== undefined) {
-      el.setAttribute('alt', I18N[lang][key]);
+    if (pack[key] !== undefined) {
+      el.setAttribute('alt', pack[key]);
     }
   });
   if (typeof syncFavoritesToggleButtonState === 'function') {
@@ -1310,8 +1315,7 @@ function copyFileName(filePath) {
   const name = fileNameFromPath(filePath);
   if (!name) return;
   navigator.clipboard.writeText(name).then(() => {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    showToast(lang === 'es' ? 'NOMBRE COPIADO' : 'NAME COPIED', 'success');
+    showToast(CVI18n.t('toast_name_copied'), 'success');
   }).catch(error => console.error('Unable to copy file name:', error));
 }
 
@@ -1364,9 +1368,8 @@ function clearRecentFiles() {
   const app = ensureAppSettings();
   app.recentFiles = [];
   persistAppSettings();
-  const lang = app.language || 'en';
   if (typeof showToast === 'function') {
-    showToast((I18N[lang] && I18N[lang].toast_recent_cleared) || 'RECENT LIST CLEARED', 'info');
+    showToast(CVI18n.t('toast_recent_cleared'), 'info');
   }
 }
 
@@ -1374,9 +1377,8 @@ function clearRecentFolders() {
   const app = ensureAppSettings();
   app.recentFolders = [];
   persistAppSettings();
-  const lang = app.language || 'en';
   if (typeof showToast === 'function') {
-    showToast((I18N[lang] && I18N[lang].toast_recent_folders_cleared) || 'RECENT FOLDERS CLEARED', 'info');
+    showToast(CVI18n.t('toast_recent_folders_cleared'), 'info');
   }
 }
 
@@ -1430,8 +1432,7 @@ async function openImageDialog() {
 }
 
 async function openFolderDialog() {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   if (!isElectron || !window.electronAPI.openFolder) {
     showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
     return;
@@ -1450,8 +1451,7 @@ async function openFolderDialog() {
 }
 
 async function openRecentPath(filePath) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   if (!filePath || !isElectron) return;
 
   try {
@@ -1483,8 +1483,7 @@ async function openRecentPath(filePath) {
 }
 
 async function openRecentFolder(dirPath) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   if (!dirPath || !isElectron || !window.electronAPI.openFolderPath) return;
 
   const res = await window.electronAPI.openFolderPath(dirPath);
@@ -1699,8 +1698,7 @@ function updateSidebarFolderHeader() {
   const nameEl = $('sidebar-folder-name');
   if (!el || !nameEl) return;
 
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
 
   if (state.showingFavs) {
     el.classList.remove('is-empty');
@@ -1770,14 +1768,13 @@ function buildSidebar() {
     });
   }, { root: $('sidebar-scroll'), rootMargin: '400px' });
 
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   const hasImages = state.images.some(im => !im.hidden);
   const fragment = document.createDocumentFragment();
 
   if (hasImages) {
     const startIndicator = document.createElement('div');
     startIndicator.className = 'sidebar-boundary-label start';
-    startIndicator.textContent = lang === 'es' ? 'INICIO' : 'START';
+    startIndicator.textContent = CVI18n.t('hud_start');
     fragment.appendChild(startIndicator);
   }
 
@@ -1871,7 +1868,7 @@ function buildSidebar() {
   if (hasImages) {
     const endIndicator = document.createElement('div');
     endIndicator.className = 'sidebar-boundary-label end';
-    endIndicator.textContent = lang === 'es' ? 'FIN' : 'END';
+    endIndicator.textContent = CVI18n.t('hud_end');
     fragment.appendChild(endIndicator);
   }
 
@@ -2032,9 +2029,7 @@ async function writeEditableClipboard(value) {
 }
 
 function buildEditableMenuTemplate(field, clipboardText) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const table = I18N[lang] || I18N.en;
-  const label = key => table[key] || I18N.en[key] || key;
+  const label = key => CVI18n.t(key);
   const selection = captureEditableSelection(field);
   const canModify = !field.disabled && !field.readOnly;
   const hasSelection = selection.text.length > 0;
@@ -2424,9 +2419,8 @@ function hideCustomContextMenu() {
 }
 
 function buildMenuTemplate(type, data) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   const getTxt = (key, count) => {
-    let t = I18N[lang][key] || I18N.en[key] || '';
+    let t = CVI18n.pack()[key] || '';
     if (count !== undefined) t = t.replace('{count}', count);
     return t;
   };
@@ -2508,7 +2502,7 @@ function buildMenuTemplate(type, data) {
               if (data.path) {
                 navigator.clipboard.writeText(data.path);
                 const _lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-                showToast(_lang === 'es' ? 'RUTA COPIADA' : 'PATH COPIED', 'success');
+                showToast(CVI18n.t('toast_path_copied'), 'success');
               }
             }
           },
@@ -2734,7 +2728,7 @@ function buildMenuTemplate(type, data) {
         action: () => {
           if (data.path) {
             navigator.clipboard.writeText(data.path);
-            showToast(lang === 'es' ? 'RUTA COPIADA' : 'PATH COPIED', 'success');
+            showToast(CVI18n.t('toast_path_copied'), 'success');
           }
         }
       },
@@ -2828,7 +2822,7 @@ function buildMenuTemplate(type, data) {
     ];
   } else {
     // Canvas / empty-state context menu
-    const tMenu = I18N[lang] || I18N.en;
+    const tMenu = CVI18n.pack();
     const closeSpec = windowCloseMenuSpec();
     return [
       {
@@ -3163,21 +3157,20 @@ async function showSaveAsDialog(filePath) {
   if (window.CVFormats.isPlayable(filePath || state.images[state.current])) return;
   return window.CVWorkspace.dialog(async () => {
     if (!isElectron) return;
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
     const im = state.images[state.current];
     const sourcePath = filePath || imageDiskPath(im);
     const sourceName = sourcePath ? sourcePath.split(/[\\/]/).pop() : ((im && im.file && im.file.name) || 'image');
     const baseName = sourceName.replace(/\.[^.]+$/, '') || 'image';
     const defaultName = `${baseName}_copy.png`;
-    const t = I18N[lang] || I18N.en || {};
+    const t = CVI18n.pack();
 
     const result = await window.electronAPI.showSaveDialog({
-      title: lang === 'es' ? 'Guardar como' : 'Save As',
+      title: CVI18n.t('dialog_save_as_title'),
       defaultPath: defaultName,
       filters: [
         { name: t.dialog_filter_png || 'PNG', extensions: ['png'] },
         { name: t.dialog_filter_jpeg || 'JPEG', extensions: ['jpg', 'jpeg'] },
-        { name: t.dialog_save_filter_all || (lang === 'es' ? 'Todos los archivos' : 'All Files'), extensions: ['*'] }
+        { name: t.dialog_save_filter_all || CVI18n.t('dialog_save_filter_all'), extensions: ['*'] }
       ]
     });
     if (result && !result.canceled && result.filePath) {
@@ -3195,7 +3188,6 @@ function executeAction(data) {
     if (tabs.length) void window.CVWorkspace.activate(tabs[(index + (data.action === 'youtube-tab-next' ? 1 : tabs.length - 1)) % tabs.length].id);
     return;
   }
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   switch (data.action) {
     case 'remove-from-list':
       if (data.index !== undefined) {
@@ -3216,15 +3208,14 @@ function executeAction(data) {
           
           buildSidebar();
           showImage(next, null);
-          const lang = state.settings.app.language || 'en';
-          showToast((I18N[lang].toast_hidden || 'HIDDEN: ') + removed.file.name.toUpperCase());
+          showToast((CVI18n.pack().toast_hidden || 'HIDDEN: ') + removed.file.name.toUpperCase());
         }
       }
       break;
     case 'restore-hidden':
       state.images.forEach(im => im.hidden = false);
       buildSidebar();
-      showToast(I18N[lang].toast_restored, 'success');
+      showToast(CVI18n.pack().toast_restored, 'success');
       break;
     case 'go-start':
       goToBoundary('start');
@@ -3237,10 +3228,8 @@ function executeAction(data) {
         const image = state.images[data.index];
         const name = data.path.split(/[\\/]/).pop();
         showCyberConfirm({
-          title: lang === 'es' ? 'Mover a la papelera' : 'Move to Trash',
-          message: lang === 'es' 
-            ? '¿Estás seguro de que quieres mover este archivo a la papelera de reciclaje?'
-            : 'Are you sure you want to move this file to the Recycle Bin?',
+          title: CVI18n.t('dialog_move_trash_title'),
+          message: CVI18n.t('dialog_move_trash_message'),
           detail: name,
           danger: true,
           onConfirm: async () => {
@@ -3363,7 +3352,7 @@ async function saveWorkspaceImage(data) {
     tab !== window.CVWorkspace.model.active &&
     window.CVTabs.pathKey(tab.image.file.path) === path && tab.view.hasChanges);
   if (!data.createCopy && conflict) {
-    return { success: false, error: I18N[state.settings.app.language || 'en'].tabs_save_conflict };
+    return { success: false, error: CVI18n.t('tabs_save_conflict') };
   }
   return window.electronAPI.saveImage(data);
 }
@@ -3376,13 +3365,11 @@ async function saveAsPath(targetPath) {
     const tab = activeImageHistoryTab();
     const hadHistory = !!window.CVWorkspace.history.current(tab);
     if (!mainImg.complete || mainImg.naturalWidth === 0) {
-      const lang = state.settings.app.language || 'en';
-      showToast(I18N[lang].toast_image_not_ready, 'error');
+      showToast(CVI18n.pack().toast_image_not_ready, 'error');
       return;
     }
 
-    const lang = state.settings.app.language || 'en';
-    showToast(lang === 'es' ? 'GUARDANDO COPIA...' : 'SAVING COPY...', 'info');
+    showToast(CVI18n.t('toast_saving_copy'), 'info');
 
     try {
       const canvas = document.createElement('canvas');
@@ -3420,7 +3407,7 @@ async function saveAsPath(targetPath) {
 
         if (currentPath && window.CVTabs.pathKey(currentPath) !== window.CVTabs.pathKey(savedPath)) {
           await openImagePath(savedPath, { afterEdit: true });
-          showModeHud(lang === 'es' ? 'COPIA GUARDADA' : 'COPY SAVED');
+          showModeHud(CVI18n.t('hud_copy_saved'));
           return;
         }
 
@@ -3433,7 +3420,7 @@ async function saveAsPath(targetPath) {
         state.hasChanges = false;
         buildSidebar();
         showImage(state.current, null, true);
-        showModeHud(lang === 'es' ? 'IMAGEN GUARDADA' : 'IMAGE SAVED');
+        showModeHud(CVI18n.t('hud_image_saved'));
       } else {
         showToast(result.error || 'ERROR', 'error');
       }
@@ -4059,10 +4046,9 @@ function applyImageFileCheckResult(image, result, tab = window.CVWorkspace.model
       syncRotationState();
       updateHUDStates();
     }
-    const lang = state.settings.app.language || 'en';
     if (!image.diskConflictNotified) {
       image.diskConflictNotified = true;
-      showToast(I18N[lang].toast_image_external_conflict, 'warning');
+      showToast(CVI18n.pack().toast_image_external_conflict, 'warning');
     }
     return;
   }
@@ -4070,7 +4056,7 @@ function applyImageFileCheckResult(image, result, tab = window.CVWorkspace.model
   if (active && result.changed && revision > (image.fileCheckRevision || 0)) {
     image.fileCheckRevision = revision;
     if (window.CVWorkspace.refresh(image) && !result.missing) {
-      showToast(I18N[state.settings.app.language || 'en'].toast_image_reloaded, 'success');
+      showToast(CVI18n.t('toast_image_reloaded'), 'success');
     }
   }
 }
@@ -4114,8 +4100,7 @@ async function captureImageHistorySnapshot(tab, { canvas = null, rotation = stat
 }
 
 function showImageHistoryUnavailable() {
-  const lang = state.settings.app.language || 'en';
-  showToast(I18N[lang].toast_image_history_unavailable, 'warning');
+  showToast(CVI18n.pack().toast_image_history_unavailable, 'warning');
 }
 
 async function ensureImageHistoryBaseline(tab) {
@@ -4357,8 +4342,7 @@ async function rotateNow(deg) {
   }
   syncRotationState();
   updateHUDStates();
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  showModeHud(lang === 'es' ? 'ROTADA ' + state.currentRotation + '°' : 'ROTATED ' + state.currentRotation + '°', true);
+  showModeHud(CVI18n.interpolate(CVI18n.t('hud_rotated'), { degrees: state.currentRotation }), true);
   if (state.settings.app.autoSaveRotation === true) {
     try { await saveCurrent(); } catch (_) { /* the save handler reports failures */ }
   }
@@ -4385,8 +4369,7 @@ async function flipImage(axis) {
       updateHUDStates();
     }
 
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const i18nLang = I18N[lang] || I18N.en || {};
+    const i18nLang = CVI18n.pack();
 
     let fpath = imageDiskPath(im);
     if (!fpath) {
@@ -4426,7 +4409,7 @@ async function flipImage(axis) {
       showToast(i18nLang[successKey] || fallback, 'success');
       await openImagePath(result.filePath, { afterEdit: true });
     } else {
-      showToast(lang === 'es' ? 'ERROR AL VOLTEAR' : 'ERROR FLIPPING IMAGE', 'error');
+      showToast(CVI18n.t('toast_flip_error'), 'error');
     }
   });
 }
@@ -4497,8 +4480,7 @@ function discardPendingChanges() {
   updateHUDStates();
 
   if (hadRotation) {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en || {};
+    const t = CVI18n.pack();
     showToast(t.toast_changes_discarded || 'CHANGES DISCARDED', 'info');
   }
 }
@@ -4576,7 +4558,7 @@ function startCrop() {
   if (activeTab && activeTab.pendingCrop) { restorePendingCrop(activeTab); return; }
   discardPendingRotationSilently();
   if (!mainImg.complete || mainImg.naturalWidth === 0) {
-    showToast(I18N[state.settings.app.language || 'en'].toast_initializing_engine, 'info');
+    showToast(CVI18n.t('toast_initializing_engine'), 'info');
     return;
   }
   
@@ -4875,7 +4857,7 @@ window.addEventListener('mouseup', () => {
 
 $('btn-crop-confirm').onclick = async () => {
   return window.CVWorkspace.edit(async () => {
-    showToast(I18N[state.settings.app.language || 'en'].toast_saving_crop, 'info');
+    showToast(CVI18n.t('toast_saving_crop'), 'info');
 
     // 1. Extraer el ratio de escala respecto a los píxeles originales
     const isVert = state.currentRotation === 90 || state.currentRotation === 270;
@@ -4893,7 +4875,7 @@ $('btn-crop-confirm').onclick = async () => {
 
     // Validate dimensions before allocating the output canvas.
     if (finalW < 1 || finalH < 1) {
-      showToast(I18N[state.settings.app.language || 'en'].toast_invalid_crop, 'error');
+      showToast(CVI18n.t('toast_invalid_crop'), 'error');
       return;
     }
     const historyError = window.CVWorkspace.history.validateDimensions(finalW, finalH);
@@ -4935,7 +4917,7 @@ $('btn-crop-confirm').onclick = async () => {
     });
 
     if (result.success) {
-      showToast(I18N[state.settings.app.language || 'en'].toast_crop_saved, 'success');
+      showToast(CVI18n.t('toast_crop_saved'), 'success');
       exitCropMode();
 
       const savedPath = result.filePath || exported.filePath;
@@ -4982,11 +4964,11 @@ async function saveCurrent() {
       if (!fpath) return;
     }
     if (!mainImg.complete || mainImg.naturalWidth === 0) {
-      showToast(I18N[state.settings.app.language || 'en'].toast_image_not_ready, 'error');
+      showToast(CVI18n.t('toast_image_not_ready'), 'error');
       return;
     }
 
-    showToast(I18N[state.settings.app.language || 'en'].toast_saving_changes, 'info');
+    showToast(CVI18n.t('toast_saving_changes'), 'info');
 
     try {
       // ── Renderizar imagen rotada en canvas ──
@@ -5040,7 +5022,7 @@ async function saveCurrent() {
         try {
           await mainImg.decode();
         } catch (_) {
-          showToast(I18N[state.settings.app.language || 'en'].toast_image_not_ready, 'error');
+          showToast(CVI18n.t('toast_image_not_ready'), 'error');
           return;
         }
         if (state.images[state.current] !== im) return;
@@ -5083,8 +5065,7 @@ function openResizeModal() {
   if (window.CVVideo.active()) return;
   try {
     const idx = state.current;
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const i18nLang = I18N[lang] || I18N.en || {};
+    const i18nLang = CVI18n.pack();
 
     discardPendingRotationSilently();
 
@@ -5539,8 +5520,7 @@ function openAdjustModal() {
   if (window.CVVideo.active()) return;
   try {
     const idx = state.current;
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const i18nLang = I18N[lang] || I18N.en || {};
+    const i18nLang = CVI18n.pack();
 
     discardPendingRotationSilently();
 
@@ -5661,8 +5641,7 @@ if ($('btn-confirm-adjust')) {
         const im = state.images[idx];
         if (!im || !mainImg || !mainImg.naturalWidth) return;
 
-        const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-        const i18nLang = I18N[lang] || I18N.en || {};
+        const i18nLang = CVI18n.pack();
         const filters = readAdjustControls();
         Object.assign(adjustState, filters);
 
@@ -5754,8 +5733,7 @@ $('btn-confirm-resize').addEventListener('click', async () => {
       if (idx === undefined || idx === -1) return;
       const im = state.images[idx];
       if (!im) return;
-      const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-      const i18nLang = I18N[lang] || I18N.en || {};
+      const i18nLang = CVI18n.pack();
 
       let fpath = imageDiskPath(im);
       const isPasted = !fpath;
@@ -5780,7 +5758,7 @@ $('btn-confirm-resize').addEventListener('click', async () => {
       const tab = activeImageHistoryTab();
       await ensureImageHistoryBaseline(tab);
 
-      showToast(lang === 'es' ? 'REDIMENSIONANDO IMAGEN...' : 'RESIZING IMAGE...', 'info');
+      showToast(CVI18n.t('toast_resizing'), 'info');
 
       // Realizar redimensión en un canvas offscreen
       const canvas = document.createElement('canvas');
@@ -6191,8 +6169,7 @@ function slideshowAdvance(dir, opts = {}) {
       } else {
         // End of set
         pauseSlideshow();
-        const lang = (state.settings.app && state.settings.app.language) || 'en';
-        const t = I18N[lang] || I18N.en;
+        const t = CVI18n.pack();
         if (opts.fromTimer && typeof showToast === 'function') {
           showToast(t.toast_slideshow_end || 'SLIDESHOW END', 'info');
         }
@@ -6221,8 +6198,7 @@ function startSlideshow(opts = {}) {
   if (!checkImageLoaded()) return;
   if (visibleImageCount() <= 0) return;
 
-  const lang = (state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
 
   const wasActive = state.slideshowActive;
   state.slideshowActive = true;
@@ -6345,8 +6321,7 @@ function stopSlideshow(opts = {}) {
   }
 
   if (wasActive && !opts.silent) {
-    const lang = (state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en;
+    const t = CVI18n.pack();
     if (typeof showToast === 'function') {
       showToast(t.toast_slideshow_stop || 'SLIDESHOW STOPPED', 'info', 800);
     }
@@ -6380,8 +6355,7 @@ function updateSlideshowUI(opts = {}) {
   const playBtn = $('ss-play');
   if (playBtn) {
     playBtn.classList.toggle('is-playing', state.slideshowPlaying);
-    const lang = (state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en;
+    const t = CVI18n.pack();
     const tip = state.slideshowPlaying
       ? (t.ss_pause_title || 'Pause (Space)')
       : (t.ss_play_title || 'Play (Space)');
@@ -6398,8 +6372,7 @@ function updateSlideshowUI(opts = {}) {
     const loopOn = isSlideshowLoop();
     loopBtn.classList.toggle('active', loopOn);
     loopBtn.setAttribute('aria-pressed', loopOn ? 'true' : 'false');
-    const lang = (state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en;
+    const t = CVI18n.pack();
     setCyberTooltip(loopBtn, loopOn
       ? (t.ss_loop_on_title || 'Loop: on (click to disable)')
       : (t.ss_loop_off_title || 'Loop: off (click to enable)'));
@@ -6429,8 +6402,7 @@ function updateSlideshowUI(opts = {}) {
 
 function toggleSlideshowLoop() {
   setSlideshowLoop(!isSlideshowLoop());
-  const lang = (state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   if (typeof showToast === 'function') {
     showToast(
       isSlideshowLoop()
@@ -6447,8 +6419,7 @@ function cycleSlideshowInterval() {
   const i = SLIDESHOW_INTERVALS.indexOf(cur);
   const next = SLIDESHOW_INTERVALS[(i + 1) % SLIDESHOW_INTERVALS.length];
   setSlideshowIntervalMs(next);
-  const lang = (state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   const sec = (next / 1000).toFixed(next % 1000 === 0 ? 0 : 1);
   if (typeof showToast === 'function') {
     showToast((t.toast_slideshow_interval || 'INTERVAL: {sec}s').replace('{sec}', sec), 'info', 800);
@@ -6484,8 +6455,7 @@ function updateCounter() {
     return;
   }
 
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
 
   const currentNum = state.current + 1;
   const totalNum = state.images.length;
@@ -6589,17 +6559,14 @@ function setImageError(im) {
   document.body.classList.add('image-error');
   applyImageErrorToolbars(true);
 
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
   const sub = $('error-banner-sub');
   $('btn-relocate-tab').hidden = !isElectron;
   if (sub) {
     const name = (im && im.file && im.file.name) ? im.file.name : '';
     const tpl = im?.unavailable || im?.missingDraft ? t.tabs_missing : window.CVFormats.isAudio(im) ? t.audio_error : window.CVFormats.isPlayable(im) ? t.video_error : t.error_image_sub;
     if (name && tpl) sub.textContent = tpl.replace('{name}', name);
-    else sub.textContent = (lang === 'es'
-      ? 'No se pudo cargar la imagen. El archivo está dañado, no es una imagen o el formato no es compatible.'
-      : 'Could not load the image. The file is corrupted, not an image, or uses an unsupported format.');
+    else sub.textContent = CVI18n.t('error_image_sub_generic');
   }
   if (mainImg) {
     mainImg.classList.remove('loaded');
@@ -7123,12 +7090,9 @@ async function trashCurrentImage() {
   const im = state.images[idx];
   if (!im) return;
 
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   showCyberConfirm({
-    title: lang === 'es' ? 'Mover a la papelera' : 'Move to Trash',
-    message: lang === 'es' 
-      ? '¿Estás seguro de que quieres mover este archivo a la papelera de reciclaje?'
-      : 'Are you sure you want to move this file to the Recycle Bin?',
+    title: CVI18n.t('dialog_move_trash_title'),
+    message: CVI18n.t('dialog_move_trash_message'),
     detail: im.file ? im.file.name : (im.url || ''),
     danger: true,
     onConfirm: async () => {
@@ -7177,8 +7141,7 @@ async function copyToClipboard() {
   if (window.CVVideo.active()) return;
   const idx = state.currentIdx;
   if (idx === -1) return;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const i18nLang = I18N[lang] || I18N.en || {};
+  const i18nLang = CVI18n.pack();
 
   try {
     const canvas = canvasForCurrentImage();
@@ -7232,10 +7195,9 @@ function bindImageToDiskPath(im, diskPath) {
 
 async function promptSavePathForImage(im) {
   if (!isElectron || !window.electronAPI.showSaveDialog) return null;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   const defaultName = (im && im.file && im.file.name) || clipboardDefaultName();
   const result = await window.electronAPI.showSaveDialog({
-    title: lang === 'es' ? 'Guardar imagen' : 'Save image',
+    title: CVI18n.t('dialog_save_image_title'),
     defaultPath: defaultName,
     filters: [
       { name: 'PNG', extensions: ['png'] },
@@ -7289,8 +7251,7 @@ async function pasteYouTubeFromClipboard() {
     if (!window.CVYouTubeSource.parse(text)) return false;
     const ok = await window.CVYouTube.openUrl(text);
     if (ok) {
-      const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-      const t = I18N[lang] || I18N.en || {};
+      const t = CVI18n.pack();
       showToast(t.toast_youtube_pasted || 'YOUTUBE LINK OPENED', 'success');
     }
     return ok;
@@ -7298,8 +7259,7 @@ async function pasteYouTubeFromClipboard() {
 }
 
 async function pasteFromClipboard() {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
 
   try {
     if (isElectron && window.electronAPI.readClipboardImage) {
@@ -7341,8 +7301,7 @@ async function pasteFromClipboard() {
 
 function checkImageLoaded() {
   if (state.current === -1 || !state.images.length) {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const msg = I18N[lang]?.toast_load_image_first || 'LOAD AN IMAGE FIRST';
+    const msg = CVI18n.t('toast_load_image_first');
     showToast(msg, 'info');
     return false;
   }
@@ -7443,8 +7402,7 @@ async function syncPasteAffordance() {
   // The dedicated YouTube button does the same job, so only one stays visible.
   const ytBtn = $('btn-drop-youtube');
   if (ytBtn) ytBtn.hidden = !!ytUrl;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
   const key = ytUrl ? 'drop_paste_youtube' : 'drop_paste';
   // Only the label span changes; the Ctrl+V hint span stays untouched.
   const label = btn.querySelector('.drop-btn-label');
@@ -7502,8 +7460,7 @@ if (btnDropYoutube) {
   const rows = $('drop-formats-rows');
   if (!tile || !pop || !rows) return;
   const build = () => {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en || {};
+    const t = CVI18n.pack();
     const formats = window.CVFormats || {};
     const badge = (label) => `<span class="drop-format-badge">${label}</span>`;
     const row = (label, labels) =>
@@ -7562,16 +7519,14 @@ $('btn-fit-hud').addEventListener('click', () => {
   const im = state.images[state.current];
   if (im && im.w) {
     state.viewMode = 'fit'; state.selectedViewMode = 'fit'; state.panX=0; state.panY=0; fitToWindow(im.w, im.h);
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    showModeHud((I18N[lang] || I18N.en).fit_to_window || 'FIT');
+    showModeHud(CVI18n.pack().fit_to_window || 'FIT');
   }
 });
 
 $('btn-orig-hud').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
   setOriginalView(true);
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  showModeHud((I18N[lang] || I18N.en).shortcuts_1_1 || 'ACTUAL SIZE');
+  showModeHud(CVI18n.pack().shortcuts_1_1 || 'ACTUAL SIZE');
 });
 
 $('btn-fs-hud').addEventListener('click', () => {
@@ -7664,8 +7619,7 @@ function sidebarStatePerTab() {
 }
 
 function sidebarHandleTooltipText(open) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
   if (open) {
     return t.sidebar_hide_tip || t.sidebar_title || 'Hide sidebar';
   }
@@ -7749,8 +7703,7 @@ function setSidebarOpen(open, opts = {}) {
 }
 
 function toolbarHandleTooltipText(open) {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
   return open
     ? (t.toolbar_handle_hide || 'Hide action bar')
     : (t.toolbar_handle_show || 'Show action bar');
@@ -7896,8 +7849,7 @@ function applyImmersiveFullscreen(on, opts = {}) {
 function syncGhostCloseTooltip() {
   const btn = $('ghost-close');
   if (!btn) return;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   let tip = t.ghost_close_title || 'Exit Fullscreen';
   if (state.slideshowActive) {
     tip = t.ghost_close_slideshow_title || tip;
@@ -7954,10 +7906,9 @@ function updateFileDropZone(clientX, clientY) {
   bar.classList.toggle('file-drop-active', overTabs);
   app.classList.toggle('drag-over-viewer', !overTabs);
   if (!overTabs) {
-    const lang = state.settings?.app?.language || 'en';
     const key = state.settings?.app?.centerDropAction === 'replace' && window.CVWorkspace?.model.active
       ? 'drop_center_replace' : 'drop_center_new_tab';
-    const label = (I18N[lang] || I18N.en)[key];
+    const label = CVI18n.pack()[key];
     if ($('drag-overlay-label').textContent !== label) $('drag-overlay-label').textContent = label;
   }
   if (overTabs) {
@@ -8124,14 +8075,12 @@ async function openTrayPinSettings() {
   try {
     const result = await window.electronAPI.openTaskbarSettings();
     if (result && result.success === false) {
-      const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-      const t = I18N[lang] || I18N.en || {};
+      const t = CVI18n.pack();
       showToast(t.tray_pin_open_error || 'Could not open Windows tray icon settings.', 'error');
     }
   } catch (error) {
     console.error('Failed to open Windows tray icon settings:', error);
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en || {};
+    const t = CVI18n.pack();
     showToast(t.tray_pin_open_error || 'Could not open Windows tray icon settings.', 'error');
   }
 }
@@ -8586,9 +8535,8 @@ function readPeOptions() {
 
 async function doExportPdf() {
   if (!peState.baked) return;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || "en";
-  const t = I18N[lang] || I18N.en || {};
-  showToast(lang === "es" ? "EXPORTANDO PDF..." : "EXPORTING PDF...", "info");
+  const t = CVI18n.pack();
+  showToast(CVI18n.t('toast_exporting_pdf'), 'info');
   try {
     const im = state.images[state.current];
     const sourcePath = imageDiskPath(im);
@@ -8611,14 +8559,13 @@ async function doExportPdf() {
     }
   } catch (e) {
     console.error("exportPdf error:", e);
-    showToast((I18N[lang] || I18N.en || {}).toast_pdf_error || "PDF EXPORT ERROR", "error");
+    showToast(CVI18n.pack().toast_pdf_error || "PDF EXPORT ERROR", "error");
   }
 }
 
 async function doPrint() {
   if (!peState.baked) return;
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || "en";
-  const t = I18N[lang] || I18N.en || {};
+  const t = CVI18n.pack();
   try {
     const im = state.images[state.current];
     const sourcePath = imageDiskPath(im);
@@ -8638,7 +8585,7 @@ async function doPrint() {
     }
   } catch (e) {
     console.error("print error:", e);
-    showToast((I18N[lang] || I18N.en || {}).toast_print_error || "PRINT ERROR", "error");
+    showToast(CVI18n.pack().toast_print_error || "PRINT ERROR", "error");
   }
 }
 
@@ -8659,8 +8606,7 @@ function openPrintExportModal() {
   let baked;
   try { baked = bakePrintCanvas(); }
   catch (e) {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || "en";
-    showToast((I18N[lang] || I18N.en || {}).toast_image_not_ready || "IMAGE NOT READY", "error");
+    showToast(CVI18n.pack().toast_image_not_ready || "IMAGE NOT READY", "error");
     return;
   }
   peState.baked = baked;
@@ -8799,6 +8745,45 @@ if (configBrandAbout) {
   });
 }
 
+/**
+ * Populate the language picker from the shared registry.
+ *
+ * The list of shipped languages lives in i18n/languages.js, so a new locale
+ * appears here without touching the markup. Each option is labeled with its own
+ * native name, which stays correct whatever the active language is.
+ */
+function syncLanguageSelect(settings) {
+  const select = $('cfg-lang');
+  if (!select || !CVI18n.languages) return;
+  const languages = CVI18n.languages;
+
+  const autoLabel = CVI18n.t('language_auto');
+  const wanted = [
+    { value: languages.AUTO, label: autoLabel },
+    ...languages.LANGUAGES.map(language => ({ value: language.code, label: language.nativeName }))
+  ];
+
+  const signature = wanted.map(option => `${option.value}:${option.label}`).join('\u0000');
+  if (select.dataset.optionsSignature !== signature) {
+    select.textContent = '';
+    for (const option of wanted) {
+      const el = document.createElement('option');
+      el.value = option.value;
+      el.textContent = option.label;
+      if (option.value === languages.AUTO) el.dataset.i18n = 'language_auto';
+      select.appendChild(el);
+    }
+    select.dataset.optionsSignature = signature;
+    if (window.CVConfigSelects) window.CVConfigSelects.sync();
+  }
+
+  // Keep an unknown stored value visible instead of silently showing the wrong
+  // language as selected.
+  const stored = (settings && settings.language) || languages.AUTO;
+  const known = wanted.some(option => option.value === stored);
+  select.value = known ? stored : languages.AUTO;
+}
+
 function openConfig() {
   if (!state.settings) return;
   const s = state.settings.app;
@@ -8823,11 +8808,11 @@ function openConfig() {
   if ($('cfg-auto-save-rotation')) $('cfg-auto-save-rotation').checked = s.autoSaveRotation === true;
   if ($('cfg-compact-cards')) $('cfg-compact-cards').checked = s.compactSidebarCards === true;
   $('cfg-show-filename').checked = s.showFileName !== false;
-  $('cfg-lang').value = s.language || 'en';
+  syncLanguageSelect(s);
   $('cfg-hotkey').value = (!s.toggleHotkey || s.toggleHotkey === 'disabled') ? '' : s.toggleHotkey;
   // Disabled state reads as the CyberNotes-style Disabled marker.
   $('cfg-hotkey').placeholder = (!s.toggleHotkey || s.toggleHotkey === 'disabled')
-    ? ((I18N[(s.language || 'en')] || I18N.en).toggle_hotkey_disabled || 'Disabled')
+    ? (CVI18n.pack().toggle_hotkey_disabled || 'Disabled')
     : 'Alt+Shift+V';
   
   // Auto-hide settings (independent per element)
@@ -8928,11 +8913,9 @@ function setConfigAutosaveState(saved, { visible = true } = {}) {
   if (!badge) return;
   if (pill) pill.classList.toggle('is-hidden', !visible);
   badge.classList.toggle('saving', !saved);
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const pack = I18N[lang] || I18N.en || {};
   badge.textContent = saved
-    ? (pack.config_autosave_saved || 'Saved')
-    : (pack.config_autosave_saving || 'Saving…');
+    ? CVI18n.t('config_autosave_saved')
+    : CVI18n.t('config_autosave_saving');
 }
 
 function collectConfigSettings() {
@@ -8950,7 +8933,9 @@ function collectConfigSettings() {
     autoStart: $('cfg-autostart').checked,
     checkUpdatesOnStartup: $('cfg-update-notifications').checked,
     preferredDisplayId: $('cfg-monitor').value,
-    language: $('cfg-lang').value,
+    // 'auto' is stored as-is: the runtime resolves it against the system locale
+    // on every read, so a changed system language applies without re-saving.
+    language: $('cfg-lang').value || CVI18n.languages.AUTO,
     accentColor: accentColor,
     appearanceTheme: activeTheme ? normalizeAppearanceTheme(activeTheme.dataset.themeOpt) : 'cyberviewer',
     contextMenuEnabled: $('cfg-contextmenu').checked,
@@ -9060,7 +9045,7 @@ function resetFactorySettings() {
   window.CVWorkspace.settingsChanged();
   setConfigAutosaveState(true);
   openConfig();
-  showToast(I18N.en.toast_factory_reset || 'FACTORY SETTINGS RESTORED', 'success', 1200);
+  showToast(CVI18n.t('toast_factory_reset'), 'success', 1200);
 }
 
 function saveConfigSettings({ toast = false, silent = false } = {}) {
@@ -9080,7 +9065,7 @@ function saveConfigSettings({ toast = false, silent = false } = {}) {
     if (prevContextMenu !== contextMenuEnabled || langChanged) {
       window.electronAPI.registerContextMenu(contextMenuEnabled, lang).then(res => {
         if (res && !res.success) {
-          showToast(lang === 'es' ? 'AVISO: ' + res.error : 'WARNING: ' + res.error, 'warning');
+          showToast(CVI18n.t('toast_warning_prefix') + res.error, 'warning');
         }
       }).catch(err => console.error('Error saving context menu:', err));
     }
@@ -9097,8 +9082,7 @@ function saveConfigSettings({ toast = false, silent = false } = {}) {
   if (pendingTrayPinReminder) setTimeout(maybeShowPendingTrayPinReminder, 0);
 
   if (toast) {
-    const lang = newSettings.language || 'en';
-    showToast(I18N[lang].toast_saved, 'success', 900);
+    showToast(CVI18n.pack().toast_saved, 'success', 900);
   }
 }
 
@@ -9178,8 +9162,7 @@ async function refreshFileAssociations() {
     return;
   }
   if (!Array.isArray(rows) || !rows.length) return;
-  const lang = state.settings.app.language || 'en';
-  const t = I18N[lang] || I18N.en;
+  const t = CVI18n.pack();
   const statusLabel = (status) => status === 'default'
     ? (t.cfg_file_assoc_default || 'CyberViewer is the default viewer')
     : status === 'other'
@@ -9210,8 +9193,7 @@ if (fileAssocSettingsBtn) fileAssocSettingsBtn.addEventListener('click', () => {
 const resetFactoryBtn = $('cfg-reset-factory');
 if (resetFactoryBtn) {
   resetFactoryBtn.addEventListener('click', () => {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en || {};
+    const t = CVI18n.pack();
     showCyberConfirm({
       title: t.cfg_reset_factory_confirm_title || 'Restore Factory Settings',
       message: t.cfg_reset_factory_confirm_message ||
@@ -9224,13 +9206,12 @@ if (resetFactoryBtn) {
 }
 
 function backupUiText() {
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  return { lang, t: I18N[lang] || I18N.en || {} };
+  return { t: CVI18n.pack() };
 }
 
 async function exportSettingsBackup() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.exportSettingsBackup) return;
-  const { lang, t } = backupUiText();
+  const t = backupUiText();
   saveConfigSettings({ toast: false, silent: true });
   try {
     const res = await window.electronAPI.exportSettingsBackup(state.settings.app);
@@ -9242,7 +9223,7 @@ async function exportSettingsBackup() {
     showToast(t.toast_backup_exported || 'SETTINGS EXPORTED', 'success');
   } catch (err) {
     console.error('Error exporting settings:', err);
-    showToast((I18N[lang] && I18N[lang].toast_backup_export_error) || 'COULD NOT EXPORT SETTINGS', 'error');
+    showToast(CVI18n.t('toast_backup_export_error'), 'error');
   }
 }
 
@@ -9271,13 +9252,13 @@ async function applyImportedBackup(payload) {
   openConfig();
   setActiveConfigTab('system');
   updateFavButtonState();
-  const { t } = backupUiText();
+  const t = backupUiText();
   showToast(t.toast_backup_imported || 'SETTINGS IMPORTED', 'success');
 }
 
 function requestImportSettingsBackup() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.importSettingsBackup) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_backup_import_confirm_title || 'Import settings',
     message: t.cfg_backup_import_confirm_message ||
@@ -9291,7 +9272,7 @@ function requestImportSettingsBackup() {
         const res = await window.electronAPI.importSettingsBackup();
         if (!res || res.canceled) return;
         if (!res.ok) {
-          const { t: t2 } = backupUiText();
+          const t2 = backupUiText();
           const msg = res.error === 'INVALID_JSON' || res.error === 'INVALID_SHAPE' ||
             res.error === 'EMPTY_BACKUP' || res.error === 'UNSUPPORTED_VERSION' || res.error === 'INVALID_FILE'
             ? (t2.toast_backup_import_invalid || 'INVALID SETTINGS FILE')
@@ -9302,7 +9283,7 @@ function requestImportSettingsBackup() {
         await applyImportedBackup(res);
       } catch (err) {
         console.error('Error importing settings:', err);
-        const { t: t3 } = backupUiText();
+        const t3 = backupUiText();
         showToast(t3.toast_backup_import_error || 'COULD NOT IMPORT SETTINGS', 'error');
       }
     }
@@ -9311,7 +9292,7 @@ function requestImportSettingsBackup() {
 
 async function openDataFolder() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.openDataFolder) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   try {
     const result = await window.electronAPI.openDataFolder();
     if (!result || !result.ok) {
@@ -9357,7 +9338,9 @@ function collectAutoBackupSettings() {
 
 function formatBackupTimestamp(ms, lang) {
   if (!ms) return '';
-  const locale = lang === 'es' ? 'es-ES' : 'en-US';
+  // `lang` is the code the caller is formatting for; fall back to the active
+  // one when a caller omits it.
+  const locale = CVI18n.languages ? CVI18n.languages.intlLocale(lang || CVI18n.language()) : undefined;
   try {
     return new Intl.DateTimeFormat(locale, {
       year: 'numeric', month: 'short', day: '2-digit',
@@ -9373,7 +9356,7 @@ function formatBackupBytes(bytes, lang) {
   const units = ['B', 'KB', 'MB', 'GB'];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  const locale = lang === 'es' ? 'es-ES' : 'en-US';
+  const locale = CVI18n.languages ? CVI18n.languages.intlLocale(lang || CVI18n.language()) : undefined;
   const value = i === 0 ? String(Math.round(n)) : n.toLocaleString(locale, { maximumFractionDigits: 1 });
   return `${value} ${units[i]}`;
 }
@@ -9394,7 +9377,7 @@ async function refreshAutoBackupDir() {
   try {
     const res = await window.electronAPI.autoBackupDir();
     if (!res || !res.ok) return;
-    const { t } = backupUiText();
+    const t = backupUiText();
     el.textContent = res.custom ? res.dir : (t.cfg_autobackup_location_default || 'Default app data folder');
     setCyberTooltip(el, res.dir);
     const resetBtn = $('cfg-autobackup-reset');
@@ -9407,7 +9390,7 @@ async function refreshAutoBackupList() {
   const emptyEl = $('cfg-autobackup-empty');
   const statusEl = $('cfg-autobackup-status');
   if (!listEl || !isElectron || !window.electronAPI || !window.electronAPI.autoBackupList) return;
-  const { lang, t } = backupUiText();
+  const t = backupUiText();
   try {
     const res = await window.electronAPI.autoBackupList();
     if (!res || !res.ok) {
@@ -9427,7 +9410,7 @@ async function refreshAutoBackupList() {
       name.textContent = item.filename;
       const sub = document.createElement('div');
       sub.className = 'cfg-backup-sub';
-      const parts = [formatBackupTimestamp(item.timestamp, lang), formatBackupBytes(item.sizeBytes, lang)];
+      const parts = [formatBackupTimestamp(item.timestamp), formatBackupBytes(item.sizeBytes)];
       if (item.valid === false) parts.push(t.cfg_autobackup_corrupt || 'Unreadable');
       sub.textContent = parts.join(' · ');
       meta.append(name, sub);
@@ -9454,10 +9437,10 @@ async function refreshAutoBackupList() {
     if (emptyEl) emptyEl.hidden = items.length > 0;
 
     if (statusEl) {
-      const latest = items.length ? formatBackupTimestamp(items[0].timestamp, lang) : '';
+      const latest = items.length ? formatBackupTimestamp(items[0].timestamp) : '';
       const summary = (t.cfg_autobackup_status_count || '{count} backups, {size} total')
         .replace('{count}', String(res.count != null ? res.count : items.length))
-        .replace('{size}', formatBackupBytes(res.totalBytes != null ? res.totalBytes : 0, lang));
+        .replace('{size}', formatBackupBytes(res.totalBytes != null ? res.totalBytes : 0));
       statusEl.textContent = items.length
         ? `${(t.cfg_autobackup_status_last || 'Last backup: {time}').replace('{time}', latest)} · ${summary}`
         : (t.cfg_autobackup_status_never || 'No backup created yet.');
@@ -9471,7 +9454,7 @@ async function refreshAutoBackupList() {
 async function runAutoBackupNow() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupRun) return;
   const btn = $('cfg-autobackup-run');
-  const { t } = backupUiText();
+  const t = backupUiText();
   if (btn) btn.disabled = true;
   try {
     const res = await window.electronAPI.autoBackupRun();
@@ -9491,7 +9474,7 @@ async function runAutoBackupNow() {
 
 async function pickAutoBackupFolder() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupPickFolder) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   try {
     const res = await window.electronAPI.autoBackupPickFolder();
     if (!res || res.canceled) return;
@@ -9522,7 +9505,7 @@ function resetAutoBackupFolder() {
 
 async function openAutoBackupFolder() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupOpenFolder) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   try {
     const res = await window.electronAPI.autoBackupOpenFolder();
     if (!res || !res.ok) {
@@ -9536,7 +9519,7 @@ async function openAutoBackupFolder() {
 
 function requestRestoreAutoBackup(item) {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupRestore) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_autobackup_restore_confirm_title || 'Restore backup',
     message: t.cfg_autobackup_restore_confirm_message ||
@@ -9567,7 +9550,7 @@ function requestRestoreAutoBackup(item) {
 
 function requestDeleteAutoBackup(item) {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupDelete) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_autobackup_delete_confirm_title || 'Delete backup',
     message: t.cfg_autobackup_delete_confirm_message || 'Delete this backup file permanently?',
@@ -9614,7 +9597,7 @@ if (autoBackupResetBtn) {
 }
 
 function clearRecentHistory() {
-  const { t } = backupUiText();
+  const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_recent_data_confirm_title || 'Clear Recent History',
     message: t.cfg_recent_data_confirm_message ||
@@ -9634,7 +9617,7 @@ function clearRecentHistory() {
 
 function requestClearThumbnailCache() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.clearThumbnailCache) return;
-  const { t } = backupUiText();
+  const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_cache_confirm_title || 'Clear Thumbnail Cache',
     message: t.cfg_cache_confirm_message ||
@@ -9691,21 +9674,20 @@ if (clearRecentImagesBtn) {
   let capturing = false;
 
   // Translation keys for the capture placeholder hint.
-  function tCapture(lang) {
-    const pack = (I18N[lang] || I18N.en) || {};
+  function tCapture() {
+    const pack = CVI18n.pack();
     return pack.toggle_hotkey_press || 'Press keys…';
   }
 
-  function tDisabled(lang) {
-    const pack = (I18N[lang] || I18N.en) || {};
+  function tDisabled() {
+    const pack = CVI18n.pack();
     return pack.toggle_hotkey_disabled || 'Disabled';
   }
 
   // Placeholder reflects the state: a value hides it, "disabled" reads as the
   // CyberNotes-style Disabled marker, and capture mode asks for the keys.
   function syncHotkeyPlaceholder() {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    input.placeholder = input.value ? 'Alt+Shift+V' : tDisabled(lang);
+    input.placeholder = input.value ? 'Alt+Shift+V' : tDisabled();
     input.classList.toggle('is-disabled-hotkey', !input.value);
   }
 
@@ -9713,7 +9695,7 @@ if (clearRecentImagesBtn) {
     capturing = on;
     input.classList.toggle('capturing', on);
     if (on && !input.value) {
-      input.placeholder = tCapture((state.settings && state.settings.app && state.settings.app.language) || 'en');
+      input.placeholder = tCapture();
     } else if (!on) {
       syncHotkeyPlaceholder();
     }
@@ -9829,8 +9811,9 @@ function applySettings() {
   // Compact sidebar cards (captions hidden, shorter previews)
   applyCompactThumbs(s.compactSidebarCards === true);
 
-  // Language
-  const lang = s.language || 'en';
+  // Language: the runtime owns resolution ('auto' follows the system) and every
+  // module reads its active code from there.
+  const lang = CVI18n.setLanguage(s.language);
   updateLanguage(lang);
   syncEmptyState();
   if (typeof syncGhostCloseTooltip === 'function') syncGhostCloseTooltip();
@@ -9995,8 +9978,7 @@ if (isElectron) {
     if (!state.isGhost) return;
     applyImmersiveFullscreen(false);
     if (state.slideshowActive) {
-      const lang = (state.settings.app && state.settings.app.language) || 'en';
-      const t = I18N[lang] || I18N.en;
+      const t = CVI18n.pack();
       if (typeof showToast === 'function') {
         showToast(t.toast_slideshow_window || 'SLIDESHOW · WINDOW', 'info', 900);
       }
@@ -10017,8 +9999,7 @@ if (isElectron) {
   window.electronAPI.onWinState(winState => {
     const btn = $('win-max');
     const minBtn = $('win-min');
-    const uiLang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[uiLang] || I18N.en;
+    const t = CVI18n.pack();
     // Avoid native title tooltips (they can stick after minimize/restore)
     if (winState === 'maximized') {
       document.body.classList.add('window-maximized');
@@ -10077,9 +10058,8 @@ if (isElectron) {
     window.electronAPI.onRecentFilesCleared(() => {
       const app = ensureAppSettings();
       app.recentFiles = [];
-      const lang = app.language || 'en';
       if (typeof showToast === 'function') {
-        showToast((I18N[lang] && I18N[lang].toast_recent_cleared) || 'RECENT LIST CLEARED', 'info');
+        showToast(CVI18n.t('toast_recent_cleared'), 'info');
       }
     });
   }
@@ -10272,7 +10252,7 @@ $('btn-go-end').addEventListener('click', (e) => {
   let receivedLiveStatus = false;
 
   function tAbout() {
-    return I18N[state.settings.app.language] || I18N.en;
+    return CVI18n.pack();
   }
 
   async function loadInstalledVersion() {
@@ -10408,7 +10388,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       return;
     }
 
-    const lang = state.settings.app.language || 'en';
+    const lang = CVI18n.language();
     const rawNotes = updateStatus.releaseBody || updateStatus.releaseNotes || '';
     const error = actionError || (updateStatus.downloadFailed && 'update_download_failed')
       || (updateStatus.installFailed && 'update_install_failed');
@@ -10607,8 +10587,7 @@ $('btn-go-end').addEventListener('click', (e) => {
   const ABOUT_VIDEO_FORMATS = window.CVFormats.VIDEO_FORMAT_LABELS;
 
   async function openAbout() {
-    const lang = state.settings.app.language || 'en';
-    const t = I18N[lang] || I18N.en;
+    const t = CVI18n.pack();
     const version = (isElectron && window.electronAPI.getVersion)
       ? await window.electronAPI.getVersion()
       : '';
@@ -10978,8 +10957,7 @@ $('btn-config').addEventListener('click', openConfig);
   }
 
   function rebuildRecentMenu() {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const t = I18N[lang] || I18N.en;
+    const t = CVI18n.pack();
     fillRecentList(panel.querySelector('#menu-recent-list'), getRecentFiles(), {
       action: 'open-recent',
       clearAction: 'clear-recent',
@@ -11029,8 +11007,7 @@ $('btn-config').addEventListener('click', openConfig);
       if (lbl) {
         const key = state.showingFavs ? 'menu_favs_close' : 'menu_favs_view';
         lbl.dataset.i18n = key;
-        const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-        const t = (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || '';
+        const t = CVI18n.t(key);
         if (t) lbl.textContent = t;
       }
     }
@@ -11567,8 +11544,7 @@ function addFavorite() {
     if (isElectron) {
       window.electronAPI.saveSettings(state.settings.app);
     }
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    showModeHud(lang === 'es' ? 'AÑADIDO A FAVORITOS' : 'ADDED TO FAVORITES');
+    showModeHud(CVI18n.t('hud_added_favorites'));
     updateFavButtonState();
     if (typeof buildSidebar === 'function') buildSidebar();
   }
@@ -11589,8 +11565,7 @@ function removeFavorite() {
     if (isElectron) {
       window.electronAPI.saveSettings(state.settings.app);
     }
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    showModeHud(lang === 'es' ? 'ELIMINADO DE FAVORITOS' : 'REMOVED FROM FAVORITES');
+    showModeHud(CVI18n.t('hud_removed_favorites'));
     updateFavButtonState();
     if (typeof buildSidebar === 'function') buildSidebar();
   }
@@ -11617,13 +11592,12 @@ function toggleFavoritePath(filePath) {
   if (!filePath) return;
   const favs = state.settings.app.favorites || [];
   const index = favs.indexOf(filePath);
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   if (index === -1) {
     favs.push(filePath);
-    showToast(lang === 'es' ? 'AÑADIDO A FAVORITOS' : 'ADDED TO FAVORITES', 'success');
+    showToast(CVI18n.t('hud_added_favorites'), 'success');
   } else {
     favs.splice(index, 1);
-    showToast(lang === 'es' ? 'ELIMINADO DE FAVORITOS' : 'REMOVED FROM FAVORITES', 'info');
+    showToast(CVI18n.t('hud_removed_favorites'), 'info');
   }
   state.settings.app.favorites = favs;
   if (isElectron) {
@@ -11654,8 +11628,8 @@ function syncFavoritesToggleButtonState(lang) {
   const favLbl = btn.querySelector('.fav-lbl');
   const favStar = btn.querySelector('.fav-star');
   const tooltip = state.showingFavs
-    ? (lang === 'es' ? 'Mostrar galería completa' : 'Show full gallery')
-    : (lang === 'es' ? 'Mostrar Favoritos' : 'Show Favorites');
+    ? (CVI18n.t('sidebar_show_full_gallery'))
+    : (CVI18n.t('sidebar_show_favorites'));
 
   setCyberTooltip(btn, tooltip);
   btn.setAttribute('aria-label', tooltip);
@@ -11663,11 +11637,11 @@ function syncFavoritesToggleButtonState(lang) {
   
   if (state.showingFavs) {
     btn.classList.add('active');
-    if (favLbl) favLbl.textContent = lang === 'es' ? 'TODAS' : 'ALL';
+    if (favLbl) favLbl.textContent = CVI18n.t('show_all_lbl');
     if (favStar) favStar.innerHTML = '&#9734;';
   } else {
     btn.classList.remove('active');
-    if (favLbl) favLbl.textContent = lang === 'es' ? 'FAVORITOS' : 'FAVORITES';
+    if (favLbl) favLbl.textContent = CVI18n.t('show_favorites_lbl');
     if (favStar) favStar.innerHTML = '&#9733;';
   }
 }
@@ -11679,11 +11653,10 @@ async function toggleFavoritesView() {
     await window.CVWorkspace.activate(active.id, { force: true, source: 'folder' });
     return;
   }
-  const lang = state.settings.app.language || 'en';
   const favorites = state.settings.app.favorites || [];
   const valid = isElectron ? await window.electronAPI.validatePaths(favorites) : favorites;
   if (!valid.length) {
-    showToast(lang === 'es' ? 'No hay favoritos guardados en disco' : 'No favorites found on disk', 'info');
+    showToast(CVI18n.t('toast_no_favorites_on_disk'), 'info');
     return;
   }
   if (isElectron) await window.electronAPI.registerPaths(valid);
@@ -11730,9 +11703,8 @@ function showCyberConfirm({ title, message, detail, danger = true, icon, onConfi
   if (glyphSvg) iconBox.innerHTML = glyphSvg;
   iconBox.style.color = danger ? 'var(--cyber-accent2-ink)' : 'var(--cyber-text-soft-3)';
 
-  const lang = state.settings.app.language || 'en';
-  $('btn-confirm-cancel').querySelector('.btn-label').textContent = (I18N[lang] || I18N.en).config_cancel;
-  okBtn.querySelector('.btn-label').textContent = (I18N[lang] || I18N.en).confirm_action;
+  $('btn-confirm-cancel').querySelector('.btn-label').textContent = CVI18n.pack().config_cancel;
+  okBtn.querySelector('.btn-label').textContent = CVI18n.pack().confirm_action;
   okBtn.classList.toggle('btn-danger', danger);
   okBtn.classList.toggle('btn-primary', !danger);
   
@@ -11759,8 +11731,7 @@ window.addEventListener('cv-youtube-info', event => {
   const source = image && window.CVYouTubeSource.from(image);
   if (!source?.playlistId) return;
 
-  const lang = state.settings?.app?.language || 'en';
-  const i18nLang = I18N[lang] || I18N.en || {};
+  const i18nLang = CVI18n.pack();
   const info = event.detail || {};
   const index = Number.isSafeInteger(info.index) ? info.index : state.youtubeIndex;
   const count = Number.isSafeInteger(info.count) ? info.count : 0;
@@ -11813,7 +11784,7 @@ function arrayBufferToBase64(buffer) {
  * @returns {Promise<boolean>} true when the flow was handled (success or a
  *   shown error), false when it could not run (no usable in-memory image).
  */
-async function setWallpaperFromMemory(im, style, lang) {
+async function setWallpaperFromMemory(im, style) {
   if (!im || !im.url || !isElectron || !window.electronAPI || !window.electronAPI.setWallpaperFromData) {
     return false;
   }
@@ -11828,10 +11799,10 @@ async function setWallpaperFromMemory(im, style, lang) {
     if (!buf.byteLength) return false;
     const r = await window.electronAPI.setWallpaperFromData(arrayBufferToBase64(buf), ext, style);
     if (r && r.success) {
-      showToast(lang === 'es' ? 'FONDO DE PANTALLA ESTABLECIDO' : 'WALLPAPER SET', 'success');
+      showToast(CVI18n.t('toast_wallpaper_set'), 'success');
       return true;
     }
-    showToast((r && r.error) || (lang === 'es' ? 'ERROR AL CAMBIAR FONDO' : 'FAILED TO SET WALLPAPER'), 'danger');
+    showToast((r && r.error) || (CVI18n.t('toast_wallpaper_err')), 'danger');
     return true;
   } catch (err) {
     console.error('Error setting wallpaper from memory:', err);
@@ -11843,29 +11814,28 @@ async function setAsWallpaper(targetPath, style = 'fill') {
   if (window.CVFormats.isPlayable(targetPath || state.images[state.current])) return;
   const im = state.current >= 0 ? state.images[state.current] : null;
   const p = targetPath || (im ? imageDiskPath(im) : null);
-  const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   if (!p) {
     // No file on disk (image pasted from the clipboard or dropped from a
     // browser): materialize the in-memory image instead of asking to load one.
-    if (await setWallpaperFromMemory(im, style, lang)) return;
-    showToast(lang === 'es' ? 'CARGA UNA IMAGEN PRIMERO' : 'LOAD AN IMAGE FIRST', 'warn');
+    if (await setWallpaperFromMemory(im, style)) return;
+    showToast(CVI18n.t('toast_load_image_first'), 'warn');
     return;
   }
   if (!isElectron || !window.electronAPI || !window.electronAPI.setWallpaper) {
-    showToast(lang === 'es' ? 'NO DISPONIBLE EN MODO WEB' : 'NOT AVAILABLE IN WEB MODE', 'warn');
+    showToast(CVI18n.t('toast_web_mode_unavailable'), 'warn');
     return;
   }
   try {
     const res = await window.electronAPI.setWallpaper(p, style);
     if (res && res.success) {
-      showToast(lang === 'es' ? 'FONDO DE PANTALLA ESTABLECIDO' : 'WALLPAPER SET', 'success');
+      showToast(CVI18n.t('toast_wallpaper_set'), 'success');
     } else {
-      const msg = res?.error || (lang === 'es' ? 'ERROR AL CAMBIAR FONDO' : 'FAILED TO SET WALLPAPER');
+      const msg = res?.error || (CVI18n.t('toast_wallpaper_err'));
       showToast(msg, 'danger');
     }
   } catch (err) {
     console.error('Error setting desktop wallpaper:', err);
-    showToast(lang === 'es' ? 'ERROR AL CAMBIAR FONDO' : 'FAILED TO SET WALLPAPER', 'danger');
+    showToast(CVI18n.t('toast_wallpaper_err'), 'danger');
   }
 }
 
@@ -11904,7 +11874,9 @@ function buildPropsBadges(name, fpath, isFav, youtube = false) {
 function formatPropsDate(ms, lang) {
   if (ms == null || !Number.isFinite(Number(ms))) return '-';
   try {
-    return new Date(Number(ms)).toLocaleString(lang === 'es' ? 'es-ES' : undefined);
+    return new Date(Number(ms)).toLocaleString(
+      CVI18n.languages ? CVI18n.languages.intlLocale(lang || CVI18n.language()) : undefined
+    );
   } catch (_) {
     return '-';
   }
@@ -11915,8 +11887,7 @@ async function showPropertiesPanel(rawPath) {
   if (!im) return;
 
   const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  const es = lang === 'es';
-  const i18nLang = I18N[lang] || I18N.en || {};
+  const i18nLang = CVI18n.pack();
   const youtube = window.CVYouTubeSource.isYouTube(im);
   const source = youtube ? window.CVYouTubeSource.from(im) : null;
   const videoInfo = youtube ? window.CVYouTube.info : null;
@@ -11943,7 +11914,7 @@ async function showPropertiesPanel(rawPath) {
   localizeLabel('props-preview-label', youtube ? 'props_section_youtube' : 'props_preview_lbl');
   const copyPathButton = $('props-copy-path');
   copyPathButton.dataset.i18nTitle = 'props_copy_path_tooltip';
-  copyPathButton.setAttribute('aria-label', i18nLang.props_copy_path || (es ? 'Copiar' : 'Copy'));
+  copyPathButton.setAttribute('aria-label', i18nLang.props_copy_path || CVI18n.t('props_copy_path'));
   setCyberTooltip(copyPathButton, i18nLang.props_copy_path_tooltip);
   for (const id of ['props-size', 'props-created', 'props-modified']) $(id).closest('.props-row').hidden = youtube;
   $('props-index').closest('.props-row').hidden = youtube && !playlist;
@@ -12068,8 +12039,8 @@ async function showPropertiesPanel(rawPath) {
   }
   if ($('props-fav')) {
     $('props-fav').textContent = isFav
-      ? (i18nLang.props_fav_yes || (es ? 'Sí' : 'Yes'))
-      : (i18nLang.props_fav_no || (es ? 'No' : 'No'));
+      ? CVI18n.t('props_fav_yes')
+      : CVI18n.t('props_fav_no');
   }
   if ($('props-size')) {
     $('props-size').textContent = (im.size || im.size === 0) ? formatBytes(im.size) : '…';
@@ -12130,11 +12101,7 @@ async function showPropertiesPanel(rawPath) {
 
   // Footer tooltips (i18n may already set via data-i18n-title; reinforce native tip)
   if ($('props-native-btn')) {
-    setCyberTooltip($('props-native-btn'),
-      i18nLang.props_native_tooltip ||
-      (es
-        ? 'Abrir el diálogo nativo de Windows (puede tardar un par de segundos)'
-        : 'Open the native Windows dialog (may take a couple of seconds)'));
+    setCyberTooltip($('props-native-btn'), CVI18n.t('props_native_tooltip'));
   }
 
   const summaryEntry = (key, value) => {
@@ -12174,7 +12141,7 @@ async function showPropertiesPanel(rawPath) {
   if (video && isElectron && fpath && window.electronAPI.getVideoAudioCodec) {
     // Cached verdicts paint the row instantly; silent videos show it too.
     if (im.audioProbe === 'unavailable') {
-      audioCodecValue.textContent = i18nLang.props_no_audio || (es ? 'Sin audio' : 'No audio');
+      audioCodecValue.textContent = CVI18n.t('props_no_audio');
       audioCodecRow.hidden = false;
     } else if (im.audioProbe === 'available' && im.audioCodec) {
       audioCodecValue.textContent = im.audioCodec;
@@ -12185,7 +12152,7 @@ async function showPropertiesPanel(rawPath) {
           state.images[state.current] !== im || $('modal-properties').dataset.previewKind !== 'video') return;
       im.audioProbe = result.codec ? 'available' : 'unavailable';
       im.audioCodec = result.codec;
-      audioCodecValue.textContent = result.codec || i18nLang.props_no_audio || (es ? 'Sin audio' : 'No audio');
+      audioCodecValue.textContent = result.codec || CVI18n.t('props_no_audio');
       audioCodecRow.hidden = false;
     }).catch(() => { /* codec metadata is optional */ });
   }
@@ -12244,8 +12211,7 @@ if ($('props-native-btn')) {
 
 if ($('props-copy-path')) {
   $('props-copy-path').addEventListener('click', async () => {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const i18nLang = I18N[lang] || I18N.en || {};
+    const i18nLang = CVI18n.pack();
     if (!propsNativePath) {
       showToast(i18nLang.toast_path_not_found || 'PATH NOT FOUND', 'error');
       return;
@@ -12267,8 +12233,7 @@ if ($('props-copy-path')) {
 
 if ($('props-copy-summary')) {
   $('props-copy-summary').addEventListener('click', async () => {
-    const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-    const i18nLang = I18N[lang] || I18N.en || {};
+    const i18nLang = CVI18n.pack();
     const text = propsSummaryText || '';
     if (!text) return;
     try {

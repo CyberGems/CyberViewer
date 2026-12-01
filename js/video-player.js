@@ -1,4 +1,4 @@
-/* global state, I18N, $, spinner, mainImg,
+/* global state, $, spinner, mainImg,
    displayImage, setImageError, clearImageError, showToast,
    toggleFullscreen, openImageDialog, openPropertiesForCurrent, showImage */
 'use strict';
@@ -33,7 +33,7 @@ window.CVVideo = (() => {
   // moment the spinner gave way to the frame. Read it with
   // CVVideo.openTiming() or as the cv-media-open measure in DevTools.
   let openTiming = null;
-  const text = key => (I18N[state.settings.app.language || 'en'] || I18N.en)[key];
+  const text = key => window.CVI18n.t(key);
   const PREVIEW_BULK_PIXELS = 2560 * 1440;
   const active = () => window.CVFormats.isPlayable(state.images[state.current]);
   const mediaPathKey = value => String(value || '').replace(/\\/g, '/').toLowerCase();
