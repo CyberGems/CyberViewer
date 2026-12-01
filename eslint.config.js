@@ -2,7 +2,27 @@
 
 module.exports = [
   {
-    ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'i18n/ui.js']
+    ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'i18n/ui.js', 'i18n/tray.js']
+  },
+  {
+    // Shared language registry: CommonJS for main.js and scripts, and a plain
+    // script in the browser, so it needs both Node and browser globals.
+    files: ['i18n/languages.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        module: 'readonly',
+        exports: 'readonly',
+        require: 'readonly',
+        globalThis: 'readonly'
+      }
+    },
+    rules: {
+      'no-undef': 'error',
+      'no-var': 'error'
+    }
   },
   {
     files: ['main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'lib/**/*.js', 'test/**/*.js'],
