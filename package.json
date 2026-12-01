@@ -189,7 +189,11 @@
       "installerHeaderIcon": "assets/icon.ico",
       "installerLanguages": [
         "en",
-        "es"
+        "es",
+        "de",
+        "fr",
+        "it",
+        "pt"
       ],
       "include": "build/installer.nsh"
     },

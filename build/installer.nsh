@@ -12,21 +12,46 @@
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
 
-; LangStrings for custom page localization
+; LangStrings for custom page localization.
+; The language IDs are the Windows LCIDs electron-builder uses for
+; `installerLanguages` in package.json: en_US 1033, es_ES 3082, de_DE 1031,
+; fr_FR 1036, it_IT 1040 and pt_BR 1046. Every installer language needs a
+; LangString here, because the custom page renders in whichever language the
+; installer resolved from the OS locale.
 LangString CV_DefaultViewerTitle 1033 "Default apps"
 LangString CV_DefaultViewerTitle 3082 "Aplicaciones predeterminadas"
+LangString CV_DefaultViewerTitle 1031 "Standard-Apps"
+LangString CV_DefaultViewerTitle 1036 "Applications par défaut"
+LangString CV_DefaultViewerTitle 1040 "App predefinite"
+LangString CV_DefaultViewerTitle 1046 "Aplicativos padrão"
 
 LangString CV_DefaultViewerBody 1033 "Choose which file groups CyberViewer should open by default.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nYou can change these choices later in Windows Settings > Apps > Default apps."
 LangString CV_DefaultViewerBody 3082 "Elige los grupos de archivos que CyberViewer abrirá de forma predeterminada.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nPuedes cambiar estas opciones después en Configuración de Windows > Aplicaciones > Aplicaciones predeterminadas."
+LangString CV_DefaultViewerBody 1031 "Wählen Sie, welche Dateigruppen CyberViewer standardmäßig öffnen soll.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nSie können diese Auswahl später unter Windows-Einstellungen > Apps > Standard-Apps ändern."
+LangString CV_DefaultViewerBody 1036 "Choisissez les groupes de fichiers que CyberViewer doit ouvrir par défaut.$\r$\n$\r$\nAudio : MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nVous pouvez modifier ces choix plus tard dans Paramètres Windows > Applications > Applications par défaut."
+LangString CV_DefaultViewerBody 1040 "Scegli quali gruppi di file CyberViewer deve aprire per impostazione predefinita.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nPuoi modificare queste scelte in seguito in Impostazioni di Windows > App > App predefinite."
+LangString CV_DefaultViewerBody 1046 "Escolha quais grupos de arquivos o CyberViewer deve abrir por padrão.$\r$\n$\r$\nÁudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nVocê pode alterar essas escolhas depois em Configurações do Windows > Aplicativos > Aplicativos padrão."
 
 LangString CV_DefaultViewerCheckbox 1033 "Set CyberViewer as the default image viewer"
 LangString CV_DefaultViewerCheckbox 3082 "Establecer CyberViewer como el visor de imágenes predeterminado"
+LangString CV_DefaultViewerCheckbox 1031 "CyberViewer als Standard-Bildbetrachter festlegen"
+LangString CV_DefaultViewerCheckbox 1036 "Définir CyberViewer comme visionneuse d'images par défaut"
+LangString CV_DefaultViewerCheckbox 1040 "Imposta CyberViewer come visualizzatore di immagini predefinito"
+LangString CV_DefaultViewerCheckbox 1046 "Definir o CyberViewer como visualizador de imagens padrão"
 
 LangString CV_VideoViewerCheckbox 1033 "Set CyberViewer as the default video player"
 LangString CV_VideoViewerCheckbox 3082 "Establecer CyberViewer como el reproductor de video predeterminado"
+LangString CV_VideoViewerCheckbox 1031 "CyberViewer als Standard-Videoplayer festlegen"
+LangString CV_VideoViewerCheckbox 1036 "Définir CyberViewer comme lecteur vidéo par défaut"
+LangString CV_VideoViewerCheckbox 1040 "Imposta CyberViewer come lettore video predefinito"
+LangString CV_VideoViewerCheckbox 1046 "Definir o CyberViewer como reprodutor de vídeo padrão"
 
 LangString CV_AudioViewerCheckbox 1033 "Set CyberViewer as the default audio player"
 LangString CV_AudioViewerCheckbox 3082 "Establecer CyberViewer como el reproductor de audio predeterminado"
+LangString CV_AudioViewerCheckbox 1031 "CyberViewer als Standard-Audioplayer festlegen"
+LangString CV_AudioViewerCheckbox 1036 "Définir CyberViewer comme lecteur audio par défaut"
+LangString CV_AudioViewerCheckbox 1040 "Imposta CyberViewer come lettore audio predefinito"
+LangString CV_AudioViewerCheckbox 1046 "Definir o CyberViewer como reprodutor de áudio padrão"
 
 ; $R9 = image flag, $R7 = video flag, $R6 = audio flag (1 = yes, 0 = no).
 ; All three default ON for silent installs.
@@ -56,10 +81,13 @@ Function CV_DefaultViewerPage_Show
     Abort
   ${EndIf}
 
-  ${NSD_CreateLabel} 0 0 100% 18u "$(CV_DefaultViewerTitle)"
+  ; The title uses a single 16u line so the body gets 58u: the translations
+  ; are longer than English and need one more line than it does, and the
+  ; checkbox rows cannot move lower without hitting the dialog's bottom edge.
+  ${NSD_CreateLabel} 0 0 100% 16u "$(CV_DefaultViewerTitle)"
   Pop $1
 
-  ${NSD_CreateLabel} 0 20u 100% 50u "$(CV_DefaultViewerBody)"
+  ${NSD_CreateLabel} 0 18u 100% 58u "$(CV_DefaultViewerBody)"
   Pop $2
 
   ${NSD_CreateCheckbox} 0 78u 100% 14u "$(CV_DefaultViewerCheckbox)"
