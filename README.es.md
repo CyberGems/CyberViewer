@@ -81,15 +81,7 @@ Abre una foto, un video o una pista de audio y aparece en la misma ventana, a ta
 </p>
 <p align="center"><em>Reproductor de audio integrado con espectro en tiempo real, forma de onda completa y ecualizador gráfico de 10 bandas.</em></p>
 
-<p align="center">
-  <img src="./docs/screenshots/video-es.png" alt="Reproductor de vídeo de CyberViewer con controles flotantes, control de velocidad y ecualizador para pistas de audio" />
-</p>
-<p align="center"><em>Reproductor de vídeo sin bordes con controles flotantes, salto de tiempo, selector de velocidad y ecualizador de audio.</em></p>
-
-<p align="center">
-  <img src="./docs/screenshots/adjust-es.png" alt="Panel de ajustes en vivo de CyberViewer con deslizadores de brillo, contraste, saturación y desenfoque sobre la imagen" />
-</p>
-<p align="center"><em>Panel de ajustes en tiempo real con deslizadores de tono, comparativa A/B y opción para guardar una copia editada.</em></p>
+Consulta la galería completa de capturas en [cybergems.org](https://cybergems.org/es/apps/cyberviewer#capturas).
 
 ---
 
