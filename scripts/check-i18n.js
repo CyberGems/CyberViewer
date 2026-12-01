@@ -122,6 +122,8 @@ function main() {
     if (actual !== expected) problems.push(`${file}: out of date, run npm run i18n:sync`);
   }
 
+  problems.push(...inlineAttributeProblems());
+
   if (problems.length) {
     console.error(`i18n:check failed with ${problems.length} problem(s):`);
     for (const problem of problems) console.error(`  - ${problem}`);
@@ -131,6 +133,38 @@ function main() {
 
   const totals = NAMESPACES.map(namespace => `${namespace} ${Object.keys(reference[namespace] || {}).length}`).join(', ');
   console.log(`i18n:check passed (${CODES.length} languages: ${totals})`);
+}
+
+/**
+ * Accessible names and tooltips written as literals in the markup.
+ *
+ * `updateLanguage` only rewrites an attribute that carries `data-i18n-aria`
+ * (or title/tooltip), so an `aria-label="..."` without that hook keeps its
+ * literal text in every language. That is how a German user ended up hearing
+ * Spanish. Symbols ("-", "+", "1:1") carry no words and are allowed.
+ */
+function inlineAttributeProblems() {
+  const problems = [];
+  const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
+  const tagPattern = /<[a-zA-Z][^>]*>/g;
+  const attributePattern = /\b(title|aria-label|placeholder|alt)="([^"]*)"/g;
+  // The runtime rewrites an attribute when the element carries the matching
+  // hook, so accept any of them on the same tag.
+  for (const tagMatch of html.matchAll(tagPattern)) {
+    const tag = tagMatch[0];
+    for (const match of tag.matchAll(attributePattern)) {
+      const [, attribute, value] = match;
+      if (value === '') continue; // decorative alt=""
+      if (!/[A-Za-zÀ-ÿ]/.test(value)) continue; // "-", "+", "1:1"
+      if (/data-i18n-(?:aria|title|tooltip|alt)=/.test(tag)) continue;
+      // A shortcut or URL sample carries no words; a sentence does.
+      if (attribute === 'placeholder' && !/\s/.test(value)) continue;
+      // Product names are not translated on purpose.
+      if (/^(CyberViewer|CyberGems)( Logo)?$/.test(value)) continue;
+      problems.push(`CyberViewer.html: ${attribute}="${value}" has no data-i18n hook`);
+    }
+  }
+  return problems;
 }
 
 main();

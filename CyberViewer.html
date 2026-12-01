@@ -22,7 +22,7 @@
   </div>
   <div style="flex:1;-webkit-app-region:drag"></div>
   <div id="titlebar-filename" class="titlebar-filename" data-empty="true" role="heading" aria-level="1"><span class="titlebar-filename-base"></span><span class="titlebar-filename-extension"></span></div>
-  <button type="button" id="titlebar-update-btn" class="titlebar-update-btn" style="display:none" aria-label="Actualizar">
+  <button type="button" id="titlebar-update-btn" class="titlebar-update-btn" style="display:none" aria-label="Actualizar" data-i18n-aria="aria_update">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <line x1="12" y1="5" x2="12" y2="19"></line>
       <polyline points="19 12 12 19 5 12"></polyline>
@@ -121,7 +121,7 @@
     <svg class="win-ico titlebar-config-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
   </button>
   <div class="menu-wrap">
-    <button type="button" class="win-btn" id="btn-menu" data-i18n-tt="menu" data-tooltip-kbd="Alt+M" aria-label="Menú" aria-haspopup="true" aria-expanded="false"><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+    <button type="button" class="win-btn" id="btn-menu" data-i18n-tt="menu" data-tooltip-kbd="Alt+M" aria-label="Menú" data-i18n-aria="aria_menu" aria-haspopup="true" aria-expanded="false"><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
     <div id="main-menu" class="menu-panel" role="menu">
       <button class="menu-item menu-flat" data-action="paste-image"><span class="menu-label" data-i18n="menu_paste">Pegar imagen</span><span class="menu-shortcut">Ctrl+V</span></button>
       <div class="menu-divider"></div>
@@ -248,7 +248,7 @@
   <button class="win-btn" id="win-max" data-i18n-tt="maximize" data-tooltip="Maximizar" data-tooltip-kbd="Win+↑"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
   <button class="win-btn" id="win-close" data-i18n-tt="close" data-tooltip="Cerrar" data-tooltip-kbd="Alt+F4"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
 </div>
-<nav id="image-tabs" aria-label="Pestañas de imágenes" hidden>
+<nav id="image-tabs" aria-label="Pestañas de imágenes" data-i18n-aria="aria_image_tabs" hidden>
   <button type="button" id="image-tabs-scroll-left" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_prev" aria-label="Desplazar pestañas a la izquierda" hidden>
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
   </button>
@@ -257,17 +257,17 @@
   <button type="button" id="image-tabs-scroll-right" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_next" aria-label="Desplazar pestañas a la derecha" hidden>
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>
-  <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Abrir imágenes">
+  <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Abrir imágenes" data-i18n-aria="aria_open_images">
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
   </button>
-  <button type="button" id="image-tabs-list-btn" class="tab-bar-button" aria-label="Ver pestañas" aria-haspopup="dialog" aria-controls="tab-switcher"><span id="image-tabs-count">0</span><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button type="button" id="image-tabs-list-btn" class="tab-bar-button" aria-label="Ver pestañas" data-i18n-aria="aria_view_tabs" aria-haspopup="dialog" aria-controls="tab-switcher"><span id="image-tabs-count">0</span><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </nav>
 <section id="tab-switcher" role="dialog" aria-label="Pestañas abiertas" data-i18n-aria="tabs_label" hidden>
   <div class="tab-switcher-head">
     <span class="tab-switcher-title" data-i18n="tabs_switcher_title">Pestañas abiertas</span>
     <span id="tab-switcher-count" class="tab-switcher-count">0</span>
   </div>
-  <input id="tab-search" type="search" autocomplete="off" spellcheck="false" aria-label="Buscar pestañas">
+  <input id="tab-search" type="search" autocomplete="off" spellcheck="false" aria-label="Buscar pestañas" data-i18n-aria="aria_search_tabs">
   <div id="tab-switcher-list"></div>
   <div class="tab-switcher-actions">
     <button type="button" id="tab-switcher-close-duplicates" class="tab-switcher-close-all" aria-controls="tab-switcher-list">
@@ -298,7 +298,7 @@
         <svg class="sidebar-folder-ico ico-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>
         <span class="sidebar-folder-ico ico-star" aria-hidden="true">&#9733;</span>
         <span id="sidebar-folder-name" class="sidebar-folder-name"></span>
-        <button class="kbd-btn sidebar-favs-toggle cyber-tooltip tooltip-bottom tooltip-align-right" id="btn-toggle-favs" type="button" aria-label="Mostrar Favoritos" aria-pressed="false">
+        <button class="kbd-btn sidebar-favs-toggle cyber-tooltip tooltip-bottom tooltip-align-right" id="btn-toggle-favs" type="button" aria-label="Mostrar Favoritos" data-i18n-aria="aria_show_favs" aria-pressed="false">
           <span class="fav-star" aria-hidden="true">&#9733;</span><span class="fav-lbl" data-i18n="show_favorites_lbl">FAVORITOS</span>
         </button>
       </div>
@@ -429,7 +429,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14L8 12Z"/><path d="M6 5h2v14H6z"/></svg>
               <span class="video-sr-only" data-i18n="video_prev">Video anterior</span>
             </button>
-            <button type="button" id="video-auto-advance" role="switch" aria-checked="true" aria-disabled="false" aria-label="Reproducción automática">
+            <button type="button" id="video-auto-advance" role="switch" aria-checked="true" aria-disabled="false" aria-label="Reproducción automática" data-i18n-aria="aria_auto_play">
               <span class="video-auto-advance-track" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z"/></svg>
               </span>
@@ -753,23 +753,23 @@
       <div id="mode-hud" aria-hidden="true"></div>
 
       <!-- SLIDESHOW HUD (visible while presentation is active) -->
-      <div id="slideshow-hud" hidden aria-hidden="true" role="toolbar" aria-label="Slideshow">
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-prev" data-i18n-title="ss_prev_title" data-tooltip="Anterior" aria-label="Previous">
+      <div id="slideshow-hud" hidden aria-hidden="true" role="toolbar" aria-label="Slideshow" data-i18n-aria="aria_slideshow">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-prev" data-i18n-title="ss_prev_title" data-tooltip="Anterior" aria-label="Previous" data-i18n-aria="aria_prev">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <button type="button" class="ss-btn ss-play cyber-tooltip" id="ss-play" data-i18n-title="ss_play_title" data-tooltip="Reproducir" aria-label="Play">
+        <button type="button" class="ss-btn ss-play cyber-tooltip" id="ss-play" data-i18n-title="ss_play_title" data-tooltip="Reproducir" aria-label="Play" data-i18n-aria="aria_play">
           <svg class="ss-ico ss-ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
           <svg class="ss-ico ss-ico-pause" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
         </button>
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-next" data-i18n-title="ss_next_title" data-tooltip="Siguiente" aria-label="Next">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-next" data-i18n-title="ss_next_title" data-tooltip="Siguiente" aria-label="Next" data-i18n-aria="aria_next">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <span class="ss-sep" aria-hidden="true"></span>
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-loop" data-i18n-title="ss_loop_on_title" data-tooltip="Loop" aria-pressed="true" aria-label="Loop">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-loop" data-i18n-title="ss_loop_on_title" data-tooltip="Loop" aria-pressed="true" aria-label="Loop" data-i18n-aria="aria_loop">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
         </button>
         <label class="ss-interval-wrap cyber-tooltip" data-i18n-title="ss_interval_title" data-tooltip="Intervalo">
-          <select id="ss-interval" class="ss-interval" aria-label="Interval">
+          <select id="ss-interval" class="ss-interval" aria-label="Interval" data-i18n-aria="aria_interval">
             <option value="2000">2s</option>
             <option value="3000" selected>3s</option>
             <option value="5000">5s</option>
@@ -778,7 +778,7 @@
         </label>
         <span class="ss-status" id="ss-status" aria-live="polite"></span>
         <span class="ss-sep" aria-hidden="true"></span>
-        <button type="button" class="ss-btn ss-stop cyber-tooltip" id="ss-stop" data-i18n-title="ss_stop_title" data-tooltip="Detener" aria-label="Stop">
+        <button type="button" class="ss-btn ss-stop cyber-tooltip" id="ss-stop" data-i18n-title="ss_stop_title" data-tooltip="Detener" aria-label="Stop" data-i18n-aria="aria_stop">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
         </button>
       </div>
@@ -789,11 +789,11 @@
       </button>
 
       <!-- INTERACTIVE HUD: docked chrome in window mode, floating in fullscreen -->
-      <div id="kbd-hint" role="toolbar" aria-label="Image tools">
+      <div id="kbd-hint" role="toolbar" aria-label="Image tools" data-i18n-aria="aria_image_tools">
         <button class="kbd-btn kbd-always" id="btn-open-hud" data-i18n-title="open_title" title="Abrir imagen (Ctrl+O)"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg><span data-i18n="open_dir">ABRIR</span></button>
         <button class="kbd-btn needs-image" id="btn-show-folder" data-i18n-title="show_folder_title" title="Mostrar en Carpeta (W)"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m9.5 14.5 5-5"/><path d="M11 9.5h3.5V13"/></svg><span data-i18n="show_folder">SHOW</span></button>
         <div class="kbd-sep needs-image"></div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-fit-hud" data-i18n-title="fit_title" data-tooltip="Ajustar a la ventana (B)" aria-label="Ajustar">
+        <button class="kbd-btn needs-image kbd-icon" id="btn-fit-hud" data-i18n-title="fit_title" data-tooltip="Ajustar a la ventana (B)" aria-label="Ajustar" data-i18n-aria="aria_fit">
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         </button>
         <button class="kbd-btn needs-image kbd-icon" id="btn-orig-hud" data-i18n-title="orig_title" data-tooltip="Ver al tamaño real (A)" aria-label="1:1">1:1</button>
@@ -1142,8 +1142,8 @@
     </div>
     <div class="modal-body config-modal-body">
       <div class="config-layout">
-        <aside class="config-nav" aria-label="Configuration sections">
-          <div class="config-nav-items" role="tablist" aria-label="Configuration tabs">
+        <aside class="config-nav" aria-label="Configuration sections" data-i18n-aria="aria_config_sections">
+          <div class="config-nav-items" role="tablist" aria-label="Configuration tabs" data-i18n-aria="aria_config_tabs">
             <button type="button" class="config-nav-btn active" data-config-tab="general" role="tab" aria-selected="true" aria-controls="config-tab-general">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></span>
               <span data-i18n="settings_nav_general">General</span>
