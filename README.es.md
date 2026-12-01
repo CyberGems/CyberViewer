@@ -105,7 +105,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 | Visualización inmersiva | Modo de pantalla completa con interfaz que se oculta sola, presentación con bucle |
 | Establecer el fondo de escritorio | Rellenar, Ajustar, Centrar o Extender la imagen actual en Windows |
 | Mantén tu flujo de trabajo | Bandeja del sistema, imágenes recientes, inicio automático, atajo global, menú contextual del Explorador |
-| Tres idiomas | Inglés, español y alemán, con detección automática del idioma del sistema |
+| Cinco idiomas | Inglés, español, alemán, francés e italiano, con detección automática del idioma del sistema |
 
 ---
 
@@ -326,7 +326,7 @@ CyberViewer/
 │   └── settings-backup.js Importación/exportación de configuración
 ├── i18n/
 │   ├── languages.js     Registro de idiomas (códigos, nombres, etiquetas Intl, auto)
-│   ├── locales/         Catálogos fuente, un JSON por idioma (en, es, de)
+│   ├── locales/         Catálogos fuente, un JSON por idioma (en, es, de, fr, it)
 │   ├── ui.json          Cadenas generadas del renderer (npm run i18n:sync)
 │   ├── menu.json        Cadenas generadas de menú, bandeja y diálogos
 │   ├── ui.js            Copia del navegador de ui.json, generada
@@ -384,7 +384,7 @@ npm run build:portable   # solo portable
 - Opción «Establecer CyberViewer como visor de imágenes predeterminado» (activada de forma predeterminada)
 - Asociaciones de archivo por usuario (HKCU)
 - Accesos directos de Escritorio y Menú Inicio
-- Pantallas del instalador en inglés y español; la app en sí incluye inglés, español y alemán
+- Pantallas del instalador en inglés y español; la app en sí incluye inglés, español, alemán, francés e italiano
 
 ### 🔒 Seguridad
 

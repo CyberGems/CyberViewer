@@ -6,14 +6,14 @@ All notable changes to CyberViewer are documented here.
 
 ### 🇺🇸 English
 
-- The interface now ships English, Spanish and German. Each language lives in its own catalog under `i18n/locales/`, and a single registry defines the shipped codes, their native names and the locale used for dates and numbers.
+- The interface now ships English, Spanish, German, French and Italian. Each language lives in its own catalog under `i18n/locales/`, and a single registry defines the shipped codes, their native names and the locale used for dates and numbers.
 - The language picker gains an Automatic (system) option, which follows the Windows language and falls back to English when the system language is not shipped. Switching still applies instantly, without a reload.
 - Strings that used to be written inline in the code now come from the catalog, so the whole interface follows the selected language, including status messages, confirmation dialogs and the Explorer context-menu entry.
 - `npm run i18n:check` guards translations: it fails on a missing key, an orphaned key, an empty value, a mismatched placeholder or a stale generated file.
 
 ### 🇪🇸 Español
 
-- La interfaz ahora incluye inglés, español y alemán. Cada idioma vive en su propio catálogo bajo `i18n/locales/`, y un registro único define los códigos disponibles, sus nombres nativos y el locale usado para fechas y números.
+- La interfaz ahora incluye inglés, español, alemán, francés e italiano. Cada idioma vive en su propio catálogo bajo `i18n/locales/`, y un registro único define los códigos disponibles, sus nombres nativos y el locale usado para fechas y números.
 - El selector de idioma añade la opción Automático (sistema), que sigue el idioma de Windows y recurre al inglés cuando el idioma del sistema no está incluido. El cambio sigue aplicándose al instante, sin recargar.
 - Las cadenas que antes estaban escritas directamente en el código ahora vienen del catálogo, de modo que toda la interfaz sigue el idioma elegido, incluidos los mensajes de estado, los diálogos de confirmación y la entrada del menú contextual del Explorador.
 - `npm run i18n:check` protege las traducciones: falla ante una clave ausente, una clave huérfana, un valor vacío, un marcador desalineado o un archivo generado sin actualizar.
