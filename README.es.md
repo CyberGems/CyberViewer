@@ -362,9 +362,10 @@ npm run test:video     # pruebas de video aisladas; requiere FFmpeg en PATH (sol
 npm run test:youtube   # pruebas reales de YouTube/playlists con perfil aislado; requiere internet
 npm run i18n:sync       # regenera los catálogos desde i18n/locales/
 npm run i18n:check      # falla ante traducciones ausentes, huérfanas o desalineadas
+npm run installer:check # falla si los mensajes NSIS y installerLanguages divergen
 ```
 
-Las traducciones viven en `i18n/locales/<code>.json`; el resto de archivos bajo `i18n/` se generan. Añadir un idioma es un archivo de idioma nuevo más una entrada en `i18n/languages.js`.
+Las traducciones viven en `i18n/locales/<code>.json`; el resto de archivos bajo `i18n/` se generan. Añadir un idioma es un archivo de idioma nuevo, una entrada en `i18n/languages.js` y su entrada en `build.nsis.installerLanguages`, con los mensajes de la página propia del instalador traducidos para la LCID del idioma.
 
 #### Compilación (producción)
 

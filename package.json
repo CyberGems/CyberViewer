@@ -18,7 +18,8 @@
     "test:audio": "node test/audio-smoke.cjs",
     "test:video-speed": "node test/video-speed-smoke.cjs",
     "test:youtube": "node scripts/test-youtube.cjs",
-    "i18n:check": "node scripts/check-i18n.js"
+    "i18n:check": "node scripts/check-i18n.js",
+    "installer:check": "node scripts/check-installer-langs.js"
   },
   "dependencies": {
     "builder-util-runtime": "9.7.0",

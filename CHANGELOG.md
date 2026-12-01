@@ -11,6 +11,7 @@ All notable changes to CyberViewer are documented here.
 - Strings that used to be written inline in the code now come from the catalog, so the whole interface follows the selected language, including status messages, confirmation dialogs and the Explorer context-menu entry.
 - `npm run i18n:check` guards translations: it fails on a missing key, an orphaned key, an empty value, a mismatched placeholder or a stale generated file.
 - The NSIS installer now ships the same six languages as the app. Its built-in pages and the custom Default apps page follow the Windows display language, and every custom message has a translation for each shipped locale.
+- `npm run installer:check` keeps the installer in sync: it fails when a custom installer message lacks a translation for a loaded language, when it is translated for a language the installer does not load, or when `installerLanguages` names a code the app does not ship.
 
 ### 🇪🇸 Español
 
@@ -19,6 +20,7 @@ All notable changes to CyberViewer are documented here.
 - Las cadenas que antes estaban escritas directamente en el código ahora vienen del catálogo, de modo que toda la interfaz sigue el idioma elegido, incluidos los mensajes de estado, los diálogos de confirmación y la entrada del menú contextual del Explorador.
 - `npm run i18n:check` protege las traducciones: falla ante una clave ausente, una clave huérfana, un valor vacío, un marcador desalineado o un archivo generado sin actualizar.
 - El instalador NSIS ahora incluye los mismos seis idiomas que la app. Sus pantallas integradas y la página personalizada de aplicaciones predeterminadas siguen el idioma de presentación de Windows, y cada mensaje propio tiene traducción en todos los locales incluidos.
+- `npm run installer:check` mantiene el instalador sincronizado: falla cuando un mensaje propio del instalador carece de traducción para un idioma cargado, cuando está traducido para un idioma que el instalador no carga, o cuando `installerLanguages` nombra un código que la app no incluye.
 
 ## [1.26.0] - 2026-11-29
 

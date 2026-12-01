@@ -362,9 +362,10 @@ npm run test:video     # isolated video tests; requires FFmpeg on PATH (developm
 npm run test:youtube   # live YouTube/playlist tests with an isolated profile; requires internet
 npm run i18n:sync       # regenerate the catalogs from i18n/locales/
 npm run i18n:check      # fail on missing, orphaned or mismatched translations
+npm run installer:check # fail when the NSIS messages and installerLanguages drift
 ```
 
-Translations live in `i18n/locales/<code>.json`; the other files under `i18n/` are generated. Adding a language means a new locale file plus one entry in `i18n/languages.js`.
+Translations live in `i18n/locales/<code>.json`; the other files under `i18n/` are generated. Adding a language means a new locale file, one entry in `i18n/languages.js` and its entry in `build.nsis.installerLanguages`, with the custom installer page messages translated for the language's LCID.
 
 #### Build (Production)
 
