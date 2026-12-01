@@ -315,6 +315,10 @@ window.CVVideo = (() => {
   }
 
   function load(image, url, onReady) {
+    if (url.startsWith('cvlocal:')) {
+      url += (url.includes('?') ? '&' : '?') + 'playback=' + encodeURIComponent(String(Date.now()) + '-' + generation);
+    }
+    delete image.mediaError;
     const savedTime = window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
     const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey(image.file.path) === pendingAutoPlayPath;
     pendingAutoPlayPath = '';
@@ -343,8 +347,9 @@ window.CVVideo = (() => {
       console.debug('[media-open]', JSON.stringify(timing));
     };
     const live = () => token === generation && owner === image && state.images[state.current] === image;
-    const fail = () => {
-      if (!live()) return;
+    const fail = (reason) => {
+      if (!live() || timing.failed) return;
+      image.mediaError = typeof reason === 'string' ? reason : element.error?.code === 2 ? 'read' : element.error?.code === 4 ? 'codec' : 'decode';
       clearTimeout(timeout);
       finished = true;
       timing.failed = true;
@@ -409,17 +414,35 @@ window.CVVideo = (() => {
       }
       if (live() && (playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
     };
-    const metadata = () => { if (live()) stamp('metadata'); };
+    const armTimeout = () => {
+      if (!live() || finished) return;
+      clearTimeout(timeout);
+      timeout = setTimeout(() => fail('stalled'), 5000);
+    };
+    let warned = false;
+    const unsubscribeRead = window.electronAPI?.onMediaRead?.(event => {
+      if (!live() || event.url !== url || timing.failed) return;
+      if (event.type === 'read-error') { fail('read'); return; }
+      armTimeout();
+      if (event.type === 'skipped' && !warned) {
+        warned = true;
+        showToast(text('media_recovered'), 'warning');
+      }
+    });
+    const metadata = () => { if (live()) { stamp('metadata'); armTimeout(); } };
     element.addEventListener('loadedmetadata', metadata);
     element.addEventListener('loadeddata', ready);
     element.addEventListener('seeked', ready);
     element.addEventListener('error', fail);
     cleanup = () => {
+      unsubscribeRead?.();
+      element.removeEventListener('progress', armTimeout);
       element.removeEventListener('loadedmetadata', metadata);
       element.removeEventListener('loadeddata', ready);
       element.removeEventListener('seeked', ready); element.removeEventListener('error', fail);
     };
-    timeout = setTimeout(fail, 20000);
+    element.addEventListener('progress', armTimeout);
+    armTimeout();
     element.src = url;
     element.load();
     sync(); syncTools();

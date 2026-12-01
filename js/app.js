@@ -6564,7 +6564,7 @@ function setImageError(im) {
   $('btn-relocate-tab').hidden = !isElectron;
   if (sub) {
     const name = (im && im.file && im.file.name) ? im.file.name : '';
-    const tpl = im?.unavailable || im?.missingDraft ? t.tabs_missing : window.CVFormats.isAudio(im) ? t.audio_error : window.CVFormats.isPlayable(im) ? t.video_error : t.error_image_sub;
+    const tpl = im?.unavailable || im?.missingDraft ? t.tabs_missing : im?.mediaError ? CVI18n.t('media_error_' + im.mediaError) : window.CVFormats.isAudio(im) ? t.audio_error : window.CVFormats.isPlayable(im) ? t.video_error : t.error_image_sub;
     if (name && tpl) sub.textContent = tpl.replace('{name}', name);
     else sub.textContent = CVI18n.t('error_image_sub_generic');
   }

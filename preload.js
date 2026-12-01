@@ -66,6 +66,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   respondFirstClose: (action, remember) => ipcRenderer.invoke('first-close-choice', action, !!remember),
   scanFolder: (path) => ipcRenderer.invoke('scan-folder', path),
   getThumbnail: (path, opts) => ipcRenderer.invoke('get-thumbnail', path, opts || {}),
+  onMediaRead: callback => {
+    const handler = (_event, value) => callback(value);
+    ipcRenderer.on('media-read', handler);
+    return () => ipcRenderer.removeListener('media-read', handler);
+  },
   toMediaUrl: (path) => ipcRenderer.invoke('to-media-url', path),
   registerPaths: (paths) => ipcRenderer.invoke('register-paths', paths),
   getDefaultSaveDir: () => ipcRenderer.invoke('get-default-save-dir'),

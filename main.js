@@ -330,7 +330,9 @@ function resolveAllowedPath(rawPath) {
 function registerMediaProtocol() {
   protocol.handle('cvlocal', async (request) => {
     try {
-      return await createMediaResponse(request, pathAllowlist);
+      return await createMediaResponse(request, pathAllowlist, event => {
+        if (win && !win.isDestroyed()) win.webContents.send('media-read', event);
+      });
     } catch (e) {
       console.error('cvlocal protocol error:', e.message);
       return new Response('Bad Request', { status: 400 });
