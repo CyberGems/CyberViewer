@@ -57,6 +57,17 @@ test('MP3 recovery never hides permission errors', async () => {
   await assert.rejects(() => collect(async () => { throw Object.assign(new Error('Denied'), { code: 'EACCES' }); }), { code: 'EACCES' });
 });
 
+test('incremental playback does not discard readable data just because storage is slow', async () => {
+  const result = await collect(async (buffer, _offset, length) => {
+    await new Promise(resolve => setTimeout(resolve, 15));
+    buffer.fill(9);
+    return { bytesRead: length };
+  }, { deadline: 100, recoverTimeout: false });
+  assert.deepEqual(result.bytes, Buffer.alloc(16, 9));
+  assert.equal(result.events.some(e => e.type === 'skipped'), false);
+  await assert.rejects(() => collect(() => new Promise(() => {}), { recoverTimeout: false }), { code: 'ETIMEDOUT' });
+});
+
 test('separate damaged areas do not share the consecutive-failure budget', async () => {
   const result = await collect(async (buffer, _offset, length, position) => {
     if ((position / 4) % 2 === 0) throw Object.assign(new Error('CRC'), { code: 'EIO' });

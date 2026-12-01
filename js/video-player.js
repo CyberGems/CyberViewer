@@ -9,6 +9,8 @@ window.CVVideo = (() => {
   const element = document.getElementById('main-video');
   let owner = null;
   let cleanup = null;
+  let disposeMp3 = null;
+  let sourceUrl = null;
   let timeout = null;
   let generation = 0;
   let lastSavedSecond = -1;
@@ -266,6 +268,8 @@ window.CVVideo = (() => {
 
   function unload() {
     generation++;
+    disposeMp3?.(); disposeMp3 = null;
+    sourceUrl = null;
     window.CVAudioVisuals.attach(null);
     window.CVAudioWaveform.attach(null);
     clearTimeout(timeout);
@@ -323,6 +327,7 @@ window.CVVideo = (() => {
     const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey(image.file.path) === pendingAutoPlayPath;
     pendingAutoPlayPath = '';
     unload();
+    sourceUrl = url;
     const token = generation;
     owner = image;
     // Cached probe results (or audio files) apply the right volume state the
@@ -353,6 +358,7 @@ window.CVVideo = (() => {
       clearTimeout(timeout);
       finished = true;
       timing.failed = true;
+      disposeMp3?.(); disposeMp3 = null;
       settle();
       image.loaded = false;
       element.pause();
@@ -370,6 +376,7 @@ window.CVVideo = (() => {
       // Decode the first frame before restoring the saved position, then wait
       // for that seek to finish before exposing the tab as ready.
       if (restorePending) {
+        if (!Number.isFinite(element.duration)) return;
         restorePending = false;
         if (Number.isFinite(element.duration)) {
           const position = Math.min(savedTime, Math.max(0, element.duration - 0.05));
@@ -414,15 +421,18 @@ window.CVVideo = (() => {
       }
       if (live() && (playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
     };
+    let readDeadline = 0;
     const armTimeout = () => {
       if (!live() || finished) return;
       clearTimeout(timeout);
-      timeout = setTimeout(() => fail('stalled'), 5000);
+      timeout = setTimeout(() => fail('stalled'), Math.max(5000, readDeadline - performance.now()));
     };
     let warned = false;
     const unsubscribeRead = window.electronAPI?.onMediaRead?.(event => {
       if (!live() || event.url !== url || timing.failed) return;
       if (event.type === 'read-error') { fail('read'); return; }
+      if (event.type === 'reading') readDeadline = performance.now() + event.deadline;
+      else readDeadline = 0;
       armTimeout();
       if (event.type === 'skipped' && !warned) {
         warned = true;
@@ -433,17 +443,22 @@ window.CVVideo = (() => {
     element.addEventListener('loadedmetadata', metadata);
     element.addEventListener('loadeddata', ready);
     element.addEventListener('seeked', ready);
+    element.addEventListener('durationchange', ready);
     element.addEventListener('error', fail);
     cleanup = () => {
       unsubscribeRead?.();
       element.removeEventListener('progress', armTimeout);
       element.removeEventListener('loadedmetadata', metadata);
       element.removeEventListener('loadeddata', ready);
+      element.removeEventListener('durationchange', ready);
       element.removeEventListener('seeked', ready); element.removeEventListener('error', fail);
     };
     element.addEventListener('progress', armTimeout);
     armTimeout();
-    element.src = url;
+    disposeMp3 = window.CVMp3Stream.open(element, image, url, fail, () => {
+      if (live()) { window.CVAudioWaveform.attach(image); sync(); }
+    });
+    if (!disposeMp3) element.src = url;
     element.load();
     sync(); syncTools();
   }
@@ -1045,5 +1060,6 @@ window.CVVideo = (() => {
     localize();
   }
   return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,
-    openTiming: () => (openTiming ? { ...openTiming } : null) };
+    openTiming: () => (openTiming ? { ...openTiming } : null),
+    sourceUrl: () => sourceUrl };
 })();

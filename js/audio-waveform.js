@@ -28,6 +28,7 @@ window.CVAudioWaveform = (() => {
   const cache = new Map();
   let peaks = null;
   let file = null;
+  let image = null;
   let token = 0;
   let started = false;
   let progress = 0;
@@ -172,7 +173,7 @@ window.CVAudioWaveform = (() => {
   // The player calls this on every timeline sync, so decoding starts as soon as
   // the duration is known and never blocks the attach.
   function setProgress(current, duration) {
-    if (!started && file && duration > 0) void load(file);
+    if (!started && file && !image?.mp3Streaming && duration > 0) void load(file);
     if (!ready) return;
     const next = duration > 0 ? current / duration : 0;
     if (Math.abs(next - progress) < .0005) return;
@@ -183,6 +184,7 @@ window.CVAudioWaveform = (() => {
   function attach(next) {
     reset();
     token++;
+    image = next;
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
   }

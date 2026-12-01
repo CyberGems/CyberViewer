@@ -41,7 +41,10 @@ if (!process.versions.electron) {
     if (args[0] === path.join(dir, 'Recover.mp3')) {
       const read = handle.read.bind(handle);
       handle.read = async (buffer, offset, length, position) => {
-        if (position === 32768) throw Object.assign(new Error('CRC fixture'), { code: 'EIO' });
+        if (position === 32768) {
+          await new Promise(resolve => setTimeout(resolve, 8000));
+          throw Object.assign(new Error('CRC fixture'), { code: 'EIO' });
+        }
         return read(buffer, offset, length, position);
       };
     }
@@ -54,7 +57,7 @@ if (!process.versions.electron) {
     while (Date.now() - start < timeout) { if (await check()) return; await delay(50); }
     throw Error('Timed out: ' + label);
   }
-  const watchdog = setTimeout(() => { console.error('Recovery smoke timeout'); app.exit(1); }, 90000);
+  const watchdog = setTimeout(() => { console.error('Recovery smoke timeout'); app.exit(1); }, 120000);
   app.whenReady().then(async () => {
     let win;
     await until(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
@@ -63,12 +66,24 @@ if (!process.versions.electron) {
     await until(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
     const load = file => evaluate('await openImagePath(' + JSON.stringify(file) + ');');
     const loaded = () => until(() => evaluate('return state.images[state.current]?.loaded && !state.transitioning;'), 'decoded audio');
+    const initialStart = Date.now();
     await load(path.join(dir, 'Recover.mp3')); await loaded();
+    assert.ok(await evaluate('return window.CVVideo.element.src.startsWith("blob:");'), 'MP3 uses the incremental decoder');
+    console.log('Initial ready with delayed CRC: ' + (Date.now() - initialStart) + ' ms');
     await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
+    assert.ok(Date.now() - initialStart < 7000, 'Starts before the eight-second defective read finishes');
     await until(() => evaluate('return window.CVVideo.element.currentTime > 5 && window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'playback across skipped block');
     assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
     console.log('PASS real MP3 decoder continues across an injected CRC gap');
-    const oldUrl = await evaluate('return window.CVVideo.element.src;');
+    await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.currentTime=4;');
+    await until(() => evaluate('return !window.CVVideo.element.seeking;'), 'position before tab switch');
+    const recoverTab = await evaluate('return window.CVWorkspace.model.activeId;');
+    await load(path.join(dir, 'Broken.mp3'));
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(recoverTab) + ');');
+    await loaded();
+    assert.ok(await evaluate('return Math.abs(window.CVVideo.element.currentTime-4)<.2 && window.CVVideo.element.paused;'), 'Incremental MP3 restores its position and pause state');
+    console.log('PASS incremental MP3 restores position after switching tabs');
+    const oldUrl = await evaluate('return window.CVVideo.sourceUrl();');
     await load(path.join(dir, 'Broken.mp3'));
     await until(() => evaluate('return document.body.classList.contains("image-error");'), 'invalid audio error');
     const reason = await evaluate('return state.images[state.current].mediaError;');
@@ -78,7 +93,7 @@ if (!process.versions.electron) {
     win.webContents.send('media-read', { url: oldUrl, type: 'read-error' });
     await delay(100);
     assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
-    win.webContents.send('media-read', { url: await evaluate('return window.CVVideo.element.src;'), type: 'read-error' });
+    win.webContents.send('media-read', { url: await evaluate('return window.CVVideo.sourceUrl();'), type: 'read-error' });
     await until(() => evaluate('return state.images[state.current].mediaError === "read";'), 'storage error');
     const themes = await evaluate('return CV_THEMES;');
     for (const theme of themes) {
@@ -101,10 +116,19 @@ if (!process.versions.electron) {
         throw error;
       }
       console.log('Real sample ready in ' + (Date.now() - start) + ' ms');
-      await evaluate('window.CVVideo.element.muted=true; window.CVVideo.element.currentTime=90; await window.CVVideo.toggle();');
+      await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
+      await until(() => evaluate('return window.CVVideo.element.currentTime > .25 && window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'real sample first decoded audio', 5000);
+      console.log('Real sample playing in ' + (Date.now() - start) + ' ms');
+      await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.currentTime=90; await window.CVVideo.toggle();');
       await until(() => evaluate('return window.CVVideo.element.currentTime > 91 && window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'real sample playback after damaged region', 20000);
       assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
-      console.log('PASS real sample decodes and advances after damaged region');
+      try { await until(() => evaluate('const e=window.CVVideo.element; return !state.images[state.current].mp3Streaming && e.buffered.length && e.buffered.end(e.buffered.length-1)>150;'), 'full surviving track buffered', 45000); } catch (error) {
+        console.log(await evaluate('const e=window.CVVideo.element; return {streaming:state.images[state.current].mp3Streaming,reason:state.images[state.current].mediaError,duration:e.duration,buffered:e.buffered.length?e.buffered.end(e.buffered.length-1):0};')); throw error;
+      }
+      await evaluate('window.CVVideo.element.currentTime=150;');
+      await until(() => evaluate('return window.CVVideo.element.currentTime>151;'), 'playback near end');
+      assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
+      console.log('PASS real sample decodes and advances after all damaged regions, including near the end');
     }
     console.log('Recovery screenshots/profile: ' + dir);
     clearTimeout(watchdog); app.exit(0);

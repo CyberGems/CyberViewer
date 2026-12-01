@@ -280,9 +280,9 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'true');
     assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-checked');"), 'true');
     assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No hay otra pista de audio en esta carpeta');
-    await evaluate("state.settings.app.language='en'; updateLanguage('en');");
+    await evaluate("state.settings.app.language='en'; window.CVI18n.setLanguage('en'); updateLanguage('en');");
     assert.equal(await evaluate("return $('video-auto-advance').dataset.tooltip;"), 'No next audio file in this folder');
-    await evaluate("state.settings.app.language='es'; updateLanguage('es');");
+    await evaluate("state.settings.app.language='es'; window.CVI18n.setLanguage('es'); updateLanguage('es');");
     await evaluate("$('video-auto-advance').click();");
     assert.equal(await evaluate("return state.settings.app.mediaAutoAdvance;"), true, 'Disabled autoplay-next keeps the saved preference');
     await evaluate("window.CVVideo.element.pause(); $('video-prev').click();");
@@ -1090,12 +1090,16 @@ app.whenReady().then(async () => {
     for (const name of formatSamples) await checkFormat(name);
     await evaluate("$('audio-visualizer').value='off'; $('audio-visualizer').dispatchEvent(new Event('change'));");
     for (const lang of ['en', 'es']) {
-      await evaluate(`state.settings.app.language='${lang}'; updateLanguage('${lang}');`);
+      await evaluate(`state.settings.app.language='${lang}'; window.CVI18n.setLanguage('${lang}'); updateLanguage('${lang}');`);
       assert.equal(await evaluate("return $('audio-visualizer').getAttribute('aria-label');"), lang === 'es' ? 'Visualización' : 'Visualization');
     }
     await open('Broken.wav');
     await waitFor(() => evaluate('return document.body.classList.contains("image-error");'), 'damaged audio error');
-    assert.ok(await evaluate("return $('error-banner-sub').textContent.includes('audio');"));
+    const damagedAudio = await evaluate(`const image=state.images[state.current];
+      return {reason:image.mediaError,text:$('error-banner-sub').textContent,
+        expected:window.CVI18n.t('media_error_'+image.mediaError,{name:image.file.name})};`);
+    assert.ok(['codec','decode'].includes(damagedAudio.reason));
+    assert.equal(damagedAudio.text, damagedAudio.expected);
     await openOrActivate('Tone #ñ %.wav'); await ready();
     assert.ok(await evaluate('return Math.abs(window.CVVideo.element.currentTime-4)<.2;'));
     await evaluate('window.CVVideo.element.currentTime=4;');
