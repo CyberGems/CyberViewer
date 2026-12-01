@@ -77,12 +77,12 @@ describe('invalid-file view chrome', () => {
     assert.match(dbl[0], guard);
   });
 
-  it('keeps the rosa palette on the frame and corners, neutral on logo and title', () => {
+  it('keeps the error frame and a soft semantic warning icon with a neutral title', () => {
     const css = flat(appCss);
     assert.match(css, /\.err-frame \{ border-color: rgba\(var\(--cyber-accent2-rgb\), 0\.5\); \}/);
     assert.match(css, /\.err-corner \{ border-color: var\(--cyber-accent2\) !important; \}/);
-    // Logo and title follow the app accent, not the error pink.
-    assert.match(css, /\.err-logo \{ color: rgba\(var\(--cyber-accent-rgb\), 0\.72\);/);
+    // The warning icon uses each theme's semantic danger ink; the title stays neutral.
+    assert.match(css, /\.err-logo \{ color: color-mix\(in srgb, var\(--cyber-danger\) 70%, var\(--cyber-text\) 30%\); filter: none;/);
     assert.match(css, /\.err-title \{ color: var\(--cyber-text\); \}/);
   });
 

@@ -719,7 +719,7 @@
         </div>
       </div>
 
-      <!-- Invalid-image banner (mirrors #drop-zone frame, rosa palette via .err-*) -->
+      <!-- Invalid-file banner with a shared file-warning symbol. -->
       <div id="error-banner" hidden aria-hidden="true">
         <div class="drop-frame err-frame">
           <div class="drop-corner tl err-corner"></div>
@@ -727,10 +727,11 @@
           <div class="drop-corner bl err-corner"></div>
           <div class="drop-corner br err-corner"></div>
           <svg class="drop-logo err-logo" viewBox="0 0 64 64" fill="none" width="72" height="72" aria-hidden="true">
-            <rect x="6" y="12" width="52" height="40" rx="7"
-                  stroke="currentColor" stroke-width="6" fill="none"/>
-            <path d="M 13 45 L 26 30 L 36 41 L 43 34 L 51 45 Z" fill="currentColor"/>
-            <path d="M 12 52 L 52 12" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+            <path d="M36 6H17a5 5 0 0 0-5 5v42a5 5 0 0 0 5 5h30a5 5 0 0 0 5-5V22L36 6Z"
+                  stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M36 6v12a4 4 0 0 0 4 4h12M32 31v10"
+                  stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="48" r="2" fill="currentColor"/>
           </svg>
           <div class="drop-title err-title" data-i18n="error_image_title">IMAGEN NO VÁLIDA</div>
           <div class="drop-sub err-sub" id="error-banner-sub">No se pudo cargar la imagen.</div>

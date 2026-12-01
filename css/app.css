@@ -2936,13 +2936,12 @@
   .err-corner {
     border-color: var(--cyber-accent2) !important;
   }
-  /* Logo and title use the app's neutral accent (same as the welcome screen),
-     not the rosa error palette: the pink frame and corners still flag the
-     error, and a fully pink header read as an excess of red. */
+  /* A file warning works for images, video and audio. Blend the theme's danger
+     token with its text ink to keep the icon soft in every palette. */
   .err-logo {
-    color: rgba(var(--cyber-accent-rgb), 0.72);
-    filter: drop-shadow(0 0 12px rgba(var(--cyber-accent-rgb), 0.4));
-    opacity: 0.92;
+    color: color-mix(in srgb, var(--cyber-danger) 70%, var(--cyber-text) 30%);
+    filter: none;
+    opacity: 0.88;
   }
   .err-title {
     color: var(--cyber-text);
