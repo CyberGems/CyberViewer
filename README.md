@@ -105,7 +105,7 @@ Most image viewers are either bloated with features you never use or so barebone
 | Immersive viewing | Fullscreen mode with auto-hiding UI, slideshow with loop |
 | Set the desktop wallpaper | Fill, Fit, Center, or Span the current image across Windows |
 | Stay in your workflow | System tray, recent images, auto-start, global hotkey, Explorer context menu |
-| Five languages | English, Spanish, German, French and Italian, with automatic system-language detection |
+| Six languages | English, Spanish, German, French, Italian and Portuguese (Brazil), with automatic system-language detection |
 
 ---
 
@@ -326,7 +326,7 @@ CyberViewer/
 │   └── settings-backup.js Import/export settings
 ├── i18n/
 │   ├── languages.js     Language registry (codes, names, Intl tags, auto)
-│   ├── locales/         Source catalogs, one JSON per language (en, es, de, fr, it)
+│   ├── locales/         Source catalogs, one JSON per language (en, es, de, fr, it, pt)
 │   ├── ui.json          Generated renderer strings (npm run i18n:sync)
 │   ├── menu.json        Generated menu, tray and dialog strings
 │   ├── ui.js            Generated browser copy of ui.json
@@ -384,7 +384,7 @@ npm run build:portable   # portable only
 - Optional "Set CyberViewer as default image viewer" (checked by default)
 - Per-user (HKCU) file associations
 - Desktop/Start Menu shortcuts
-- Installer screens in English and Spanish; the app itself ships English, Spanish, German, French and Italian
+- Installer screens in English and Spanish; the app itself ships English, Spanish, German, French, Italian and Portuguese
 
 ### 🔒 Security
 
