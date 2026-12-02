@@ -41,6 +41,7 @@
 - [🧭 Cómo usar la app](#-cómo-usar-la-app)
 - [🛠️ Stack tecnológico y arquitectura](#️-stack-tecnológico-y-arquitectura)
 - [⌨️ Atajos de teclado](#️-atajos-de-teclado)
+- [⭐ Dale una estrella a CyberViewer](#-dale-una-estrella-a-cyberviewer)
 - [❤️ Donar](#️-donar)
 - [📄 Licencia](#-licencia)
 - [❓ Preguntas frecuentes](#-preguntas-frecuentes)
@@ -441,6 +442,18 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `+` / `-` | Acercar / alejar |
 | `0` | Ajustar a la ventana |
 | `Escape` | Cerrar superposiciones/modales, cancelar recorte |
+
+---
+
+## ⭐ Dale una estrella a CyberViewer
+
+¿Te sirve **CyberViewer**? Deja una ⭐ en GitHub para apoyar el desarrollo y ayudar a más personas a encontrarla.
+
+<p align="center">
+  <a href="https://github.com/CyberGems/CyberViewer">
+    <img src="https://cybergems.org/media/star/cyberviewer-star-es.gif" alt="Dale una estrella a CyberViewer en GitHub" width="680" />
+  </a>
+</p>
 
 ---
 
