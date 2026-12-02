@@ -10074,15 +10074,27 @@ function renderCacheSizes() {
   for (const id of ['cfg-waveform-cache-size', 'cfg-thumbnail-cache-size']) {
     const output = $(id);
     if (!output) continue;
-    // Both caches share the same localized size and loading labels.
+    const kind = id.includes('thumbnail') ? 'thumbnail' : 'waveform';
+    const control = $('cfg-' + kind + '-cache-limit');
+    const limitMiB = Number(control?.value) || (kind === 'thumbnail' ? 200 : 16);
+    const percent = Math.max(0, Number(output.dataset.bytes) / (limitMiB * 1024 * 1024) * 100);
+    const bar = $('cfg-' + kind + '-cache-usage');
     const label = output.dataset.bytes !== undefined
-      ? CVI18n.t('cfg_waveform_cache_size', { size: formatBytes(Number(output.dataset.bytes)) })
+      ? CVI18n.t('cfg_cache_usage', { used: formatBytes(Number(output.dataset.bytes)), limit: control?.selectedOptions[0]?.textContent || formatBytes(limitMiB*1024*1024), percent: CVI18n.formatNumber(percent, {maximumFractionDigits:1}) })
       : CVI18n.t(output.dataset.failed === 'true' ? 'cfg_waveform_cache_unavailable' : 'cfg_waveform_cache_loading');
     if (output.textContent !== label) output.textContent = label;
+    if (bar) {
+      bar.hidden = output.dataset.bytes === undefined;
+      bar.value = Math.min(100, percent || 0);
+      bar.setAttribute('aria-valuetext', label);
+    }
   }
 }
 
 const cacheStatsPending = new Map();
+for (const kind of ['thumbnail', 'waveform']) {
+  $('cfg-' + kind + '-cache-limit').addEventListener('change', renderCacheSizes);
+}
 function refreshCacheStats(id, request) {
   const output = $(id);
   if (!output || !request) return Promise.resolve();

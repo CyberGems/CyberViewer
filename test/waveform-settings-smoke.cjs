@@ -69,8 +69,7 @@ if(!process.versions.electron) {
       await until(()=>evaluate('return $("cfg-thumbnail-cache-size").dataset.bytes==="20";'),'thumbnail size displayed');
       for(const code of await evaluate('return CVI18n.languages.CODES;')) {
         await evaluate('state.settings.app.language='+JSON.stringify(code)+'; CVI18n.setLanguage('+JSON.stringify(code)+'); updateLanguage();');
-        assert.ok(await evaluate('return $("cfg-waveform-cache-row").textContent.includes(CVI18n.t("cfg_waveform_cache")) && $("cfg-waveform-cache-size").textContent===CVI18n.t("cfg_waveform_cache_size",{size:formatBytes(Number($("cfg-waveform-cache-size").dataset.bytes))});'),'Localized size '+code);
-        assert.ok(await evaluate('return $("cfg-thumbnail-cache-size").textContent===CVI18n.t("cfg_waveform_cache_size",{size:formatBytes(20)});'),'Localized thumbnail size '+code);
+        assert.ok(await evaluate('return ["thumbnail","waveform"].every(kind=>{const output=$("cfg-"+kind+"-cache-size"),limit=$("cfg-"+kind+"-cache-limit"),bar=$("cfg-"+kind+"-cache-usage"),percent=Number(output.dataset.bytes)/(Number(limit.value)*1048576)*100;return output.textContent===CVI18n.t("cfg_cache_usage",{used:formatBytes(Number(output.dataset.bytes)),limit:limit.selectedOptions[0].textContent,percent:CVI18n.formatNumber(percent,{maximumFractionDigits:1})}) && !bar.hidden && Math.abs(bar.value-Math.min(100,percent))<.001;});'),'Localized cache usage '+code);
       }
       await evaluate('state.settings.app.language="es"; CVI18n.setLanguage("es"); updateLanguage();');
       for(const theme of await evaluate('return CV_THEMES;')) {
@@ -120,6 +119,11 @@ if(!process.versions.electron) {
       await until(()=>{const s=JSON.parse(fs.readFileSync(path.join(dir,'settings.json'),'utf8')); return s.app.thumbnailCacheLimitMiB===1 && s.app.waveformCacheLimitMiB===1;},'cache limits saved');
       await until(()=>!fs.existsSync(path.join(thumbnailDir,'limit-old.jpg')),'old thumbnails pruned');
       assert.ok(fs.existsSync(path.join(thumbnailDir,'limit-new.jpg')));
+      await evaluate('await refreshThumbnailCacheStats();');
+      assert.ok(await evaluate('const bar=$("cfg-thumbnail-cache-usage");return bar.value>60 && bar.value<70;'),'Usage bar reflects real data relative to the new limit');
+      await evaluate('$("cfg-thumbnail-cache-limit").value="4"; $("cfg-thumbnail-cache-limit").dispatchEvent(new Event("change",{bubbles:true}));');
+      assert.ok(await evaluate('return $("cfg-thumbnail-cache-usage").value<20;'),'Changing the limit immediately rescales the bar');
+      await evaluate('$("cfg-thumbnail-cache-limit").value="1"; $("cfg-thumbnail-cache-limit").dispatchEvent(new Event("change",{bubbles:true}));');
     }
     clearTimeout(watchdog); app.quit();
   }).catch(error=>{console.error(error);app.exit(1);});

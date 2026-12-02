@@ -7134,6 +7134,20 @@
     background: rgba(var(--cyber-accent2-rgb), 0.12) !important;
     box-shadow: 0 0 10px rgba(var(--cyber-accent2-rgb), 0.25) !important;
   }
+  #modal-config .config-cache-usage {
+    display: block;
+    width: 100%;
+    height: 8px;
+    margin-top: 6px;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    appearance: none;
+  }
+  #modal-config .config-cache-usage[hidden] { display: none; }
+  #modal-config .config-cache-usage::-webkit-progress-bar { background: var(--cyber-dim); }
+  #modal-config .config-cache-usage::-webkit-progress-value { background: var(--cyber-accent-ink); border-radius: 4px; }
+
   #modal-config .config-data-btn,
   #modal-config .config-cache-btn {
     min-width: 108px;

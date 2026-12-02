@@ -955,7 +955,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "menu": {
     "file": "Fichier",

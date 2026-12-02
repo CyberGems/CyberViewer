@@ -955,7 +955,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "es": {
     "github_star": "Dar una estrella en GitHub",
@@ -1913,7 +1914,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "de": {
     "github_star": "Auf GitHub mit Stern bewerten",
@@ -2871,7 +2873,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "fr": {
     "github_star": "Mettre une étoile sur GitHub",
@@ -3829,7 +3832,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "it": {
     "github_star": "Aggiungi una stella su GitHub",
@@ -4787,7 +4791,8 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   },
   "pt": {
     "github_star": "Dar uma estrela no GitHub",
@@ -5745,6 +5750,7 @@
     "cfg_cache_limit_200": "200 MiB",
     "cfg_cache_limit_512": "512 MiB",
     "cfg_cache_limit_1024": "1024 MiB",
-    "cfg_cache_limit_4096": "4096 MiB"
+    "cfg_cache_limit_4096": "4096 MiB",
+    "cfg_cache_usage": "{used} / {limit} ({percent}%)"
   }
 }
