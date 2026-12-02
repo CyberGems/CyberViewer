@@ -428,9 +428,14 @@ window.CVVideo = (() => {
       timeout = setTimeout(() => fail('stalled'), Math.max(5000, readDeadline - performance.now()));
     };
     let warned = false;
+    const skippedRegions = new Set();
     const unsubscribeRead = window.electronAPI?.onMediaRead?.(event => {
-      if (!live() || event.url !== url || timing.failed) return;
+      if (!live() || event.url !== url || timing.failed || (disposeMp3 && !disposeMp3.accepts(event.requestUrl))) return;
       if (event.type === 'read-error') { fail('read'); return; }
+      if (event.type === 'skipped') {
+        skippedRegions.add(event.position);
+        if (skippedRegions.size > 32) { fail('read'); return; }
+      }
       if (event.type === 'reading') readDeadline = performance.now() + event.deadline;
       else readDeadline = 0;
       armTimeout();
@@ -1061,5 +1066,6 @@ window.CVVideo = (() => {
   }
   return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,
     openTiming: () => (openTiming ? { ...openTiming } : null),
-    sourceUrl: () => sourceUrl };
+    sourceUrl: () => sourceUrl,
+    streamDiagnostics: () => disposeMp3?.diagnostics() || null };
 })();

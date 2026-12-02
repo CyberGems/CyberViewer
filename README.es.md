@@ -135,8 +135,9 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 
 ### Audio y visualizaciones
 - Abre MP3, WAV PCM, FLAC, Ogg Vorbis/Opus (.ogg, .oga, .opus) y AAC (.aac ADTS, .m4a MP4) directamente, sin conversión ni otro motor de reproducción. Los códecs o perfiles poco habituales dentro de estos contenedores pueden no ser compatibles.
+- La reproducción MP3 usa un búfer de audio por ventanas, también en archivos de más de 8 MiB, en vez de cargar toda la pista. Buscar cancela las lecturas anteriores y solicita la región necesaria. Los bloques ilegibles o atascados pueden omitirse con un aviso; el archivo original nunca se modifica.
 - La barra de progreso muestra la forma de onda de toda la pista, decodificada una vez desde el archivo, con la parte reproducida resaltada y un cursor que marca la posición. Al pasar el cursor por la barra aparece la marca de tiempo de esa posición. La búsqueda, los atajos y el control por teclado siguen funcionando igual.
-- Las pistas de más de 160 MB omiten la onda y conservan la barra simple. La forma decodificada se guarda por archivo, así que volver a una pista la redibuja al instante.
+- Las pistas de más de 160 MB y los MP3 reproducidos por ventanas conservan la barra de búsqueda simple sin precargar la forma de onda completa. La forma decodificada se guarda por archivo, así que volver a una pista la redibuja al instante.
 - El audio comparte los controles, atajos, volumen, repetición, velocidad y restauración opcional de posición del video. Los controles permanecen visibles en modo ventana; solo se ocultan automáticamente en pantalla completa.
 - El **Ecualizador** de la barra de herramientas aplica el mismo DSP de diez bandas a las pistas locales, con preamplificador, limitador, seis preajustes, mezclas personalizadas reutilizables, restablecimiento y bypass. Las preferencias se conservan; el audio de YouTube no se procesa.
 - Anterior/siguiente recorre solo archivos de audio y abre la pista vecina en la misma pestaña; activa "Abrir anterior/siguiente en pestaña nueva" en el menú del reproductor para conservar el comportamiento anterior de una pestaña por pista.

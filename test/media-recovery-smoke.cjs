@@ -38,17 +38,14 @@ if (!process.versions.electron) {
         return stream;
       };
     }
-    if (args[0] === path.join(dir, 'Recover.mp3')) {
-      const read = handle.read.bind(handle);
-      handle.read = async (buffer, offset, length, position) => {
-        if (position === 32768) {
-          await new Promise(resolve => setTimeout(resolve, 8000));
-          throw Object.assign(new Error('CRC fixture'), { code: 'EIO' });
-        }
-        return read(buffer, offset, length, position);
-      };
-    }
     return handle;
+  };
+  const { utilityProcess } = require('electron');
+  const nativeFork = utilityProcess.fork.bind(utilityProcess);
+  utilityProcess.fork = (filename, ...args) => {
+    const reader = String(filename).endsWith('media-file-worker.js');
+    const child = nativeFork(reader ? path.join(__dirname, 'media-read-fixture.cjs') : filename, ...args);
+    return child;
   };
   require('../main');
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -123,13 +120,14 @@ if (!process.versions.electron) {
       await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.currentTime=90; await window.CVVideo.toggle();');
       await until(() => evaluate('return window.CVVideo.element.currentTime > 91 && window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'real sample playback after damaged region', 20000);
       assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
-      try { await until(() => evaluate('const e=window.CVVideo.element; return !state.images[state.current].mp3Streaming && e.buffered.length && e.buffered.end(e.buffered.length-1)>150;'), 'full surviving track buffered', 45000); } catch (error) {
-        console.log(await evaluate('const e=window.CVVideo.element; return {streaming:state.images[state.current].mp3Streaming,reason:state.images[state.current].mediaError,duration:e.duration,buffered:e.buffered.length?e.buffered.end(e.buffered.length-1):0};')); throw error;
-      }
       await evaluate('window.CVVideo.element.currentTime=150;');
-      await until(() => evaluate('return window.CVVideo.element.currentTime>151;'), 'playback near end');
+      try { await until(() => evaluate('return window.CVVideo.element.currentTime>151;'), 'playback near end', 45000); } catch(error) {
+        console.log(await evaluate('const e=window.CVVideo.element; return {...window.CVVideo.streamDiagnostics(),name:state.images[state.current]?.file?.name,error:state.images[state.current]?.mediaError,time:e.currentTime,paused:e.paused,seeking:e.seeking,duration:e.duration,ranges:Array.from({length:e.buffered.length},(_,i)=>[e.buffered.start(i),e.buffered.end(i)])};')); throw error;
+      }
       assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
-      console.log('PASS real sample decodes and advances after all damaged regions, including near the end');
+      const windowSeconds=await evaluate('const e=window.CVVideo.element; let n=0; for(let i=0;i<e.buffered.length;i++) n+=e.buffered.end(i)-e.buffered.start(i); return n;');
+      assert.ok(windowSeconds<80, 'The real track keeps only a bounded playback window');
+      console.log('PASS real sample seeks and plays near the end with a bounded window');
     }
     console.log('Recovery screenshots/profile: ' + dir);
     clearTimeout(watchdog); app.exit(0);

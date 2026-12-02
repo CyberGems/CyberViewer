@@ -1,0 +1,155 @@
+'use strict';
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+if (!process.versions.electron) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-window-test-'));
+  const env = { ...process.env, CV_MP3_WINDOW_DIR: dir };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const source = path.join(dir, 'reader-source');
+  fs.mkdirSync(path.join(source, 'js'), { recursive: true });
+  fs.cpSync(path.join(__dirname, '../lib'), path.join(source, 'lib'), { recursive: true });
+  fs.cpSync(path.join(__dirname, '../js'), path.join(source, 'js'), { recursive: true });
+  require('@electron/asar').createPackage(source, path.join(dir, 'reader.asar')).then(() => {
+    const child = require('node:child_process').spawn(require('electron'), [__filename], { env, stdio: 'inherit', windowsHide: true });
+    child.on('exit', code => process.exit(code ?? 1));
+  }).catch(error => { console.error(error); process.exit(1); });
+} else {
+  const { app, BrowserWindow } = require('electron');
+  const dir = process.env.CV_MP3_WINDOW_DIR;
+  if (!dir || !path.basename(dir).startsWith('cyberviewer-window-test-')) throw Error('Isolated profile required');
+  app.setPath('userData', dir);
+  process.argv.push('--startup');
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ app: {
+    language: 'es', restoreSession: false, closeChoiceMade: true, closeToTray: false,
+    checkUpdatesOnStartup: false, toggleHotkey: 'disabled', contextMenuEnabled: false,
+    videoAutoplay: false, autoBackup: { enabled: false }
+  }, window: { width: 1100, height: 800, maximized: false } }));
+  function fixture(name, count, variable) {
+    const file = path.join(dir, name), fd = fs.openSync(file, 'w');
+    let fraction = 0;
+    try {
+      if (!variable) {
+        const tag = Buffer.alloc(2 * 1024 * 1024 + 10);
+        tag.write('ID3'); tag[3]=4; tag[6]=1;
+        fs.writeSync(fd, tag);
+      }
+      for (let i = 0; i < count;) {
+        const frames = [];
+        for (let n = 0; n < 1000 && i < count; n++, i++) {
+          const high = variable && i % 2;
+          const ideal = 144 * (high ? 320000 : 128000) / 44100;
+          fraction += ideal - Math.floor(ideal);
+          const padding = fraction >= 1 ? 1 : 0; fraction -= padding;
+          const frame = Buffer.alloc(Math.floor(ideal) + padding);
+          frame.set([0xff, 0xfb, (high ? 0xe0 : 0x90) | (padding << 1), 0]);
+          if (variable && i === 0) { frame.write('Xing', 36); frame.writeUInt32BE(1, 40); frame.writeUInt32BE(count, 44); }
+          frames.push(frame);
+        }
+        fs.writeSync(fd, Buffer.concat(frames));
+      }
+    } finally { fs.closeSync(fd); }
+    return file;
+  }
+  const cbr = fixture('Large CBR.mp3', 100000, false);
+  const vbr = fixture('Large VBR.mp3', 13000, true);
+  assert.ok(fs.statSync(cbr).size > 32 * 1024 * 1024);
+  assert.ok(fs.statSync(vbr).size > 8 * 1024 * 1024);
+  let skipped = 0;
+  const { utilityProcess } = require('electron');
+  const nativeFork = utilityProcess.fork.bind(utilityProcess);
+  utilityProcess.fork = (filename, ...args) => {
+    const reader = String(filename).endsWith('media-file-worker.js');
+    const child = nativeFork(reader ? path.join(__dirname, 'media-read-fixture.cjs') : filename, ...args);
+    if (reader) child.on('message', message => { if (message.event?.type === 'skipped') skipped++; });
+    return child;
+  };
+  require('../main');
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function until(check, label, timeout = 20000) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) { if (await check()) return; await delay(50); }
+    throw Error('Timed out: ' + label);
+  }
+  const watchdog = setTimeout(() => { console.error('MP3 window smoke timeout'); app.exit(1); }, 120000);
+  app.whenReady().then(async () => {
+    let win;
+    await until(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
+    win.webContents.on('console-message', event => { if (event.level === 'error') console.error(event.message); });
+    const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
+    await until(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
+    const open = file => evaluate('await openImagePath(' + JSON.stringify(file) + ');');
+    const loaded = () => until(() => evaluate('return state.images[state.current]?.loaded && !state.transitioning;'), 'decoded MP3');
+    const stats = () => evaluate(`const e=window.CVVideo.element; let seconds=0;
+      for(let i=0;i<e.buffered.length;i++) seconds+=e.buffered.end(i)-e.buffered.start(i);
+      return {...window.CVVideo.streamDiagnostics(),seconds,time:e.currentTime,paused:e.paused,error:state.images[state.current].mediaError,seeking:e.seeking,ready:e.readyState,ranges:Array.from({length:e.buffered.length},(_,i)=>[e.buffered.start(i),e.buffered.end(i)])};`);
+    const seek = async time => {
+      await evaluate('window.CVVideo.element.currentTime=' + time + ';');
+      try { await until(() => evaluate('const e=window.CVVideo.element; return !e.seeking && Math.abs(e.currentTime-' + time + ')<.2;'), 'seek ' + time, 30000); } catch(error) { console.log(await stats()); throw error; }
+      const info = await stats();
+      assert.ok(info.seconds < 80, JSON.stringify(info));
+      assert.equal(info.error, undefined);
+    };
+    await new Promise((resolve, reject) => {
+      const probe = nativeFork(path.join(dir, 'reader.asar', 'lib', 'media-file-worker.js'));
+      const timer = setTimeout(() => { probe.kill(); reject(Error('Packaged worker timeout')); }, 8000);
+      probe.once('error', error => { clearTimeout(timer); reject(error); });
+      probe.on('message', message => {
+        if (message.result) {
+          clearTimeout(timer); probe.kill();
+          if (message.result.size !== fs.statSync(cbr).size) reject(Error('Packaged reader returned the wrong size'));
+          else resolve();
+        }
+        if (message.error) { clearTimeout(timer); probe.kill(); reject(Error(message.error.message)); }
+      });
+      probe.once('spawn',()=>probe.postMessage({ path: cbr, method: 'HEAD' }));
+    });
+    console.log('PASS media worker loads from the packaged ASAR archive');
+    const start = Date.now();
+    await open(cbr); await loaded();
+    const readyMs = Date.now() - start;
+    await until(() => evaluate('const e=window.CVVideo.element; return e.buffered.length && e.buffered.end(e.buffered.length-1)>=30;'), 'initial window');
+    let info = await stats();
+    assert.ok(info.bytesRead < 1024 * 1024, JSON.stringify(info));
+    assert.ok(info.seconds < 40, JSON.stringify(info));
+    const initialBytes = info.bytesRead;
+    await delay(700);
+    assert.equal((await stats()).bytesRead, initialBytes, 'Paused audio stops reading when its window is full');
+    console.log('PASS large CBR starts in ' + readyMs + ' ms with ' + initialBytes + ' bytes read');
+    await seek(500);
+    await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
+    await until(() => evaluate('return window.CVVideo.element.currentTime>501 && window.CVVideo.element.webkitAudioDecodedByteCount>0;'), 'playback across CRC window');
+    assert.ok(skipped > 0, 'A confirmed CRC error was skipped');
+    await evaluate('window.CVVideo.element.pause();');
+    await seek(10);
+    await evaluate('window.CVVideo.element.currentTime=200; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=450; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=60;');
+    await until(() => evaluate('const e=window.CVVideo.element; return !e.seeking && Math.abs(e.currentTime-60)<.2;'), 'rapid seeks');
+    info = await stats();
+    assert.ok(info.bytesRead < 4 * 1024 * 1024, JSON.stringify(info));
+    assert.ok(info.seconds < 80, JSON.stringify(info));
+    assert.equal(info.error, undefined);
+    await delay(1800);
+    assert.equal((await stats()).error, undefined, 'A late error from the cancelled range cannot fail the active window');
+    await evaluate('window.CVVideo.element.playbackRate=8; await window.CVVideo.toggle();');
+    await until(() => evaluate('return window.CVVideo.element.currentTime>100;'), 'continuous window advancement');
+    await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.playbackRate=1;');
+    info = await stats();
+    assert.ok(info.seconds<80 && info.ranges[0][0]>60, JSON.stringify(info));
+    console.log('PASS CBR forward/backward/rapid seeks, stale-error isolation, continuous eviction and damaged-block recovery');
+    await open(vbr); await loaded();
+    assert.ok((await stats()).bytesRead < 1024 * 1024);
+    await seek(250);
+    await evaluate('await window.CVVideo.toggle();');
+    await until(() => evaluate('return window.CVVideo.element.currentTime>251;'), 'VBR playback');
+    await evaluate('window.CVVideo.element.pause();');
+    await seek(15);
+    info = await stats();
+    assert.ok(info.seconds < 80, JSON.stringify(info));
+    console.log('PASS large VBR starts incrementally and keeps seeking with bounded audio memory');
+    console.log('Window test profile: ' + dir);
+    clearTimeout(watchdog); app.exit(0);
+  }).catch(error => { console.error(error); app.exit(1); });
+}

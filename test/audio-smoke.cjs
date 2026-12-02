@@ -1066,13 +1066,13 @@ app.whenReady().then(async () => {
     // The side arrows are visible in the video player too, styled for the dark
     // surface and labelled for files rather than images. They follow the
     // player's reveal/idle rhythm, so reveal first like a pointer move would.
-    assert.equal(await evaluate(`window.CVVideo.reveal();
+    await evaluate('window.CVVideo.reveal();');
+    await waitFor(() => evaluate(`
       const nav=$('nav-container'), style=getComputedStyle(nav);
-      const pack=window.CV_I18N[state.settings.app.language] || window.CV_I18N.en;
       return !nav.hidden && style.display !== 'none' && style.opacity === '1' &&
-        $('btn-prev').getAttribute('aria-label') === pack.prev_file_title &&
-        $('btn-next').getAttribute('aria-label') === pack.next_file_title &&
-        !document.body.classList.contains('video-idle');`), true,
+        $('btn-prev').getAttribute('aria-label') === window.CVI18n.t('prev_file_title') &&
+        $('btn-next').getAttribute('aria-label') === window.CVI18n.t('next_file_title') &&
+        !document.body.classList.contains('video-idle');`),
     'video keeps the shared side arrows visible and labelled for files');
     assert.equal(await evaluate("return !$('audio-stage').hidden || !$('audio-visualizer-row').hidden || document.body.classList.contains('audio-active');"), false);
     await evaluate('await window.CVVideo.toggle();');

@@ -173,7 +173,7 @@ window.CVAudioWaveform = (() => {
   // The player calls this on every timeline sync, so decoding starts as soon as
   // the duration is known and never blocks the attach.
   function setProgress(current, duration) {
-    if (!started && file && !image?.mp3Streaming && duration > 0) void load(file);
+    if (!started && file && !image?.mp3Streaming && !image?.mp3Windowed && duration > 0) void load(file);
     if (!ready) return;
     const next = duration > 0 ? current / duration : 0;
     if (Math.abs(next - progress) < .0005) return;

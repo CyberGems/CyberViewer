@@ -1,3 +1,4 @@
+/* global AbortController */
 'use strict';
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,6 +11,31 @@ const { isVideo, isAudio, isPlayable, isSupportedFile, formatTime } = require('.
 const { TabModel, cleanView } = require('../js/tab-model');
 
 describe('media byte ranges', () => {
+  it('serves bounded incremental ranges outside the shared filesystem pool', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-incremental-range-'));
+    try {
+      const file = path.join(dir, 'track.mp3');
+      fs.writeFileSync(file, Buffer.alloc(65536, 7));
+      const allowlist = createPathAllowlist();
+      allowlist.allowMediaFile(file);
+      const events = [];
+      const url = toMediaUrl(file) + '&playback=unit&incremental=1&window=1';
+      const request = (range, method = 'GET', signal) => ({ url, method, signal, headers: new Map([['range', range], ['origin', 'null']]) });
+      let response = await createMediaResponse(request(null, 'HEAD'), allowlist, event => events.push(event));
+      assert.equal(response.headers.get('content-length'), '65536');
+      response = await createMediaResponse(request('bytes=4096-8191'), allowlist, event => events.push(event));
+      assert.equal(response.status, 206);
+      assert.equal(response.headers.get('content-range'), 'bytes 4096-8191/65536');
+      assert.equal(response.headers.get('access-control-allow-origin'), 'null');
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.alloc(4096, 7));
+      assert.ok(events.some(event => event.type === 'reading' && event.url === toMediaUrl(file) + '&playback=unit'));
+      response = await createMediaResponse(request('bytes=0-65535'), allowlist);
+      assert.equal(response.status, 416, 'A window cannot allocate an unbounded response');
+      const controller = new AbortController(); controller.abort();
+      response = await createMediaResponse(request('bytes=0-4095', 'GET', controller.signal), allowlist);
+      assert.equal(response.status, 499, 'Cancellation is distinct from a storage failure');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
   it('handles closed, open and suffix ranges with bounds checks', () => {
     assert.deepEqual(parseByteRange('bytes=3-6', 10), { start: 3, end: 6 });
     assert.deepEqual(parseByteRange('bytes=3-', 10), { start: 3, end: 9 });
