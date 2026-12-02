@@ -71,6 +71,14 @@ function main() {
   const catalog = readLocales();
   const reference = catalog[DEFAULT_LANGUAGE];
 
+  // A catalog with no keys at all passes every comparison below, because there
+  // is nothing to compare. That is a broken read (wrong path, empty file
+  // parsed as an object), not a clean run, so fail before iterating.
+  const referenceKeys = NAMESPACES.reduce((sum, namespace) => sum + Object.keys(reference[namespace] || {}).length, 0);
+  if (referenceKeys === 0) {
+    report('Empty catalog', `locale ${DEFAULT_LANGUAGE}: no key in any namespace (${NAMESPACES.join(', ')})`);
+  }
+
   for (const namespace of NAMESPACES) {
     const referenceMap = reference[namespace];
     if (!referenceMap) {
