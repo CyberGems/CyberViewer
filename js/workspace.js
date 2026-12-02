@@ -393,16 +393,20 @@ window.CVWorkspace = (() => {
   // Close warning tailored to what is actually pending: pending rotations,
   // images that never made it to a file (pasted/dropped), or both — and
   // singular/plural, so a single pasted image does not read like a rotation.
+  //
+  // The count goes to the engine, which picks the category with
+  // Intl.PluralRules and falls back to `_other`. Picking a suffix here asked
+  // for `_many`, which the catalog does not carry, so closing two or more tabs
+  // with both conditions rendered the raw key.
   function tabsUnsavedMessage(pending) {
-    const many = pending.length > 1;
     const hasRot = pending.some(tab => tab.view.hasChanges);
     const hasUnsaved = pending.some(tab => !tab.image.file.path);
     const key = hasRot && hasUnsaved
-      ? (many ? 'tabs_unsaved_rot_file_many' : 'tabs_unsaved_rot_file_one')
+      ? 'tabs_unsaved_rot_file'
       : hasRot
-        ? (many ? 'tabs_unsaved_rot_many' : 'tabs_unsaved_rot_one')
-        : (many ? 'tabs_unsaved_file_many' : 'tabs_unsaved_file_one');
-    return `${text(key)} ${text('tabs_unsaved_close_question')}`;
+        ? 'tabs_unsaved_rot'
+        : 'tabs_unsaved_file';
+    return `${text(key, { count: pending.length })} ${text('tabs_unsaved_close_question')}`;
   }
   function clipboardSavedInSession(tab) {
     const image = tab.image;

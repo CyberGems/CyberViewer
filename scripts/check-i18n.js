@@ -148,6 +148,10 @@ function main() {
     report(problem.category, problem.message);
   }
 
+  for (const problem of unrecognizedKeys()) {
+    report('Unrecognized keys', problem);
+  }
+
   if (problems.length) {
     console.error(`i18n:check failed with ${problems.length} problem(s):`);
     problems.forEach((problem, index) => {
@@ -276,6 +280,89 @@ function pluralProblems(reference) {
   }
 
   return problems;
+}
+
+/**
+ * Catalog keys nothing in the source can reach.
+ *
+ * This is the check that keeps a translation from outliving its UI. When a
+ * label is removed the key usually stays behind, gets translated six times, and
+ * nobody notices until someone greps for it. CyberClock had a used-to-be-snooze
+ * label (`alarms.notice.snoozeFor`) whose only caller had been deleted.
+ *
+ * The detection has to stay conservative: a false failure blocks every PR, and
+ * the app resolves some keys through constructions no static scan can follow.
+ * A key is therefore kept alive when any of these hold:
+ *
+ *   - the key appears as a whole word anywhere in the source;
+ *   - a runtime-built prefix matches it (`'media_error_' + type`);
+ *   - its plural base is referenced (`tabs_list` covers `tabs_list_one`).
+ *
+ * What remains is dead with the current source. `allowUnrecognizedKeys` in
+ * `scripts/unused-keys.json` exists for the odd key that a scan genuinely
+ * cannot follow; anything listed there has to be justified in a comment.
+ */
+function unrecognizedKeys() {
+  const allowFile = path.join(__dirname, 'unused-keys.json');
+  const allowed = fs.existsSync(allowFile) ? JSON.parse(fs.readFileSync(allowFile, 'utf8')) : {};
+  const allowList = new Set(allowed.allowUnrecognizedKeys || []);
+
+  const sources = sourceFiles();
+  if (!sources.length) {
+    // Same invariant as the empty catalog: no source is a broken scan, not a
+    // clean tree. Say so instead of reporting every key as dead.
+    return ['scan: no source file found; the reference scan cannot be trusted'];
+  }
+  const corpus = sources.map(file => fs.readFileSync(file, 'utf8')).join('\n');
+
+  // Prefixes built at runtime: 'abc_' + x, `abc_${x}`.
+  const prefixes = new Set();
+  for (const file of sources) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const match of src.matchAll(/(['"])([A-Za-z0-9_.]{2,})\1\s*\+/g)) prefixes.add(match[2]);
+    for (const match of src.matchAll(/`([^`\n]*\$\{[^`\n]*)`/g)) {
+      const start = match[1].split('${')[0];
+      if (start && /^[A-Za-z0-9_.]+$/.test(start)) prefixes.add(start);
+    }
+  }
+
+  const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pluralSuffix = /_(zero|one|two|few|many|other)$/;
+  const problems = [];
+  for (const namespace of NAMESPACES) {
+    for (const key of Object.keys(readLocales()[DEFAULT_LANGUAGE][namespace] || {})) {
+      if (allowList.has(key)) continue;
+      const whole = new RegExp('(^|[^A-Za-z0-9_])' + escape(key) + '([^A-Za-z0-9_]|$)');
+      if (whole.test(corpus)) continue;
+      if ([...prefixes].some(prefix => key.startsWith(prefix))) continue;
+      if (pluralSuffix.test(key)) {
+        const base = key.replace(pluralSuffix, '');
+        const baseWhole = new RegExp('(^|[^A-Za-z0-9_])' + escape(base) + '([^A-Za-z0-9_]|$)');
+        if (baseWhole.test(corpus)) continue;
+        if ([...prefixes].some(prefix => base.startsWith(prefix))) continue;
+      }
+      problems.push(`${namespace}.${key}: no reference in the source; remove it from every locale or allow it in scripts/unused-keys.json`);
+    }
+  }
+  return problems;
+}
+
+/** The files a catalog key can be read from. Catalogs are excluded on purpose. */
+function sourceFiles() {
+  const files = [];
+  const skip = new Set(['node_modules', 'dist', '.git', 'i18n', 'build', 'resources']);
+  const entries = ['CyberViewer.html', 'main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'js', 'lib'];
+  const walk = (target) => {
+    const full = path.join(root, target);
+    if (!fs.existsSync(full)) return;
+    if (fs.statSync(full).isFile()) { files.push(full); return; }
+    for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
+      if (skip.has(entry.name)) continue;
+      walk(path.join(target, entry.name));
+    }
+  };
+  for (const entry of entries) walk(entry);
+  return files.filter(file => /\.(html|js|cjs|mjs)$/.test(file));
 }
 
 main();

@@ -273,6 +273,24 @@ describe('welcome paste affordance', () => {
     assert.match(workspace, /pending\.some\(tab => tab\.view\.hasChanges\)/);
     assert.match(workspace, /pending\.some\(tab => !tab\.image\.file\.path\)/);
     assert.doesNotMatch(workspace, /tabs_unsaved_message/);
+    // The count goes to the engine, which knows the plural categories. Picking
+    // `_many` here asked for a form the catalog does not carry, so the modal
+    // rendered the raw key at two or more pending tabs.
+    assert.match(workspace, /text\(key, \{ count: pending\.length \}\)/);
+    assert.doesNotMatch(workspace, /tabs_unsaved_(?:rot|file|rot_file)_many/);
+  });
+
+  it('resolves every unsaved-tabs family at the counts the modal can show', () => {
+    // The engine prefers the category Intl.PluralRules selects, then `_other`.
+    // One and many are the only shapes this modal can produce, so both forms
+    // must exist in every shipped locale.
+    for (const key of ['tabs_unsaved_rot', 'tabs_unsaved_file', 'tabs_unsaved_rot_file']) {
+      for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+        const map = ui[lang] || {};
+        assert.ok(typeof map[`${key}_one`] === 'string' && map[`${key}_one`].length > 0, `${lang}.${key}_one`);
+        assert.ok(typeof map[`${key}_other`] === 'string' && map[`${key}_other`].length > 0, `${lang}.${key}_other`);
+      }
+    }
   });
 
   it('only treats pasted images as preserved during app shutdown', () => {
