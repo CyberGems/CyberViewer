@@ -483,7 +483,7 @@ app.whenReady().then(async () => {
     await open('damaged.mp4');
     await waitFor(() => evaluate('return document.body.classList.contains("image-error") && !state.transitioning;'), 'incompatible video banner');
     assert.ok(await evaluate("return $('error-banner-sub').textContent.includes('códec');"));
-    await evaluate("state.settings.app.language='en'; updateLanguage('en'); setImageError(state.images[state.current]);");
+    await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en'); setImageError(state.images[state.current]);");
     assert.ok(await evaluate("return $('error-banner-sub').textContent.includes('codec');"));
     console.log('PASS localized invalid-video message after undecodable audio');
 
@@ -604,7 +604,7 @@ app.whenReady().then(async () => {
     console.log('PASS video autoplay-next persists, respects its switch and disables after the last folder video');
     await evaluate("window.CVVideo.element.currentTime=6;");
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'reset position after keyboard test');
-    await evaluate("state.settings.app.language='es'; updateLanguage('es'); window.CVVideo.element.currentTime=6;");
+    await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es'); window.CVVideo.element.currentTime=6;");
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'final seek');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
     await delay(150);
