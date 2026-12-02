@@ -100,6 +100,7 @@ if (!process.versions.electron) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ');');
       await delay(100);
       assert.ok(await evaluate('return $("error-banner-sub").textContent.includes("almacenamiento");'));
+      assert.ok(await evaluate('const frame=document.querySelector(".err-frame"),icon=document.querySelector(".err-logo"),corner=document.querySelector(".err-corner"); const ink=getComputedStyle(icon).color; return getComputedStyle(frame).borderTopColor===ink && getComputedStyle(corner).borderTopColor===ink && getComputedStyle(icon).opacity==="1";'), 'Frame, corner and icon share their exact theme color');
       fs.writeFileSync(path.join(dir, 'read-error-' + theme + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     console.log('PASS localized read error in all themes: ' + themes.join(', '));

@@ -79,10 +79,10 @@ describe('invalid-file view chrome', () => {
 
   it('keeps the error frame and a soft semantic warning icon with a neutral title', () => {
     const css = flat(appCss);
-    assert.match(css, /\.err-frame \{ border-color: rgba\(var\(--cyber-accent2-rgb\), 0\.5\); \}/);
-    assert.match(css, /\.err-corner \{ border-color: var\(--cyber-accent2\) !important; \}/);
+    assert.match(css, /\.err-frame \{ --cv-error-ink: color-mix\(in srgb, var\(--cyber-danger\) 70%, var\(--cyber-text\) 30%\); border-color: var\(--cv-error-ink\); \}/);
+    assert.match(css, /\.err-corner \{ border-color: var\(--cv-error-ink\) !important; \}/);
     // The warning icon uses each theme's semantic danger ink; the title stays neutral.
-    assert.match(css, /\.err-logo \{ color: color-mix\(in srgb, var\(--cyber-danger\) 70%, var\(--cyber-text\) 30%\); filter: none;/);
+    assert.match(css, /\.err-logo \{ color: var\(--cv-error-ink\); filter: none; opacity: 1;/);
     assert.match(css, /\.err-title \{ color: var\(--cyber-text\); \}/);
   });
 

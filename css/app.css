@@ -2859,8 +2859,8 @@
     height: 22px;
   }
 
-  /* Invalid-image banner: reuses the #drop-zone frame (corners + logo +
-     title/sub) with a rosa error palette (.err-*). Visible only while
+  /* Invalid-file banner: reuses the welcome frame with shared semantic
+     warning ink for its outline, corners and icon. Visible only while
      body.image-error is set; the welcome banner and chrome are unaffected. */
   #error-banner {
     position: absolute;
@@ -2928,20 +2928,21 @@
   }
 
   .err-frame {
-    border-color: rgba(var(--cyber-accent2-rgb), 0.5);
+    --cv-error-ink: color-mix(in srgb, var(--cyber-danger) 70%, var(--cyber-text) 30%);
+    border-color: var(--cv-error-ink);
   }
   .err-frame::before {
-    background: radial-gradient(ellipse at center, rgba(var(--cyber-accent2-rgb), 0.08) 0%, transparent 68%);
+    background: radial-gradient(ellipse at center, color-mix(in srgb, var(--cv-error-ink) 8%, transparent) 0%, transparent 68%);
   }
   .err-corner {
-    border-color: var(--cyber-accent2) !important;
+    border-color: var(--cv-error-ink) !important;
   }
   /* A file warning works for images, video and audio. Blend the theme's danger
      token with its text ink to keep the icon soft in every palette. */
   .err-logo {
-    color: color-mix(in srgb, var(--cyber-danger) 70%, var(--cyber-text) 30%);
+    color: var(--cv-error-ink);
     filter: none;
-    opacity: 0.88;
+    opacity: 1;
   }
   .err-title {
     color: var(--cyber-text);
@@ -2950,9 +2951,8 @@
     max-width: 38ch;
     word-break: break-word;
   }
-  /* Buttons stay in the app's action color (same as the welcome screen), not
-     the rosa error palette: the pink frame, corners, logo and title already
-     signal the error, and two solid pink buttons read as an excess of red. */
+  /* Buttons retain the action accent. The frame and icon carry the shared
+     warning ink, keeping the two solid actions visually balanced. */
   .err-btn {
     background: var(--cyber-accent);
     border-color: var(--cyber-accent);
