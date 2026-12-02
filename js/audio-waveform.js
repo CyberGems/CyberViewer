@@ -46,24 +46,82 @@ window.CVAudioWaveform = (() => {
   let displayDuration = 0;
   let referenceDuration = 0;
   const progressive = new Map();
+  let activeEntry = null;
+  let diskBinding = null;
+  let restored = false;
+
+  const entryData = entry => ({ kind: 'progressive', duration: entry.duration,
+    peaks: Array.from(entry.peaks, value => Math.round(Math.min(1, value)*65535)),
+    known: Array.from(entry.known), skipped: Array.from(entry.skipped) });
+
+  function mergeEntry(entry, saved) {
+    if (!saved || saved.kind !== 'progressive' || !Number.isFinite(saved.duration) || saved.duration <= 0) return false;
+    if (!entry.duration) entry.duration = saved.duration;
+    const ratio = saved.duration/entry.duration;
+    for (let i = 0; i < BUCKETS; i++) {
+      const first = Math.floor(i*ratio), end = Math.min(BUCKETS, Math.ceil((i+1)*ratio));
+      if (first >= BUCKETS) break;
+      for (let bucket = first; bucket < end; bucket++) {
+        entry.peaks[bucket] = Math.max(entry.peaks[bucket], saved.peaks[i]/65535);
+        entry.known[bucket] |= saved.known[i];
+        entry.skipped[bucket] |= saved.skipped[i];
+      }
+    }
+    return true;
+  }
+
+  function rememberProgressive(binding, entry) {
+    if (!binding?.record) return;
+    progressive.delete(binding.record.id);
+    progressive.set(binding.record.id, entry);
+    while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
+  }
+
+  function persist(binding, snapshot) {
+    if (!binding || !window.electronAPI?.saveWaveformCache) return;
+    binding.latest = snapshot;
+    if (binding.saving) return;
+    binding.saving = true;
+    void (async () => {
+      const record = await binding.promise;
+      if (!record) return;
+      while (binding.latest) {
+        const latest = binding.latest; binding.latest = null;
+        if (!await window.electronAPI.saveWaveformCache(record.id, latest)) throw new Error('Waveform cache rejected snapshot');
+      }
+    })().catch(error => console.warn('Waveform cache save unavailable:', error.message))
+      .finally(() => { binding.saving = false; });
+  }
+
+  function restore(track) {
+    const binding = { promise: null, record: null, latest: null, saving: false };
+    diskBinding = binding;
+    const entry = activeEntry;
+    binding.promise = Promise.resolve(window.electronAPI?.openWaveformCache?.(track.file.path))
+      .catch(error => { console.warn('Waveform cache unavailable:', error.message); return null; })
+      .then(record => {
+        binding.record = record;
+        if (record && entry) {
+          const memory = progressive.get(record.id);
+          const fromMemory = mergeEntry(entry, memory && entryData(memory));
+          const fromDisk = mergeEntry(entry, record.snapshot);
+          rememberProgressive(binding, entry);
+          if ((fromMemory || fromDisk) && diskBinding === binding) {
+            restored = true;
+            peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration;
+            ready = true; shape = null;
+            document.body.classList.add('waveform-ready'); build(); paint();
+          }
+        }
+        return record;
+      });
+  }
 
   function progressiveEntry(track, duration = 0) {
-    // A path opened from the command line initially has size 0. Resolving its
-    // size later must not split the waveform and its damage into two entries.
-    const key = `${track.file.path}|${track.file.lastModified || 0}`;
-    const size = track.file.size || 0;
-    let entry = progressive.get(key);
-    if (entry && size && entry.size && size !== entry.size) {
-      progressive.delete(key); entry = null;
-    }
-    if (!entry) {
-      if (!duration) return null;
-      entry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration, size };
-      progressive.set(key, entry);
-      while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
-    }
-    if (size) entry.size = size;
-    return entry;
+    if (image !== track || !activeEntry) return null;
+    if (!activeEntry.duration) activeEntry.duration = duration;
+    rememberProgressive(diskBinding, activeEntry);
+    return activeEntry;
   }
 
   function markSkipped(track, time, duration) {
@@ -76,6 +134,7 @@ window.CVAudioWaveform = (() => {
     ready = true;
     document.body.classList.add('waveform-ready');
     shape = null; build(); paint();
+    persist(diskBinding, entryData(entry));
   }
 
   function prioritizeSeek(track) {
@@ -127,6 +186,7 @@ window.CVAudioWaveform = (() => {
         ready = true; segmentCount++; segmentBytes += job.bytes.length;
         document.body.classList.add('waveform-ready');
         shape = null; build(); paint();
+        persist(diskBinding, entryData(job.entry));
       } catch (_) {
         // A partial MPEG frame may not decode independently. Leave that region
         // unknown; waveform analysis must never fail or retry media playback.
@@ -288,17 +348,26 @@ window.CVAudioWaveform = (() => {
     }
     segmentTimer = null; segmentQueue = []; known = null; skipped = null; damageShape = null;
     segmentCount = 0; segmentBytes = 0; displayDuration = 0; referenceDuration = 0;
+    activeEntry = null; diskBinding = null; restored = false;
     peaks = null; shape = null; shapeKey = ''; ready = false; progress = 0; started = false;
     document.body.classList.remove('waveform-ready');
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
-  async function load(target) {
+  async function load(target, duration) {
     const current = ++token;
+    const binding = diskBinding;
     started = true;
     if (target.size > MAX_DECODE_BYTES) return;
-    const key = keyOf(target);
+    const record = await binding?.promise;
+    if (current !== token || file !== target) return;
+    const key = record?.id || keyOf(target);
     let result = cache.get(key);
+    if (!result && record?.snapshot?.kind === 'full') {
+      result = Float32Array.from(record.snapshot.peaks, value => value/65535);
+      remember(key, result);
+      restored = true;
+    }
     if (!result) {
       try {
         result = await decode(target);
@@ -308,7 +377,10 @@ window.CVAudioWaveform = (() => {
         return;
       }
       if (current !== token || file !== target) return;
-      if (result) remember(key, result);
+      if (result) {
+        remember(key, result);
+        persist(binding, {kind:'full',duration,peaks:Array.from(result, value => Math.round(value*65535))});
+      }
     }
     if (!result) return;
     peaks = result;
@@ -321,7 +393,7 @@ window.CVAudioWaveform = (() => {
   // The player calls this on every timeline sync, so decoding starts as soon as
   // the duration is known and never blocks the attach.
   function setProgress(current, duration) {
-    if (!started && file && !image?.mp3Streaming && !image?.mp3Windowed && duration > 0) void load(file);
+    if (!started && file && !image?.mp3Streaming && !image?.mp3Windowed && duration > 0) void load(file, duration);
     if (!ready) return;
     if (displayDuration !== duration) { displayDuration = duration; shape = null; build(); }
     const next = duration > 0 ? current / duration : 0;
@@ -336,10 +408,9 @@ window.CVAudioWaveform = (() => {
     image = next;
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
-    const entry = file && progressiveEntry(next);
-    if (entry) {
-      peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration; ready = true;
-      document.body.classList.add('waveform-ready'); build(); paint();
+    if (file?.path) {
+      if (/\.mp3$/i.test(file.name)) activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0 };
+      restore(next);
     }
   }
 
@@ -351,5 +422,5 @@ window.CVAudioWaveform = (() => {
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
 
-  return { initialize, attach, setProgress, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0}) };
+  return { initialize, attach, setProgress, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0,restored}) };
 })();

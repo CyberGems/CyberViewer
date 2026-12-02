@@ -38,6 +38,7 @@ const {
 } = require('./lib/paths');
 const { createMediaResponse } = require('./lib/media-protocol');
 const { clearThumbCache, evictThumbCache } = require('./lib/thumb-cache');
+const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { clampWindowBounds, MIN_W, MIN_H, nextBoundsAttempt, boundsMatch, provisionalBoundsForMaximize } = require('./lib/window-bounds');
 const { initUpdater, setAutoCheckEnabled, isPortableBuild } = require('./lib/updater');
 const { buildBackup, parseBackup } = require('./lib/settings-backup');
@@ -65,6 +66,7 @@ protocol.registerSchemesAsPrivileged([
 
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
 const sessionStore = new SessionStore(app.getPath('userData'));
+const audioWaveformCache = new AudioWaveformCache(path.join(app.getPath('userData'), 'waveform_cache'));
 const menuI18n = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'i18n', 'menu.json'), 'utf8')
 );
@@ -400,10 +402,20 @@ function clearQuitTimers() {
 // OS-driven shutdowns fire before-quit, and without this flag the tray/close
 // handlers would hijack the quit into hide-to-tray, leaving the old binary
 // locked under the NSIS uninstaller ("Fallo al desinstalar archivos antiguos").
-app.on('before-quit', () => {
+let waveformQuitFlush = null;
+let waveformQuitResuming = false;
+app.on('before-quit', event => {
   isQuitting = true;
   quitRequested = true;
   if (trayMenuPrewarmTimer) { clearTimeout(trayMenuPrewarmTimer); trayMenuPrewarmTimer = null; }
+  const resuming = waveformQuitResuming;
+  waveformQuitResuming = false;
+  if (!resuming && audioWaveformCache.pending) {
+    event.preventDefault();
+    waveformQuitFlush ||= audioWaveformCache.flush()
+      .catch(error => console.warn('Waveform cache shutdown write failed:', error.message))
+      .finally(() => { waveformQuitFlush = null; waveformQuitResuming = true; app.quit(); });
+  }
 });
 
 const initialFilePaths = process.argv.map(arg => getFilePathFromArgs([arg])).filter(Boolean);
@@ -3200,6 +3212,17 @@ ipcMain.handle('get-file-info', (event, filePath) => {
     return null;
   }
 });
+
+ipcMain.handle('waveform-cache:open', async (_event, filePath) => {
+  try {
+    const allowed = resolveAllowedPath(filePath);
+    return isAudioPath(allowed) ? await audioWaveformCache.open(allowed) : null;
+  } catch (error) {
+    console.warn('Waveform cache unavailable:', error.message);
+    return null;
+  }
+});
+ipcMain.handle('waveform-cache:save', (_event, id, snapshot) => audioWaveformCache.save(id, snapshot));
 
 ipcMain.handle('get-video-audio-codec', async (event, filePath) => {
   try {
