@@ -1,0 +1,99 @@
+'use strict';
+
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const assert=require('node:assert/strict');
+
+if(!process.versions.electron) {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cyberviewer-waveform-settings-'));
+  const frame=Buffer.alloc(417); frame.set([0xff,0xfb,0x90,0]);
+  fs.writeFileSync(path.join(dir,'Track.mp3'),Buffer.concat(Array(2300).fill(frame)));
+  const env={...process.env,CV_WAVEFORM_SETTINGS_DIR:dir}; delete env.ELECTRON_RUN_AS_NODE;
+  for(const phase of ['clear','reopen']) {
+    const result=require('node:child_process').spawnSync(require('electron'),[__filename],{
+      env:{...env,CV_WAVEFORM_SETTINGS_PHASE:phase},encoding:'utf8',windowsHide:true,timeout:70000
+    });
+    process.stdout.write(result.stdout || ''); process.stderr.write(result.stderr || '');
+    if(result.error || result.status!==0) { console.error(result.error || 'Settings smoke exited '+result.status); process.exit(1); }
+    if(phase==='clear') assert.equal(fs.readdirSync(path.join(dir,'waveform_cache')).filter(name=>name.endsWith('.json')).length,0);
+  }
+  console.log('Waveform settings profile/screenshots: '+dir); process.exit(0);
+} else {
+  const {app,BrowserWindow}=require('electron');
+  const dir=process.env.CV_WAVEFORM_SETTINGS_DIR,phase=process.env.CV_WAVEFORM_SETTINGS_PHASE;
+  if(!dir || !path.basename(dir).startsWith('cyberviewer-waveform-settings-')) throw Error('Isolated profile required');
+  app.disableHardwareAcceleration(); app.setPath('userData',dir); process.argv.push('--startup');
+  fs.writeFileSync(path.join(dir,'settings.json'),JSON.stringify({app:{language:'es',restoreSession:false,
+    closeChoiceMade:true,closeToTray:false,checkUpdatesOnStartup:false,toggleHotkey:'disabled',videoAutoplay:false,
+    autoBackup:{enabled:false}},window:{width:1100,height:800,maximized:false}}));
+  require('../main');
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function until(check,label,timeout=15000) {
+    const start=Date.now(); while(Date.now()-start<timeout) {if(await check()) return; await delay(50);}
+    throw Error('Timed out: '+label);
+  }
+  const watchdog=setTimeout(()=>{console.error('Waveform settings timeout');app.exit(1);},60000);
+  app.whenReady().then(async()=>{
+    let win;
+    await until(()=>(win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('CyberViewer.html'))),'window');
+    win.webContents.setBackgroundThrottling(false);
+    win.show();
+    const evaluate=body=>win.webContents.executeJavaScript('(async()=>{'+body+'})()',true);
+    await until(()=>evaluate('return window.CVWorkspace?.ready;'),'workspace');
+    const source=path.join(dir,'Track.mp3');
+    await evaluate('await openImagePath('+JSON.stringify(source)+');');
+    await until(()=>evaluate('return state.images[state.current]?.loaded && !state.transitioning;'),'audio loaded');
+    await until(()=>evaluate('const e=window.CVVideo.element; return window.CVAudioWaveform.diagnostics().known>0 && !window.CVAudioWaveform.diagnostics().queued && e.buffered.length && e.buffered.end(e.buffered.length-1)>30.5;'),'initial waveform and stable playback window');
+    if(phase==='reopen') {
+      assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().restored;'),false);
+      assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),0);
+      console.log('PASS cleared waveform and damage do not return after process restart');
+    } else {
+      await evaluate('window.CVAudioWaveform.markSkipped(state.images[state.current],45,window.CVVideo.element.duration);');
+      const sessionStore=new (require('../lib/session-store').SessionStore)(dir);
+      sessionStore.write({version:1,activeId:'tab-1',tabs:[{id:'tab-1',path:source,name:'Track.mp3',view:{videoTime:12}}]});
+      const sessionBefore=fs.readFileSync(sessionStore.file);
+      const sourceHash=()=>crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex');
+      const beforeHash=sourceHash();
+      const before=await evaluate('const e=window.CVVideo.element; return {time:e.currentTime,url:window.CVVideo.sourceUrl(),file:state.images[state.current].file.path};');
+      await evaluate('openConfig(); setActiveConfigTab("backup"); $("cfg-waveform-cache-row").scrollIntoView({block:"center"});');
+      await until(()=>evaluate('return Number($("cfg-waveform-cache-size").dataset.bytes)>0;'),'size displayed');
+      for(const code of await evaluate('return CVI18n.languages.CODES;')) {
+        await evaluate('state.settings.app.language='+JSON.stringify(code)+'; CVI18n.setLanguage('+JSON.stringify(code)+'); updateLanguage();');
+        assert.ok(await evaluate('return $("cfg-waveform-cache-row").textContent.includes(CVI18n.t("cfg_waveform_cache")) && $("cfg-waveform-cache-size").textContent===CVI18n.t("cfg_waveform_cache_size",{size:formatBytes(Number($("cfg-waveform-cache-size").dataset.bytes))});'),'Localized size '+code);
+      }
+      await evaluate('state.settings.app.language="es"; CVI18n.setLanguage("es"); updateLanguage();');
+      for(const theme of await evaluate('return CV_THEMES;')) {
+        await evaluate('applyAppearanceTheme('+JSON.stringify(theme)+'); $("cfg-waveform-cache-row").scrollIntoView({block:"center"});');
+        await evaluate('await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));');
+        await delay(650);
+        const colors=await evaluate('const b=$("cfg-clear-waveform-cache"), sample=document.createElement("span"); sample.style.color="var(--cyber-accent2-ink)"; document.body.append(sample); const expected=getComputedStyle(sample).color; sample.remove(); return {theme:document.documentElement.dataset.theme,color:getComputedStyle(b).color,expected,disabled:b.disabled};');
+        assert.equal(colors.color,colors.expected,JSON.stringify(colors));
+        console.log('PASS theme cache action color '+JSON.stringify(colors));
+        assert.ok(await evaluate('const e=$("cfg-waveform-cache-row"); return e.scrollWidth<=e.clientWidth;'),'No horizontal overflow in '+theme);
+        fs.writeFileSync(path.join(dir,'waveform-settings-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
+      }
+      await evaluate('$("cfg-clear-waveform-cache").click();');
+      assert.ok(await evaluate('return $("modal-cyber-confirm").classList.contains("active") && $("confirm-detail").textContent===CVI18n.t("cfg_waveform_cache_confirm_detail");'));
+      await evaluate('$("btn-confirm-cancel").click();');
+      assert.ok((await evaluate('return window.electronAPI.waveformCacheStats();')).bytes>0);
+      assert.ok(await evaluate('return window.CVAudioWaveform.diagnostics().skipped>0;'),'Cancel retains damage');
+      await evaluate('$("cfg-clear-waveform-cache").click(); $("btn-confirm-ok").click();');
+      await until(()=>evaluate('return !$("cfg-clear-waveform-cache").disabled && $("cfg-waveform-cache-size").dataset.bytes==="0";'),'cache cleared');
+      assert.deepEqual(fs.readFileSync(sessionStore.file),sessionBefore,'Saved session stays byte-identical');
+      assert.equal(sourceHash(),beforeHash,'Audio file stays byte-identical');
+      const after=await evaluate('const e=window.CVVideo.element; return {time:e.currentTime,url:window.CVVideo.sourceUrl(),file:state.images[state.current].file.path};');
+      assert.deepEqual(after,before,'Clearing does not reload or seek media');
+      assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),0);
+      await evaluate('closeModal("modal-config"); window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
+      await until(()=>evaluate('return window.CVVideo.element.currentTime>.15;'),'playback after clear');
+      await evaluate('window.CVVideo.element.pause();');
+      assert.equal(await evaluate('return !!window.CVVideo.element.error || document.body.classList.contains("image-error");'),false);
+      assert.equal((await evaluate('return window.electronAPI.waveformCacheStats();')).bytes,0);
+      console.log('PASS settings size, six locales, three themes, cancel and clear preserve the audio and saved session');
+    }
+    clearTimeout(watchdog); app.quit();
+  }).catch(error=>{console.error(error);app.exit(1);});
+}

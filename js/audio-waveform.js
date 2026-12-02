@@ -49,6 +49,7 @@ window.CVAudioWaveform = (() => {
   let activeEntry = null;
   let diskBinding = null;
   let restored = false;
+  let cacheEpoch = 0;
 
   const entryData = entry => ({ kind: 'progressive', duration: entry.duration,
     peaks: Array.from(entry.peaks, value => Math.round(Math.min(1, value)*65535)),
@@ -71,7 +72,7 @@ window.CVAudioWaveform = (() => {
   }
 
   function rememberProgressive(binding, entry) {
-    if (!binding?.record) return;
+    if (!binding?.record || binding.epoch !== cacheEpoch) return;
     progressive.delete(binding.record.id);
     progressive.set(binding.record.id, entry);
     while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
@@ -87,19 +88,22 @@ window.CVAudioWaveform = (() => {
       if (!record) return;
       while (binding.latest) {
         const latest = binding.latest; binding.latest = null;
-        if (!await window.electronAPI.saveWaveformCache(record.id, latest)) throw new Error('Waveform cache rejected snapshot');
+        const accepted = await window.electronAPI.saveWaveformCache(record.id, latest, record.generation);
+        if (accepted === null) return; // A manual clear invalidated this binding.
+        if (!accepted) throw new Error('Waveform cache rejected snapshot');
       }
     })().catch(error => console.warn('Waveform cache save unavailable:', error.message))
       .finally(() => { binding.saving = false; });
   }
 
   function restore(track) {
-    const binding = { promise: null, record: null, latest: null, saving: false };
+    const binding = { promise: null, record: null, latest: null, saving: false, epoch: cacheEpoch };
     diskBinding = binding;
     const entry = activeEntry;
     binding.promise = Promise.resolve(window.electronAPI?.openWaveformCache?.(track.file.path))
       .catch(error => { console.warn('Waveform cache unavailable:', error.message); return null; })
       .then(record => {
+        if (binding.epoch !== cacheEpoch) return null;
         binding.record = record;
         if (record && entry) {
           const memory = progressive.get(record.id);
@@ -416,6 +420,18 @@ window.CVAudioWaveform = (() => {
 
   function initialize() {
     if (!canvas) return;
+    window.electronAPI?.onWaveformCacheCleared?.(() => {
+      const track = image;
+      cacheEpoch++; cache.clear(); progressive.clear(); token++; reset();
+      image = track;
+      file = track?.file && window.CVFormats.isAudio(track) ? track.file : null;
+      // Clearing cache must not seek, reload media or trigger a full-file scan.
+      started = true;
+      if (file?.path && track.mp3Windowed) {
+        activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0 };
+        restore(track);
+      }
+    });
     // Theme switches change the accent; window size changes the pixel width.
     new ResizeObserver(() => { if (!ready) return; shape = null; build(); paint(); }).observe(canvas);
     new MutationObserver(() => { if (!ready) return; shape = null; build(); paint(); })

@@ -856,6 +856,7 @@ function updateLanguage(lang = CVI18n.language()) {
     window.__cvSyncTitleBarUpdateButton();
   }
   window.CVWorkspace.render();
+  renderWaveformCacheSize();
   if (document.body.classList.contains('image-error')) setImageError(state.images[state.current]);
 }
 
@@ -8830,6 +8831,8 @@ const CONFIG_CONTROL_ICON_BY_ID = {
   'cfg-autobackup-list': 'clock',
   'cfg-open-data-folder': 'folder-open',
   'cfg-clear-thumbnail-cache': 'trash',
+  'cfg-clear-waveform-cache': 'trash',
+  'cfg-waveform-cache-size': 'trash',
   'cfg-clear-recent-history': 'clock',
   'cfg-reset-factory': 'rotate-ccw'
 };
@@ -9027,6 +9030,7 @@ function openConfig() {
 function setActiveConfigTab(tabId) {
   window.CVConfigSelects.close();
   const id = tabId || 'general';
+  if (id === 'backup') void refreshWaveformCacheStats();
   document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
     const active = btn.dataset.configTab === id;
     btn.classList.toggle('active', active);
@@ -9777,6 +9781,68 @@ function requestClearThumbnailCache() {
     }
   });
 }
+
+function renderWaveformCacheSize() {
+  const output = $('cfg-waveform-cache-size');
+  if (!output) return;
+  const label = output.dataset.bytes !== undefined
+    ? CVI18n.t('cfg_waveform_cache_size', { size: formatBytes(Number(output.dataset.bytes)) })
+    : CVI18n.t(output.dataset.failed === 'true' ? 'cfg_waveform_cache_unavailable' : 'cfg_waveform_cache_loading');
+  if (output.textContent !== label) output.textContent = label;
+}
+
+let waveformCacheStatsPending = null;
+function refreshWaveformCacheStats() {
+  const output = $('cfg-waveform-cache-size');
+  if (!output || !window.electronAPI?.waveformCacheStats) return Promise.resolve();
+  if (waveformCacheStatsPending) return waveformCacheStatsPending;
+  waveformCacheStatsPending = (async () => {
+    try {
+      const result = await window.electronAPI.waveformCacheStats();
+      if (!result?.ok) throw new Error('Waveform cache size unavailable');
+      output.dataset.bytes = String(result.bytes);
+      delete output.dataset.failed;
+    } catch (error) {
+      console.warn('Waveform cache size unavailable:', error.message);
+      delete output.dataset.bytes; output.dataset.failed = 'true';
+    }
+  })().finally(() => { waveformCacheStatsPending = null; renderWaveformCacheSize(); });
+  return waveformCacheStatsPending;
+}
+
+function requestClearWaveformCache() {
+  if (!window.electronAPI?.clearWaveformCache || $('cfg-clear-waveform-cache').disabled) return;
+  showCyberConfirm({
+    title: CVI18n.t('cfg_waveform_cache_confirm_title'),
+    message: CVI18n.t('cfg_waveform_cache_confirm_message'),
+    detail: CVI18n.t('cfg_waveform_cache_confirm_detail'),
+    danger: false, icon: 'trash',
+    onConfirm: async () => {
+      const button = $('cfg-clear-waveform-cache');
+      button.disabled = true;
+      try {
+        const result = await window.electronAPI.clearWaveformCache();
+        if (!result?.ok) throw new Error('Waveform cache clear failed');
+        showToast(CVI18n.t('toast_waveform_cache_cleared'), 'success');
+      } catch (error) {
+        console.error('Waveform cache clear failed:', error.message);
+        showToast(CVI18n.t('toast_waveform_cache_clear_error'), 'error');
+      } finally {
+        await waveformCacheStatsPending;
+        await refreshWaveformCacheStats();
+        button.disabled = false;
+      }
+    }
+  });
+}
+
+$('cfg-clear-waveform-cache').addEventListener('click', requestClearWaveformCache);
+setInterval(() => {
+  if ($('modal-config').classList.contains('active') &&
+      document.querySelector('[data-config-panel="backup"].active') && !$('cfg-clear-waveform-cache').disabled) {
+    void refreshWaveformCacheStats();
+  }
+}, 2000);
 
 const exportSettingsBtn = $('cfg-export-settings');
 if (exportSettingsBtn) {

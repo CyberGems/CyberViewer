@@ -1645,7 +1645,7 @@
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8 7h8"/><path d="M8 11h8"/></svg></div>
               <div>
                 <div class="config-tab-intro-title" data-i18n="cfg_backup_tab_title">Backup &amp; Data</div>
-                <div class="config-tab-intro-desc" data-i18n="cfg_backup_tab_desc">Manage configuration backups, local data, and thumbnail cache.</div>
+                <div class="config-tab-intro-desc" data-i18n="cfg_backup_tab_desc">Manage configuration backups and local caches.</div>
               </div>
             </div>
 
@@ -1737,7 +1737,7 @@
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_data_folder">Data Folder</div>
-                  <div class="config-desc" data-i18n="cfg_data_folder_desc">Open the folder where CyberViewer stores settings and thumbnail cache.</div>
+                  <div class="config-desc" data-i18n="cfg_data_folder_desc">Open the folder where CyberViewer stores settings, sessions, and caches.</div>
                 </div>
                 <button type="button" id="cfg-open-data-folder" class="top-btn config-data-btn" data-i18n="cfg_data_folder_action">Open Folder</button>
               </div>
@@ -1747,6 +1747,14 @@
                   <div class="config-desc" data-i18n="cfg_cache_desc">Remove generated thumbnails. They will be recreated as needed.</div>
                 </div>
                 <button type="button" id="cfg-clear-thumbnail-cache" class="top-btn config-cache-btn" data-i18n="cfg_cache_clear">Clear Cache</button>
+              </div>
+              <div class="config-row" id="cfg-waveform-cache-row">
+                <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_waveform_cache">Waveform Cache</div>
+                  <div class="config-desc" data-i18n="cfg_waveform_cache_desc">Saved waveforms and skipped-section marks. They are rebuilt as you play after clearing.</div>
+                  <div class="config-desc" id="cfg-waveform-cache-size" role="status"></div>
+                </div>
+                <button type="button" id="cfg-clear-waveform-cache" class="top-btn config-cache-btn" data-i18n="cfg_cache_clear" data-i18n-aria="cfg_waveform_cache_confirm_title">Clear Cache</button>
               </div>
               <div class="config-row">
                 <div class="config-info">

@@ -3222,7 +3222,22 @@ ipcMain.handle('waveform-cache:open', async (_event, filePath) => {
     return null;
   }
 });
-ipcMain.handle('waveform-cache:save', (_event, id, snapshot) => audioWaveformCache.save(id, snapshot));
+ipcMain.handle('waveform-cache:save', (_event, id, snapshot, generation) => {
+  if (generation !== audioWaveformCache.generation || audioWaveformCache.clearing) return null;
+  return audioWaveformCache.save(id, snapshot, generation);
+});
+ipcMain.handle('waveform-cache:stats', async () => {
+  try { return { ok: true, ...await audioWaveformCache.stats() }; }
+  catch (error) { console.warn('Waveform cache size unavailable:', error.message); return { ok: false }; }
+});
+ipcMain.handle('waveform-cache:clear', async () => {
+  const clearing = audioWaveformCache.clear();
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send('waveform-cache-cleared');
+  }
+  try { return { ok: true, ...await clearing }; }
+  catch (error) { console.warn('Waveform cache clear failed:', error.message); return { ok: false }; }
+});
 
 ipcMain.handle('get-video-audio-codec', async (event, filePath) => {
   try {

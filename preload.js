@@ -97,7 +97,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openNativeProperties: (path) => ipcRenderer.send('open-native-properties', path),
   getFileInfo: (path) => ipcRenderer.invoke('get-file-info', path),
   openWaveformCache: path => ipcRenderer.invoke('waveform-cache:open', path),
-  saveWaveformCache: (id, snapshot) => ipcRenderer.invoke('waveform-cache:save', id, snapshot),
+  saveWaveformCache: (id, snapshot, generation) => ipcRenderer.invoke('waveform-cache:save', id, snapshot, generation),
+  waveformCacheStats: () => ipcRenderer.invoke('waveform-cache:stats'),
+  clearWaveformCache: () => ipcRenderer.invoke('waveform-cache:clear'),
+  onWaveformCacheCleared: callback => {
+    const handler = () => callback();
+    ipcRenderer.on('waveform-cache-cleared', handler);
+    return () => ipcRenderer.removeListener('waveform-cache-cleared', handler);
+  },
   getVideoAudioCodec: (path) => ipcRenderer.invoke('get-video-audio-codec', path),
   primeVideoPreview: () => ipcRenderer.send('prime-video-preview'),
   getVideoPreviewFrame: (path, time) => ipcRenderer.invoke('get-video-preview-frame', path, time),

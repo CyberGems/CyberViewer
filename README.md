@@ -139,6 +139,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - The seek bar shows a waveform with the played part highlighted and a playhead marking the position. Hovering the bar shows the timestamp at that position. Seeking, shortcuts and keyboard control keep working as before.
 - MP3 waveforms grow from segments already read by playback; unvisited regions stay blank. Hatched warning marks show where damaged audio was skipped. Background analysis yields during loading and seeking. Other tracks over 160 MB keep the plain seek bar.
 - Waveforms and damage marks survive restarting the app through a local cache of up to 256 tracks, without rereading the whole track. A changed file size or modification time invalidates its cached data.
+- Settings > Backup & Data shows the waveform cache size and lets you clear it independently. Tracks and the saved session stay intact; waveforms rebuild as you play.
 - If a later read fails while playable audio remains buffered, that audio finishes normally and respects stop, loop or auto-advance. A file that cannot start keeps its error view with folder navigation available.
 - Audio shares the video playback controls, shortcuts, volume, loop, speed and optional session position restoration. The transport stays visible in windowed mode; only fullscreen auto-hides it.
 - The toolbar **Equalizer** applies the same ten-band DSP to local tracks, with preamp, limiter, six presets, reusable custom mixes, reset and bypass. Preferences persist; YouTube playback is not processed.

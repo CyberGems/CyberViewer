@@ -152,3 +152,78 @@ test('bounds the disk cache without deleting unrelated files', async t => {
   assert.equal((await fs.readdir(root)).filter(name => /^[a-f0-9]{64}\.json$/.test(name)).length, 2);
   assert.equal(await fs.readFile(path.join(root, 'unrelated.json'), 'utf8'), 'keep');
 });
+
+test('reports generated cache bytes and clears them without changing sources or session data', async t => {
+  const { dir, root, source, store }=await fixture(t);
+  assert.deepEqual(await store.stats(),{bytes:0});
+  const session=path.join(dir,'session.json'); await fs.writeFile(session,'saved session');
+  const { id }=await store.open(source); store.save(id,snapshot());
+  const stats=await store.stats();
+  assert.equal(stats.bytes,(await fs.stat(path.join(root,id+'.json'))).size);
+  await fs.writeFile(path.join(root,id+'.json.tmp'),'unfinished');
+  await fs.writeFile(path.join(root,'unrelated.json'),'keep');
+  const result=await store.clear();
+  assert.equal(result.removed,2); assert.equal(result.freedBytes,stats.bytes+10);
+  assert.deepEqual(await store.stats(),{bytes:0});
+  assert.equal(await fs.readFile(source,'utf8'),'Original audio remains unchanged');
+  assert.equal(await fs.readFile(session,'utf8'),'saved session');
+  assert.equal(await fs.readFile(path.join(root,'unrelated.json'),'utf8'),'keep');
+});
+
+test('clearing rejects old renderer snapshots even after the same file is reopened', async t => {
+  const { source,store }=await fixture(t);
+  const old=await store.open(source); store.save(old.id,snapshot(),old.generation);
+  await store.clear();
+  const fresh=await store.open(source);
+  assert.equal(fresh.id,old.id); assert.notEqual(fresh.generation,old.generation);
+  assert.equal(fresh.snapshot,null);
+  assert.equal(store.save(old.id,snapshot(),old.generation),false);
+  assert.deepEqual(await store.stats(),{bytes:0});
+  assert.equal(store.save(fresh.id,snapshot(800),fresh.generation),true);
+  await store.flush();
+  const saved=(await store.open(source)).snapshot;
+  assert.equal(saved.known[50],0); assert.equal(saved.known[800],1);
+});
+
+test('clear waits for an active atomic write and prevents its data from reappearing', async t => {
+  let release,started;
+  const writing=new Promise(resolve=>{started=resolve;});
+  const blocked=new Promise(resolve=>{release=resolve;});
+  const { root,source,store }=await fixture(t,{io:{...fs,writeFile:async(...args)=>{
+    started(); await blocked; return fs.writeFile(...args);
+  }}});
+  const record=await store.open(source); store.save(record.id,snapshot());
+  const flushing=store.flush(); await writing;
+  const clearing=store.clear();
+  assert.equal(store.save(record.id,snapshot(600),record.generation),false);
+  release(); await Promise.all([flushing,clearing]);
+  assert.deepEqual(await store.stats(),{bytes:0});
+  assert.equal((await new AudioWaveformCache(root).open(source)).snapshot,null);
+});
+
+test('an in-flight cache load cannot repopulate records after clear', async t => {
+  const { root,source,store }=await fixture(t);
+  const record=await store.open(source); store.save(record.id,snapshot()); await store.flush();
+  let release,started;
+  const reading=new Promise(resolve=>{started=resolve;});
+  const blocked=new Promise(resolve=>{release=resolve;});
+  const reader=new AudioWaveformCache(root,{io:{...fs,readFile:async(...args)=>{
+    started(); await blocked; return fs.readFile(...args);
+  }}});
+  const opening=reader.open(source); await reading;
+  const clearing=reader.clear(); release();
+  assert.equal(await opening,null); await clearing;
+  assert.equal((await reader.open(source)).snapshot,null);
+});
+
+test('reports a locked cache file as a failure and keeps its actual size visible', async t => {
+  let locked=false;
+  const { source,store }=await fixture(t,{io:{...fs,unlink:async(...args)=>{
+    if(locked) throw new Error('Cache file locked'); return fs.unlink(...args);
+  }}});
+  const record=await store.open(source); store.save(record.id,snapshot());
+  const before=await store.stats(); locked=true;
+  await assert.rejects(store.clear(),/Cache file locked/);
+  assert.deepEqual(await store.stats(),before);
+  locked=false; await store.clear(); assert.deepEqual(await store.stats(),{bytes:0});
+});
