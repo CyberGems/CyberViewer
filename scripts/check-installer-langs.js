@@ -133,6 +133,28 @@ function configuredLanguages() {
   return configured;
 }
 
+/**
+ * Per-category failure counts, shared contract with the suite's other
+ * localization guards (CyberPaste's `printFailureSummary`, CyberSnap's
+ * `Test-Localization.ps1`). The detail lines stay as they are; the run ends
+ * with one aligned block so a reviewer reads the same shape in every repo.
+ */
+const failures = new Map();
+
+function recordFailure(category, count = 1) {
+  if (count <= 0) return;
+  failures.set(category, (failures.get(category) ?? 0) + count);
+}
+
+function printFailureSummary() {
+  if (failures.size === 0) return;
+  const total = [...failures.values()].reduce((sum, count) => sum + count, 0);
+  console.error(`\nLocalization: ${total} problem(s) found:`);
+  for (const [category, count] of [...failures.entries()].sort((a, b) => b[1] - a[1])) {
+    console.error(`  ${category.padEnd(32)} ${count}`);
+  }
+}
+
 function main() {
   const { CODES } = require(path.join(root, 'i18n', 'languages'));
   const { problems, resolved, expectedLcids } = analyze({
@@ -144,7 +166,18 @@ function main() {
 
   if (problems.length) {
     console.error(`installer:check failed with ${problems.length} problem(s):`);
-    for (const problem of problems) console.error(`  - ${problem}`);
+    for (const problem of problems) {
+      console.error(`  - ${problem}`);
+      if (/installerLanguages:/.test(problem)) recordFailure('Installer language drift');
+      else if (/is referenced but never defined/.test(problem)) recordFailure('Missing translations');
+      else if (/has no .* translation/.test(problem)) recordFailure('Missing translations');
+      else if (/defines LCID .* does not load/.test(problem)) recordFailure('Unloaded languages');
+      else if (/is defined but never referenced/.test(problem)) recordFailure('Unused messages');
+      else if (/is defined twice/.test(problem)) recordFailure('Duplicate definitions');
+      else if (/no \$\(CV_\*\) message is referenced/.test(problem)) recordFailure('Missing messages');
+      else recordFailure('Other');
+    }
+    printFailureSummary();
     process.exitCode = 1;
     return;
   }

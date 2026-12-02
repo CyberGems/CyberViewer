@@ -54,15 +54,42 @@ function isEmpty(value) {
   return value === '' || value == null;
 }
 
+/**
+ * Per-category failure counts, shared contract with the suite's other
+ * localization guards (CyberPaste's `printFailureSummary`, CyberSnap's
+ * `Test-Localization.ps1`). The detail lines stay as they are; the run ends
+ * with one aligned block so a reviewer reads the same shape in every repo.
+ */
+const failures = new Map();
+
+function recordFailure(category, count = 1) {
+  if (count <= 0) return;
+  failures.set(category, (failures.get(category) ?? 0) + count);
+}
+
+function printFailureSummary() {
+  if (failures.size === 0) return;
+  const total = [...failures.values()].reduce((sum, count) => sum + count, 0);
+  console.error(`\nLocalization: ${total} problem(s) found:`);
+  for (const [category, count] of [...failures.entries()].sort((a, b) => b[1] - a[1])) {
+    console.error(`  ${category.padEnd(32)} ${count}`);
+  }
+}
+
 function main() {
   const problems = [];
+  const categoryOf = [];
+  const report = (category, message) => {
+    problems.push(message);
+    categoryOf.push(category);
+  };
   const catalog = readLocales();
   const reference = catalog[DEFAULT_LANGUAGE];
 
   for (const namespace of NAMESPACES) {
     const referenceMap = reference[namespace];
     if (!referenceMap) {
-      problems.push(`locale ${DEFAULT_LANGUAGE}: missing "${namespace}" namespace`);
+      report('Missing namespaces', `locale ${DEFAULT_LANGUAGE}: missing "${namespace}" namespace`);
       continue;
     }
 
@@ -70,39 +97,39 @@ function main() {
       if (code === DEFAULT_LANGUAGE) continue;
       const map = catalog[code][namespace];
       if (!map) {
-        problems.push(`locale ${code}: missing "${namespace}" namespace`);
+        report('Missing namespaces', `locale ${code}: missing "${namespace}" namespace`);
         continue;
       }
 
       for (const [key, value] of Object.entries(referenceMap)) {
         if (!(key in map)) {
-          problems.push(`${namespace}.${key}: missing in ${code}`);
+          report('Missing keys', `${namespace}.${key}: missing in ${code}`);
           continue;
         }
         if (placeholders(value) !== placeholders(map[key])) {
-          problems.push(`${namespace}.${key}: placeholder mismatch in ${code} (${placeholders(value)} vs ${placeholders(map[key])})`);
+          report('Placeholder mismatches', `${namespace}.${key}: placeholder mismatch in ${code} (${placeholders(value)} vs ${placeholders(map[key])})`);
         }
         if (isEmpty(map[key])) {
-          problems.push(`${namespace}.${key}: empty value in ${code}`);
+          report('Empty values', `${namespace}.${key}: empty value in ${code}`);
         }
       }
 
       for (const key of Object.keys(map)) {
         if (!(key in referenceMap)) {
-          problems.push(`${namespace}.${key}: orphaned in ${code} (not in ${DEFAULT_LANGUAGE})`);
+          report('Orphaned keys', `${namespace}.${key}: orphaned in ${code} (not in ${DEFAULT_LANGUAGE})`);
         }
       }
     }
 
     for (const [key, value] of Object.entries(referenceMap)) {
-      if (isEmpty(value)) problems.push(`${namespace}.${key}: empty value in ${DEFAULT_LANGUAGE}`);
+      if (isEmpty(value)) report('Empty values', `${namespace}.${key}: empty value in ${DEFAULT_LANGUAGE}`);
     }
   }
 
   // Every key the markup asks for must exist in the reference locale.
   const uiKeys = reference.ui || {};
   for (const key of markupKeys()) {
-    if (!(key in uiKeys)) problems.push(`markup: data-i18n key "${key}" is not in ${DEFAULT_LANGUAGE}.ui`);
+    if (!(key in uiKeys)) report('Markup keys', `markup: data-i18n key "${key}" is not in ${DEFAULT_LANGUAGE}.ui`);
   }
 
   // The generated artifacts must match the source locales; a stale ui.json
@@ -119,14 +146,18 @@ function main() {
   ];
   for (const [file, expected] of generated) {
     const actual = fs.readFileSync(path.join(root, file), 'utf8');
-    if (actual !== expected) problems.push(`${file}: out of date, run npm run i18n:sync`);
+    if (actual !== expected) report('Generated artifacts', `${file}: out of date, run npm run i18n:sync`);
   }
 
-  problems.push(...inlineAttributeProblems());
+  for (const problem of inlineAttributeProblems()) report('Inline UI strings', problem);
 
   if (problems.length) {
     console.error(`i18n:check failed with ${problems.length} problem(s):`);
-    for (const problem of problems) console.error(`  - ${problem}`);
+    problems.forEach((problem, index) => {
+      console.error(`  - ${problem}`);
+      recordFailure(categoryOf[index]);
+    });
+    printFailureSummary();
     process.exitCode = 1;
     return;
   }
