@@ -37,7 +37,7 @@ const {
   isExistingMediaFile, isVideoPath, isAudioPath
 } = require('./lib/paths');
 const { createMediaResponse } = require('./lib/media-protocol');
-const { clearThumbCache, evictThumbCache } = require('./lib/thumb-cache');
+const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thumb-cache');
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { clampWindowBounds, MIN_W, MIN_H, nextBoundsAttempt, boundsMatch, provisionalBoundsForMaximize } = require('./lib/window-bounds');
 const { initUpdater, setAutoCheckEnabled, isPortableBuild } = require('./lib/updater');
@@ -2529,6 +2529,11 @@ ipcMain.handle('scan-folder', async (event, filePath) => {
 const thumbCachePath = path.join(app.getPath('userData'), 'thumb_cache');
 if (!fs.existsSync(thumbCachePath)) fs.mkdirSync(thumbCachePath, { recursive: true });
 pathAllowlist.allow(thumbCachePath);
+
+ipcMain.handle('thumbnail-cache:stats', async () => {
+  try { return { ok: true, ...await thumbCacheStats(thumbCachePath) }; }
+  catch (error) { console.warn('Thumbnail cache size unavailable:', error.message); return { ok: false }; }
+});
 
 ipcMain.handle('clear-thumbnail-cache', () => {
   try {

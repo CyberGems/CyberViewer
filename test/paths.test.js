@@ -13,7 +13,7 @@ const {
   createPathAllowlist,
   isImagePath
 } = require('../lib/paths');
-const { clearThumbCache, evictThumbCache } = require('../lib/thumb-cache');
+const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('../lib/thumb-cache');
 
 describe('cleanFsPath', () => {
   // cleanFsPath normalizes Windows paths: its file:// and cvlocal:// branches
@@ -124,5 +124,36 @@ describe('clearThumbCache', () => {
     assert.deepEqual(fs.readdirSync(tmp), ['keep.txt']);
 
     fs.rmSync(tmp, { recursive: true, force: true });
+  });
+});
+
+describe('thumbCacheStats', () => {
+  it('counts only generated thumbnail files and reflects clearing', async t => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-thumb-size-'));
+    t.after(() => {
+      assert.equal(path.dirname(path.resolve(tmp)), path.resolve(os.tmpdir()));
+      assert.ok(path.basename(tmp).startsWith('cv-thumb-size-'));
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+    fs.writeFileSync(path.join(tmp, 'one.jpg'), Buffer.alloc(12));
+    fs.writeFileSync(path.join(tmp, 'two.jpg'), Buffer.alloc(8));
+    fs.writeFileSync(path.join(tmp, 'keep.txt'), 'keep');
+    fs.mkdirSync(path.join(tmp, 'folder.jpg'));
+    assert.deepEqual(await thumbCacheStats(tmp), { bytes: 20 });
+    clearThumbCache(tmp);
+    assert.deepEqual(await thumbCacheStats(tmp), { bytes: 0 });
+    assert.equal(fs.readFileSync(path.join(tmp, 'keep.txt'), 'utf8'), 'keep');
+  });
+
+  it('reports an absent cache as empty and surfaces other filesystem failures', async t => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-thumb-size-'));
+    t.after(() => {
+      assert.equal(path.dirname(path.resolve(tmp)), path.resolve(os.tmpdir()));
+      assert.ok(path.basename(tmp).startsWith('cv-thumb-size-'));
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+    assert.deepEqual(await thumbCacheStats(path.join(tmp, 'missing')), { bytes: 0 });
+    const file = path.join(tmp, 'file.txt'); fs.writeFileSync(file, 'not a directory');
+    await assert.rejects(thumbCacheStats(file));
   });
 });

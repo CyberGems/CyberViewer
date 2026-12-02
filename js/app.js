@@ -857,7 +857,7 @@ function updateLanguage(lang = CVI18n.language()) {
     window.__cvSyncTitleBarUpdateButton();
   }
   window.CVWorkspace.render();
-  renderWaveformCacheSize();
+  renderCacheSizes();
   if (typeof syncOnboardingLanguageUi === 'function') {
     syncOnboardingLanguageUi();
   }
@@ -9101,6 +9101,7 @@ const CONFIG_CONTROL_ICON_BY_ID = {
   'cfg-autobackup-list': 'clock',
   'cfg-open-data-folder': 'folder-open',
   'cfg-clear-thumbnail-cache': 'trash',
+  'cfg-thumbnail-cache-size': 'trash',
   'cfg-clear-waveform-cache': 'trash',
   'cfg-waveform-cache-size': 'trash',
   'cfg-clear-recent-history': 'clock',
@@ -9300,7 +9301,10 @@ function openConfig() {
 function setActiveConfigTab(tabId) {
   window.CVConfigSelects.close();
   const id = tabId || 'general';
-  if (id === 'backup') void refreshWaveformCacheStats();
+  if (id === 'backup') {
+    void refreshWaveformCacheStats();
+    void refreshThumbnailCacheStats();
+  }
   document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
     const active = btn.dataset.configTab === id;
     btn.classList.toggle('active', active);
@@ -10029,6 +10033,7 @@ function clearRecentHistory() {
 
 function requestClearThumbnailCache() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.clearThumbnailCache) return;
+  if ($('cfg-clear-thumbnail-cache').disabled) return;
   const t = backupUiText();
   showCyberConfirm({
     title: t.cfg_cache_confirm_title || 'Clear Thumbnail Cache',
@@ -10038,6 +10043,8 @@ function requestClearThumbnailCache() {
       'Your images, settings, favorites, and recent lists will not be affected.',
     danger: false,
     onConfirm: async () => {
+      const button = $('cfg-clear-thumbnail-cache');
+      button.disabled = true;
       try {
         const result = await window.electronAPI.clearThumbnailCache();
         if (!result || !result.ok) {
@@ -10048,37 +10055,53 @@ function requestClearThumbnailCache() {
       } catch (err) {
         console.error('Error clearing thumbnail cache:', err);
         showToast(t.toast_cache_clear_error || 'COULD NOT CLEAR THUMBNAIL CACHE', 'error');
+      } finally {
+        await cacheStatsPending.get('cfg-thumbnail-cache-size');
+        await refreshThumbnailCacheStats();
+        button.disabled = false;
       }
     }
   });
 }
 
-function renderWaveformCacheSize() {
-  const output = $('cfg-waveform-cache-size');
-  if (!output) return;
-  const label = output.dataset.bytes !== undefined
-    ? CVI18n.t('cfg_waveform_cache_size', { size: formatBytes(Number(output.dataset.bytes)) })
-    : CVI18n.t(output.dataset.failed === 'true' ? 'cfg_waveform_cache_unavailable' : 'cfg_waveform_cache_loading');
-  if (output.textContent !== label) output.textContent = label;
+function renderCacheSizes() {
+  for (const id of ['cfg-waveform-cache-size', 'cfg-thumbnail-cache-size']) {
+    const output = $(id);
+    if (!output) continue;
+    // Both caches share the same localized size and loading labels.
+    const label = output.dataset.bytes !== undefined
+      ? CVI18n.t('cfg_waveform_cache_size', { size: formatBytes(Number(output.dataset.bytes)) })
+      : CVI18n.t(output.dataset.failed === 'true' ? 'cfg_waveform_cache_unavailable' : 'cfg_waveform_cache_loading');
+    if (output.textContent !== label) output.textContent = label;
+  }
 }
 
-let waveformCacheStatsPending = null;
-function refreshWaveformCacheStats() {
-  const output = $('cfg-waveform-cache-size');
-  if (!output || !window.electronAPI?.waveformCacheStats) return Promise.resolve();
-  if (waveformCacheStatsPending) return waveformCacheStatsPending;
-  waveformCacheStatsPending = (async () => {
+const cacheStatsPending = new Map();
+function refreshCacheStats(id, request) {
+  const output = $(id);
+  if (!output || !request) return Promise.resolve();
+  if (cacheStatsPending.has(id)) return cacheStatsPending.get(id);
+  const pending = (async () => {
     try {
-      const result = await window.electronAPI.waveformCacheStats();
-      if (!result?.ok) throw new Error('Waveform cache size unavailable');
+      const result = await request();
+      if (!result?.ok) throw new Error('Cache size unavailable');
       output.dataset.bytes = String(result.bytes);
       delete output.dataset.failed;
     } catch (error) {
-      console.warn('Waveform cache size unavailable:', error.message);
+      console.warn('Cache size unavailable:', id, error.message);
       delete output.dataset.bytes; output.dataset.failed = 'true';
     }
-  })().finally(() => { waveformCacheStatsPending = null; renderWaveformCacheSize(); });
-  return waveformCacheStatsPending;
+  })().finally(() => { cacheStatsPending.delete(id); renderCacheSizes(); });
+  cacheStatsPending.set(id, pending);
+  return pending;
+}
+
+function refreshWaveformCacheStats() {
+  return refreshCacheStats('cfg-waveform-cache-size', window.electronAPI?.waveformCacheStats);
+}
+
+function refreshThumbnailCacheStats() {
+  return refreshCacheStats('cfg-thumbnail-cache-size', window.electronAPI?.thumbnailCacheStats);
 }
 
 function requestClearWaveformCache() {
@@ -10099,7 +10122,7 @@ function requestClearWaveformCache() {
         console.error('Waveform cache clear failed:', error.message);
         showToast(CVI18n.t('toast_waveform_cache_clear_error'), 'error');
       } finally {
-        await waveformCacheStatsPending;
+        await cacheStatsPending.get('cfg-waveform-cache-size');
         await refreshWaveformCacheStats();
         button.disabled = false;
       }
@@ -10110,8 +10133,9 @@ function requestClearWaveformCache() {
 $('cfg-clear-waveform-cache').addEventListener('click', requestClearWaveformCache);
 setInterval(() => {
   if ($('modal-config').classList.contains('active') &&
-      document.querySelector('[data-config-panel="backup"].active') && !$('cfg-clear-waveform-cache').disabled) {
-    void refreshWaveformCacheStats();
+      document.querySelector('[data-config-panel="backup"].active')) {
+    if (!$('cfg-clear-waveform-cache').disabled) void refreshWaveformCacheStats();
+    if (!$('cfg-clear-thumbnail-cache').disabled) void refreshThumbnailCacheStats();
   }
 }, 2000);
 

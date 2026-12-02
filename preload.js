@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
   openDataFolder: () => ipcRenderer.invoke('open-data-folder'),
   clearThumbnailCache: () => ipcRenderer.invoke('clear-thumbnail-cache'),
+  thumbnailCacheStats: () => ipcRenderer.invoke('thumbnail-cache:stats'),
   openTaskbarSettings: () => ipcRenderer.invoke('open-taskbar-settings'),
   saveSettings: (settings) => ipcRenderer.send('save-settings', settings),
   exportSettingsBackup: (settings) => ipcRenderer.invoke('settings:export-backup', settings),

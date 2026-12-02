@@ -57,12 +57,17 @@ if(!process.versions.electron) {
       const sessionBefore=fs.readFileSync(sessionStore.file);
       const sourceHash=()=>crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex');
       const beforeHash=sourceHash();
+      const thumbnailDir=path.join(dir,'thumb_cache');
+      fs.writeFileSync(path.join(thumbnailDir,'size-one.jpg'),Buffer.alloc(12));
+      fs.writeFileSync(path.join(thumbnailDir,'size-two.jpg'),Buffer.alloc(8));
       const before=await evaluate('const e=window.CVVideo.element; return {time:e.currentTime,url:window.CVVideo.sourceUrl(),file:state.images[state.current].file.path};');
       await evaluate('openConfig(); setActiveConfigTab("backup"); $("cfg-waveform-cache-row").scrollIntoView({block:"center"});');
       await until(()=>evaluate('return Number($("cfg-waveform-cache-size").dataset.bytes)>0;'),'size displayed');
+      await until(()=>evaluate('return $("cfg-thumbnail-cache-size").dataset.bytes==="20";'),'thumbnail size displayed');
       for(const code of await evaluate('return CVI18n.languages.CODES;')) {
         await evaluate('state.settings.app.language='+JSON.stringify(code)+'; CVI18n.setLanguage('+JSON.stringify(code)+'); updateLanguage();');
         assert.ok(await evaluate('return $("cfg-waveform-cache-row").textContent.includes(CVI18n.t("cfg_waveform_cache")) && $("cfg-waveform-cache-size").textContent===CVI18n.t("cfg_waveform_cache_size",{size:formatBytes(Number($("cfg-waveform-cache-size").dataset.bytes))});'),'Localized size '+code);
+        assert.ok(await evaluate('return $("cfg-thumbnail-cache-size").textContent===CVI18n.t("cfg_waveform_cache_size",{size:formatBytes(20)});'),'Localized thumbnail size '+code);
       }
       await evaluate('state.settings.app.language="es"; CVI18n.setLanguage("es"); updateLanguage();');
       for(const theme of await evaluate('return CV_THEMES;')) {
@@ -75,6 +80,17 @@ if(!process.versions.electron) {
         assert.ok(await evaluate('const e=$("cfg-waveform-cache-row"); return e.scrollWidth<=e.clientWidth;'),'No horizontal overflow in '+theme);
         fs.writeFileSync(path.join(dir,'waveform-settings-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
       }
+      fs.writeFileSync(path.join(thumbnailDir,'size-three.jpg'),Buffer.alloc(10));
+      await until(()=>evaluate('return $("cfg-thumbnail-cache-size").dataset.bytes==="30";'),'thumbnail size updates while settings stay open');
+      await evaluate('$("cfg-clear-thumbnail-cache").click(); $("btn-confirm-cancel").click();');
+      assert.equal((await evaluate('return window.electronAPI.thumbnailCacheStats();')).bytes,30);
+      await evaluate('$("cfg-clear-thumbnail-cache").click(); $("btn-confirm-ok").click();');
+      await until(()=>evaluate('return !$("cfg-clear-thumbnail-cache").disabled && $("cfg-thumbnail-cache-size").dataset.bytes==="0";'),'thumbnail size after clear');
+      assert.ok((await evaluate('return window.electronAPI.waveformCacheStats();')).bytes>0,'Thumbnail clearing preserves waveform cache');
+      assert.deepEqual(fs.readFileSync(sessionStore.file),sessionBefore,'Thumbnail clearing preserves saved session');
+      assert.equal(sourceHash(),beforeHash,'Thumbnail clearing preserves source audio');
+      fs.writeFileSync(path.join(thumbnailDir,'size-again.jpg'),Buffer.alloc(20));
+      await until(()=>evaluate('return $("cfg-thumbnail-cache-size").dataset.bytes==="20";'),'new thumbnail data is counted');
       await evaluate('$("cfg-clear-waveform-cache").click();');
       assert.ok(await evaluate('return $("modal-cyber-confirm").classList.contains("active") && $("confirm-detail").textContent===CVI18n.t("cfg_waveform_cache_confirm_detail");'));
       await evaluate('$("btn-confirm-cancel").click();');
@@ -87,12 +103,13 @@ if(!process.versions.electron) {
       const after=await evaluate('const e=window.CVVideo.element; return {time:e.currentTime,url:window.CVVideo.sourceUrl(),file:state.images[state.current].file.path};');
       assert.deepEqual(after,before,'Clearing does not reload or seek media');
       assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),0);
+      assert.equal((await evaluate('return window.electronAPI.thumbnailCacheStats();')).bytes,20,'Waveform clearing preserves thumbnails');
       await evaluate('closeModal("modal-config"); window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
       await until(()=>evaluate('return window.CVVideo.element.currentTime>.15;'),'playback after clear');
       await evaluate('window.CVVideo.element.pause();');
       assert.equal(await evaluate('return !!window.CVVideo.element.error || document.body.classList.contains("image-error");'),false);
       assert.equal((await evaluate('return window.electronAPI.waveformCacheStats();')).bytes,0);
-      console.log('PASS settings size, six locales, three themes, cancel and clear preserve the audio and saved session');
+      console.log('PASS both cache sizes, live updates, six locales, three themes and independent clearing preserve source audio and session');
     }
     clearTimeout(watchdog); app.quit();
   }).catch(error=>{console.error(error);app.exit(1);});
