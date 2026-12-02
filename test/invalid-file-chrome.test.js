@@ -66,7 +66,7 @@ describe('invalid-file view chrome', () => {
     // No frame to pan: the grab cursor only confuses.
     assert.match(css, /body\.image-error #viewer-wrap \{ cursor: default; \}/);
     // The prev/next arrows would float over the banner.
-    assert.match(css, /body\.image-error #nav-container \{ display: none !important; \}/);
+    assert.match(css, /body\.image-error #nav-container \{ display: flex !important; opacity: 1 !important;/);
     // The canvas gestures become no-ops while the banner owns the screen.
     const guard = /if \(document\.body\.classList\.contains\('image-error'\)\) return;/;
     const wheel = appJs.match(/viewerWrap\.addEventListener\('wheel',[\s\S]*?\}, \{ passive: false \}\);/);

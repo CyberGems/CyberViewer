@@ -2921,11 +2921,15 @@
   body.image-error #viewer-wrap {
     cursor: default;
   }
-  /* Prev/next arrows would float over the banner and duplicate the tab bar;
-     hide them so the banner owns the screen. */
+  /* Keep folder navigation available when the selected file cannot open. */
   body.image-error #nav-container {
-    display: none !important;
+    display: flex !important;
+    opacity: 1 !important;
+    pointer-events: none;
+    z-index: 11;
   }
+  body.image-error #nav-container .nav-btn { pointer-events: auto; }
+  body.image-error #nav-container.nav-useless { display: none !important; }
 
   .err-frame {
     --cv-error-ink: color-mix(in srgb, var(--cyber-danger) 70%, var(--cyber-text) 30%);
