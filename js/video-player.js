@@ -35,7 +35,7 @@ window.CVVideo = (() => {
   // moment the spinner gave way to the frame. Read it with
   // CVVideo.openTiming() or as the cv-media-open measure in DevTools.
   let openTiming = null;
-  const text = key => window.CVI18n.t(key);
+  const text = (key, values) => window.CVI18n.t(key, values);
   const PREVIEW_BULK_PIXELS = 2560 * 1440;
   const active = () => window.CVFormats.isPlayable(state.images[state.current]);
   const mediaPathKey = value => String(value || '').replace(/\\/g, '/').toLowerCase();

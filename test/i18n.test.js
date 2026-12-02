@@ -78,6 +78,21 @@ describe('renderer runtime', () => {
     assert.match(i18n.t('tabs_close_all_confirm', { count: 4 }), /4/);
   });
 
+  // The close-all confirmation used to pick the `_one` suffix by hand and ask
+  // for the bare key otherwise, which the catalog no longer carries, so the
+  // label rendered as the raw key. One call has to cover both counts.
+  it('resolves the close-all confirmation at any tab count', () => {
+    for (const code of ['en', 'es']) {
+      i18n.setLanguage(code);
+      assert.ok(!i18n.t('tabs_close_all_confirm', { count: 1 }).startsWith('tabs_'), code);
+      for (const count of [2, 5, 13]) {
+        const label = i18n.t('tabs_close_all_confirm', { count });
+        assert.ok(!label.startsWith('tabs_'), `${code} at ${count}`);
+        assert.ok(label.includes(String(count)), `${code} at ${count} shows the count`);
+      }
+    }
+  });
+
   // The category comes from Intl.PluralRules, not from `count === 1`. French and
   // Portuguese treat 0 as `one`, so a binary branch showed the plural at zero.
   it('follows the plural categories of each language', () => {

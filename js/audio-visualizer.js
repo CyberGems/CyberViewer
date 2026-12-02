@@ -67,7 +67,7 @@ window.CVAudioVisuals = (() => {
   // the caption's narrow column, which the earlier 10% inset did by accident.
   const inset = .04;
   const frameMs = 1000 / 30;
-  const text = key => window.CVI18n.t(key);
+  const text = (key, values) => window.CVI18n.t(key, values);
   const enabled = () => !!image && mode !== 'off' && !reducedMotion.matches;
   const visible = () => enabled() && !document.hidden;
   const playing = () => visible() && image.loaded && !media.paused && !media.ended && !!analyser;

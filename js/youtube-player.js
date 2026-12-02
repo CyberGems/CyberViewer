@@ -4,7 +4,7 @@
 window.CVYouTube = (() => {
   let owner = null, id = 0, timeout = null, error = null, blocked = false, info = null, frame = null, lastBounds = '', lastPlaylistState = '';
   let onReady = null, posterId = '', posterToken = 0;
-  const text = key => window.CVI18n.t(key);
+  const text = (key, values) => window.CVI18n.t(key, values);
   const active = () => window.CVYouTubeSource.isYouTube(state.images[state.current]);
   function bounds() {
     const rect = $('youtube-slot').getBoundingClientRect();

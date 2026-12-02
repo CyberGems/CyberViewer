@@ -38,7 +38,9 @@ window.CVWorkspace = (() => {
   let dialogDepth = 0;
   let activationSeq = 0;
 
-  const text = key => window.CVI18n.t(key);
+  // Forward the values as well: the counted strings need `{ count }` for the
+  // runtime to pick the right plural form.
+  const text = (key, values) => window.CVI18n.t(key, values);
   const edited = tab => tab.view.hasChanges || !tab.image.file.path || !!imageHistory.current(tab)?.pending;
   function syncTitle() {
     if (!isElectron) return;
@@ -816,8 +818,11 @@ window.CVWorkspace = (() => {
     button.setAttribute('aria-expanded', String(showing));
     confirmation.hidden = !showing;
     if (showing) {
-      const key = model.tabs.length === 1 ? 'tabs_close_all_confirm_one' : 'tabs_close_all_confirm';
-      $('tab-switcher-close-confirm-text').textContent = text(key).replace('{count}', model.tabs.length);
+      // The runtime owns plural selection: it derives the category from the
+      // count, so this call site never picks a suffix by hand and never asks for
+      // a bare key the catalog no longer carries.
+      $('tab-switcher-close-confirm-text').textContent =
+        text('tabs_close_all_confirm', { count: model.tabs.length });
       if (focus) $('tab-switcher-close-cancel').focus();
     } else if (focus) button.focus();
   }
