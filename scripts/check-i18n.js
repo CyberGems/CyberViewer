@@ -144,6 +144,8 @@ function main() {
 
   for (const problem of inlineAttributeProblems()) report('Inline UI strings', problem);
 
+  for (const problem of inlineTextProblems()) report('Inline markup text', problem);
+
   for (const problem of pluralProblems(reference)) {
     report(problem.category, problem.message);
   }
@@ -195,6 +197,78 @@ function inlineAttributeProblems() {
       if (/^(CyberViewer|CyberGems)( Logo)?$/.test(value)) continue;
       problems.push(`CyberViewer.html: ${attribute}="${value}" has no data-i18n hook`);
     }
+  }
+  return problems;
+}
+
+/**
+ * Visible text written straight into the markup.
+ *
+ * A node such as `<span>Guardar</span>` never reaches the catalog, so it keeps
+ * that language's word in all six. Ported from CyberClock's guard.
+ *
+ * Accepted lines, each for a concrete reason:
+ *  - `<title>`: fixed window names, not UI copy.
+ *  - a node whose `id` a script rewrites at runtime. Every id below is written
+ *    by the file named next to it, so a stale exemption can be checked instead
+ *    of guessed.
+ *  - brand names, shortcut chips and sample values.
+ */
+const INLINE_TEXT_SKIP = new Set([
+  'Cyber', 'Viewer', 'CyberViewer', 'CyberGems',
+  'Alt+Shift+V', 'English', 'Español',
+  '© 2026 CyberGems',
+  'imagen.png'
+]);
+
+const RUNTIME_REPLACED_IDS = new Set([
+  // js/video-player.js rewrites the screen-reader labels.
+  'video-play-label', 'video-mute-label',
+  // js/audio-equalizer.js writes the power, preset and status labels.
+  'audio-equalizer-power-label', 'audio-equalizer-preset-editor-label',
+  'audio-equalizer-preset-confirm-label', 'audio-equalizer-status',
+  // js/app.js writes the error banner and the confirm dialog.
+  'error-banner-sub', 'confirm-title-text', 'confirm-message', 'confirm-detail',
+  // js/i18n.js fills the onboarding hotkey chip.
+  'ob-hotkey-kbd'
+]);
+
+function inlineTextProblems() {
+  const problems = [];
+  const en = readLocales()[DEFAULT_LANGUAGE];
+  const values = new Set();
+  for (const namespace of NAMESPACES) {
+    for (const value of Object.values(en[namespace] || {})) values.add(String(value));
+  }
+
+  for (const file of ['CyberViewer.html', 'tray-menu.html']) {
+    const lines = fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/);
+    const reported = new Set();
+    let inComment = false;
+    let inTitle = false;
+    lines.forEach((line, index) => {
+      if (/<!--/.test(line)) inComment = true;
+      if (/-->/.test(line)) { inComment = false; return; }
+      if (inComment) return;
+      if (/<title>/.test(line)) inTitle = true;
+      if (/<\/title>/.test(line)) { inTitle = false; return; }
+      if (inTitle) return;
+      if (/data-i18n/.test(line)) return;
+      if (/<script|<\/script|<style|<\/style/.test(line)) return;
+      for (const match of line.matchAll(/>([^<>]+)</g)) {
+        const text = match[1].replace(/&[a-z0-9#]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+        if (!text || INLINE_TEXT_SKIP.has(text)) continue;
+        if (!/[A-Za-zÀ-ÿ]{3,}/.test(text)) continue;
+        if (values.has(text)) continue;
+        // Any id on the line that a script rewrites makes this a placeholder.
+        // A wrapper id can appear before the text node's own id, so check all.
+        const ids = [...line.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+        if (ids.some((id) => RUNTIME_REPLACED_IDS.has(id))) continue;
+        if (reported.has(text)) continue;
+        reported.add(text);
+        problems.push(`${file}:${index + 1}: "${text}" is written in the markup and has no data-i18n`);
+      }
+    });
   }
   return problems;
 }
