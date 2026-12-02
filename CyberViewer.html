@@ -988,6 +988,175 @@
   </div>
 </div>
 
+<!-- MODAL: FIRST-RUN ONBOARDING -->
+<div id="modal-onboarding" class="modal-overlay onboarding-overlay" aria-labelledby="onboarding-title" data-i18n-aria="onboarding_dialog_aria" aria-label="CyberViewer setup guide">
+  <div class="modal-box onboarding-box">
+    <div class="onboarding-top">
+      <div class="onboarding-brand">
+        <img src="assets/icon.png" alt="" draggable="false">
+        <span>CyberViewer</span>
+      </div>
+      <div class="onboarding-dots" aria-hidden="true">
+        <div class="onboarding-dot active" data-onboarding-dot="1">
+          <i></i>
+          <em data-i18n="onboarding_step_welcome">Welcome</em>
+        </div>
+        <div class="onboarding-dot" data-onboarding-dot="2">
+          <i></i>
+          <em data-i18n="onboarding_step_system">System</em>
+        </div>
+        <div class="onboarding-dot" data-onboarding-dot="3">
+          <i></i>
+          <em data-i18n="onboarding_step_ready">Ready</em>
+        </div>
+      </div>
+      <button type="button" class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" id="btn-onboarding-close"
+        data-i18n-tt="close" data-tooltip="Close" data-i18n-aria="close" aria-label="Close">&#10005;</button>
+    </div>
+
+    <div class="onboarding-body">
+      <section class="onboarding-step" data-onboarding-step="1">
+        <div class="onboarding-hero">
+          <img src="assets/icon.png" alt="" draggable="false">
+        </div>
+        <h2 class="onboarding-heading" id="onboarding-title" data-i18n="onboarding_welcome_title">Welcome to CyberViewer</h2>
+        <p class="onboarding-sub" data-i18n="onboarding_welcome_sub">Images, video and audio in one fast window. Choose your language and look to get started.</p>
+
+        <div class="onboarding-fieldset">
+          <div class="onboarding-legend" data-i18n="onboarding_language_legend">Language</div>
+          <div id="onboarding-lang-grid" class="onboarding-lang-grid"></div>
+        </div>
+
+        <div class="onboarding-fieldset">
+          <div class="onboarding-legend" data-i18n="onboarding_theme_legend">Appearance</div>
+          <div class="theme-grid" role="radiogroup" data-i18n-aria="onboarding_theme_legend" aria-label="Appearance" id="onboarding-theme-grid">
+            <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
+              <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-card-name" data-i18n="cfg_theme_cyberviewer_name">CyberViewer</span>
+              <span class="theme-card-desc" data-i18n="cfg_theme_cyberviewer_desc">Dark with color accent.</span>
+            </button>
+            <button type="button" class="theme-card" data-theme-opt="gray" role="radio" aria-checked="false">
+              <span class="theme-preview theme-preview-gray" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-card-name" data-i18n="cfg_theme_gray_name">Gray</span>
+              <span class="theme-card-desc" data-i18n="cfg_theme_gray_desc">Neutral grayscale without color.</span>
+            </button>
+            <button type="button" class="theme-card" data-theme-opt="light" role="radio" aria-checked="false">
+              <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-card-name" data-i18n="cfg_theme_light_name">Light</span>
+              <span class="theme-card-desc" data-i18n="cfg_theme_light_desc">Light interface with color accent.</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="onboarding-fieldset onboarding-accent-section" id="onboarding-accent-section">
+          <div class="onboarding-legend" data-i18n="onboarding_accent_legend">Accent color</div>
+          <div class="color-grid onboarding-color-grid" id="onboarding-accent-grid" role="group" data-i18n-aria="accent_color" aria-label="Accent color">
+            <button type="button" class="color-opt active" style="background:#00d4ff" data-color="#00d4ff" data-i18n-aria="accent_cyan" aria-label="Cyan" aria-pressed="true"></button>
+            <button type="button" class="color-opt" style="background:#ff2d78" data-color="#ff2d78" data-i18n-aria="accent_pink" aria-label="Pink" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#a8ff3e" data-color="#a8ff3e" data-i18n-aria="accent_green" aria-label="Green" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#ffae00" data-color="#ffae00" data-i18n-aria="accent_orange" aria-label="Orange" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#b967ff" data-color="#b967ff" data-i18n-aria="accent_violet" aria-label="Violet" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#4d8dff" data-color="#4d8dff" data-i18n-aria="accent_blue" aria-label="Blue" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#ff5c6c" data-color="#ff5c6c" data-i18n-aria="accent_red" aria-label="Red" aria-pressed="false"></button>
+            <button type="button" class="color-opt" style="background:#45e0c0" data-color="#45e0c0" data-i18n-aria="accent_mint" aria-label="Mint" aria-pressed="false"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="onboarding-step" data-onboarding-step="2" hidden>
+        <h2 class="onboarding-heading" data-i18n="onboarding_system_title">Set up how CyberViewer fits Windows</h2>
+        <p class="onboarding-sub" data-i18n="onboarding_system_sub">Pick the system options you want now. You can change any of them later in Settings.</p>
+
+        <div class="onboarding-card-list">
+          <label class="onboarding-toggle-card" for="ob-close-tray">
+            <span class="onboarding-toggle-copy">
+              <span class="config-name" data-i18n="onboarding_tray_title">Keep running in the system tray</span>
+              <span class="config-desc" data-i18n="onboarding_tray_desc">Closing the window minimizes CyberViewer to the tray so opening files stays instant.</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="ob-close-tray">
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="onboarding-toggle-card" for="ob-context-menu">
+            <span class="onboarding-toggle-copy">
+              <span class="config-name" data-i18n="onboarding_context_title">Windows Explorer context menu</span>
+              <span class="config-desc" data-i18n="onboarding_context_desc">Add an option to open images, videos and folders from Windows right-click menus.</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="ob-context-menu">
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="onboarding-toggle-card" for="ob-restore-session">
+            <span class="onboarding-toggle-copy">
+              <span class="config-name" data-i18n="onboarding_session_title">Restore previous session</span>
+              <span class="config-desc" data-i18n="onboarding_session_desc">Reopen your tabs and views automatically when CyberViewer starts.</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="ob-restore-session">
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <div class="onboarding-toggle-card onboarding-default-apps-card">
+            <div class="onboarding-toggle-copy">
+              <div class="config-name" data-i18n="onboarding_default_apps_title">Default media viewer</div>
+              <div class="config-desc" data-i18n="onboarding_default_apps_desc">Want double-clicked photos, videos or audio to open in CyberViewer?</div>
+            </div>
+            <button type="button" id="btn-onboarding-default-apps" class="cfg-file-assoc-btn" data-i18n="onboarding_default_apps_btn">Open Windows Default Apps</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="onboarding-step" data-onboarding-step="3" hidden>
+        <div class="onboarding-done-badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <h2 class="onboarding-heading" data-i18n="onboarding_ready_title">You're all set</h2>
+        <p class="onboarding-sub" data-i18n="onboarding_ready_sub">Drop any image, video, audio file or folder onto the window whenever you are ready.</p>
+
+        <div class="onboarding-tips">
+          <div class="onboarding-tip-chip">
+            <kbd>Ctrl+O</kbd>
+            <span data-i18n="onboarding_tip_open">Open file</span>
+          </div>
+          <div class="onboarding-tip-chip">
+            <kbd>&#8592; &#8594;</kbd>
+            <span data-i18n="onboarding_tip_browse">Browse folder</span>
+          </div>
+          <div class="onboarding-tip-chip">
+            <kbd>F11</kbd>
+            <span data-i18n="onboarding_tip_fullscreen">Fullscreen</span>
+          </div>
+          <div class="onboarding-tip-chip">
+            <kbd id="ob-hotkey-kbd">Alt+Shift+V</kbd>
+            <span data-i18n="onboarding_tip_toggle">Show or hide</span>
+          </div>
+        </div>
+
+        <p class="onboarding-ready-hint" data-i18n="onboarding_ready_hint">You can reopen this guide or fine-tune every option anytime in Settings.</p>
+      </section>
+    </div>
+
+    <div class="onboarding-footer">
+      <button type="button" class="top-btn onboarding-skip-btn" id="btn-onboarding-skip" data-i18n="onboarding_skip">Skip</button>
+      <div class="onboarding-nav-btns">
+        <button type="button" class="top-btn btn-cancel" id="btn-onboarding-back" data-i18n="onboarding_back" hidden>Back</button>
+        <button type="button" class="top-btn btn-primary" id="btn-onboarding-primary">
+          <span class="btn-label" id="btn-onboarding-primary-label" data-i18n="onboarding_next">Next</span>
+          <span class="btn-key-hint" aria-hidden="true"><svg class="btn-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a3 3 0 0 1-3 3H4m0 0l5-5m-5 5l5 5"/></svg></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: PRINT / EXPORT PDF (Chromium engine) -->
 <div id="modal-print-export" class="modal-overlay">
   <div class="modal-box">
@@ -1234,6 +1403,13 @@
                 <select id="cfg-monitor" class="cfg-select">
                   <option value="auto" data-i18n="monitor_auto">Último usado</option>
                 </select>
+              </div>
+              <div class="config-row">
+                <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_welcome_guide">Guía de bienvenida</div>
+                  <div class="config-desc" data-i18n="cfg_welcome_guide_desc">Vuelve a abrir el asistente inicial para revisar idioma, tema y opciones de Windows.</div>
+                </div>
+                <button type="button" id="btn-open-onboarding" class="cfg-file-assoc-btn" data-i18n="cfg_welcome_guide_btn">Abrir guía</button>
               </div>
             </div>
           </section>

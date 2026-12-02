@@ -367,6 +367,7 @@ const state = {
       statusbarVisible: true,
       closeToTray: false,
       closeChoiceMade: false,
+      onboardingDone: true,
       closeImageOnTray: true,
       trayRecentImages: true,
       showSuiteRecommendations: true,
@@ -857,6 +858,9 @@ function updateLanguage(lang = CVI18n.language()) {
   }
   window.CVWorkspace.render();
   renderWaveformCacheSize();
+  if (typeof syncOnboardingLanguageUi === 'function') {
+    syncOnboardingLanguageUi();
+  }
   if (document.body.classList.contains('image-error')) setImageError(state.images[state.current]);
 }
 
@@ -6794,6 +6798,11 @@ document.addEventListener('keydown', e => {
       return;
     }
     if (state.isGhost) toggleFullscreen();
+    if (typeof isOnboardingActive === 'function' && isOnboardingActive()) {
+      finishOnboarding();
+      e.preventDefault();
+      return;
+    }
     closeModal('modal-config');
     closeModal('modal-youtube');
     closeModal('modal-resize');
@@ -6886,6 +6895,12 @@ document.addEventListener('keydown', e => {
     }
     if ($('modal-tray-pin').classList.contains('active')) {
       const btn = $('btn-tray-pin-settings');
+      if (btn) btn.click();
+      e.preventDefault();
+      return;
+    }
+    if (typeof isOnboardingActive === 'function' && isOnboardingActive()) {
+      const btn = $('btn-onboarding-primary');
       if (btn) btn.click();
       e.preventDefault();
       return;
@@ -8235,6 +8250,7 @@ function maybeShowPendingTrayPinReminder() {
   }
   if (document.visibilityState === 'hidden') return;
   if ($('modal-config') && $('modal-config').classList.contains('active')) return;
+  if (isOnboardingActive() || shouldAutoOpenOnboarding()) return;
   pendingTrayPinReminder = false;
   openTrayPinReminder({ automatic: true });
 }
@@ -8548,6 +8564,260 @@ if (typeof window.electronAPI.onConfirmFirstClose === 'function') {
     const checkbox = $('cfg-first-close-remember');
     if (checkbox) checkbox.checked = false;
     openModal('modal-first-close');
+  });
+}
+
+// ── FIRST-RUN ONBOARDING ──
+let onboardingStep = 1;
+let onboardingReplay = false;
+let onboardingInitialLang = 'en';
+
+function isOnboardingActive() {
+  const modal = $('modal-onboarding');
+  return !!(modal && modal.classList.contains('active'));
+}
+
+function shouldAutoOpenOnboarding() {
+  return !!(
+    isElectron
+    && state.settings
+    && state.settings.app
+    && state.settings.app.onboardingDone === false
+    && (!state.images || state.images.length === 0)
+  );
+}
+
+function syncOnboardingLanguageUi() {
+  const langGrid = $('onboarding-lang-grid');
+  const activeCode = CVI18n.language();
+  if (langGrid) {
+    langGrid.querySelectorAll('.onboarding-lang-btn').forEach((btn) => {
+      const active = btn.dataset.langCode === activeCode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  const primaryLabel = $('btn-onboarding-primary-label');
+  if (primaryLabel) {
+    primaryLabel.textContent = CVI18n.t(onboardingStep === 3 ? 'onboarding_finish' : 'onboarding_next');
+  }
+}
+
+function renderOnboardingLanguageButtons() {
+  const langGrid = $('onboarding-lang-grid');
+  if (!langGrid || !CVI18n.languages || !Array.isArray(CVI18n.languages.LANGUAGES)) return;
+  langGrid.textContent = '';
+  const activeCode = CVI18n.language();
+  for (const entry of CVI18n.languages.LANGUAGES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'onboarding-lang-btn';
+    btn.dataset.langCode = entry.code;
+    btn.textContent = entry.nativeName;
+    const isActive = entry.code === activeCode;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    btn.addEventListener('click', () => {
+      if (state.settings && state.settings.app) {
+        state.settings.app.language = entry.code;
+      }
+      CVI18n.setLanguage(entry.code);
+      updateLanguage(entry.code);
+      syncOnboardingLanguageUi();
+    });
+    langGrid.appendChild(btn);
+  }
+}
+
+function syncOnboardingThemeAndAccent() {
+  const appSettings = (state.settings && state.settings.app) || {};
+  const theme = normalizeAppearanceTheme(appSettings.appearanceTheme);
+  const accent = (appSettings.accentColor || '#00d4ff').toLowerCase();
+
+  document.querySelectorAll('#onboarding-theme-grid .theme-card').forEach((card) => {
+    const active = card.dataset.themeOpt === theme;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-checked', active ? 'true' : 'false');
+  });
+
+  document.querySelectorAll('#onboarding-accent-grid .color-opt').forEach((opt) => {
+    const active = (opt.dataset.color || '').toLowerCase() === accent;
+    opt.classList.toggle('active', active);
+    opt.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+
+  const accentSection = $('onboarding-accent-section');
+  if (accentSection) accentSection.classList.toggle('is-theme-disabled', theme === 'gray');
+}
+
+function syncOnboardingControls() {
+  const appSettings = (state.settings && state.settings.app) || {};
+  syncOnboardingThemeAndAccent();
+  syncOnboardingLanguageUi();
+
+  const trayCheck = $('ob-close-tray');
+  if (trayCheck) trayCheck.checked = appSettings.closeToTray === true;
+  const ctxCheck = $('ob-context-menu');
+  if (ctxCheck) ctxCheck.checked = appSettings.contextMenuEnabled === true;
+  const sessionCheck = $('ob-restore-session');
+  if (sessionCheck) sessionCheck.checked = appSettings.restoreSession === true;
+
+  const hotkeyEl = $('ob-hotkey-kbd');
+  if (hotkeyEl) {
+    const raw = (appSettings.toggleHotkey || '').trim();
+    hotkeyEl.textContent = !raw || raw === 'disabled' ? 'Alt+Shift+V' : raw;
+  }
+}
+
+function setOnboardingStep(step) {
+  const nextStep = Math.max(1, Math.min(3, Number(step) || 1));
+  onboardingStep = nextStep;
+
+  document.querySelectorAll('#modal-onboarding [data-onboarding-step]').forEach((section) => {
+    const isCurrent = Number(section.dataset.onboardingStep) === nextStep;
+    section.hidden = !isCurrent;
+  });
+
+  document.querySelectorAll('#modal-onboarding [data-onboarding-dot]').forEach((dot) => {
+    const num = Number(dot.dataset.onboardingDot);
+    dot.classList.toggle('active', num === nextStep);
+    dot.classList.toggle('done', num < nextStep);
+  });
+
+  const skipBtn = $('btn-onboarding-skip');
+  if (skipBtn) skipBtn.hidden = nextStep === 3;
+
+  const backBtn = $('btn-onboarding-back');
+  if (backBtn) backBtn.hidden = nextStep === 1;
+
+  syncOnboardingLanguageUi();
+}
+
+function openOnboarding({ replay = false } = {}) {
+  onboardingReplay = !!replay;
+  onboardingInitialLang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
+  renderOnboardingLanguageButtons();
+  syncOnboardingControls();
+  setOnboardingStep(1);
+  openModal('modal-onboarding');
+}
+
+function finishOnboarding() {
+  if (!state.settings || !state.settings.app) {
+    closeModal('modal-onboarding');
+    return;
+  }
+
+  const appSettings = state.settings.app;
+  const prevTray = appSettings.closeToTray === true;
+  const prevContext = appSettings.contextMenuEnabled === true;
+
+  const trayCheck = $('ob-close-tray');
+  const ctxCheck = $('ob-context-menu');
+  const sessionCheck = $('ob-restore-session');
+
+  const nextTray = trayCheck ? trayCheck.checked : prevTray;
+  const nextContext = ctxCheck ? ctxCheck.checked : prevContext;
+  const nextRestore = sessionCheck ? sessionCheck.checked : (appSettings.restoreSession === true);
+
+  appSettings.onboardingDone = true;
+  appSettings.closeToTray = nextTray;
+  if (nextTray) appSettings.closeChoiceMade = true;
+  appSettings.contextMenuEnabled = nextContext;
+  appSettings.restoreSession = nextRestore;
+
+  const nextLang = appSettings.language || 'en';
+  if (isElectron && window.electronAPI && window.electronAPI.registerContextMenu) {
+    const langChanged = prevContext && nextContext && nextLang !== onboardingInitialLang;
+    if (prevContext !== nextContext || langChanged) {
+      window.electronAPI.registerContextMenu(nextContext, nextLang).catch((err) => {
+        console.error('Error updating context menu from onboarding:', err);
+      });
+    }
+  }
+
+  applySettings();
+  if (isElectron && window.electronAPI && window.electronAPI.saveSettings) {
+    window.electronAPI.saveSettings(appSettings);
+  }
+  closeModal('modal-onboarding');
+
+  if (nextTray && (!onboardingReplay || !prevTray) && !isTrayPinReminderDismissed()) {
+    pendingTrayPinReminder = true;
+    setTimeout(maybeShowPendingTrayPinReminder, 350);
+  } else {
+    maybeShowPendingTrayPinReminder();
+  }
+}
+
+document.querySelectorAll('#onboarding-theme-grid .theme-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    const theme = normalizeAppearanceTheme(card.dataset.themeOpt);
+    if (state.settings && state.settings.app) {
+      state.settings.app.appearanceTheme = theme;
+      applyAppearanceTheme(theme, state.settings.app.accentColor);
+    } else {
+      applyAppearanceTheme(theme, '#00d4ff');
+    }
+    syncOnboardingThemeAndAccent();
+  });
+});
+
+document.querySelectorAll('#onboarding-accent-grid .color-opt').forEach((opt) => {
+  opt.addEventListener('click', () => {
+    const color = opt.dataset.color || '#00d4ff';
+    if (state.settings && state.settings.app) {
+      state.settings.app.accentColor = color;
+      applyAppearanceTheme(state.settings.app.appearanceTheme, color);
+    } else {
+      applyAppearanceTheme('cyberviewer', color);
+    }
+    syncOnboardingThemeAndAccent();
+  });
+});
+
+const obDefaultAppsBtn = $('btn-onboarding-default-apps');
+if (obDefaultAppsBtn) {
+  obDefaultAppsBtn.addEventListener('click', () => {
+    if (isElectron && window.electronAPI && window.electronAPI.openDefaultAppsSettings) {
+      window.electronAPI.openDefaultAppsSettings();
+    }
+  });
+}
+
+const obCloseBtn = $('btn-onboarding-close');
+if (obCloseBtn) obCloseBtn.addEventListener('click', finishOnboarding);
+const obSkipBtn = $('btn-onboarding-skip');
+if (obSkipBtn) obSkipBtn.addEventListener('click', finishOnboarding);
+const obBackBtn = $('btn-onboarding-back');
+if (obBackBtn) {
+  obBackBtn.addEventListener('click', () => {
+    setOnboardingStep(onboardingStep - 1);
+  });
+}
+const obPrimaryBtn = $('btn-onboarding-primary');
+if (obPrimaryBtn) {
+  obPrimaryBtn.addEventListener('click', () => {
+    if (onboardingStep < 3) {
+      setOnboardingStep(onboardingStep + 1);
+    } else {
+      finishOnboarding();
+    }
+  });
+}
+
+const obOverlay = $('modal-onboarding');
+if (obOverlay) {
+  obOverlay.addEventListener('click', (e) => {
+    if (e.target === obOverlay) finishOnboarding();
+  });
+}
+
+const openOnboardingFromSettingsBtn = $('btn-open-onboarding');
+if (openOnboardingFromSettingsBtn) {
+  openOnboardingFromSettingsBtn.addEventListener('click', () => {
+    closeModal('modal-config');
+    openOnboarding({ replay: true });
   });
 }
 
@@ -9118,6 +9388,7 @@ function getFactoryAppSettings() {
     statusbarVisible: true,
     closeToTray: false,
     closeChoiceMade: false,
+    onboardingDone: true,
     closeImageOnTray: true,
     trayRecentImages: true,
     showSuiteRecommendations: true,
@@ -10285,6 +10556,9 @@ if (isElectron) {
       applySettings();
       await window.CVWorkspace.restore();
       scheduleInitialTrayPinReminder();
+      if (shouldAutoOpenOnboarding()) {
+        openOnboarding({ replay: false });
+      }
       // Read any update already detected by the main process.
       if (window.electronAPI.getUpdateStatus) {
         window.electronAPI.getUpdateStatus().then((status) => {

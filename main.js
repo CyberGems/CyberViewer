@@ -229,6 +229,8 @@ function loadSettings() {
         if (!Number.isFinite(data.app.videoVolume)) data.app.videoVolume = 1;
         if (data.app.videoMuted === undefined) data.app.videoMuted = false;
         if (data.app.closeChoiceMade === undefined) data.app.closeChoiceMade = false;
+        // Existing profiles predate the onboarding wizard and must never see it automatically.
+        if (data.app.onboardingDone === undefined) data.app.onboardingDone = true;
         if (data.app.showSuiteRecommendations === undefined) data.app.showSuiteRecommendations = true;
         if (data.app.dblClickAction === undefined) data.app.dblClickAction = 'fullscreen';
         if (data.app.toggleHotkey === undefined || data.app.toggleHotkey === '') {
@@ -289,7 +291,8 @@ function loadSettings() {
       animateGifs: true,
       compactSidebarCards: false,
       dblClickAction: 'fullscreen',
-      navZoomMode: 'reset'
+      navZoomMode: 'reset',
+      onboardingDone: false
     }
   };
 }
