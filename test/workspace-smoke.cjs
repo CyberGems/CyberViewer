@@ -142,7 +142,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs[1].image.file.name;'), 'two.png');
     assert.equal(await evaluate("return document.querySelectorAll('.image-tab-shell.duplicate').length;"), 2);
     assert.equal(await evaluate("return $('tab-1').getAttribute('aria-label').includes('Pestaña duplicada');"), true);
-    assert.equal(await evaluate("state.settings.app.language='en'; updateLanguage('en'); const translated=$('tab-1').getAttribute('aria-label').includes('Duplicate tab'); state.settings.app.language='es'; updateLanguage('es'); return translated;"), true);
+    assert.equal(await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en'); const translated=$('tab-1').getAttribute('aria-label').includes('Duplicate tab'); state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es'); return translated;"), true);
     assert.equal(await evaluate("return $('nav-container').classList.contains('nav-useless');"), false);
     assert.equal(await evaluate("return getComputedStyle(document.querySelector('.image-tab-shell.duplicate .image-tab-duplicate')).display;"), 'flex');
     fs.writeFileSync(path.join(dataDir, 'duplicate-tabs.png'), (await win.webContents.capturePage()).toPNG());
@@ -483,7 +483,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('img-dims').textContent;"), '120 × 80');
     const spanish = await win.webContents.capturePage();
     fs.writeFileSync(path.join(dataDir, 'tabs-es.png'), spanish.toPNG());
-    await evaluate("state.settings.app.language = 'en'; updateLanguage('en');");
+    await evaluate("state.settings.app.language = 'en'; CVI18n.setLanguage('en'); updateLanguage('en');");
     await evaluate('await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));');
     const englishTips = await footerTips();
     assert.deepEqual(englishTips.map(tip => tip.text), [
@@ -539,7 +539,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate(`const tabs=window.CVWorkspace.model.tabs;
       return tabs[0].image.file.path===tabs[38].image.file.path && tabs[0].image!==tabs[38].image &&
         document.querySelectorAll('.image-tab-shell.duplicate').length===2 &&
-        $('tab-39').getAttribute('aria-label').includes(I18N[state.settings.app.language].tabs_also_open);`), true,
+        $('tab-39').getAttribute('aria-label').includes(CVI18n.pack().tabs_also_open);`), true,
     'session restore retains independent tabs for the same local file');
     assert.ok(position.tab.left >= position.viewport.left - 1 && position.tab.right <= position.viewport.right + 1,
       'restored active tab should be visible in the tab strip: ' + JSON.stringify(position));
@@ -946,9 +946,15 @@ app.whenReady().then(async () => {
       trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));`);
     await waitFor(() => evaluate("return $('cfg-drop-center-action').value === 'new-tab';"), 'settings dropdown keyboard selection');
     await evaluate("document.querySelector('#cfg-lang + .cfg-select-trigger').click();");
-    assert.equal(await evaluate("return document.querySelectorAll('#cfg-select-listbox [role=option]').length;"),
-      2, 'language dropdown opens with two options');
-    await evaluate("document.querySelectorAll('#cfg-select-listbox [role=option]')[1].click();");
+    // The themed list mirrors the native select, which carries one option per
+    // shipped language plus the 'auto' entry. Comparing against the select keeps
+    // the check true when a language is added, and catches a list that opened
+    // before the option list was populated.
+    assert.equal(await evaluate("return document.querySelectorAll('#cfg-select-listbox [role=option]').length === document.querySelector('#cfg-lang').options.length && document.querySelector('#cfg-lang').options.length === CVI18n.languages.CODES.length + 1;"),
+      true, 'language dropdown lists every shipped language plus auto');
+    // Pick the option by its value: with six shipped languages the index of
+    // Spanish is no longer the second entry.
+    await evaluate("const index = [...document.querySelector('#cfg-lang').options].findIndex(option => option.value === 'es'); document.querySelectorAll('#cfg-select-listbox [role=option]')[index].click();");
     await waitFor(() => evaluate("return document.documentElement.lang === 'es';"), 'custom language dropdown switches to Spanish');
     await evaluate("setActiveConfigTab('appearance');");
     assert.deepEqual(await evaluate(`return { label: document.querySelector('label[for="cfg-modal-overlay-opacity"]').textContent,
@@ -957,9 +963,10 @@ app.whenReady().then(async () => {
     'the opacity control is localized in Spanish');
     await evaluate("setActiveConfigTab('general');");
     await evaluate("document.querySelector('#cfg-lang + .cfg-select-trigger').click();");
-    assert.equal(await evaluate("return document.querySelectorAll('#cfg-select-listbox [role=option]').length;"),
-      2, 'language dropdown reopens after applying Spanish');
-    await evaluate("document.querySelectorAll('#cfg-select-listbox [role=option]')[0].click();");
+    assert.equal(await evaluate("return document.querySelectorAll('#cfg-select-listbox [role=option]').length === document.querySelector('#cfg-lang').options.length;"),
+      true, 'language dropdown reopens after applying Spanish');
+    // 'auto' is the first entry, so English is picked by value as well.
+    await evaluate("const index = [...document.querySelector('#cfg-lang').options].findIndex(option => option.value === 'en'); document.querySelectorAll('#cfg-select-listbox [role=option]')[index].click();");
     await waitFor(() => evaluate("return document.documentElement.lang === 'en';"), 'custom language dropdown switches back to English');
     await evaluate("setActiveConfigTab('appearance');");
     assert.deepEqual(await evaluate(`return { label: document.querySelector('label[for="cfg-modal-overlay-opacity"]').textContent,
@@ -997,7 +1004,7 @@ app.whenReady().then(async () => {
       return state.sidebarOpen && tab.sidebarOpen === true &&
         document.querySelector('.image-tab-shell[data-tab-id="tab-39"]').classList.contains('sidebar-open');`), true,
       'opening the sidebar immediately sets the active tab marker');
-    await evaluate("state.settings.app.language='es'; updateLanguage('es'); $('tab-39').dispatchEvent(new FocusEvent('focus'));");
+    await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es'); $('tab-39').dispatchEvent(new FocusEvent('focus'));");
     await waitFor(() => evaluate("return !!$('titlebar-tooltip') && !$('titlebar-tooltip').hidden;"),
       'tab tooltip visible before context menu');
     const tabTooltip = await evaluate(`const card = $('titlebar-tooltip');
@@ -1015,7 +1022,7 @@ app.whenReady().then(async () => {
       { icon: 'copy', text: 'Pestaña duplicada', glyph: true, dot: false },
       { icon: 'sidebar-dot', text: 'Panel lateral abierto', glyph: false, dot: true }
     ], 'the full path and each tab state render on separate icon rows');
-    await evaluate("state.settings.app.language='en'; updateLanguage('en');");
+    await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en');");
     const contextTooltip = await evaluate(`const shell = document.querySelector('.image-tab-shell[data-tab-id="tab-39"]');
       const rect = shell.getBoundingClientRect();
       shell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
@@ -1065,12 +1072,12 @@ app.whenReady().then(async () => {
       shell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
         clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
       const item = [...$('custom-ctx-menu').querySelectorAll('.menu-item')]
-        .find(element => element.textContent.includes(I18N[state.settings.app.language].tabs_close_duplicates));
+        .find(element => element.textContent.includes(CVI18n.pack().tabs_close_duplicates));
       return { open: $('custom-ctx-menu').classList.contains('open'), found: !!item, enabled: !!item && !item.disabled };`);
     assert.equal(duplicateTabMenu.open && duplicateTabMenu.found && duplicateTabMenu.enabled, true,
       'each tab context menu offers enabled duplicate closing');
     await evaluate(`[...$('custom-ctx-menu').querySelectorAll('.menu-item')]
-      .find(element => element.textContent.includes(I18N[state.settings.app.language].tabs_close_duplicates)).click();`);
+      .find(element => element.textContent.includes(CVI18n.pack().tabs_close_duplicates)).click();`);
     await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === ' + closeAllCount + ';'),
       'context menu closes one duplicate from a three-copy group');
     assert.equal(await evaluate(`return window.CVWorkspace.model.activeId === 'tab-39' &&
