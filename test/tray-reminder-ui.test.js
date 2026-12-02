@@ -25,6 +25,13 @@ describe('tray reminder presentation', () => {
     assert.match(appJs, /applySettings\(\);\s*await window\.CVWorkspace\.restore\(\);\s*scheduleInitialTrayPinReminder\(\);/);
     assert.match(appJs, /else maybeShowPendingTrayPinReminder\(\);/);
   });
+
+  it('injects the animated tray-pin stage into the reminder modal with reduced-motion fallback', () => {
+    assert.match(appJs, /function ensureTrayPinAnimationStage\(modal\)/);
+    assert.match(appJs, /ensureTrayPinAnimationStage\(modal\);\s*openModal\('modal-tray-pin'\)/);
+    assert.match(css, /\.tray-pin-anim-stage\s*\{/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.tray-pin-anim-flyout/);
+  });
 });
 
 describe('title bar and welcome banner visuals', () => {

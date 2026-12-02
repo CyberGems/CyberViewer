@@ -8047,6 +8047,142 @@ function isAutomaticTrayPinReminder() {
   return !!(modal && modal.dataset.trayPinMode === 'automatic');
 }
 
+function createTrayPinSvg(viewBox, children) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', viewBox);
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [tag, attrs] of children) {
+    const node = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      node.setAttribute(key, value);
+    }
+    svg.appendChild(node);
+  }
+  return svg;
+}
+
+function createTrayPinTile(isSource) {
+  const tile = document.createElement('div');
+  tile.className = isSource ? 'tray-pin-anim-tile is-source' : 'tray-pin-anim-tile';
+  if (isSource) {
+    const img = document.createElement('img');
+    img.src = 'assets/icon.png';
+    img.alt = '';
+    img.draggable = false;
+    tile.appendChild(img);
+  } else {
+    const ph = document.createElement('span');
+    ph.className = 'tray-pin-anim-placeholder';
+    tile.appendChild(ph);
+  }
+  return tile;
+}
+
+function ensureTrayPinAnimationStage(modal) {
+  if (!modal || modal.querySelector('.tray-pin-anim-stage')) return;
+  const body = modal.querySelector('.tray-pin-modal-body');
+  const steps = modal.querySelector('.tray-pin-steps');
+  if (!body || !steps) return;
+
+  const stage = document.createElement('div');
+  stage.className = 'tray-pin-anim-stage';
+  stage.setAttribute('aria-hidden', 'true');
+
+  const glow = document.createElement('div');
+  glow.className = 'tray-pin-anim-desktop-glow';
+  stage.appendChild(glow);
+
+  const flyout = document.createElement('div');
+  flyout.className = 'tray-pin-anim-flyout';
+  for (let i = 0; i < 6; i += 1) {
+    flyout.appendChild(createTrayPinTile(i === 4));
+  }
+  stage.appendChild(flyout);
+
+  const taskbar = document.createElement('div');
+  taskbar.className = 'tray-pin-anim-taskbar';
+
+  const chevron = document.createElement('span');
+  chevron.className = 'tray-pin-anim-chevron';
+  chevron.appendChild(createTrayPinSvg('0 0 12 12', [
+    ['path', {
+      d: 'M3 7.5 6 4.5l3 3',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    }]
+  ]));
+  taskbar.appendChild(chevron);
+
+  const slotTarget = document.createElement('span');
+  slotTarget.className = 'tray-pin-anim-slot-target';
+  const targetIcon = document.createElement('img');
+  targetIcon.src = 'assets/icon.png';
+  targetIcon.alt = '';
+  targetIcon.draggable = false;
+  slotTarget.appendChild(targetIcon);
+  taskbar.appendChild(slotTarget);
+
+  const wifi = document.createElement('span');
+  wifi.className = 'tray-pin-anim-sys';
+  wifi.appendChild(createTrayPinSvg('0 0 12 12', [
+    ['path', {
+      d: 'M1.5 4.8a6.8 6.8 0 0 1 9 0M3.3 7a4.3 4.3 0 0 1 5.4 0M5.2 9.2a1.3 1.3 0 0 1 1.6 0',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.2',
+      'stroke-linecap': 'round'
+    }]
+  ]));
+  taskbar.appendChild(wifi);
+
+  const volume = document.createElement('span');
+  volume.className = 'tray-pin-anim-sys';
+  volume.appendChild(createTrayPinSvg('0 0 12 12', [
+    ['path', { d: 'M2 4.6h2l2.6-2.1v7L4 7.4H2z', fill: 'currentColor' }],
+    ['path', {
+      d: 'M8.4 4.2a2.6 2.6 0 0 1 0 3.6',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.2',
+      'stroke-linecap': 'round'
+    }]
+  ]));
+  taskbar.appendChild(volume);
+
+  const clock = document.createElement('span');
+  clock.className = 'tray-pin-anim-clock';
+  clock.textContent = '14:30';
+  taskbar.appendChild(clock);
+
+  stage.appendChild(taskbar);
+
+  const drag = document.createElement('div');
+  drag.className = 'tray-pin-anim-drag';
+  const dragImg = document.createElement('img');
+  dragImg.src = 'assets/icon.png';
+  dragImg.alt = '';
+  dragImg.draggable = false;
+  drag.appendChild(dragImg);
+  stage.appendChild(drag);
+
+  const cursor = document.createElement('div');
+  cursor.className = 'tray-pin-anim-cursor';
+  cursor.appendChild(createTrayPinSvg('0 0 18 22', [
+    ['path', {
+      d: 'M2.2 1.8 14.8 11.4 9.1 12.2 11.7 18.1 9.5 19.1 6.9 13.2 2.2 16.5 Z',
+      'stroke-width': '1.3',
+      'stroke-linejoin': 'round'
+    }]
+  ]));
+  stage.appendChild(cursor);
+
+  body.insertBefore(stage, steps);
+}
+
 function openTrayPinReminder({ automatic = false } = {}) {
   const modal = $('modal-tray-pin');
   const checkbox = $('cfg-tray-pin-dont-show');
@@ -8054,6 +8190,7 @@ function openTrayPinReminder({ automatic = false } = {}) {
   if (modal) modal.dataset.trayPinMode = automatic ? 'automatic' : 'manual';
   if (checkboxRow) checkboxRow.hidden = !automatic;
   if (checkbox) checkbox.checked = automatic;
+  ensureTrayPinAnimationStage(modal);
   openModal('modal-tray-pin');
 }
 
