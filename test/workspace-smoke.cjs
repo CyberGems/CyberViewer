@@ -1174,11 +1174,22 @@ app.whenReady().then(async () => {
     await loaded();
     const historyStatus = () => evaluate(`const tab = activeImageHistoryTab();
       return window.CVWorkspace.history.status(tab);`);
-    const pressHistoryKey = async (key, options = {}) => evaluate(`const event = new KeyboardEvent('keydown', {
+    // History actions are dropped while an edit is still settling (`busy`), and
+    // `state.currentRotation` flips inside that edit, so a waitFor on the
+    // rotation alone can fire a beat early. Every input waits for idle first.
+    const idle = () => waitFor(() => evaluate('return !window.CVWorkspace.busy && !state.transitioning;'), 'history workspace idle');
+    const clickHistory = async selector => {
+      await idle();
+      await evaluate(`$(${JSON.stringify(selector)}).click();`);
+    };
+    const pressHistoryKey = async (key, options = {}) => {
+      await idle();
+      return evaluate(`const event = new KeyboardEvent('keydown', {
       key: ${JSON.stringify(key)}, bubbles: true, cancelable: true, ...${JSON.stringify(options)}
     });
       document.body.dispatchEvent(event);
       return event.defaultPrevented;`);
+    };
     const pixel = () => evaluate(`const canvas = document.createElement('canvas');
       canvas.width = mainImg.naturalWidth; canvas.height = mainImg.naturalHeight;
       const context = canvas.getContext('2d'); context.drawImage(mainImg, 0, 0);
@@ -1189,9 +1200,9 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return state.currentRotation === 90 && !$("btn-history-undo").disabled && $("btn-history-redo").disabled;'), true);
     assert.equal(await pressHistoryKey('z', { ctrlKey: true }), true);
     await waitFor(() => evaluate('return state.currentRotation === 0 && !state.hasChanges && $("btn-history-undo").disabled && !$("btn-history-redo").disabled;'), 'keyboard Undo');
-    await evaluate('$("btn-history-redo").click();');
+    await clickHistory("btn-history-redo");
     await waitFor(() => evaluate('return state.currentRotation === 90 && $("btn-history-undo").disabled === false;'), 'Redo button');
-    await evaluate('$("btn-history-undo").click();');
+    await clickHistory("btn-history-undo");
     await waitFor(() => evaluate('return state.currentRotation === 0;'), 'Undo button');
     assert.equal(await pressHistoryKey('z', { ctrlKey: true, shiftKey: true }), true);
     await waitFor(() => evaluate('return state.currentRotation === 90;'), 'Ctrl+Shift+Z Redo');
@@ -1347,7 +1358,7 @@ app.whenReady().then(async () => {
       'an external conflict preserves displayed pixels and history');
     while ((await historyStatus()).canUndo) {
       const sequence = await evaluate('return window.CVWorkspace.history.current(activeImageHistoryTab()).seq;');
-      await evaluate('$("btn-history-undo").click();');
+      await clickHistory("btn-history-undo");
       await waitFor(() => evaluate(`return !window.CVWorkspace.busy && window.CVWorkspace.history.current(activeImageHistoryTab())?.seq !== ${sequence};`), 'Undo through external conflict');
     }
     assert.equal(await evaluate('return mainImg.naturalWidth === 30 && mainImg.naturalHeight === 20 && state.hasChanges && window.CVWorkspace.history.current(activeImageHistoryTab()).pending;'), true,
