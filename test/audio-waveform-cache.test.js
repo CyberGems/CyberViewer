@@ -28,6 +28,21 @@ function snapshot(bucket = 50) {
   return value;
 }
 
+test('space limits prune oldest waveforms and apply reduced limits immediately', async t => {
+  const {dir,root,store}=await fixture(t,{maxEntries:Infinity,maxBytes:Infinity});
+  const ids=[];
+  for(let i=0;i<3;i++) {
+    const file=path.join(dir,i+'.mp3'); await fs.writeFile(file,'audio');
+    const {id}=await store.open(file); ids.push(id); store.save(id,snapshot()); await store.flush();
+    await fs.utimes(path.join(root,id+'.json'),new Date(1000*(i+1)),new Date(1000*(i+1)));
+  }
+  const size=(await fs.stat(path.join(root,ids[0]+'.json'))).size;
+  store.maxBytes=size*2; await store.evict();
+  assert.deepEqual((await fs.readdir(root)).sort(),ids.slice(1).map(id=>id+'.json').sort());
+  store.maxBytes=size; await store.evict();
+  assert.deepEqual(await fs.readdir(root),[ids[2]+'.json']);
+});
+
 test('restores partial waveforms and damage after restart using source metadata only', async t => {
   const { root, source, store } = await fixture(t);
   const opened = await store.open(source);

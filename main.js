@@ -67,6 +67,20 @@ protocol.registerSchemesAsPrivileged([
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
 const sessionStore = new SessionStore(app.getPath('userData'));
 const audioWaveformCache = new AudioWaveformCache(path.join(app.getPath('userData'), 'waveform_cache'));
+audioWaveformCache.maxEntries = Infinity;
+
+function cacheLimit(settings, key, fallback) {
+  const value = settings?.[key];
+  return Number.isInteger(value) && value >= 1 && value <= 4096 ? value : fallback;
+}
+
+async function applyCacheLimits() {
+  const settings = loadSettings().app;
+  audioWaveformCache.maxBytes = cacheLimit(settings, 'waveformCacheLimitMiB', 16) * 1024 * 1024;
+  await audioWaveformCache.flush();
+  try { await audioWaveformCache.evict(); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  evictThumbCache(thumbCachePath, { maxFiles: Infinity, maxBytes: cacheLimit(settings, 'thumbnailCacheLimitMiB', 200) * 1024 * 1024 });
+}
 const menuI18n = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'i18n', 'menu.json'), 'utf8')
 );
@@ -2558,9 +2572,9 @@ function scheduleThumbCacheEviction() {
   evictTimer = setTimeout(() => {
     evictTimer = null;
     try {
-      evictThumbCache(thumbCachePath);
+      evictThumbCache(thumbCachePath, { maxFiles: Infinity, maxBytes: cacheLimit(loadSettings().app, 'thumbnailCacheLimitMiB', 200) * 1024 * 1024 });
     } catch (_) { }
-  }, 10000);
+  }, 250);
 }
 
 function createSlotQueue(concurrency) {
@@ -3479,6 +3493,7 @@ async function ensureContextMenuRegistration() {
 ipcMain.on('save-settings', (event, newSettings) => {
   const currentSettings = loadSettings();
   saveSettings({ app: newSettings });
+  void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));
 
   const prevAuto = autoBackup.pickAutoBackupSettings(currentSettings.app.autoBackup);
   const nextAuto = autoBackup.pickAutoBackupSettings(newSettings.autoBackup);
@@ -3791,6 +3806,7 @@ if (!gotTheLock) {
   // A startup failure used to be an unhandled rejection: no window, no
   // message. The cause is shown to the user.
   app.whenReady().then(() => {
+    void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));
     diagWindow('boot', {
       packaged: app.isPackaged,
       startupArg: process.argv.includes('--startup'),

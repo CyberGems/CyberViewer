@@ -9198,6 +9198,8 @@ function syncLanguageSelect(settings) {
 function openConfig() {
   if (!state.settings) return;
   const s = state.settings.app;
+  $('cfg-thumbnail-cache-limit').value = String(s.thumbnailCacheLimitMiB || 200);
+  $('cfg-waveform-cache-limit').value = String(s.waveformCacheLimitMiB || 16);
   $('cfg-sidebar').checked = s.sidebarOpen;
   if ($('cfg-sidebar-per-tab')) $('cfg-sidebar-per-tab').checked = s.sidebarStatePerTab !== false;
   $('cfg-statusbar').checked = s.statusbarVisible;
@@ -9380,7 +9382,9 @@ function collectConfigSettings() {
     slideshowIntervalMs: parseInt(($('cfg-ss-interval') && $('cfg-ss-interval').value) || '3000', 10),
     slideshowLoop: !!( $('cfg-ss-loop') && $('cfg-ss-loop').checked ),
     slideshowEnterFullscreen: !!( $('cfg-ss-fs') && $('cfg-ss-fs').checked ),
-    autoBackup: collectAutoBackupSettings()
+    autoBackup: collectAutoBackupSettings(),
+    thumbnailCacheLimitMiB: Number($('cfg-thumbnail-cache-limit').value) || 200,
+    waveformCacheLimitMiB: Number($('cfg-waveform-cache-limit').value) || 16
   };
 }
 
@@ -9388,6 +9392,8 @@ function getFactoryAppSettings() {
   const current = state.settings && state.settings.app ? state.settings.app : {};
   return {
     ...current,
+    thumbnailCacheLimitMiB: 200,
+    waveformCacheLimitMiB: 16,
     sidebarOpen: false,
     statusbarVisible: true,
     closeToTray: false,

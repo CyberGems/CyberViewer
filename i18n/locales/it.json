@@ -944,7 +944,18 @@
     "cfg_waveform_cache_confirm_message": "Eliminare le forme d’onda salvate e gli indicatori dei tratti saltati?",
     "cfg_waveform_cache_confirm_detail": "Le tracce e la sessione salvata rimarranno intatte.",
     "toast_waveform_cache_cleared": "CACHE DELLE FORME D’ONDA SVUOTATA",
-    "toast_waveform_cache_clear_error": "IMPOSSIBILE SVUOTARE LA CACHE DELLE FORME D’ONDA"
+    "toast_waveform_cache_clear_error": "IMPOSSIBILE SVUOTARE LA CACHE DELLE FORME D’ONDA",
+    "cfg_thumbnail_limit": "Limite della cache delle miniature",
+    "cfg_waveform_limit": "Limite della cache delle forme d’onda",
+    "cfg_cache_limit_desc": "I dati più vecchi vengono eliminati automaticamente quando si raggiunge il limite di spazio.",
+    "cfg_cache_limit_1": "1 MiB",
+    "cfg_cache_limit_4": "4 MiB",
+    "cfg_cache_limit_16": "16 MiB",
+    "cfg_cache_limit_64": "64 MiB",
+    "cfg_cache_limit_200": "200 MiB",
+    "cfg_cache_limit_512": "512 MiB",
+    "cfg_cache_limit_1024": "1024 MiB",
+    "cfg_cache_limit_4096": "4096 MiB"
   },
   "menu": {
     "file": "File",

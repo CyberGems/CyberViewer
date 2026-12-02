@@ -944,7 +944,18 @@
     "cfg_waveform_cache_confirm_message": "Excluir as formas de onda salvas e as marcas de trechos ignorados?",
     "cfg_waveform_cache_confirm_detail": "Suas faixas e a sessão salva permanecerão intactas.",
     "toast_waveform_cache_cleared": "CACHE DE FORMAS DE ONDA LIMPO",
-    "toast_waveform_cache_clear_error": "NÃO FOI POSSÍVEL LIMPAR O CACHE DE FORMAS DE ONDA"
+    "toast_waveform_cache_clear_error": "NÃO FOI POSSÍVEL LIMPAR O CACHE DE FORMAS DE ONDA",
+    "cfg_thumbnail_limit": "Limite do cache de miniaturas",
+    "cfg_waveform_limit": "Limite do cache de formas de onda",
+    "cfg_cache_limit_desc": "Os dados mais antigos são excluídos automaticamente ao atingir o limite de espaço.",
+    "cfg_cache_limit_1": "1 MiB",
+    "cfg_cache_limit_4": "4 MiB",
+    "cfg_cache_limit_16": "16 MiB",
+    "cfg_cache_limit_64": "64 MiB",
+    "cfg_cache_limit_200": "200 MiB",
+    "cfg_cache_limit_512": "512 MiB",
+    "cfg_cache_limit_1024": "1024 MiB",
+    "cfg_cache_limit_4096": "4096 MiB"
   },
   "menu": {
     "file": "Arquivo",

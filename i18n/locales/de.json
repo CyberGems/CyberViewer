@@ -944,7 +944,18 @@
     "cfg_waveform_cache_confirm_message": "Gespeicherte Wellenformen und Markierungen übersprungener Abschnitte löschen?",
     "cfg_waveform_cache_confirm_detail": "Deine Audiodateien und die gespeicherte Sitzung bleiben unverändert.",
     "toast_waveform_cache_cleared": "WELLENFORM-CACHE GELEERT",
-    "toast_waveform_cache_clear_error": "WELLENFORM-CACHE KONNTE NICHT GELEERT WERDEN"
+    "toast_waveform_cache_clear_error": "WELLENFORM-CACHE KONNTE NICHT GELEERT WERDEN",
+    "cfg_thumbnail_limit": "Limit des Vorschaubild-Caches",
+    "cfg_waveform_limit": "Limit des Wellenform-Caches",
+    "cfg_cache_limit_desc": "Beim Erreichen des Speicherlimits werden die ältesten Cache-Daten automatisch gelöscht.",
+    "cfg_cache_limit_1": "1 MiB",
+    "cfg_cache_limit_4": "4 MiB",
+    "cfg_cache_limit_16": "16 MiB",
+    "cfg_cache_limit_64": "64 MiB",
+    "cfg_cache_limit_200": "200 MiB",
+    "cfg_cache_limit_512": "512 MiB",
+    "cfg_cache_limit_1024": "1024 MiB",
+    "cfg_cache_limit_4096": "4096 MiB"
   },
   "menu": {
     "file": "Datei",

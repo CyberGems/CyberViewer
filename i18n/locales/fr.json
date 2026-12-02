@@ -944,7 +944,18 @@
     "cfg_waveform_cache_confirm_message": "Supprimer les formes d’onde et les repères des passages ignorés enregistrés ?",
     "cfg_waveform_cache_confirm_detail": "Vos pistes et votre session enregistrée resteront intactes.",
     "toast_waveform_cache_cleared": "CACHE DES FORMES D’ONDE VIDÉ",
-    "toast_waveform_cache_clear_error": "IMPOSSIBLE DE VIDER LE CACHE DES FORMES D’ONDE"
+    "toast_waveform_cache_clear_error": "IMPOSSIBLE DE VIDER LE CACHE DES FORMES D’ONDE",
+    "cfg_thumbnail_limit": "Limite du cache des miniatures",
+    "cfg_waveform_limit": "Limite du cache des formes d’onde",
+    "cfg_cache_limit_desc": "Les données les plus anciennes sont supprimées automatiquement lorsque la limite est atteinte.",
+    "cfg_cache_limit_1": "1 MiB",
+    "cfg_cache_limit_4": "4 MiB",
+    "cfg_cache_limit_16": "16 MiB",
+    "cfg_cache_limit_64": "64 MiB",
+    "cfg_cache_limit_200": "200 MiB",
+    "cfg_cache_limit_512": "512 MiB",
+    "cfg_cache_limit_1024": "1024 MiB",
+    "cfg_cache_limit_4096": "4096 MiB"
   },
   "menu": {
     "file": "Fichier",

@@ -25,7 +25,7 @@ if(!process.versions.electron) {
   const dir=process.env.CV_WAVEFORM_SETTINGS_DIR,phase=process.env.CV_WAVEFORM_SETTINGS_PHASE;
   if(!dir || !path.basename(dir).startsWith('cyberviewer-waveform-settings-')) throw Error('Isolated profile required');
   app.disableHardwareAcceleration(); app.setPath('userData',dir); process.argv.push('--startup');
-  fs.writeFileSync(path.join(dir,'settings.json'),JSON.stringify({app:{language:'es',restoreSession:false,
+  if(phase==='clear') fs.writeFileSync(path.join(dir,'settings.json'),JSON.stringify({app:{language:'es',restoreSession:false,
     closeChoiceMade:true,closeToTray:false,checkUpdatesOnStartup:false,toggleHotkey:'disabled',videoAutoplay:false,
     autoBackup:{enabled:false}},window:{width:1100,height:800,maximized:false}}));
   require('../main');
@@ -47,6 +47,9 @@ if(!process.versions.electron) {
     await until(()=>evaluate('return state.images[state.current]?.loaded && !state.transitioning;'),'audio loaded');
     await until(()=>evaluate('const e=window.CVVideo.element; return window.CVAudioWaveform.diagnostics().known>0 && !window.CVAudioWaveform.diagnostics().queued && e.buffered.length && e.buffered.end(e.buffered.length-1)>30.5;'),'initial waveform and stable playback window');
     if(phase==='reopen') {
+      await evaluate('openConfig();');
+      assert.equal(await evaluate('return $("cfg-thumbnail-cache-limit").value;'),'1');
+      assert.equal(await evaluate('return $("cfg-waveform-cache-limit").value;'),'1');
       assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().restored;'),false);
       assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),0);
       console.log('PASS cleared waveform and damage do not return after process restart');
@@ -110,6 +113,13 @@ if(!process.versions.electron) {
       assert.equal(await evaluate('return !!window.CVVideo.element.error || document.body.classList.contains("image-error");'),false);
       assert.equal((await evaluate('return window.electronAPI.waveformCacheStats();')).bytes,0);
       console.log('PASS both cache sizes, live updates, six locales, three themes and independent clearing preserve source audio and session');
+      fs.writeFileSync(path.join(thumbnailDir,'limit-old.jpg'),Buffer.alloc(700000));
+      fs.utimesSync(path.join(thumbnailDir,'limit-old.jpg'),new Date(1000),new Date(1000));
+      fs.writeFileSync(path.join(thumbnailDir,'limit-new.jpg'),Buffer.alloc(700000));
+      await evaluate('openConfig(); setActiveConfigTab("backup"); for(const id of ["cfg-thumbnail-cache-limit","cfg-waveform-cache-limit"]) { $(id).value="1"; $(id).dispatchEvent(new Event("change",{bubbles:true})); }');
+      await until(()=>{const s=JSON.parse(fs.readFileSync(path.join(dir,'settings.json'),'utf8')); return s.app.thumbnailCacheLimitMiB===1 && s.app.waveformCacheLimitMiB===1;},'cache limits saved');
+      await until(()=>!fs.existsSync(path.join(thumbnailDir,'limit-old.jpg')),'old thumbnails pruned');
+      assert.ok(fs.existsSync(path.join(thumbnailDir,'limit-new.jpg')));
     }
     clearTimeout(watchdog); app.quit();
   }).catch(error=>{console.error(error);app.exit(1);});
