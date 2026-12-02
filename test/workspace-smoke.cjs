@@ -1005,6 +1005,13 @@ app.whenReady().then(async () => {
         document.querySelector('.image-tab-shell[data-tab-id="tab-39"]').classList.contains('sidebar-open');`), true,
       'opening the sidebar immediately sets the active tab marker');
     await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es'); $('tab-39').dispatchEvent(new FocusEvent('focus'));");
+    // Showing the window arms the restore guard, which drops every tooltip for
+    // up to five seconds while it waits for the physical pointer. The focus
+    // event above is suppressed until that window closes, the same wait the
+    // pointer-probe section performs before it asserts a visible tooltip.
+    await waitFor(() => evaluate('return !restorePointerPending && Date.now() >= ttRestoreSuppressUntil;'),
+      'restore pointer guard and tooltip suppression finished (tab tooltip)');
+    await evaluate("$('tab-39').dispatchEvent(new FocusEvent('focus'));");
     await waitFor(() => evaluate("return !!$('titlebar-tooltip') && !$('titlebar-tooltip').hidden;"),
       'tab tooltip visible before context menu');
     const tabTooltip = await evaluate(`const card = $('titlebar-tooltip');
