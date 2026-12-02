@@ -137,6 +137,12 @@ if (!process.versions.electron) {
       const windowSeconds=await evaluate('const e=window.CVVideo.element; let n=0; for(let i=0;i<e.buffered.length;i++) n+=e.buffered.end(i)-e.buffered.start(i); return n;');
       assert.ok(windowSeconds<80, 'The real track keeps only a bounded playback window');
       await until(()=>evaluate('return window.CVAudioWaveform.diagnostics().known>0;'),'real MP3 progressive waveform');
+      assert.ok(await evaluate('return window.CVAudioWaveform.diagnostics().skipped>0;'),'Real damaged regions are marked on the waveform');
+      for (const theme of await evaluate('return CV_THEMES;')) {
+        await evaluate('applyAppearanceTheme('+JSON.stringify(theme)+');');
+        await delay(150);
+        fs.writeFileSync(path.join(dir,'real-skipped-waveform-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
+      }
       await evaluate('state.settings.app.mediaAutoAdvance=false; window.CVVideo.element.loop=false; window.CVVideo.element.playbackRate=4; window.CVVideo.element.currentTime=0;');
       const probe=setInterval(async()=>console.log('CONTINUOUS',await evaluate('const e=window.CVVideo.element;return {...window.CVVideo.streamDiagnostics(),time:e.currentTime,paused:e.paused,seeking:e.seeking,duration:e.duration,ranges:Array.from({length:e.buffered.length},(_,i)=>[e.buffered.start(i),e.buffered.end(i)])};')),10000);
       try { await until(()=>evaluate('return window.CVVideo.element.ended || state.images[state.current].mediaRecoveryStopped || document.body.classList.contains("image-error");'),'real track continuous playback to end',110000); } finally { clearInterval(probe); }

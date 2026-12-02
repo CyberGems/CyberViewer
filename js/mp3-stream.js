@@ -70,6 +70,7 @@ window.CVMp3Stream = (() => {
     let idleTimer;
     let pendingGaps = [];
     let notices = [];
+    let unscaledGaps = [];
     let lastNotice = -Infinity;
     const notifyPlayback = () => {
       if (element.paused || element.seeking) return;
@@ -207,8 +208,17 @@ window.CVMp3Stream = (() => {
               await wait(buffer, 'updateend', () => buffer.appendBuffer(bytes));
               cursor += bytes.length;
               const bufferedEnd = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : 0;
-              for (const gap of pendingGaps) notices.push(segmentStart + Math.max(0, Math.min(1, (gap.position-cursor+bytes.length)/bytes.length)) * Math.max(0, bufferedEnd-segmentStart));
+              for (const gap of pendingGaps) {
+                const time = segmentStart + Math.max(0, Math.min(1, (gap.position-cursor+bytes.length)/bytes.length)) * Math.max(0, bufferedEnd-segmentStart);
+                notices.push(time);
+                unscaledGaps.push(time);
+              }
               pendingGaps = [];
+              const duration = layout?.duration || source.duration;
+              if (Number.isFinite(duration) && duration > 0) {
+                for (const time of unscaledGaps) window.CVAudioWaveform.markSkipped?.(image, time, duration);
+                unscaledGaps = [];
+              }
               window.CVAudioWaveform.offerSegment?.(image, bytes, segmentStart, bufferedEnd, layout?.duration || source.duration);
               if (layout && source.readyState === 'open') source.duration = Math.max(layout.duration, bufferedEnd, element.currentTime);
               if (bufferedEnd >= index[index.length - 1].time + indexSpacing) {

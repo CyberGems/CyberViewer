@@ -118,6 +118,7 @@ if (!process.versions.electron) {
     await until(() => evaluate('return window.CVAudioWaveform.diagnostics().known>0;'), 'progressive waveform');
     const wave = await evaluate('return window.CVAudioWaveform.diagnostics();');
     assert.ok(wave.known<1500 && wave.queued<=48 && wave.bytes<2*1024*1024, JSON.stringify(wave));
+    assert.equal(wave.skipped, 0, 'Unread regions are not marked as damaged');
     const initialBytes = info.bytesRead;
     await delay(700);
     assert.equal((await stats()).bytesRead, initialBytes, 'Paused audio stops reading when its window is full');
@@ -131,11 +132,32 @@ if (!process.versions.electron) {
     await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
     await until(() => evaluate('return window.CVVideo.element.currentTime>501 && window.CVVideo.element.webkitAudioDecodedByteCount>0;'), 'playback across CRC window');
     assert.ok(skipped > 0, 'A confirmed CRC error was skipped');
+    await until(()=>evaluate('return window.CVAudioWaveform.diagnostics().skipped>0;'),'skipped audio marked on waveform');
     await until(()=>evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),'recovery banner at playback boundary');
     await delay(3500);
     assert.equal(await evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),true,'Recovery banner remains readable');
     await evaluate('window.CVVideo.element.pause();');
+    const marked = await evaluate('return window.CVAudioWaveform.diagnostics().skipped;');
+    for (const theme of await evaluate('return CV_THEMES;')) {
+      await evaluate('applyAppearanceTheme('+JSON.stringify(theme)+');');
+      await delay(150);
+      const pixels = await evaluate(`const c=$('audio-track-waveform'), ctx=c.getContext('2d');
+        const swatch=document.createElement('canvas').getContext('2d');
+        swatch.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--cyber-danger-ink').trim();
+        swatch.fillRect(0,0,1,1); const color=swatch.getImageData(0,0,1,1).data;
+        const y=Math.floor(c.height/4), row=ctx.getImageData(0,y,c.width,1).data;
+        let marks=0,blank=0;
+        for(let i=0;i<row.length;i+=4) {
+          if(row[i+3]>150 && [0,1,2].every(n=>Math.abs(row[i+n]-color[n])<4)) marks++;
+          if(!row[i+3]) blank++;
+        }
+        return {marks,blank,width:c.width};`);
+      assert.ok(pixels.marks>0 && pixels.blank>pixels.width/2, JSON.stringify({theme,...pixels}));
+      fs.writeFileSync(path.join(dir,'skipped-waveform-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
+    }
+    console.log('PASS skipped audio stays visible and differs from unread regions in every theme');
     await seek(10);
+    assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),marked,'Seeking preserves discovered damage');
     await evaluate('window.CVVideo.element.currentTime=200; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=450; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=60;');
     await until(() => evaluate('const e=window.CVVideo.element; return !e.seeking && Math.abs(e.currentTime-60)<.2;'), 'rapid seeks');
     info = await stats();
@@ -150,6 +172,10 @@ if (!process.versions.electron) {
     info = await stats();
     assert.ok(info.seconds<80 && info.ranges[0][0]>60, JSON.stringify(info));
     console.log('PASS CBR forward/backward/rapid seeks, stale-error isolation, continuous eviction and damaged-block recovery');
+    await open(vbr); await loaded();
+    assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),0,'Damage does not leak into another track');
+    await open(cbr); await loaded();
+    assert.ok(await evaluate('return window.CVAudioWaveform.diagnostics().skipped>0;'),'Returning to a cached track restores damage markers');
     await open(vbr); await loaded();
     assert.ok((await stats()).bytesRead < 1024 * 1024);
     await seek(250);

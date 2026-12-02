@@ -32,9 +32,11 @@ window.CVAudioWaveform = (() => {
   let started = false;
   let progress = 0;
   let shape = null;
+  let damageShape = null;
   let shapeKey = '';
   let ready = false;
   let known = null;
+  let skipped = null;
   let segmentQueue = [];
   let decodingSegment = false;
   let segmentTimer = null;
@@ -44,6 +46,37 @@ window.CVAudioWaveform = (() => {
   let displayDuration = 0;
   let referenceDuration = 0;
   const progressive = new Map();
+
+  function progressiveEntry(track, duration = 0) {
+    // A path opened from the command line initially has size 0. Resolving its
+    // size later must not split the waveform and its damage into two entries.
+    const key = `${track.file.path}|${track.file.lastModified || 0}`;
+    const size = track.file.size || 0;
+    let entry = progressive.get(key);
+    if (entry && size && entry.size && size !== entry.size) {
+      progressive.delete(key); entry = null;
+    }
+    if (!entry) {
+      if (!duration) return null;
+      entry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration, size };
+      progressive.set(key, entry);
+      while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
+    }
+    if (size) entry.size = size;
+    return entry;
+  }
+
+  function markSkipped(track, time, duration) {
+    if (image !== track || !track.mp3Windowed || !Number.isFinite(time) || time < 0 || !Number.isFinite(duration) || duration <= 0) return;
+    const entry = progressiveEntry(track, duration);
+    const bucket = Math.min(BUCKETS - 1, Math.floor(time/entry.duration*BUCKETS));
+    if (entry.skipped[bucket]) return;
+    entry.skipped[bucket] = 1;
+    peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration;
+    ready = true;
+    document.body.classList.add('waveform-ready');
+    shape = null; build(); paint();
+  }
 
   function prioritizeSeek(track) {
     if (image !== track) return;
@@ -55,17 +88,11 @@ window.CVAudioWaveform = (() => {
     }
   }
   function offerSegment(track, bytes, start, end, duration) {
-    if (image !== track || !track.mp3Windowed || !Number.isFinite(duration) || end <= start) return;
-    const key = keyOf(track.file);
-    let entry = progressive.get(key);
-    if (!entry) {
-      entry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), duration };
-      progressive.set(key, entry);
-      while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
-    }
+    if (image !== track || !track.mp3Windowed || !Number.isFinite(duration) || duration <= 0 || end <= start) return;
+    const entry = progressiveEntry(track, duration);
     // Only bytes already read by playback enter this bounded, low-priority queue.
     if (segmentQueue.length >= 48) segmentQueue.shift();
-    segmentQueue.push({ bytes: bytes.slice(), start, end, duration, entry, token });
+    segmentQueue.push({ bytes: bytes.slice(), start, end, duration: entry.duration, entry, token });
     scheduleSegment();
   }
   function scheduleSegment() {
@@ -96,7 +123,7 @@ window.CVAudioWaveform = (() => {
           job.entry.peaks[bucket] = Math.max(job.entry.peaks[bucket], peak);
           job.entry.known[bucket] = 1;
         }
-        peaks = job.entry.peaks; known = job.entry.known; referenceDuration = job.entry.duration;
+        peaks = job.entry.peaks; known = job.entry.known; skipped = job.entry.skipped; referenceDuration = job.entry.duration;
         ready = true; segmentCount++; segmentBytes += job.bytes.length;
         document.body.classList.add('waveform-ready');
         shape = null; build(); paint();
@@ -195,6 +222,38 @@ window.CVAudioWaveform = (() => {
       }
     }
     shape = off;
+    damageShape = null;
+    if (skipped?.some(value => value)) {
+      const damage = document.createElement('canvas');
+      damage.width = w; damage.height = h;
+      const dctx = damage.getContext('2d');
+      const pixel = w/Math.max(1, canvas.getBoundingClientRect().width);
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--cyber-danger-ink').trim();
+      // Missing MPEG bytes have no duration on the recovered timeline. Show
+      // their boundaries, with a minimum visible width rather than invented PCM.
+      for (let i = 0; i < BUCKETS;) {
+        if (!skipped[i]) { i++; continue; }
+        const first = i;
+        while (i < BUCKETS && skipped[i]) i++;
+        const x = first/BUCKETS/ratio*w;
+        if (x >= w) break;
+        const width = Math.max(4*pixel, (i-first)/BUCKETS/ratio*w);
+        const left = Math.min(x, Math.max(0, w-width));
+        dctx.save();
+        dctx.beginPath(); dctx.rect(left, 0, width, h); dctx.clip();
+        dctx.fillStyle = color; dctx.globalAlpha = .2; dctx.fillRect(left, 0, width, h);
+        dctx.globalAlpha = .9; dctx.strokeStyle = color; dctx.lineWidth = pixel;
+        dctx.beginPath();
+        for (let at = left-h; at < left+width; at += 5*pixel) {
+          dctx.moveTo(at, h); dctx.lineTo(at+h, 0);
+        }
+        dctx.stroke();
+        dctx.fillRect(left, 0, pixel, h);
+        dctx.fillRect(left+width-pixel, 0, pixel, h);
+        dctx.restore();
+      }
+      damageShape = damage;
+    }
     shapeKey = key;
   }
 
@@ -215,6 +274,8 @@ window.CVAudioWaveform = (() => {
       ctx.drawImage(shape, 0, 0);
       ctx.restore();
     }
+    // Damage remains legible before and after the playhead, including gray themes.
+    if (damageShape) ctx.drawImage(damageShape, 0, 0);
     // A thin playhead replaces the hidden native thumb at the exact position.
     const width = Math.max(1, Math.round(w / Math.max(1, canvas.getBoundingClientRect().width)));
     ctx.fillStyle = '#f5fbff';
@@ -225,7 +286,7 @@ window.CVAudioWaveform = (() => {
     if (segmentTimer) {
       if (segmentIdle) window.cancelIdleCallback(segmentTimer); else clearTimeout(segmentTimer);
     }
-    segmentTimer = null; segmentQueue = []; known = null;
+    segmentTimer = null; segmentQueue = []; known = null; skipped = null; damageShape = null;
     segmentCount = 0; segmentBytes = 0; displayDuration = 0; referenceDuration = 0;
     peaks = null; shape = null; shapeKey = ''; ready = false; progress = 0; started = false;
     document.body.classList.remove('waveform-ready');
@@ -275,9 +336,9 @@ window.CVAudioWaveform = (() => {
     image = next;
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
-    const entry = file && progressive.get(keyOf(file));
+    const entry = file && progressiveEntry(next);
     if (entry) {
-      peaks = entry.peaks; known = entry.known; referenceDuration = entry.duration; ready = true;
+      peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration; ready = true;
       document.body.classList.add('waveform-ready'); build(); paint();
     }
   }
@@ -290,5 +351,5 @@ window.CVAudioWaveform = (() => {
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
 
-  return { initialize, attach, setProgress, offerSegment, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0}) };
+  return { initialize, attach, setProgress, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0}) };
 })();
