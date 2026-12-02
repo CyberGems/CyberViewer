@@ -78,6 +78,38 @@ describe('renderer runtime', () => {
     assert.match(i18n.t('tabs_close_all_confirm', { count: 4 }), /4/);
   });
 
+  // The category comes from Intl.PluralRules, not from `count === 1`. French and
+  // Portuguese treat 0 as `one`, so a binary branch showed the plural at zero.
+  it('follows the plural categories of each language', () => {
+    i18n.setLanguage('fr');
+    const frOne = i18n.t('tabs_unsaved_rot', { count: 1 });
+    assert.equal(i18n.t('tabs_unsaved_rot', { count: 0 }), frOne);
+
+    i18n.setLanguage('en');
+    assert.notEqual(
+      i18n.t('tabs_unsaved_rot', { count: 0 }),
+      i18n.t('tabs_unsaved_rot', { count: 1 })
+    );
+
+    // Every language resolves a real form at every count, never the key itself.
+    for (const code of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      i18n.setLanguage(code);
+      for (const count of [0, 1, 2, 5, 1000000]) {
+        const value = i18n.t('cfg_autobackup_status_count', { count, size: '1 MB' });
+        assert.ok(value.length > 0 && !value.startsWith('cfg_'), `${code} at ${count}`);
+      }
+    }
+  });
+
+  // `tray_pin_step_one` looked like a plural form, so passing a count resolved
+  // to a key that did not exist and the label rendered as the raw key.
+  it('keeps instruction steps out of the plural namespace', () => {
+    i18n.setLanguage('en');
+    assert.match(i18n.t('tray_pin_step1'), /Settings/);
+    assert.match(i18n.t('tray_pin_step2'), /CyberViewer/);
+    assert.equal(i18n.packFor('en', 'ui').tray_pin_step_one, undefined);
+  });
+
   it('exposes the tray namespace separately from the renderer catalog', () => {
     i18n.setLanguage('en');
     const tray = i18n.t('recentsTitle', undefined, 'tray');

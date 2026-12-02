@@ -144,6 +144,10 @@ function main() {
 
   for (const problem of inlineAttributeProblems()) report('Inline UI strings', problem);
 
+  for (const problem of pluralProblems(reference)) {
+    report(problem.category, problem.message);
+  }
+
   if (problems.length) {
     console.error(`i18n:check failed with ${problems.length} problem(s):`);
     problems.forEach((problem, index) => {
@@ -188,6 +192,89 @@ function inlineAttributeProblems() {
       problems.push(`CyberViewer.html: ${attribute}="${value}" has no data-i18n hook`);
     }
   }
+  return problems;
+}
+
+/**
+ * Counted strings and plural categories.
+ *
+ * `t(key, { count })` resolves through `Intl.PluralRules`, so a counted value
+ * with no family falls back to itself at every count ("1 backups"), and a family
+ * that misses a category the language selects renders the wrong form. Both used
+ * to depend on a hand-written `count === 1` branch and nothing checked them.
+ *
+ * A bare key whose name ends in a plural-looking suffix is reported too: the
+ * engine reads `_one` as a counted form, so `tray_pin_step_one` (the first step
+ * of an instruction) made `{ count: 2 }` resolve to a key that does not exist.
+ */
+const PLURAL_SUFFIX_RE = /_(zero|one|two|few|many|other)$/;
+const COUNTED_RE = /\{\{?\s*(count|n)\s*\}?\}/;
+
+function pluralProblems(reference) {
+  const problems = [];
+  const report = (category, message) => problems.push({ category, message });
+
+  for (const namespace of NAMESPACES) {
+    const map = reference[namespace];
+    if (!map) continue;
+
+    const families = new Set();
+    for (const key of Object.keys(map)) {
+      const match = PLURAL_SUFFIX_RE.exec(key);
+      if (match) families.add(key.slice(0, -match[0].length));
+    }
+
+    // A counted string needs a family; the bare key alone cannot pluralize.
+    for (const [key, value] of Object.entries(map)) {
+      if (typeof value !== 'string' || !COUNTED_RE.test(value)) continue;
+      if (PLURAL_SUFFIX_RE.test(key)) continue;
+      if (families.has(key)) continue;
+      report(
+        'Counted strings without a family',
+        `${namespace}.${key}: "${value}" is counted but has no _one/_other form`
+      );
+    }
+
+    // Each family must cover the categories its language can select.
+    const byLocale = readLocales();
+    for (const code of CODES) {
+      let rules;
+      try {
+        rules = new Intl.PluralRules(code);
+      } catch (_) {
+        continue;
+      }
+      const reachable = new Set();
+      for (const sample of [0, 1, 2, 5, 1000000, 2000000]) reachable.add(rules.select(sample));
+      const localeMap = byLocale[code] ? byLocale[code][namespace] : null;
+      if (!localeMap) continue;
+      for (const family of families) {
+        // The engine falls back to `_other`, then to `_many`, then to the bare
+        // key. A category that lands on `_other` is therefore covered; what the
+        // check has to catch is a family with neither, which would render the
+        // key itself once a count is passed.
+        const hasOther = localeMap[`${family}_other`] !== undefined;
+        const hasMany = localeMap[`${family}_many`] !== undefined;
+        if (!hasOther && !hasMany) {
+          report(
+            'Plural categories',
+            `${namespace}.${family}: no _other form in ${code}, so a count renders the key`
+          );
+          continue;
+        }
+        for (const category of reachable) {
+          if (category === 'other' || category === 'many') continue;
+          if (localeMap[`${family}_${category}`] === undefined && !hasOther) {
+            report(
+              'Plural categories',
+              `${namespace}.${family}_${category}: missing in ${code} (the language selects it)`
+            );
+          }
+        }
+      }
+    }
+  }
+
   return problems;
 }
 

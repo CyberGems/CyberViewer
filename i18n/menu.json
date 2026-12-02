@@ -7,7 +7,6 @@
     "copy_image": "Copy Image",
     "show_in_folder": "Show in Folder",
     "hide_session": "Hide from this session",
-    "restore_hidden": "Restore hidden ({count})",
     "go_start": "Go to Start",
     "go_end": "Go to End",
     "move_trash": "Move to Trash",
@@ -55,7 +54,9 @@
     "wallpaper_span": "Span",
     "dialog_open_filter_media": "Images, videos and audio",
     "video_edit_unsupported": "Video and audio editing is not supported",
-    "explorer_verb": "View with CyberViewer"
+    "explorer_verb": "View with CyberViewer",
+    "restore_hidden_one": "Restore hidden ({count})",
+    "restore_hidden_other": "Restore hidden ({count})"
   },
   "es": {
     "file": "Archivo",
@@ -65,7 +66,6 @@
     "copy_image": "Copiar Imagen",
     "show_in_folder": "Mostrar en Carpeta",
     "hide_session": "Ocultar de esta sesión",
-    "restore_hidden": "Restaurar ocultos ({count})",
     "go_start": "Ir al Principio",
     "go_end": "Ir al Final",
     "move_trash": "Mover a la Papelera",
@@ -113,7 +113,9 @@
     "wallpaper_span": "Extender",
     "dialog_open_filter_media": "Imágenes, videos y audio",
     "video_edit_unsupported": "La edición de video y audio no está disponible",
-    "explorer_verb": "Ver con CyberViewer"
+    "explorer_verb": "Ver con CyberViewer",
+    "restore_hidden_one": "Restaurar oculto ({count})",
+    "restore_hidden_other": "Restaurar ocultos ({count})"
   },
   "de": {
     "file": "Datei",
@@ -123,7 +125,6 @@
     "copy_image": "Bild kopieren",
     "show_in_folder": "Im Ordner anzeigen",
     "hide_session": "Aus dieser Sitzung ausblenden",
-    "restore_hidden": "Ausgeblendete wiederherstellen ({count})",
     "go_start": "Zum Anfang",
     "go_end": "Zum Ende",
     "move_trash": "In den Papierkorb verschieben",
@@ -171,7 +172,9 @@
     "wallpaper_span": "Erstrecken",
     "dialog_open_filter_media": "Bilder, Videos und Audio",
     "video_edit_unsupported": "Das Bearbeiten von Video und Audio wird nicht unterstützt",
-    "explorer_verb": "Mit CyberViewer anzeigen"
+    "explorer_verb": "Mit CyberViewer anzeigen",
+    "restore_hidden_one": "Ausgeblendetes wiederherstellen ({count})",
+    "restore_hidden_other": "Ausgeblendete wiederherstellen ({count})"
   },
   "fr": {
     "file": "Fichier",
@@ -181,7 +184,6 @@
     "copy_image": "Copier l’image",
     "show_in_folder": "Afficher dans le dossier",
     "hide_session": "Masquer pour cette session",
-    "restore_hidden": "Restaurer les masquées ({count})",
     "go_start": "Aller au début",
     "go_end": "Aller à la fin",
     "move_trash": "Mettre à la corbeille",
@@ -229,7 +231,9 @@
     "wallpaper_span": "Étendre",
     "dialog_open_filter_media": "Images, vidéos et audio",
     "video_edit_unsupported": "L’édition de vidéos et d’audio n’est pas prise en charge",
-    "explorer_verb": "Afficher avec CyberViewer"
+    "explorer_verb": "Afficher avec CyberViewer",
+    "restore_hidden_one": "Restaurer le masqué ({count})",
+    "restore_hidden_other": "Restaurer les masquées ({count})"
   },
   "it": {
     "file": "File",
@@ -239,7 +243,6 @@
     "copy_image": "Copia immagine",
     "show_in_folder": "Mostra nella cartella",
     "hide_session": "Nascondi per questa sessione",
-    "restore_hidden": "Ripristina nascoste ({count})",
     "go_start": "Vai all’inizio",
     "go_end": "Vai alla fine",
     "move_trash": "Sposta nel cestino",
@@ -287,7 +290,9 @@
     "wallpaper_span": "Estendi",
     "dialog_open_filter_media": "Immagini, video e audio",
     "video_edit_unsupported": "La modifica di video e audio non è supportata",
-    "explorer_verb": "Visualizza con CyberViewer"
+    "explorer_verb": "Visualizza con CyberViewer",
+    "restore_hidden_one": "Ripristina nascosto ({count})",
+    "restore_hidden_other": "Ripristina nascoste ({count})"
   },
   "pt": {
     "file": "Arquivo",
@@ -297,7 +302,6 @@
     "copy_image": "Copiar imagem",
     "show_in_folder": "Mostrar na pasta",
     "hide_session": "Ocultar desta sessão",
-    "restore_hidden": "Restaurar ocultas ({count})",
     "go_start": "Ir para o início",
     "go_end": "Ir para o fim",
     "move_trash": "Mover para a lixeira",
@@ -345,6 +349,8 @@
     "wallpaper_span": "Estender",
     "dialog_open_filter_media": "Imagens, vídeos e áudio",
     "video_edit_unsupported": "A edição de vídeo e áudio não tem suporte",
-    "explorer_verb": "Exibir com o CyberViewer"
+    "explorer_verb": "Exibir com o CyberViewer",
+    "restore_hidden_one": "Restaurar oculto ({count})",
+    "restore_hidden_other": "Restaurar ocultas ({count})"
   }
 }

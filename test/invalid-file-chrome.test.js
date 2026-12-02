@@ -260,14 +260,14 @@ describe('welcome paste affordance', () => {
     assert.equal(ui.en.tabs_unsaved_message, undefined);
     assert.equal(ui.es.tabs_unsaved_message, undefined);
     for (const lang of ['en', 'es']) {
-      for (const key of ['tabs_unsaved_rot_one', 'tabs_unsaved_rot_many', 'tabs_unsaved_file_one',
-        'tabs_unsaved_file_many', 'tabs_unsaved_rot_file_one', 'tabs_unsaved_rot_file_many',
+      for (const key of ['tabs_unsaved_rot_one', 'tabs_unsaved_rot_other', 'tabs_unsaved_file_one',
+        'tabs_unsaved_file_other', 'tabs_unsaved_rot_file_one', 'tabs_unsaved_rot_file_other',
         'tabs_unsaved_close_question']) {
         assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].length > 0, `${lang}.${key}`);
       }
       // The plain unsaved case must not mention rotations.
       assert.doesNotMatch(ui[lang].tabs_unsaved_file_one, /rotac|rotation/i);
-      assert.doesNotMatch(ui[lang].tabs_unsaved_file_many, /rotac|rotation/i);
+      assert.doesNotMatch(ui[lang].tabs_unsaved_file_other, /rotac|rotation/i);
     }
     assert.match(workspace, /function tabsUnsavedMessage\(pending\)/);
     assert.match(workspace, /pending\.some\(tab => tab\.view\.hasChanges\)/);

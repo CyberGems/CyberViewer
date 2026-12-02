@@ -111,11 +111,23 @@
   /**
    * Translate `key`.
    *
-   * With a numeric `count`, the `_one` / `_many` suffix is preferred and the bare
-   * key is the last resort, matching how the catalogs are written. `{count}` is
-   * interpolated for the caller, so `t('tabs_open', { count: 3 })` reads
-   * "3 tabs open".
+   * With a numeric `count`, the category `Intl.PluralRules` selects for the
+   * active language is preferred, then `_other`, then the bare key. `{count}` is
+   * interpolated for the caller, so `t('tabs_open', { count: 3 })` reads "3 tabs
+   * open".
+   *
+   * The category comes from the runtime, not from `count === 1`: Spanish, French,
+   * Italian and Portuguese treat 0 as `one`, and add `many` at a million, so a
+   * hand-written binary branch reads the wrong form in half the languages.
    */
+  function pluralCategory(count) {
+    try {
+      return new Intl.PluralRules(intlLocale() || DEFAULT_LANGUAGE).select(count);
+    } catch (_) {
+      return count === 1 ? 'one' : 'other';
+    }
+  }
+
   function t(key, values, namespace) {
     const code = language();
     const active = table(namespace, code);
@@ -123,9 +135,12 @@
 
     let resolvedKey = key;
     if (values && typeof values.count === 'number') {
-      const suffix = values.count === 1 ? '_one' : '_many';
-      if (active[key + suffix] !== undefined || fallback[key + suffix] !== undefined) {
-        resolvedKey = key + suffix;
+      const candidates = [`_${pluralCategory(values.count)}`, '_other', '_many'];
+      for (const suffix of candidates) {
+        if (active[key + suffix] !== undefined || fallback[key + suffix] !== undefined) {
+          resolvedKey = key + suffix;
+          break;
+        }
       }
     }
 

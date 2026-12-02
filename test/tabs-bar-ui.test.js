@@ -165,7 +165,7 @@ describe('tab bar ui', () => {
 
   it('gives the switcher a header with count and a close-all footer', () => {
     for (const lang of ['en', 'es']) {
-      for (const key of ['tabs_close_all_confirm', 'tabs_close_all_confirm_one', 'tabs_close_all_confirm_action']) {
+      for (const key of ['tabs_close_all_confirm_other', 'tabs_close_all_confirm_one', 'tabs_close_all_confirm_action']) {
         assert.ok(ui[lang][key], `${lang}.${key}`);
       }
     }
