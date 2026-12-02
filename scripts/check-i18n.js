@@ -21,6 +21,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const localesDir = path.join(root, 'i18n', 'locales');
 const { CODES, DEFAULT_LANGUAGE } = require(path.join(root, 'i18n', 'languages'));
+const { createFailureSummary } = require(path.join(__dirname, 'lib', 'failure-summary'));
 const NAMESPACES = ['ui', 'menu', 'tray'];
 
 /** `{name}` placeholders in a string, sorted and joined for comparison. */
@@ -56,25 +57,9 @@ function isEmpty(value) {
 
 /**
  * Per-category failure counts, shared contract with the suite's other
- * localization guards (CyberPaste's `printFailureSummary`, CyberSnap's
- * `Test-Localization.ps1`). The detail lines stay as they are; the run ends
- * with one aligned block so a reviewer reads the same shape in every repo.
+ * localization guards. See scripts/lib/failure-summary.js for the format.
  */
-const failures = new Map();
-
-function recordFailure(category, count = 1) {
-  if (count <= 0) return;
-  failures.set(category, (failures.get(category) ?? 0) + count);
-}
-
-function printFailureSummary() {
-  if (failures.size === 0) return;
-  const total = [...failures.values()].reduce((sum, count) => sum + count, 0);
-  console.error(`\nLocalization: ${total} problem(s) found:`);
-  for (const [category, count] of [...failures.entries()].sort((a, b) => b[1] - a[1])) {
-    console.error(`  ${category.padEnd(32)} ${count}`);
-  }
-}
+const summary = createFailureSummary();
 
 function main() {
   const problems = [];
@@ -155,9 +140,9 @@ function main() {
     console.error(`i18n:check failed with ${problems.length} problem(s):`);
     problems.forEach((problem, index) => {
       console.error(`  - ${problem}`);
-      recordFailure(categoryOf[index]);
+      summary.record(categoryOf[index]);
     });
-    printFailureSummary();
+    summary.print();
     process.exitCode = 1;
     return;
   }
