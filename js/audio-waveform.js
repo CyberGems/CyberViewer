@@ -1,9 +1,9 @@
 /* global OfflineAudioContext */
 'use strict';
 
-// Full-track waveform for the audio seek bar: the whole file, not the live
-// analyser. The file is decoded once at 8 kHz, so a normal track costs a few
-// megabytes while decoding and leaves a small peak array cached per file.
+// Waveform for the audio seek bar. Windowed MP3 uses bytes already read by
+// playback; the other formats retain the bounded full-file decode fallback.
+// Both paths keep only small peak arrays after analysis.
 //
 // Decoding waits until the duration is known, and long tracks are skipped on
 // purpose: decoding an hour of audio still allocates a large buffer, and a
@@ -20,9 +20,8 @@ window.CVAudioWaveform = (() => {
   // cap the file is skipped: a three-hour audiobook would stall for a shape a
   // few hundred pixels wide, and the plain bar stays perfectly usable.
   //
-  // Decoding in byte ranges was measured and rejected: Chromium only accepts a
-  // mid-file slice for raw ADTS AAC. FLAC, Ogg/Opus and MP4 need their stream
-  // header, so chunking would work for one format out of five.
+  // FLAC, Ogg/Opus and MP4 still need container headers for a full decode.
+  // MP3 segment analysis below never fetches data or waits in the media pump.
   const MAX_DECODE_BYTES = 160 * 1024 * 1024;
   const MAX_CACHE = 8;
   const cache = new Map();
@@ -35,6 +34,80 @@ window.CVAudioWaveform = (() => {
   let shape = null;
   let shapeKey = '';
   let ready = false;
+  let known = null;
+  let segmentQueue = [];
+  let decodingSegment = false;
+  let segmentTimer = null;
+  let segmentIdle = false;
+  let segmentCount = 0;
+  let segmentBytes = 0;
+  let displayDuration = 0;
+  let referenceDuration = 0;
+  const progressive = new Map();
+
+  function prioritizeSeek(track) {
+    if (image !== track) return;
+    token++;
+    segmentQueue = [];
+    if (segmentTimer) {
+      if (segmentIdle) window.cancelIdleCallback(segmentTimer); else clearTimeout(segmentTimer);
+      segmentTimer = null;
+    }
+  }
+  function offerSegment(track, bytes, start, end, duration) {
+    if (image !== track || !track.mp3Windowed || !Number.isFinite(duration) || end <= start) return;
+    const key = keyOf(track.file);
+    let entry = progressive.get(key);
+    if (!entry) {
+      entry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), duration };
+      progressive.set(key, entry);
+      while (progressive.size > MAX_CACHE) progressive.delete(progressive.keys().next().value);
+    }
+    // Only bytes already read by playback enter this bounded, low-priority queue.
+    if (segmentQueue.length >= 48) segmentQueue.shift();
+    segmentQueue.push({ bytes: bytes.slice(), start, end, duration, entry, token });
+    scheduleSegment();
+  }
+  function scheduleSegment() {
+    if (decodingSegment || segmentTimer || !segmentQueue.length) return;
+    if (!image?.loaded || window.CVVideo?.element.seeking) {
+      segmentIdle = false;
+      segmentTimer = setTimeout(() => { segmentTimer = null; scheduleSegment(); }, 150);
+      return;
+    }
+    const run = async () => {
+      segmentTimer = null;
+      if (!image?.loaded || window.CVVideo?.element.seeking) { scheduleSegment(); return; }
+      const job = segmentQueue.shift();
+      if (!job || job.token !== token) { scheduleSegment(); return; }
+      decodingSegment = true;
+      try {
+        const offline = new OfflineAudioContext(1, 1, 8000);
+        const decoded = await offline.decodeAudioData(job.bytes.buffer);
+        if (job.token !== token) return;
+        const pcm = decoded.getChannelData(0);
+        const from = Math.max(0, Math.floor(job.start/job.duration*BUCKETS));
+        const to = Math.min(BUCKETS, Math.ceil(job.end/job.duration*BUCKETS));
+        for (let bucket = from; bucket < to; bucket++) {
+          const a = Math.max(0, Math.floor((bucket*job.duration/BUCKETS-job.start)/(job.end-job.start)*pcm.length));
+          const b = Math.min(pcm.length, Math.ceil(((bucket+1)*job.duration/BUCKETS-job.start)/(job.end-job.start)*pcm.length));
+          let peak = 0;
+          for (let sample = a; sample < b; sample++) peak = Math.max(peak, Math.abs(pcm[sample]));
+          job.entry.peaks[bucket] = Math.max(job.entry.peaks[bucket], peak);
+          job.entry.known[bucket] = 1;
+        }
+        peaks = job.entry.peaks; known = job.entry.known; referenceDuration = job.entry.duration;
+        ready = true; segmentCount++; segmentBytes += job.bytes.length;
+        document.body.classList.add('waveform-ready');
+        shape = null; build(); paint();
+      } catch (_) {
+        // A partial MPEG frame may not decode independently. Leave that region
+        // unknown; waveform analysis must never fail or retry media playback.
+      } finally { decodingSegment = false; scheduleSegment(); }
+    };
+    segmentIdle = !!window.requestIdleCallback;
+    segmentTimer = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 1500 }) : setTimeout(run, 100);
+  }
 
   const keyOf = value => `${value.path}|${value.size}|${value.lastModified || 0}`;
 
@@ -95,7 +168,7 @@ window.CVAudioWaveform = (() => {
   // clipped blits instead of redrawing a thousand columns.
   function build() {
     if (!peaks) return;
-    const key = measure() + '|' + (document.documentElement.dataset.theme || '');
+    const key = measure() + '|' + (document.documentElement.dataset.theme || '') + '|' + displayDuration;
     if (shape && shapeKey === key) return;
     const w = canvas.width, h = canvas.height, mid = h / 2;
     const amplitude = h * .46;
@@ -104,7 +177,8 @@ window.CVAudioWaveform = (() => {
     const octx = off.getContext('2d');
     const [r, g, b] = accentRgb();
     // Half a pixel of floor keeps silent gaps readable as a thin line.
-    const at = x => peaks[Math.min(BUCKETS - 1, Math.floor(x / w * BUCKETS))] * amplitude;
+    const ratio = known && referenceDuration && displayDuration ? displayDuration/referenceDuration : 1;
+    const at = x => peaks[Math.min(BUCKETS - 1, Math.floor(x / w * BUCKETS * ratio))] * amplitude;
     octx.beginPath();
     octx.moveTo(.5, mid - Math.max(.5, at(0)));
     for (let x = 1; x < w; x++) octx.lineTo(x + .5, mid - Math.max(.5, at(x)));
@@ -112,6 +186,14 @@ window.CVAudioWaveform = (() => {
     octx.closePath();
     octx.fillStyle = `rgba(${r}, ${g}, ${b}, 1)`;
     octx.fill();
+    if (known) {
+      for (let i = 0; i < BUCKETS;) {
+        if (known[i]) { i++; continue; }
+        const first = i;
+        while (i < BUCKETS && !known[i]) i++;
+        octx.clearRect(first/BUCKETS/ratio*w, 0, (i-first)/BUCKETS/ratio*w, h);
+      }
+    }
     shape = off;
     shapeKey = key;
   }
@@ -140,6 +222,11 @@ window.CVAudioWaveform = (() => {
   }
 
   function reset() {
+    if (segmentTimer) {
+      if (segmentIdle) window.cancelIdleCallback(segmentTimer); else clearTimeout(segmentTimer);
+    }
+    segmentTimer = null; segmentQueue = []; known = null;
+    segmentCount = 0; segmentBytes = 0; displayDuration = 0; referenceDuration = 0;
     peaks = null; shape = null; shapeKey = ''; ready = false; progress = 0; started = false;
     document.body.classList.remove('waveform-ready');
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -175,6 +262,7 @@ window.CVAudioWaveform = (() => {
   function setProgress(current, duration) {
     if (!started && file && !image?.mp3Streaming && !image?.mp3Windowed && duration > 0) void load(file);
     if (!ready) return;
+    if (displayDuration !== duration) { displayDuration = duration; shape = null; build(); }
     const next = duration > 0 ? current / duration : 0;
     if (Math.abs(next - progress) < .0005) return;
     progress = next;
@@ -187,6 +275,11 @@ window.CVAudioWaveform = (() => {
     image = next;
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
+    const entry = file && progressive.get(keyOf(file));
+    if (entry) {
+      peaks = entry.peaks; known = entry.known; referenceDuration = entry.duration; ready = true;
+      document.body.classList.add('waveform-ready'); build(); paint();
+    }
   }
 
   function initialize() {
@@ -197,5 +290,5 @@ window.CVAudioWaveform = (() => {
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
 
-  return { initialize, attach, setProgress };
+  return { initialize, attach, setProgress, offerSegment, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0}) };
 })();

@@ -54,7 +54,7 @@ if (!process.versions.electron) {
     while (Date.now() - start < timeout) { if (await check()) return; await delay(50); }
     throw Error('Timed out: ' + label);
   }
-  const watchdog = setTimeout(() => { console.error('Recovery smoke timeout'); app.exit(1); }, 120000);
+  const watchdog = setTimeout(() => { console.error('Recovery smoke timeout'); app.exit(1); }, 180000);
   app.whenReady().then(async () => {
     let win;
     await until(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
@@ -90,8 +90,17 @@ if (!process.versions.electron) {
     win.webContents.send('media-read', { url: oldUrl, type: 'read-error' });
     await delay(100);
     assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
+    fs.copyFileSync(path.join(__dirname, 'fixtures/audio/tone.flac'), path.join(dir,'Read.flac'));
+    await load(path.join(dir,'Read.flac')); await loaded();
     win.webContents.send('media-read', { url: await evaluate('return window.CVVideo.sourceUrl();'), type: 'read-error' });
     await until(() => evaluate('return state.images[state.current].mediaError === "read";'), 'storage error');
+    assert.ok(await evaluate('return getComputedStyle($("nav-container")).display!=="none";'),'Navigation remains available on the error screen');
+    const failedPath=await evaluate('return state.images[state.current].file.path;');
+    await evaluate('$("btn-next").click();');
+    await until(()=>evaluate('return state.images[state.current].file.path!=='+JSON.stringify(failedPath)+';'),'navigate away from read failure');
+    await load(path.join(dir,'Read.flac')); await loaded();
+    win.webContents.send('media-read',{url:await evaluate('return window.CVVideo.sourceUrl();'),type:'read-error'});
+    await until(()=>evaluate('return document.body.classList.contains("image-error");'),'read error for theme capture');
     const themes = await evaluate('return CV_THEMES;');
     for (const theme of themes) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ');');
@@ -127,7 +136,13 @@ if (!process.versions.electron) {
       assert.equal(await evaluate('return document.body.classList.contains("image-error");'), false);
       const windowSeconds=await evaluate('const e=window.CVVideo.element; let n=0; for(let i=0;i<e.buffered.length;i++) n+=e.buffered.end(i)-e.buffered.start(i); return n;');
       assert.ok(windowSeconds<80, 'The real track keeps only a bounded playback window');
-      console.log('PASS real sample seeks and plays near the end with a bounded window');
+      await until(()=>evaluate('return window.CVAudioWaveform.diagnostics().known>0;'),'real MP3 progressive waveform');
+      await evaluate('state.settings.app.mediaAutoAdvance=false; window.CVVideo.element.loop=false; window.CVVideo.element.playbackRate=4; window.CVVideo.element.currentTime=0;');
+      const probe=setInterval(async()=>console.log('CONTINUOUS',await evaluate('const e=window.CVVideo.element;return {...window.CVVideo.streamDiagnostics(),time:e.currentTime,paused:e.paused,seeking:e.seeking,duration:e.duration,ranges:Array.from({length:e.buffered.length},(_,i)=>[e.buffered.start(i),e.buffered.end(i)])};')),10000);
+      try { await until(()=>evaluate('return window.CVVideo.element.ended || state.images[state.current].mediaRecoveryStopped || document.body.classList.contains("image-error");'),'real track continuous playback to end',110000); } finally { clearInterval(probe); }
+      const ending=await evaluate('return {time:window.CVVideo.element.currentTime,ended:window.CVVideo.element.ended,stopped:state.images[state.current].mediaRecoveryStopped,error:document.body.classList.contains("image-error")};');
+      assert.ok((ending.ended || ending.stopped) && !ending.error,JSON.stringify(ending));
+      console.log('PASS real sample continuous playback, progressive waveform and natural end: '+JSON.stringify(ending));
     }
     console.log('Recovery screenshots/profile: ' + dir);
     clearTimeout(watchdog); app.exit(0);

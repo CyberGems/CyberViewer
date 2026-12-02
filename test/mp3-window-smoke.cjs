@@ -32,7 +32,7 @@ if (!process.versions.electron) {
     const file = path.join(dir, name), fd = fs.openSync(file, 'w');
     let fraction = 0;
     try {
-      if (!variable) {
+      if (!variable && name === 'Large CBR.mp3') {
         const tag = Buffer.alloc(2 * 1024 * 1024 + 10);
         tag.write('ID3'); tag[3]=4; tag[6]=1;
         fs.writeSync(fd, tag);
@@ -115,14 +115,25 @@ if (!process.versions.electron) {
     let info = await stats();
     assert.ok(info.bytesRead < 1024 * 1024, JSON.stringify(info));
     assert.ok(info.seconds < 40, JSON.stringify(info));
+    await until(() => evaluate('return window.CVAudioWaveform.diagnostics().known>0;'), 'progressive waveform');
+    const wave = await evaluate('return window.CVAudioWaveform.diagnostics();');
+    assert.ok(wave.known<1500 && wave.queued<=48 && wave.bytes<2*1024*1024, JSON.stringify(wave));
     const initialBytes = info.bytesRead;
     await delay(700);
     assert.equal((await stats()).bytesRead, initialBytes, 'Paused audio stops reading when its window is full');
     console.log('PASS large CBR starts in ' + readyMs + ' ms with ' + initialBytes + ' bytes read');
+    const playbackUrl=await evaluate('return window.CVVideo.sourceUrl();');
+    for(let i=0;i<40;i++) win.webContents.send('media-read',{url:playbackUrl,type:'skipped',position:i*4096,length:4096});
+    await delay(100);
+    assert.equal((await stats()).error,undefined,'Accumulated recovered blocks cannot fail healthy playback');
+    assert.equal(await evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),false,'No recovery banner during paused read-ahead');
     await seek(500);
     await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
     await until(() => evaluate('return window.CVVideo.element.currentTime>501 && window.CVVideo.element.webkitAudioDecodedByteCount>0;'), 'playback across CRC window');
     assert.ok(skipped > 0, 'A confirmed CRC error was skipped');
+    await until(()=>evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),'recovery banner at playback boundary');
+    await delay(3500);
+    assert.equal(await evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),true,'Recovery banner remains readable');
     await evaluate('window.CVVideo.element.pause();');
     await seek(10);
     await evaluate('window.CVVideo.element.currentTime=200; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=450; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=60;');
@@ -149,6 +160,29 @@ if (!process.versions.electron) {
     info = await stats();
     assert.ok(info.seconds < 80, JSON.stringify(info));
     console.log('PASS large VBR starts incrementally and keeps seeking with bounded audio memory');
+    const tail=await evaluate('return window.CVVideo.element.duration-35;');
+    await seek(tail);
+    await evaluate('state.settings.app.mediaAutoAdvance=false; window.CVVideo.element.loop=false; window.CVVideo.element.playbackRate=8; await window.CVVideo.toggle();');
+    await until(()=>evaluate('return window.CVVideo.element.ended;'),'end after eviction reopens MediaSource');
+    assert.equal(await evaluate('return document.body.classList.contains("image-error");'),false);
+    console.log('PASS EOF remains final after eviction of old buffered audio');
+    await evaluate('state.settings.app.mediaAutoAdvance=false; window.CVVideo.element.loop=false; window.CVVideo.element.dispatchEvent(new Event("error"));');
+    await loaded();
+    assert.ok(await evaluate('return !document.body.classList.contains("image-error") && window.CVVideo.element.paused && window.CVVideo.element.currentTime<.2;'),'Runtime decoder failure stops in a usable player');
+    const ending = path.join(dir,'ending'); fs.mkdirSync(ending);
+    const damaged = fixture('ending/a-damaged.mp3',2300,false);
+    fixture('ending/z-next.mp3',2300,false);
+    await open(damaged); await loaded();
+    await until(()=>evaluate('return window.CVVideo.element.duration<15;'),'last readable duration');
+    await evaluate('state.settings.app.mediaAutoAdvance=false; window.CVVideo.element.loop=false; window.CVVideo.element.muted=true; window.CVVideo.element.playbackRate=8; await window.CVVideo.toggle();');
+    await until(()=>evaluate('return window.CVVideo.element.ended;'),'damaged track stops normally');
+    assert.equal(await evaluate('return document.body.classList.contains("image-error");'),false);
+    await evaluate('window.CVVideo.element.loop=true; await window.CVVideo.toggle();');
+    await until(()=>evaluate('return window.CVVideo.element.currentTime>3;'),'loop approaches end');
+    await until(()=>evaluate('return window.CVVideo.element.currentTime<2;'),'damaged track loops');
+    await evaluate('window.CVVideo.element.loop=false; state.settings.app.mediaAutoAdvance=true;');
+    await until(()=>evaluate('return state.images[state.current]?.file.name==="z-next.mp3" && !window.CVVideo.element.paused;'),'damaged track auto advances');
+    console.log('PASS readable prefix stops, loops and advances without an error screen');
     console.log('Window test profile: ' + dir);
     clearTimeout(watchdog); app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });

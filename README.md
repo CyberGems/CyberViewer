@@ -136,8 +136,9 @@ Most image viewers are either bloated with features you never use or so barebone
 ### Audio playback and visualizations
 - Open MP3, PCM WAV, FLAC, Ogg Vorbis/Opus (.ogg, .oga, .opus), and AAC (.aac ADTS, .m4a MP4) directly, without conversion or an additional playback engine. Unusual codecs or profiles inside these containers may not be supported.
 - MP3 playback uses a sliding audio buffer, including files larger than 8 MiB, instead of loading the whole track. Seeking cancels obsolete reads and fetches the required region. Unreadable or stalled blocks can be skipped with a notice; the source file is never changed.
-- The seek bar shows the waveform of the whole track, decoded once from the file, with the played part highlighted and a playhead marking the position. Hovering the bar shows the timestamp at that position. Seeking, shortcuts and keyboard control keep working as before.
-- Tracks over 160 MB and MP3 tracks using sliding windows keep the plain seek bar without preloading a full-track waveform. The decoded shape is cached per file, so returning to a track redraws it instantly.
+- The seek bar shows a waveform with the played part highlighted and a playhead marking the position. Hovering the bar shows the timestamp at that position. Seeking, shortcuts and keyboard control keep working as before.
+- MP3 waveforms grow from segments already read by playback; unvisited regions stay blank. Background analysis yields during loading and seeking, without fetching the rest of the track. Other tracks over 160 MB keep the plain seek bar.
+- If a later read fails while playable audio remains buffered, that audio finishes normally and respects stop, loop or auto-advance. A file that cannot start keeps its error view with folder navigation available.
 - Audio shares the video playback controls, shortcuts, volume, loop, speed and optional session position restoration. The transport stays visible in windowed mode; only fullscreen auto-hides it.
 - The toolbar **Equalizer** applies the same ten-band DSP to local tracks, with preamp, limiter, six presets, reusable custom mixes, reset and bypass. Preferences persist; YouTube playback is not processed.
 - Previous/next stays within audio files and opens the neighboring track in the same tab; enable "Open previous/next in a new tab" in the player menu to keep one tab per track.

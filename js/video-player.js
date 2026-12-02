@@ -318,12 +318,14 @@ window.CVVideo = (() => {
     lastSavedSecond = -1;
   }
 
-  function load(image, url, onReady) {
+  function load(image, url, onReady, recovery = null) {
     if (url.startsWith('cvlocal:')) {
+      url = url.replace(/&playback=[^&]*/g, '');
       url += (url.includes('?') ? '&' : '?') + 'playback=' + encodeURIComponent(String(Date.now()) + '-' + generation);
     }
     delete image.mediaError;
-    const savedTime = window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
+    if (!recovery) delete image.mediaRecoveryStopped;
+    const savedTime = recovery ? 0 : window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
     const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey(image.file.path) === pendingAutoPlayPath;
     pendingAutoPlayPath = '';
     unload();
@@ -354,6 +356,21 @@ window.CVVideo = (() => {
     const live = () => token === generation && owner === image && state.images[state.current] === image;
     const fail = (reason) => {
       if (!live() || timing.failed) return;
+      if (audio && image.loaded && disposeMp3) {
+        timing.failed = true;
+        const looping = element.loop;
+        image.mediaRecoveryStopped = !looping;
+        element.pause();
+        if (!looping && state.settings.app.mediaAutoAdvance !== false && videoSibling(1)) {
+          openSibling(1, { playAfterOpen: true });
+        } else {
+          image.loaded = false;
+          state.transitioning = true;
+          spinner.classList.add('active');
+          load(image, url, onReady, { play: looping });
+        }
+        return;
+      }
       image.mediaError = typeof reason === 'string' ? reason : element.error?.code === 2 ? 'read' : element.error?.code === 4 ? 'codec' : 'decode';
       clearTimeout(timeout);
       finished = true;
@@ -419,7 +436,7 @@ window.CVVideo = (() => {
           sync();
         }).catch(() => { /* keep pending */ });
       }
-      if (live() && (playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
+      if (live() && (recovery ? recovery.play : playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
     };
     let readDeadline = 0;
     const armTimeout = () => {
@@ -428,20 +445,20 @@ window.CVVideo = (() => {
       timeout = setTimeout(() => fail('stalled'), Math.max(5000, readDeadline - performance.now()));
     };
     let warned = false;
-    const skippedRegions = new Set();
+
     const unsubscribeRead = window.electronAPI?.onMediaRead?.(event => {
       if (!live() || event.url !== url || timing.failed || (disposeMp3 && !disposeMp3.accepts(event.requestUrl))) return;
-      if (event.type === 'read-error') { fail('read'); return; }
-      if (event.type === 'skipped') {
-        skippedRegions.add(event.position);
-        if (skippedRegions.size > 32) { fail('read'); return; }
+      if (disposeMp3) {
+        disposeMp3.onRead?.(event);
+        if (event.type === 'read-error' || event.type === 'skipped') return;
       }
+      if (event.type === 'read-error') { fail('read'); return; }
       if (event.type === 'reading') readDeadline = performance.now() + event.deadline;
       else readDeadline = 0;
       armTimeout();
       if (event.type === 'skipped' && !warned) {
         warned = true;
-        showToast(text('media_recovered'), 'warning');
+        showToast(text('media_recovered'), 'warning', 10000);
       }
     });
     const metadata = () => { if (live()) { stamp('metadata'); armTimeout(); } };
@@ -460,9 +477,7 @@ window.CVVideo = (() => {
     };
     element.addEventListener('progress', armTimeout);
     armTimeout();
-    disposeMp3 = window.CVMp3Stream.open(element, image, url, fail, () => {
-      if (live()) { window.CVAudioWaveform.attach(image); sync(); }
-    });
+    disposeMp3 = window.CVMp3Stream.open(element, image, url, fail);
     if (!disposeMp3) element.src = url;
     element.load();
     sync(); syncTools();
@@ -471,6 +486,7 @@ window.CVVideo = (() => {
   async function play() {
     if (!owner || !owner.loaded || document.body.classList.contains('image-error')) return;
     const token = generation;
+    delete owner.mediaRecoveryStopped;
     reveal();
     if (element.ended) element.currentTime = 0;
     try {
@@ -1067,5 +1083,14 @@ window.CVVideo = (() => {
   return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,
     openTiming: () => (openTiming ? { ...openTiming } : null),
     sourceUrl: () => sourceUrl,
+    recoveryNotice: (clear = false) => {
+      if (clear) {
+        document.querySelectorAll('.cyber-toast[data-media-recovery]').forEach(el => el.remove());
+        if (!document.querySelector('.cyber-toast')) document.body.classList.remove('toast-active');
+        return;
+      }
+      showToast(text('media_recovered'), 'warning', 10000);
+      document.querySelector('.cyber-toast')?.setAttribute('data-media-recovery', 'true');
+    },
     streamDiagnostics: () => disposeMp3?.diagnostics() || null };
 })();

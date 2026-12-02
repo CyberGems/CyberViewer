@@ -43,7 +43,7 @@ window.CVMp3Stream = (() => {
   const BEHIND = 15;
   const CHUNK = 32768;
 
-  function open(element, image, url, fail, complete) {
+  function open(element, image, url, fail) {
     if (!/\.mp3$/i.test(image.file.name) || !url.startsWith('cvlocal:') ||
         !window.MediaSource?.isTypeSupported('audio/mpeg')) return null;
     image.mp3Streaming = true;
@@ -66,8 +66,21 @@ window.CVMp3Stream = (() => {
     let prefix = new Uint8Array();
     let prefixOffset = 0;
     let eof = false;
-    let fullyRetained = true;
+    let failedRanges = 0;
     let idleTimer;
+    let pendingGaps = [];
+    let notices = [];
+    let lastNotice = -Infinity;
+    const notifyPlayback = () => {
+      if (element.paused || element.seeking) return;
+      const due = notices.some(time => element.currentTime >= time && element.currentTime <= time + 2);
+      notices = notices.filter(time => time > element.currentTime);
+      if (due && performance.now() - lastNotice > 10000) {
+        lastNotice = performance.now();
+        window.CVVideo.recoveryNotice();
+      }
+    };
+    element.addEventListener('timeupdate', notifyPlayback, { signal: lifetime.signal });
     const index = [{ byte: 0, time: 0 }];
     let indexSpacing = 2;
 
@@ -79,7 +92,8 @@ window.CVMp3Stream = (() => {
     };
     const seek = () => {
       wanted = element.currentTime;
-      if (!contains(wanted)) { revision++; activeRequest = ''; requestController?.abort(); }
+      if (eof && Number.isFinite(element.duration) && wanted >= element.duration-.05) { wake(); return; }
+      if (!contains(wanted)) { window.CVAudioWaveform.prioritizeSeek?.(image); notices = []; revision++; activeRequest = ''; requestController?.abort(); }
       wake();
     };
     element.addEventListener('seeking', seek);
@@ -100,6 +114,7 @@ window.CVMp3Stream = (() => {
     });
     const request = async (first, last, method = 'GET') => {
       requestController = new AbortController();
+      pendingGaps = [];
       const end = buffer?.buffered.length ? buffer.buffered.end(buffer.buffered.length-1) : element.currentTime;
       const budget = Math.max(1500, Math.min(10000, Math.floor((end-element.currentTime)*500)));
       activeRequest = url + '&incremental=1&window=' + (++requestId) + '&budget=' + budget;
@@ -159,16 +174,26 @@ window.CVMp3Stream = (() => {
               buffer.abort();
               buffer.mode = 'sequence';
               buffer.timestampOffset = anchor.time;
-              cursor = anchor.byte; eof = false; fullyRetained = false; image.mp3Streaming = true;
+              cursor = anchor.byte; eof = false; failedRanges = 0; image.mp3Streaming = true;
               applied = currentRevision;
             }
             const end = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : 0;
             const cutoff = Math.min(element.currentTime - BEHIND, end - BEHIND);
             if (cutoff > 0 && buffer.buffered.length && buffer.buffered.start(0) < cutoff - 2) {
-              await remove(0, cutoff); fullyRetained = false;
+              await remove(0, cutoff);
             }
             if (!eof && end < element.currentTime + AHEAD) {
-              const bytes = await request(cursor, Math.min(size - 1, cursor + CHUNK - 1));
+              let bytes;
+              try {
+                bytes = await request(cursor, Math.min(size - 1, cursor + CHUNK - 1));
+                failedRanges = 0;
+              } catch (error) {
+                if (disposed || currentRevision !== revision || !image.loaded || ++failedRanges > 3) throw error;
+                // A failed range must not discard its unread remainder. Probe
+                // past one small gap before giving up on the readable prefix.
+                bytes = new Uint8Array(Math.min(4096, size-cursor));
+                pendingGaps.push({ position: cursor, length: bytes.length });
+              }
               if (disposed || currentRevision !== revision) continue;
               if (!bytes.length) throw new TypeError('Unexpected end of MP3 range');
               if (!layout && prefix.length < 1024 * 1024) {
@@ -177,9 +202,14 @@ window.CVMp3Stream = (() => {
                 layout = inspect(prefix, size, prefixOffset);
                 if (layout) prefix = new Uint8Array();
               }
+              const segmentStart = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : buffer.timestampOffset;
+              if (!layout && cursor-prefixOffset>1024*1024) throw new Error('No MPEG audio header in probe window');
               await wait(buffer, 'updateend', () => buffer.appendBuffer(bytes));
               cursor += bytes.length;
               const bufferedEnd = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : 0;
+              for (const gap of pendingGaps) notices.push(segmentStart + Math.max(0, Math.min(1, (gap.position-cursor+bytes.length)/bytes.length)) * Math.max(0, bufferedEnd-segmentStart));
+              pendingGaps = [];
+              window.CVAudioWaveform.offerSegment?.(image, bytes, segmentStart, bufferedEnd, layout?.duration || source.duration);
               if (layout && source.readyState === 'open') source.duration = Math.max(layout.duration, bufferedEnd, element.currentTime);
               if (bufferedEnd >= index[index.length - 1].time + indexSpacing) {
                 index.push({ byte: cursor, time: bufferedEnd });
@@ -192,10 +222,12 @@ window.CVMp3Stream = (() => {
                 eof = true;
                 source.endOfStream();
                 image.mp3Streaming = false;
-                if (fullyRetained) { image.mp3Windowed = false; complete(); }
               }
               continue;
             }
+            // Removing old audio reopens an ended MediaSource. Restore EOS so
+            // the decoder can finish instead of waiting forever at its tail.
+            if (eof && source.readyState === 'open' && !buffer.updating) source.endOfStream();
             await new Promise(resolve => {
               wake = () => { clearTimeout(idleTimer); resolve(); };
               idleTimer = setTimeout(wake, 250);
@@ -203,6 +235,13 @@ window.CVMp3Stream = (() => {
           } catch (error) {
             if (disposed) break;
             if (currentRevision !== revision) continue;
+            const playableEnd = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length-1) : 0;
+            if (playableEnd > 0 && source.readyState === 'open') {
+              eof = true;
+              source.endOfStream();
+              image.mp3Streaming = false;
+              continue;
+            }
             throw error;
           }
         }
@@ -217,6 +256,7 @@ window.CVMp3Stream = (() => {
     element.src = blob;
     const dispose = () => {
       disposed = true;
+      window.CVVideo.recoveryNotice(true);
       image.mp3Streaming = false;
       image.mp3Windowed = false;
       lifetime.abort(); requestController?.abort();
@@ -224,6 +264,7 @@ window.CVMp3Stream = (() => {
       wake(); clearTimeout(idleTimer);
       URL.revokeObjectURL(blob);
     };
+    dispose.onRead = event => { if (event.type === 'skipped') pendingGaps.push(event); };
     dispose.accepts = requestUrl => !requestUrl || activeRequest === requestUrl;
     dispose.diagnostics = () => ({ bytesRead, size, cursor, indexEntries: index.length, ahead: AHEAD, behind: BEHIND, revision, wanted, eof, sourceState: source.readyState });
     return dispose;

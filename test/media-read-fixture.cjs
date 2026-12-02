@@ -16,6 +16,7 @@ fs.readSync = (fd, buffer, offset, length, position) => {
       throw Object.assign(new Error('Injected storage failure'), { code });
     }
   };
+  if (name === 'a-damaged.mp3' && position>=131072) throw Object.assign(new Error('Unreadable tail'),{code:'EACCES'});
   if (name === 'Recover.mp3') fault(32768, 8000, 'EIO');
   if (name === 'Large CBR.mp3') {
     fault(5297162, 1500, 'EACCES');
