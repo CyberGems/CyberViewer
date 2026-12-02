@@ -124,6 +124,31 @@ if(!process.versions.electron) {
       await evaluate('$("cfg-thumbnail-cache-limit").value="4"; $("cfg-thumbnail-cache-limit").dispatchEvent(new Event("change",{bubbles:true}));');
       assert.ok(await evaluate('return $("cfg-thumbnail-cache-usage").value<20;'),'Changing the limit immediately rescales the bar');
       await evaluate('$("cfg-thumbnail-cache-limit").value="1"; $("cfg-thumbnail-cache-limit").dispatchEvent(new Event("change",{bubbles:true}));');
+      await evaluate('await window.electronAPI.clearThumbnailCache();');
+      const usageFile=path.join(thumbnailDir,'usage.jpg');
+      for(const [percent,level] of [[79.9,'normal'],[80,'warning'],[94.9,'warning'],[95,'critical'],[100,'critical'],[0,'normal']]) {
+        fs.writeFileSync(usageFile,Buffer.alloc(Math.ceil(percent/100*1048576)));
+        await evaluate('await refreshThumbnailCacheStats();');
+        assert.equal(await evaluate('return $("cfg-thumbnail-cache-usage").dataset.usageLevel;'),level,'Threshold '+percent);
+      }
+      for(const theme of await evaluate('return CV_THEMES;')) {
+        await evaluate('applyAppearanceTheme('+JSON.stringify(theme)+');');
+        for(const [percent,token] of [[80,'--cyber-cache-warning'],[95,'--cyber-danger-ink']]) {
+          fs.writeFileSync(usageFile,Buffer.alloc(Math.ceil(percent/100*1048576)));
+          await evaluate('await refreshThumbnailCacheStats();');
+          await evaluate('$("cfg-thumbnail-cache-size").scrollIntoView({block:"center"}); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));');
+          await delay(650);
+          const point=await evaluate('const b=$("cfg-thumbnail-cache-usage"),r=b.getBoundingClientRect(),s=document.createElement("span");s.style.color="var('+token+')";document.body.append(s);const color=getComputedStyle(s).color.match(/\\d+/g).map(Number);s.remove();return {x:r.left+r.width*.4,y:r.top+r.height*.5,width:innerWidth,height:innerHeight,color};');
+          const shot=await win.webContents.capturePage(),size=shot.getSize(),bitmap=shot.toBitmap();
+          const offset=(Math.floor(point.y*size.height/point.height)*size.width+Math.floor(point.x*size.width/point.width))*4;
+          const actual=[bitmap[offset+2],bitmap[offset+1],bitmap[offset]];
+          const [r,g,b]=actual;
+          const matches=theme==='gray' ? Math.max(r,g,b)-Math.min(r,g,b)<=3
+            : percent===80 ? r>100 && g>r*.65 && b<g*.65 : r>g*1.4 && r>b*1.1;
+          assert.ok(matches,'Rendered warning hue '+JSON.stringify({theme,percent,actual,expected:point.color}));
+          fs.writeFileSync(path.join(dir,'cache-warning-'+theme+'-'+percent+'.png'),shot.toPNG());
+        }
+      }
     }
     clearTimeout(watchdog); app.quit();
   }).catch(error=>{console.error(error);app.exit(1);});

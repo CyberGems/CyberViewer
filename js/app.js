@@ -10086,6 +10086,7 @@ function renderCacheSizes() {
     if (bar) {
       bar.hidden = output.dataset.bytes === undefined;
       bar.value = Math.min(100, percent || 0);
+      bar.dataset.usageLevel = percent >= 95 ? 'critical' : percent >= 80 ? 'warning' : 'normal';
       bar.setAttribute('aria-valuetext', label);
     }
   }

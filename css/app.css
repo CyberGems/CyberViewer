@@ -84,6 +84,7 @@
     --cyber-ok: #aaff00;
     --cyber-ok-rgb: 170, 255, 0;
     --cyber-danger: #f43f5e;
+    --cyber-cache-warning: #e6c229;
     --cyber-danger-rgb: 244, 63, 94;
     --cyber-danger-bright: #ff6682;
 
@@ -7147,6 +7148,8 @@
   #modal-config .config-cache-usage[hidden] { display: none; }
   #modal-config .config-cache-usage::-webkit-progress-bar { background: var(--cyber-dim); }
   #modal-config .config-cache-usage::-webkit-progress-value { background: var(--cyber-accent-ink); border-radius: 4px; }
+  #modal-config .config-cache-usage[data-usage-level='warning']::-webkit-progress-value { background: var(--cyber-cache-warning); }
+  #modal-config .config-cache-usage[data-usage-level='critical']::-webkit-progress-value { background: var(--cyber-danger-ink); }
 
   #modal-config .config-data-btn,
   #modal-config .config-cache-btn {
@@ -8291,6 +8294,7 @@ html[data-theme='gray'] {
   --cyber-ok: #cfcfcf;
   --cyber-ok-rgb: 207, 207, 207;
   --cyber-danger: #c4c4c4;
+  --cyber-cache-warning: #9c9c9c;
   --cyber-danger-rgb: 196, 196, 196;
   --cyber-danger-ink: #dcdcdc;
   --cyber-danger-bright: #dedede;
@@ -8387,6 +8391,7 @@ html[data-theme='light'] {
   --cyber-ok: #188038;
   --cyber-ok-rgb: 24, 128, 56;
   --cyber-danger: #dc2626;
+  --cyber-cache-warning: #9a7500;
   --cyber-danger-rgb: 220, 38, 38;
   --cyber-danger-ink: #c81e1e;
   --cyber-danger-bright: #e11d48;
