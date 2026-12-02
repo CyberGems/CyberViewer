@@ -460,10 +460,12 @@ app.whenReady().then(async () => {
     await assertWindowedIdle('silent windowed video idles while playing');
     await evaluate('window.CVVideo.element.pause(); window.CVVideo.reveal(); await new Promise(resolve => setTimeout(resolve, 150));');
     fs.writeFileSync(path.join(dataDir,'silent.mp4-controls.png'), (await win.webContents.capturePage()).toPNG());
-    await evaluate("state.settings.app.language='en'; updateLanguage('en');");
+    // updateLanguage() re-reads the active code from the engine, so the engine has
+    // to change first; the app does the same in applyAppSettings.
+    await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en');");
     assert.equal(await evaluate("return $('video-mute').dataset.tooltip === 'Video without audio';"), true, 'The unavailable-audio hint is localized');
     assert.equal(await evaluate("return $('audio-equalizer-toggle').dataset.tooltip === '10-band equalizer with preamp and limiter';"), true, 'The equalizer hint is localized');
-    await evaluate("state.settings.app.language='es'; updateLanguage('es');");
+    await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es');");
 
     await open('unsupported-audio.mkv'); await loaded();
     assert.equal(await evaluate("return !$('video-mute').disabled && !$('video-volume').disabled;"), true, 'A new source is checked independently');
@@ -607,10 +609,12 @@ app.whenReady().then(async () => {
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
     await delay(150);
     fs.writeFileSync(path.join(dataDir,'video-player.png'), (await win.webContents.capturePage()).toPNG());
-    await evaluate("state.settings.app.language='en'; updateLanguage('en');");
+    // updateLanguage() re-reads the active code from the engine, so the engine has
+    // to change first; the app does the same in applyAppSettings.
+    await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en');");
     assert.equal(await evaluate("return $('video-play-label').textContent;"),'Play');
     fs.writeFileSync(path.join(dataDir,'video-player-en.png'), (await win.webContents.capturePage()).toPNG());
-    await evaluate("state.settings.app.language='es'; updateLanguage('es');");
+    await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es');");
     const snapshot=JSON.parse(fs.readFileSync(path.join(dataDir,'session.json'),'utf8'));
     const snapshotActiveId=await evaluate('return window.CVWorkspace.model.activeId;');
     assert.ok(Math.abs(snapshot.tabs.find(tab=>tab.id===snapshotActiveId).view.videoTime-6)<.3);
