@@ -25,18 +25,10 @@ LangString CV_DefaultViewerTitle 1036 "Applications par défaut"
 LangString CV_DefaultViewerTitle 1040 "App predefinite"
 LangString CV_DefaultViewerTitle 1046 "Aplicativos padrão"
 
-; The installer language dialog. MUI defaults the title to "Installer
-; Language" and the text to a single English line, so both are set here
-; for every shipped locale. The text uses two lines because LangDLL
-; reserves a 140x27 box above the dropdown and draws at its top, which
-; leaves a visible gap with one short line.
-LangString CV_LANGDLL_TITLE 1033 "CyberViewer Setup"
-LangString CV_LANGDLL_TITLE 1031 "CyberViewer-Installation"
-LangString CV_LANGDLL_TITLE 1036 "Installation de CyberViewer"
-LangString CV_LANGDLL_TITLE 1040 "Installazione di CyberViewer"
-LangString CV_LANGDLL_TITLE 1046 "Instalador do CyberViewer"
-LangString CV_LANGDLL_TITLE 3082 "Instalador de CyberViewer"
-!define MUI_LANGDLL_WINDOWTITLE "$(CV_LANGDLL_TITLE)"
+; The dialog title is a fixed literal, not a LangString: NSIS resolves
+; `$(Name)` once when the installer starts and caches it, so a translated
+; title would keep the launch language even after a choice in this dialog.
+!define MUI_LANGDLL_WINDOWTITLE "CyberViewer"
 
 LangString CV_LANGDLL_INFO 1033 "Select the installer language.$\r$\nIt applies to the installer only."
 LangString CV_LANGDLL_INFO 1031 "Wählen Sie die Sprache des Installers.$\r$\nSie gilt nur für den Installer."
