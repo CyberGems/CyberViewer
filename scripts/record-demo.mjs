@@ -129,6 +129,7 @@ async function main() {
     const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
     delete env.ELECTRON_RUN_AS_NODE;
 
+    const launchTs = Date.now();
     app = await electron.launch({
       args: [path.resolve(import.meta.dirname, '..')],
       env,
@@ -139,7 +140,8 @@ async function main() {
     video = page.video();
     await page.waitForLoadState('domcontentloaded');
     await page.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
-    await page.waitForTimeout(550);
+    await page.waitForTimeout(450);
+    const trimSec = Math.max(0.2, (Date.now() - launchTs) / 1000 - 0.1).toFixed(2);
 
     const files = await writeSampleImages(page, dataDir);
     await page.evaluate(async (items) => {
@@ -177,7 +179,11 @@ async function main() {
     const recordedPath = await video.path();
     const outWebm = path.join(outDir, `cyberviewer-demo-${opts.lang}.webm`);
     const outGif = path.join(outDir, `cyberviewer-demo-${opts.lang}.gif`);
-    fs.copyFileSync(recordedPath, outWebm);
+    execFileSync(
+      ffmpegBin,
+      ['-ss', trimSec, '-i', recordedPath, '-c:v', 'libvpx-vp9', '-crf', '30', '-b:v', '0', '-an', '-y', outWebm],
+      { stdio: 'inherit' },
+    );
 
     const filter = `fps=${opts.fps},scale=${opts.width}:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`;
     execFileSync(ffmpegBin, ['-i', outWebm, '-vf', filter, '-loop', '0', '-y', outGif], { stdio: 'inherit' });
