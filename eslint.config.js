@@ -2,7 +2,7 @@
 
 module.exports = [
   {
-    ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'i18n/ui.js', 'i18n/tray.js']
+    ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'i18n/ui.js', 'i18n/tray.js', 'playwright-report/**', 'test-results/**']
   },
   {
     // Shared language registry: CommonJS for main.js and scripts, and a plain
@@ -25,7 +25,7 @@ module.exports = [
     }
   },
   {
-    files: ['main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'lib/**/*.js', 'test/**/*.js'],
+    files: ['main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'playwright.config.js', 'lib/**/*.js', 'test/**/*.js', 'e2e/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
@@ -46,7 +46,8 @@ module.exports = [
         Response: 'readonly',
         URL: 'readonly',
         URLSearchParams: 'readonly',
-        window: 'readonly'
+        window: 'readonly',
+        document: 'readonly'
       }
     },
     rules: {

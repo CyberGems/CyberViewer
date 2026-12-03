@@ -20,7 +20,12 @@ const { isPortableDataBuild, portableExecutableFile, portableUserDataPath } = re
 // session/settings. Launching with --cv-dev-session redirects userData into a
 // sandbox folder, so pastes, tab changes and settings made during tests stay
 // there and vanish when the folder is wiped.
-if (process.argv.includes('--cv-dev-session')) {
+if (process.env.CV_E2E_USER_DATA) {
+  const e2eUserData = path.resolve(process.env.CV_E2E_USER_DATA);
+  fs.mkdirSync(e2eUserData, { recursive: true });
+  app.setPath('userData', e2eUserData);
+  app.setName('CyberViewer E2E');
+} else if (process.argv.includes('--cv-dev-session')) {
   app.setPath('userData', path.join(app.getPath('userData'), 'dev'));
 } else if (isPortableDataBuild()) {
   const portableData = portableUserDataPath();
@@ -195,6 +200,9 @@ function loadSettings() {
   try {
     if (fs.existsSync(settingsPath)) {
       const data = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (data && (!data.window || typeof data.window !== 'object')) {
+        data.window = { width: 1280, height: 800, maximized: true };
+      }
       if (data && data.app) {
         if (data.app.checkUpdatesOnStartup === undefined) {
           data.app.checkUpdatesOnStartup = data.app.manualUpdateOnly === undefined

@@ -1,0 +1,208 @@
+'use strict';
+
+const { test, expect, _electron: electron } = require('@playwright/test');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+// Minimal valid 1x1 transparent PNG so tabs and editor surfaces can open deterministically.
+const MINIMAL_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+async function waitForMainPage(app) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    for (const win of app.windows()) {
+      if (win.url().includes('CyberViewer.html')) {
+        return win;
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return await app.firstWindow();
+}
+
+async function launchCyberViewer(seedSettings = null) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-pw-'));
+  if (seedSettings) {
+    const normalizedSeed = {
+      window: { width: 1200, height: 760, maximized: false },
+      ...seedSettings
+    };
+    fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(normalizedSeed, null, 2));
+  }
+
+  const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
+  delete env.ELECTRON_RUN_AS_NODE;
+
+  const app = await electron.launch({
+    args: [path.resolve(__dirname, '..')],
+    env
+  });
+
+  const pageErrors = [];
+  const page = await waitForMainPage(app);
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
+
+  return {
+    app,
+    page,
+    dataDir,
+    pageErrors,
+    async close() {
+      try {
+        await app.close();
+      } finally {
+        fs.rmSync(dataDir, { recursive: true, force: true });
+      }
+    }
+  };
+}
+
+test('first-run onboarding supports 6 languages, 3 themes, step flow and persistence', async () => {
+  const ctx = await launchCyberViewer();
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const onboarding = page.locator('#modal-onboarding');
+    await expect(onboarding).toHaveClass(/\bactive\b/);
+
+    const langButtons = page.locator('#onboarding-lang-grid .onboarding-lang-btn');
+    await expect(langButtons).toHaveCount(6);
+
+    const titles = new Set();
+    for (const code of ['es', 'de', 'en']) {
+      await page.locator(`#onboarding-lang-grid .onboarding-lang-btn[data-lang-code="${code}"]`).click();
+      const title = (await page.locator('#onboarding-title').innerText()).trim();
+      expect(title.length).toBeGreaterThan(0);
+      titles.add(title);
+    }
+    expect(titles.size).toBe(3);
+
+    const accentSection = page.locator('#onboarding-accent-section');
+    await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="gray"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'gray');
+    await expect(accentSection).toHaveClass(/\bis-theme-disabled\b/);
+
+    await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="light"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(accentSection).not.toHaveClass(/\bis-theme-disabled\b/);
+
+    await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="cyberviewer"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'cyberviewer');
+
+    await page.locator('#btn-onboarding-primary').click();
+    await expect(page.locator('#modal-onboarding [data-onboarding-step="2"]')).toBeVisible();
+
+    await page.locator('#btn-onboarding-primary').click();
+    await expect(page.locator('#modal-onboarding [data-onboarding-step="3"]')).toBeVisible();
+
+    await page.locator('#btn-onboarding-primary').click();
+    await expect(onboarding).not.toHaveClass(/\bactive\b/);
+
+    await expect.poll(() => {
+      const file = path.join(dataDir, 'settings.json');
+      if (!fs.existsSync(file)) return null;
+      return JSON.parse(fs.readFileSync(file, 'utf8')).app?.onboardingDone ?? null;
+    }).toBe(true);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('legacy profile skips auto-onboarding, allows replay and live theme switching', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      appearanceTheme: 'cyberviewer',
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    await expect(page.locator('#modal-onboarding')).not.toHaveClass(/\bactive\b/);
+
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+
+    await page.locator('#btn-open-onboarding').click();
+    await expect(page.locator('#modal-onboarding')).toHaveClass(/\bactive\b/);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-onboarding')).not.toHaveClass(/\bactive\b/);
+
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await page.locator('#modal-config [data-config-tab="appearance"]').click();
+
+    await page.locator('#cfg-theme-group .theme-card[data-theme-opt="gray"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'gray');
+
+    await page.locator('#cfg-theme-group .theme-card[data-theme-opt="light"]').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('editable search field opens localized custom styled context menu on right-click', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'es',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const pngBuffer = Buffer.from(MINIMAL_PNG_BASE64, 'base64');
+    const samplePath = path.join(dataDir, 'sample.png');
+    fs.writeFileSync(samplePath, pngBuffer);
+
+    await page.evaluate(async (fileInfo) => {
+      await window.CVWorkspace.openFiles([fileInfo]);
+    }, { path: samplePath, name: 'sample.png', size: pngBuffer.length });
+
+    await expect.poll(async () => {
+      return await page.evaluate(() => window.CVWorkspace.model.tabs.length);
+    }).toBe(1);
+
+    await page.locator('#image-tabs-list-btn').click();
+    await expect(page.locator('#tab-switcher')).toBeVisible();
+
+    const searchInput = page.locator('#tab-search');
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill('sample');
+    await searchInput.click({ button: 'right' });
+
+    const customMenu = page.locator('#custom-ctx-menu');
+    await expect(customMenu).toHaveClass(/\bopen\b/);
+    await expect(customMenu).toBeVisible();
+
+    const menuItems = customMenu.locator('.menu-item');
+    const itemCount = await menuItems.count();
+    expect(itemCount).toBeGreaterThanOrEqual(6);
+
+    const menuText = await customMenu.innerText();
+    expect(menuText).toContain('Copiar');
+    expect(menuText).toContain('Pegar');
+    expect(menuText).toContain('Seleccionar todo');
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});

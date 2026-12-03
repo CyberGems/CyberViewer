@@ -15,3 +15,7 @@ dist-*-verify*/
 # Generated release artifacts
 *.exe
 *.blockmap
+
+# Playwright reports and traces
+playwright-report/
+test-results/

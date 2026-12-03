@@ -12,7 +12,8 @@
     "build:portable": "electron-builder --win portable --x64 --publish never",
     "test": "node --test test/**/*.test.js",
     "test:workspace": "node scripts/test-workspace.cjs",
-    "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js lib test js",
+    "test:e2e": "playwright test",
+    "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js lib test js e2e",
     "i18n:sync": "node scripts/sync-i18n-ui.js",
     "test:video": "node scripts/test-video.cjs",
     "test:audio": "node test/audio-smoke.cjs",
@@ -27,6 +28,7 @@
     "music-metadata": "^12.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "electron": "^45.3.0",
     "electron-builder": "^24.0.0",
     "eslint": "^9.0.0"
