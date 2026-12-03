@@ -242,7 +242,11 @@ function inlineTextProblems() {
   }
 
   for (const file of ['CyberViewer.html', 'tray-menu.html']) {
-    const lines = fs.readFileSync(path.join(root, file), 'utf8').split(/\r?\n/);
+    const full = path.join(root, file);
+    // The test suite runs this against a throwaway copy holding only the
+    // catalog, so a missing file means "nothing to scan here", not a failure.
+    if (!fs.existsSync(full)) continue;
+    const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
     const reported = new Set();
     let inComment = false;
     let inTitle = false;

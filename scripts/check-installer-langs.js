@@ -118,10 +118,19 @@ function checkScript(nsh, expectedLcids) {
 }
 
 /** Full analysis over in-memory inputs; used by the CLI and the tests. */
-function analyze({ configured, shippedCodes, nsh, langs }) {
+function analyze({ configured, shippedCodes, nsh, langs, displayLanguageSelector = true }) {
   const { problems, resolved } = resolveLanguages(configured, shippedCodes, langs);
   const expectedLcids = new Map([...resolved.values()].map(entry => [entry.lcid, entry.withRegion]));
-  return { problems: problems.concat(checkScript(nsh, expectedLcids)), resolved, expectedLcids };
+  const scriptProblems = checkScript(nsh, expectedLcids);
+  // The languages are compiled in either way, but without the selector the
+  // wizard silently takes the Windows language and the user never gets to pick
+  // one. electron-builder defaults it to off, so losing this line is silent.
+  if (!displayLanguageSelector) {
+    scriptProblems.unshift(
+      'package.json: build.nsis.displayLanguageSelector must be true, or the shipped languages are never offered'
+    );
+  }
+  return { problems: problems.concat(scriptProblems), resolved, expectedLcids };
 }
 
 function configuredLanguages() {
@@ -131,7 +140,7 @@ function configuredLanguages() {
   if (!Array.isArray(configured) || configured.length === 0) {
     throw new Error('package.json: build.nsis.installerLanguages is missing or empty');
   }
-  return configured;
+  return { configured, displayLanguageSelector: nsis.displayLanguageSelector === true };
 }
 
 /**
@@ -142,18 +151,20 @@ const summary = createFailureSummary();
 
 function main() {
   const { CODES } = require(path.join(root, 'i18n', 'languages'));
+  const { configured, displayLanguageSelector } = configuredLanguages();
   const { problems, resolved, expectedLcids } = analyze({
-    configured: configuredLanguages(),
+    configured,
     shippedCodes: CODES,
     nsh: fs.readFileSync(path.join(root, 'build', 'installer.nsh'), 'utf8'),
-    langs: electronBuilderLanguages()
+    langs: electronBuilderLanguages(),
+    displayLanguageSelector
   });
 
   if (problems.length) {
     console.error(`installer:check failed with ${problems.length} problem(s):`);
     for (const problem of problems) {
       console.error(`  - ${problem}`);
-      if (/installerLanguages:/.test(problem)) summary.record('Installer language drift');
+      if (/installerLanguages:|displayLanguageSelector/.test(problem)) summary.record('Installer language drift');
       else if (/is referenced but never defined/.test(problem)) summary.record('Missing translations');
       else if (/has no .* translation/.test(problem)) summary.record('Missing translations');
       else if (/defines LCID .* does not load/.test(problem)) summary.record('Unloaded languages');
