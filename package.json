@@ -13,6 +13,8 @@
     "test": "node --test test/**/*.test.js",
     "test:workspace": "node scripts/test-workspace.cjs",
     "test:e2e": "playwright test",
+    "shots": "node scripts/capture-shots.mjs",
+    "demo": "node scripts/record-demo.mjs",
     "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js lib test js e2e",
     "i18n:sync": "node scripts/sync-i18n-ui.js",
     "test:video": "node scripts/test-video.cjs",
