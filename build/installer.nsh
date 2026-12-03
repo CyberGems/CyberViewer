@@ -25,6 +25,17 @@ LangString CV_DefaultViewerTitle 1036 "Applications par défaut"
 LangString CV_DefaultViewerTitle 1040 "App predefinite"
 LangString CV_DefaultViewerTitle 1046 "Aplicativos padrão"
 
+; The language dialog line. electron-builder emits MUI_LANGDLL_DISPLAY from
+; .onInit when displayLanguageSelector is true, and reads MUI_LANGDLL_INFO for
+; the label under the title. LangDLL draws it on one line, so it stays short.
+LangString CV_LANGDLL_INFO 1033 "Applies to the installer only"
+LangString CV_LANGDLL_INFO 3082 "Solo se aplica al instalador"
+LangString CV_LANGDLL_INFO 1031 "Gilt nur für den Installer"
+LangString CV_LANGDLL_INFO 1036 "S'applique uniquement à l'installateur"
+LangString CV_LANGDLL_INFO 1040 "Vale solo per il programma di installazione"
+LangString CV_LANGDLL_INFO 1046 "Aplica-se apenas ao instalador"
+!define MUI_LANGDLL_INFO "$(CV_LANGDLL_INFO)"
+
 LangString CV_DefaultViewerBody 1033 "Choose which file groups CyberViewer should open by default.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nYou can change these choices later in Windows Settings > Apps > Default apps."
 LangString CV_DefaultViewerBody 3082 "Elige los grupos de archivos que CyberViewer abrirá de forma predeterminada.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nPuedes cambiar estas opciones después en Configuración de Windows > Aplicaciones > Aplicaciones predeterminadas."
 LangString CV_DefaultViewerBody 1031 "Wählen Sie, welche Dateigruppen CyberViewer standardmäßig öffnen soll.$\r$\n$\r$\nAudio: MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A.$\r$\n$\r$\nSie können diese Auswahl später unter Windows-Einstellungen > Apps > Standard-Apps ändern."

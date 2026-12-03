@@ -200,7 +200,8 @@
         "it",
         "pt"
       ],
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "displayLanguageSelector": true
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}.${ext}"
