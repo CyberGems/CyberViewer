@@ -8371,7 +8371,12 @@ html[data-theme='light'] {
   --cyber-check-a: #dfe5ee;
   --cyber-check-b: #eef2f7;
 
-  --cyber-accent-bright: #0596c4;
+  /* The cyan is already the family this face uses; the contrast is what
+     needed work. #0596c4 carried only 3.23:1 on the card and 3.41:1 as a
+     label under white text, so the filled buttons and the launcher label were
+     the hardest lines to read. This tone keeps the hue and clears 4.5:1 in
+     both directions. */
+  --cyber-accent-bright: #0c6a82;
   /* Pale surfaces: a soft dark shadow reads as a tooltip edge, a cyan halo does not. */
   --cyber-tip-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
   --cyber-accent2: #e11d64;
@@ -8395,7 +8400,9 @@ html[data-theme='light'] {
   --cyber-danger-rgb: 220, 38, 38;
   --cyber-danger-ink: #c81e1e;
   --cyber-danger-bright: #e11d48;
-  --cyber-brand-accent: #0284c7;
+  /* The "Viewer" half of the logo is set in this colour on the pale surface,
+     where the old blue #0284c7 measured 3.88:1. */
+  --cyber-brand-accent: #0e7490;
   /* Titlebar hover keeps the accent family with darkened ink (see base tokens). */
   --cyber-win-hover-ink: var(--cyber-accent-ink);
   --cyber-win-hover-tint-rgb: var(--cyber-accent-rgb);
