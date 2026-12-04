@@ -502,13 +502,31 @@ function unrecognizedKeys() {
  * shipped this shape, and in each one the missing languages rendered nothing or
  * fell back.
  *
- * Each entry is checked on its own. Reading the codes for the whole block would
- * pass as soon as one entry names all six, which is exactly how a partial
- * revert slips through.
+ * The rule counts languages, it does not match a shape. A correct six-language
+ * table still writes `en: '…', es: '…'` on one line, so a pair match would fail
+ * the fix along with the bug. Each entry is checked on its own: reading the
+ * codes for a whole block passes as soon as one entry names them all, which is
+ * exactly how a partial revert slips through.
  */
-const SUITE_DESC_BLOCK_RE = /\bconst\s+([A-Z_]+)\s*=\s*\{([\s\S]*?)\n\};/g;
-const DESC_ENTRY_RE = /([A-Za-z][\w]*)\s*:\s*\{([^{}]*)\}/g;
+// A typed table writes `: Record<…>` between the name and the initializer, so
+// the annotation is skipped instead of requiring a bare `NAME = {`.
+const SUITE_DESC_BLOCK_RE = /\bconst\s+([A-Z_]+)\s*(?::\s*[^=\n]+)?=\s*\{/g;
+const ENTRY_HEAD_RE = /([A-Za-z][\w]*)\s*:\s*\{/g;
 const LANGUAGE_KEY_RE = /(?:^|[\s{,])([a-z]{2})\s*:\s*['"`]/g;
+
+/** Index of the `}` that closes the `{` at `open`, or -1 when unbalanced. */
+function closingBrace(source, open) {
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    const char = source[i];
+    if (char === '{') depth += 1;
+    else if (char === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
 
 function inlineLanguageMapProblems() {
   const problems = [];
@@ -517,17 +535,23 @@ function inlineLanguageMapProblems() {
     const relative = path.relative(root, file).split(path.sep).join('/');
     const source = fs.readFileSync(file, 'utf8');
     for (const block of source.matchAll(SUITE_DESC_BLOCK_RE)) {
-      const [, name, body] = block;
-      for (const entry of body.matchAll(DESC_ENTRY_RE)) {
-        const [, entryName, entryBody] = entry;
-        // A per-language entry names `en` and `es` at its own level. Another
-        // object that happens to sit in the table is not a description.
+      const [, name] = block;
+      const open = block.index + block[0].length - 1;
+      const close = closingBrace(source, open);
+      if (close === -1) continue;
+      const body = source.slice(open + 1, close);
+      for (const entry of body.matchAll(ENTRY_HEAD_RE)) {
+        const entryOpen = entry.index + entry[0].length - 1;
+        const entryClose = closingBrace(body, entryOpen);
+        const entryBody =
+          entryClose === -1 ? body.slice(entryOpen + 1) : body.slice(entryOpen + 1, entryClose);
         const present = new Set([...entryBody.matchAll(LANGUAGE_KEY_RE)].map((m) => m[1]));
-        if (!present.has('en') && !present.has('es')) continue;
+        // A per-language entry names a shipped code anywhere inside it.
+        if (![...present].some((code) => CODES.includes(code))) continue;
         const missing = CODES.filter((code) => !present.has(code));
         if (missing.length === 0) continue;
-        const line = source.slice(0, block.index + block[0].indexOf(entry[0])).split('\n').length;
-        problems.push(`${relative}:${line}  ${name}.${entryName} lacks ${missing.join(', ')}`);
+        const line = source.slice(0, open + 1 + entry.index).split('\n').length;
+        problems.push(`${relative}:${line}  ${name}.${entry[1]} lacks ${missing.join(', ')}`);
       }
     }
   }
