@@ -144,6 +144,8 @@ function main() {
 
   for (const problem of inlineAttributeProblems()) report('Inline UI strings', problem);
 
+  for (const problem of inlineLanguageMapProblems()) report('Inline language maps', problem);
+
   for (const code of CODES) {
     for (const { key, rule, hint, value } of typographyProblems(code, catalog[code])) {
       report('Typography', `${code}: ${key} [${rule}] ${JSON.stringify(value)} - ${hint}`);
@@ -491,9 +493,49 @@ function unrecognizedKeys() {
   return problems;
 }
 
+/**
+ * A description table that lists only some of the shipped languages.
+ *
+ * `main.js` had one in `SUITE_SHORT_DESCS`: the tray's suite flyout looked the
+ * description up by language, so German, French, Italian and Portuguese got
+ * undefined and the row showed the app name instead. Three apps in the suite
+ * shipped this shape, and in each one the missing languages rendered nothing or
+ * fell back.
+ *
+ * Each entry is checked on its own. Reading the codes for the whole block would
+ * pass as soon as one entry names all six, which is exactly how a partial
+ * revert slips through.
+ */
+const SUITE_DESC_BLOCK_RE = /\bconst\s+([A-Z_]+)\s*=\s*\{([\s\S]*?)\n\};/g;
+const DESC_ENTRY_RE = /([A-Za-z][\w]*)\s*:\s*\{([^{}]*)\}/g;
+const LANGUAGE_KEY_RE = /(?:^|[\s{,])([a-z]{2})\s*:\s*['"`]/g;
+
+function inlineLanguageMapProblems() {
+  const problems = [];
+  for (const file of sourceFiles()) {
+    if (!/\.(js|cjs|mjs)$/.test(file) || /(^|[\\/])test[\\/]/.test(file)) continue;
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    const source = fs.readFileSync(file, 'utf8');
+    for (const block of source.matchAll(SUITE_DESC_BLOCK_RE)) {
+      const [, name, body] = block;
+      for (const entry of body.matchAll(DESC_ENTRY_RE)) {
+        const [, entryName, entryBody] = entry;
+        // A per-language entry names `en` and `es` at its own level. Another
+        // object that happens to sit in the table is not a description.
+        const present = new Set([...entryBody.matchAll(LANGUAGE_KEY_RE)].map((m) => m[1]));
+        if (!present.has('en') && !present.has('es')) continue;
+        const missing = CODES.filter((code) => !present.has(code));
+        if (missing.length === 0) continue;
+        const line = source.slice(0, block.index + block[0].indexOf(entry[0])).split('\n').length;
+        problems.push(`${relative}:${line}  ${name}.${entryName} lacks ${missing.join(', ')}`);
+      }
+    }
+  }
+  return problems;
+}
+
 /** The files a catalog key can be read from. Catalogs are excluded on purpose. */
-function sourceFiles() {
-  const files = [];
+function sourceFiles() {  const files = [];
   const skip = new Set(['node_modules', 'dist', '.git', 'i18n', 'build', 'resources']);
   const entries = ['CyberViewer.html', 'main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'js', 'lib'];
   const walk = (target) => {
