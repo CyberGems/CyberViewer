@@ -409,6 +409,10 @@ Download/install is always user-requested. With **Update notifications** enabled
 
 Portable builds cannot self-update in-app; use **Open releases page**.
 
+### 🌍 Help translate
+
+Found a wording issue or a better translation? Open a pull request against one language catalog in this repository. Change only the translated value, keep one language per pull request, and run the localization check before submitting. See the [translation guide](https://cybergems.org/translations/) or the [catalog path and check command](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization).
+
 ---
 
 ## ⌨️ Keyboard Shortcuts
