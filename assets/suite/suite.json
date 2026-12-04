@@ -7,7 +7,11 @@
       "name": "CyberClock",
       "tagline": {
         "en": "Clock, calendar, timers and recorded soundscapes in one lightweight app — with an optional talking clock.",
-        "es": "Reloj, calendario, temporizadores y paisajes sonoros grabados en una app ligera, con reloj parlante opcional."
+        "es": "Reloj, calendario, temporizadores y paisajes sonoros grabados en una app ligera, con reloj parlante opcional.",
+        "de": "Uhr, Kalender, Timer und aufgenommene Klanglandschaften in einer leichten App — mit optionaler sprechender Uhr.",
+        "fr": "Horloge, calendrier, minuteurs et paysages sonores enregistrés dans une application légère — avec horloge parlante en option.",
+        "it": "Orologio, calendario, timer e paesaggi sonori registrati in un’app leggera — con orologio parlante opzionale.",
+        "pt": "Relógio, calendário, temporizadores e paisagens sonoras gravadas em um app leve — com relógio falante opcional."
       },
       "site": "https://cybergems.org/apps/cyberclock/",
       "repo": "https://github.com/CyberGems/CyberClock",
@@ -18,7 +22,11 @@
       "name": "CyberFeeds",
       "tagline": {
         "en": "Follow websites, YouTube and Reddit in one calm, private reading space.",
-        "es": "Sigue sitios web, YouTube y Reddit en un espacio de lectura tranquilo y privado."
+        "es": "Sigue sitios web, YouTube y Reddit en un espacio de lectura tranquilo y privado.",
+        "de": "Websites, YouTube und Reddit in einem ruhigen, privaten Lesebereich.",
+        "fr": "Suivez des sites, YouTube et Reddit dans un espace de lecture calme et privé.",
+        "it": "Segui siti web, YouTube e Reddit in uno spazio di lettura tranquillo e privato.",
+        "pt": "Acompanhe sites, YouTube e Reddit em um espaço de leitura calmo e privado."
       },
       "site": "https://cybergems.org/apps/cyberfeeds/",
       "repo": "https://github.com/CyberGems/CyberFeeds",
@@ -29,7 +37,11 @@
       "name": "CyberLauncher",
       "tagline": {
         "en": "Apps, files, commands and a real terminal one hotkey away, with your system stats in the same panel.",
-        "es": "Apps, archivos, comandos y una terminal real a un atajo, con las estadísticas del sistema en el mismo panel."
+        "es": "Apps, archivos, comandos y una terminal real a un atajo, con las estadísticas del sistema en el mismo panel.",
+        "de": "Apps, Dateien, Befehle und ein echtes Terminal mit einem Tastenkürzel, dazu deine Systemwerte im selben Fenster.",
+        "fr": "Applications, fichiers, commandes et un vrai terminal à un raccourci, avec les statistiques système dans le même panneau.",
+        "it": "App, file, comandi e un vero terminale a una scorciatoia, con le statistiche di sistema nello stesso pannello.",
+        "pt": "Aplicativos, arquivos, comandos e um terminal de verdade a um atalho, com as estatísticas do sistema no mesmo painel."
       },
       "site": "https://cybergems.org/apps/cyberlauncher/",
       "repo": "https://github.com/CyberGems/CyberLauncher",
@@ -40,7 +52,11 @@
       "name": "CyberManager",
       "tagline": {
         "en": "See what is slowing your PC down and take action without losing your place.",
-        "es": "Descubre qué ralentiza tu PC y actúa sin perder de vista lo importante."
+        "es": "Descubre qué ralentiza tu PC y actúa sin perder de vista lo importante.",
+        "de": "Sieh, was deinen PC ausbremst, und greife ein, ohne den Faden zu verlieren.",
+        "fr": "Voyez ce qui ralentit votre PC et agissez sans perdre votre fil.",
+        "it": "Scopri cosa rallenta il tuo PC e intervieni senza perdere il filo.",
+        "pt": "Veja o que está deixando seu PC lento e aja sem perder o fio."
       },
       "site": "https://cybergems.org/apps/cybermanager/",
       "repo": "https://github.com/CyberGems/CyberManager",
@@ -51,7 +67,11 @@
       "name": "CyberNotes",
       "tagline": {
         "en": "Catch ideas, organize your thoughts and keep useful notes close, all on your PC.",
-        "es": "Captura ideas, ordena tus pensamientos y ten tus notas a mano, todo en tu PC."
+        "es": "Captura ideas, ordena tus pensamientos y ten tus notas a mano, todo en tu PC.",
+        "de": "Ideen festhalten, Gedanken ordnen und nützliche Notizen griffbereit halten, alles auf deinem PC.",
+        "fr": "Capturez vos idées, organisez vos pensées et gardez vos notes utiles à portée de main, sur votre PC.",
+        "it": "Cogli le idee, organizza i pensieri e tieni le note utili a portata di mano, tutto sul tuo PC.",
+        "pt": "Capture ideias, organize os pensamentos e mantenha notas úteis à mão, tudo no seu PC."
       },
       "site": "https://cybergems.org/apps/cybernotes/",
       "repo": "https://github.com/CyberGems/CyberNotes",
@@ -62,7 +82,11 @@
       "name": "CyberPaste",
       "tagline": {
         "en": "Recall anything you have ever copied — text, code, images, files — 100% local.",
-        "es": "Recupera todo lo que hayas copiado — texto, código, imágenes, archivos — 100% local."
+        "es": "Recupera todo lo que hayas copiado — texto, código, imágenes, archivos — 100% local.",
+        "de": "Hol alles zurück, was du je kopiert hast — Text, Code, Bilder, Dateien — 100 % lokal.",
+        "fr": "Retrouvez tout ce que vous avez copié — texte, code, images, fichiers — 100 % local.",
+        "it": "Ritrova tutto ciò che hai copiato — testo, codice, immagini, file — 100% locale.",
+        "pt": "Recupere tudo o que você já copiou — texto, código, imagens, arquivos — 100% local."
       },
       "site": "https://cybergems.org/apps/cyberpaste/",
       "repo": "https://github.com/CyberGems/CyberPaste",
@@ -73,7 +97,11 @@
       "name": "CyberSnap",
       "tagline": {
         "en": "Screenshots, recordings, OCR, QR codes and a color picker — capture, edit and share it all in one window.",
-        "es": "Capturas, grabaciones, OCR, códigos QR y selector de color: captura, edita y comparte todo en una ventana."
+        "es": "Capturas, grabaciones, OCR, códigos QR y selector de color: captura, edita y comparte todo en una ventana.",
+        "de": "Screenshots, Aufnahmen, OCR, QR-Codes und eine Farbpipette — aufnehmen, bearbeiten und teilen in einem Fenster.",
+        "fr": "Captures, enregistrements, OCR, codes QR et un sélecteur de couleur — capturer, modifier et partager dans une seule fenêtre.",
+        "it": "Screenshot, registrazioni, OCR, codici QR e un selettore colore — cattura, modifica e condividi in un’unica finestra.",
+        "pt": "Capturas, gravações, OCR, códigos QR e um seletor de cores — capture, edite e compartilhe em uma só janela."
       },
       "site": "https://cybergems.org/apps/cybersnap/",
       "repo": "https://github.com/CyberGems/CyberSnap",
@@ -84,7 +112,11 @@
       "name": "CyberTray",
       "tagline": {
         "en": "Your favorite apps, files and links, one gesture away without a crowded taskbar.",
-        "es": "Tus apps, archivos y enlaces favoritos a un gesto, sin saturar la barra de tareas."
+        "es": "Tus apps, archivos y enlaces favoritos a un gesto, sin saturar la barra de tareas.",
+        "de": "Deine liebsten Apps, Dateien und Links mit einer Geste erreichbar, ohne überfüllte Taskleiste.",
+        "fr": "Vos applications, fichiers et liens préférés à un geste, sans barre des tâches encombrée.",
+        "it": "Le tue app, i file e i link preferiti a un gesto, senza barra delle applicazioni affollata.",
+        "pt": "Seus aplicativos, arquivos e links favoritos a um gesto, sem barra de tarefas cheia."
       },
       "site": "https://cybergems.org/apps/cybertray/",
       "repo": "https://github.com/CyberGems/CyberTray",
@@ -95,7 +127,11 @@
       "name": "CyberViewer",
       "tagline": {
         "en": "Images, video and audio in one fast window — browse whole folders and fix files without leaving it.",
-        "es": "Imágenes, video y audio en una ventana rápida: recorre carpetas y haz los ajustes sin salir de ella."
+        "es": "Imágenes, video y audio en una ventana rápida: recorre carpetas y haz los ajustes sin salir de ella.",
+        "de": "Bilder, Video und Audio in einem schnellen Fenster — ganze Ordner durchsehen und Dateien korrigieren, ohne es zu verlassen.",
+        "fr": "Images, vidéo et audio dans une fenêtre rapide — parcourez des dossiers entiers et corrigez des fichiers sans la quitter.",
+        "it": "Immagini, video e audio in un’unica finestra veloce — sfoglia intere cartelle e correggi i file senza uscirne.",
+        "pt": "Imagens, vídeo e áudio em uma janela rápida — percorra pastas inteiras e corrija arquivos sem sair dela."
       },
       "site": "https://cybergems.org/apps/cyberviewer/",
       "repo": "https://github.com/CyberGems/CyberViewer",
@@ -106,7 +142,11 @@
       "name": "CyberWall",
       "tagline": {
         "en": "Choose which apps can connect. Review new connections and keep the rules that work for you.",
-        "es": "Decide qué apps pueden conectarse. Revisa las conexiones nuevas y conserva las reglas que te convengan."
+        "es": "Decide qué apps pueden conectarse. Revisa las conexiones nuevas y conserva las reglas que te convengan.",
+        "de": "Wähle, welche Apps verbinden dürfen. Prüfe neue Verbindungen und behalte die Regeln, die für dich passen.",
+        "fr": "Choisissez les applications autorisées à se connecter. Examinez les nouvelles connexions et gardez les règles qui vous conviennent.",
+        "it": "Scegli quali app possono connettersi. Rivedi le nuove connessioni e mantieni le regole che fanno per te.",
+        "pt": "Escolha quais aplicativos podem se conectar. Revise as novas conexões e mantenha as regras que funcionam para você."
       },
       "site": "https://cybergems.org/apps/cyberwall/",
       "repo": "https://github.com/CyberGems/CyberWall",

@@ -1034,16 +1034,48 @@ function openTrayHelpUrl(key) {
 // CyberLauncher pattern used across the suite. Menu state is pushed over
 // 'tray-menu-state' and items report back through 'tray-menu-action'.
 
+// One-line descriptions for the tray's suite flyout. Every shipped language is
+// listed: the map used to hold es and en only, and the lookup fell through to
+// the app name, so German, French, Italian and Portuguese showed no description.
+// `scripts/check-i18n.js` fails a literal `{ es, en }` pair for that reason, so
+// this table cannot shrink back to two languages unnoticed.
 const SUITE_SHORT_DESCS = {
-  cyberclock: { es: 'Reloj de escritorio', en: 'Desktop Clock' },
-  cyberfeeds: { es: 'Lector RSS', en: 'RSS Reader' },
-  cyberlauncher: { es: 'Lanzador de apps', en: 'App Launcher' },
-  cybermanager: { es: 'Administrador de tareas', en: 'Task Manager' },
-  cybernotes: { es: 'Notas', en: 'Note Taking' },
-  cyberpaste: { es: 'Portapapeles', en: 'Clipboard Manager' },
-  cybersnap: { es: 'Captura de pantalla', en: 'Screen Capture' },
-  cybertray: { es: 'Accesos directos', en: 'Shortcut Manager' },
-  cyberwall: { es: 'Firewall', en: 'Firewall' }
+  cyberclock: {
+    en: 'Desktop Clock', es: 'Reloj de escritorio', de: 'Desktop-Uhr',
+    fr: 'Horloge de bureau', it: 'Orologio da scrivania', pt: 'Relógio de área de trabalho'
+  },
+  cyberfeeds: {
+    en: 'RSS Reader', es: 'Lector RSS', de: 'RSS-Leser',
+    fr: 'Lecteur RSS', it: 'Lettore RSS', pt: 'Leitor RSS'
+  },
+  cyberlauncher: {
+    en: 'App Launcher', es: 'Lanzador de apps', de: 'App-Launcher',
+    fr: 'Lanceur d’applications', it: 'Launcher di app', pt: 'Launcher de aplicativos'
+  },
+  cybermanager: {
+    en: 'Task Manager', es: 'Administrador de tareas', de: 'Task-Manager',
+    fr: 'Gestionnaire de tâches', it: 'Gestore attività', pt: 'Gerenciador de tarefas'
+  },
+  cybernotes: {
+    en: 'Note Taking', es: 'Notas', de: 'Notizen',
+    fr: 'Prise de notes', it: 'Note', pt: 'Anotações'
+  },
+  cyberpaste: {
+    en: 'Clipboard Manager', es: 'Portapapeles', de: 'Zwischenablage',
+    fr: 'Presse-papiers', it: 'Appunti', pt: 'Área de transferência'
+  },
+  cybersnap: {
+    en: 'Screen Capture', es: 'Captura de pantalla', de: 'Bildschirmaufnahme',
+    fr: 'Capture d’écran', it: 'Cattura schermo', pt: 'Captura de tela'
+  },
+  cybertray: {
+    en: 'Shortcut Manager', es: 'Accesos directos', de: 'Tastenkurzbefehle',
+    fr: 'Gestionnaire de raccourcis', it: 'Gestore scorciatoie', pt: 'Gerenciador de atalhos'
+  },
+  cyberwall: {
+    en: 'App Firewall', es: 'Firewall por aplicación', de: 'App-Firewall',
+    fr: 'Pare-feu applicatif', it: 'Firewall applicazioni', pt: 'Firewall de aplicativos'
+  }
 };
 
 function getSuiteAppsList(lang) {
