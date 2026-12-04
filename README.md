@@ -68,6 +68,8 @@ Open a photo, a video or an audio track and it appears in the same window, at fu
 
 - **Privacy:** see [PRIVACY.md](PRIVACY.md). CyberViewer does not send your data anywhere by itself. The only automatic connections are listed there, and none of them carries personal data.
 
+> 🌐 The interface supports multiple languages. See [Languages and localization](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization) for the current list and how to switch.
+
 ---
 
 ## 🖼️ Screenshots

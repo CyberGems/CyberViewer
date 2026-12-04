@@ -68,6 +68,8 @@ Abre una foto, un video o una pista de audio y aparece en la misma ventana, a ta
 
 - **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). CyberViewer no envía tus datos por su cuenta. Las únicas conexiones automáticas están listadas ahí y ninguna contiene datos personales.
 
+> 🌐 La interfaz admite varios idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization-es) para ver la lista actual y cómo cambiarlos.
+
 ---
 
 ## 🖼️ Capturas
