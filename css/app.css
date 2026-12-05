@@ -1759,74 +1759,72 @@
     display: none;
   }
 
-  /* Pill + click strip — height comes from the pill, not the full viewport */
+  /* Side grip handle — CyberClock-style vertical tab hugging the panel edge:
+     slim, near-invisible at rest, fully lit on hover. The chevron lives inside
+     the tab body (no floating circle), and the tab slides with the panel. */
   #sidebar-handle {
     position: absolute;
     top: 50%;
     left: var(--panel-w);
-    width: 28px;
-    height: 48px;
+    width: 16px;
+    height: 96px;
+    padding: 0;
     margin: 0;
     transform: translate(-50%, -50%);
     z-index: 36;
-    background: transparent;
-    border: none;
+    /* Reset the shared .kbd-btn face (it paints accent borders, padding and
+       box-shadow) so the grip owns its CyberClock-style look entirely. */
+    background: var(--cyber-raise);
+    border: 1px solid rgba(var(--cyber-rail-rgb), 0.75);
+    border-left: none;
+    border-radius: 0 9px 9px 0;
+    box-shadow: none;
+    color: var(--cyber-text-3);
     cursor: pointer;
-    display: block;
+    opacity: 0.28;
     user-select: none;
-    overflow: visible;
-    transition: opacity 0.18s ease;
     -webkit-app-region: no-drag;
+    transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
   body:not(.sidebar-open) #sidebar-handle {
     left: 0;
+    width: 16px;
     transform: translate(0, -50%);
-    width: 32px;
+    border-left: 1px solid rgba(var(--cyber-rail-rgb), 0.75);
+    border-right: none;
+    border-radius: 0 9px 9px 0;
   }
   body.ghost-mode #sidebar-handle {
     display: none;
   }
-  #sidebar-handle-arrow {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    background: rgba(var(--cyber-raise-rgb), 0.85);
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.4);
-    border-radius: 50%;
-    font-size: 9px;
+  body.sidebar-handle-hover #sidebar-handle,
+  #sidebar-handle:hover,
+  #sidebar-handle:focus-visible {
+    opacity: 1;
     color: var(--cyber-accent-ink);
-    opacity: 0.65;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
-    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
-    pointer-events: none;
+    border-color: var(--cyber-accent);
+    box-shadow: 2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
+    outline: none;
   }
-  body:not(.sidebar-open) #sidebar-handle-arrow {
-    left: 10px;
-    transform: translate(0, -50%);
+  #sidebar-handle-arrow {
+    display: block;
+    font-size: 9px;
+    line-height: 1;
+    pointer-events: none;
+    /* Neutral resting state; accent glow only while lit on hover. */
+    text-shadow: none;
+    transition: color 0.2s ease, text-shadow 0.2s ease;
   }
   body.sidebar-handle-hover #sidebar-handle-arrow,
   #sidebar-handle:hover #sidebar-handle-arrow {
-    opacity: 1;
-    background: var(--cyber-inset);
-    border-color: var(--cyber-accent);
-    color: var(--cyber-text-bright);
-    box-shadow:
-      0 0 10px rgba(var(--cyber-accent-rgb), 0.5),
-      0 2px 6px rgba(0, 0, 0, 0.6);
+    color: var(--cyber-accent);
+    text-shadow: 0 0 6px rgba(var(--cyber-accent-rgb), 0.5);
   }
-  body.sidebar-open.sidebar-handle-hover #sidebar-handle-arrow,
-  body.sidebar-open #sidebar-handle:hover #sidebar-handle-arrow {
-    transform: translate(-50%, -50%) scale(1.08);
-  }
-  body:not(.sidebar-open).sidebar-handle-hover #sidebar-handle-arrow,
-  body:not(.sidebar-open) #sidebar-handle:hover #sidebar-handle-arrow {
-    transform: translate(0, -50%) scale(1.08);
+  @media (prefers-reduced-motion: reduce) {
+    #sidebar-handle,
+    #sidebar-handle-arrow {
+      transition: none;
+    }
   }
   #sidebar-scroll {
     flex: 1;
