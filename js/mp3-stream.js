@@ -218,6 +218,10 @@ window.CVMp3Stream = (() => {
               if (Number.isFinite(duration) && duration > 0) {
                 for (const time of unscaledGaps) window.CVAudioWaveform.markSkipped?.(image, time, duration);
                 unscaledGaps = [];
+                // Hand the discovered duration to the waveform module right
+                // away: it seeds the progressive entry and the whole-track
+                // decode cache, so the next open does not wait on playback.
+                window.CVAudioWaveform.setDuration?.(image, duration);
               }
               window.CVAudioWaveform.offerSegment?.(image, bytes, segmentStart, bufferedEnd, layout?.duration || source.duration);
               if (layout && source.readyState === 'open') source.duration = Math.max(layout.duration, bufferedEnd, element.currentTime);
