@@ -1781,7 +1781,9 @@
     box-shadow: none;
     color: var(--cyber-text-3);
     cursor: pointer;
-    opacity: 0.28;
+    /* Discreet but findable at rest: 0.28 vanished against the busy sidebar
+       edge, so the tab reads as a quiet resting control instead. */
+    opacity: 0.5;
     user-select: none;
     -webkit-app-region: no-drag;
     transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1793,6 +1795,18 @@
     border-left: 1px solid rgba(var(--cyber-rail-rgb), 0.75);
     border-right: none;
     border-radius: 0 9px 9px 0;
+  }
+  /* Open state: the rail already marks the panel edge, so the grip must not
+     sit on top of it — nudge it 1px into the viewer and drop the inner edge. */
+  body.sidebar-open #sidebar-handle {
+    left: calc(var(--panel-w) + 1px);
+    border-left: none;
+    border-radius: 9px 0 0 9px;
+  }
+  body.sidebar-open #sidebar-handle:hover,
+  body.sidebar-open.sidebar-handle-hover #sidebar-handle {
+    /* Inward glow, away from the panel edge it now sits beside. */
+    box-shadow: -2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
   }
   body.ghost-mode #sidebar-handle {
     display: none;
@@ -8413,6 +8427,13 @@ html[data-theme='light'] {
   --cyber-switch-off: #cbd5e1;
   --cyber-media-switch-knob: #ffffff;
   --cyber-media-switch-on: var(--cyber-accent-bright);
+
+  /* The sidebar grip is a 16px pale tab on a pale rail: at the shared 0.5
+     resting opacity it disappears. A touch more opacity keeps the same
+     discreet read with real presence on the light surface. */
+  #sidebar-handle {
+    opacity: 0.65;
+  }
 }
 
 /* The viewer canvas keeps a light backdrop, so the drop shadow around the
