@@ -1759,51 +1759,40 @@
     display: none;
   }
 
-  /* Side grip handle — CyberClock-style vertical tab hugging the panel edge:
-     slim, near-invisible at rest, fully lit on hover. The chevron lives inside
-     the tab body (no floating circle), and the tab slides with the panel. */
+  /* Side grip handle — CyberClock-style vertical tab hugging the panel edge.
+     One fixed shape in both states (rounded toward the window edge), with a
+     light resting transparency that clears on hover. The tab slides with the
+     panel; the shape never flips. */
   #sidebar-handle {
     position: absolute;
     top: 50%;
-    left: var(--panel-w);
+    left: 0;
     width: 16px;
     height: 96px;
     padding: 0;
     margin: 0;
-    transform: translate(-50%, -50%);
+    transform: translateY(-50%);
     z-index: 36;
     /* Reset the shared .kbd-btn face (it paints accent borders, padding and
        box-shadow) so the grip owns its CyberClock-style look entirely. */
     background: var(--cyber-raise-hex);
     border: 1px solid rgba(var(--cyber-rail-rgb), 0.75);
-    border-left: none;
     border-radius: 0 9px 9px 0;
     box-shadow: none;
     color: var(--cyber-text-3);
     cursor: pointer;
-    /* CyberClock read: the grip is fully present at rest (solid face, visible
-       border, muted chevron). Discretion comes from the quiet colors, not
-       from transparency — at 0.5 opacity it vanished on every theme. */
+    /* A whisper of transparency at rest, CyberClock-style: the tab stays
+       findable (solid face, visible border) but never shouts over the image. */
+    opacity: 0.72;
     user-select: none;
     -webkit-app-region: no-drag;
     transition: opacity 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  body:not(.sidebar-open) #sidebar-handle {
-    left: 0;
-    width: 16px;
-    transform: translate(0, -50%);
-    border-left: 1px solid rgba(var(--cyber-rail-rgb), 0.75);
-    border-right: none;
-    border-radius: 0 9px 9px 0;
-  }
   /* Open state: the rail already marks the panel edge, so the grip must not
      straddle it. Anchor its inner edge exactly on the rail and let the whole
-     tab live on the viewer side, rounded away from the panel (cal-grip style). */
+     tab live on the viewer side. */
   body.sidebar-open #sidebar-handle {
     left: calc(var(--panel-w) + 1px);
-    transform: translate(0, -50%);
-    border-left: none;
-    border-radius: 9px 0 0 9px;
   }
   body.sidebar-open #sidebar-handle:hover,
   body.sidebar-open.sidebar-handle-hover #sidebar-handle {
@@ -1818,13 +1807,24 @@
   #sidebar-handle:focus-visible {
     opacity: 1;
     color: var(--cyber-accent-ink);
+    /* Full-perimeter outline: the open-state rule below would otherwise drop
+       the inner border and the lit outline would miss one side of the shape. */
     border-color: var(--cyber-accent);
     box-shadow: 2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
     outline: none;
   }
+  /* Keep the grip on top of the rail while hovered so the accent outline is
+     never partially covered by the rail's own z-order. */
+  body.sidebar-open #sidebar-handle.sidebar-handle-hover,
+  body.sidebar-open #sidebar-handle:hover {
+    box-shadow: -2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
+    z-index: 37;
+  }
   #sidebar-handle-arrow {
     display: block;
-    font-size: 9px;
+    /* CyberClock grip icons are 12px; the text chevron sits visually smaller
+       at the same size, so render it a touch larger than the raw icon box. */
+    font-size: 11px;
     line-height: 1;
     pointer-events: none;
     /* Neutral resting state; accent glow only while lit on hover. */
