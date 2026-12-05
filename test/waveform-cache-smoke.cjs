@@ -13,8 +13,11 @@ if (!process.versions.electron) {
   try {
     fs.writeSync(mp3, tag);
     const frames = Buffer.concat(Array(1000).fill(frame));
-    for (let i=0; i<100; i++) fs.writeSync(mp3, frames);
+    // Stay above the 50 MiB whole-decode cap: this fixture specifically tests
+    // persistence of progressive peaks and damage rather than a full snapshot.
+    for (let i=0; i<130; i++) fs.writeSync(mp3, frames);
   } finally { fs.closeSync(mp3); }
+  assert.ok(fs.statSync(path.join(dir, 'Large CBR.mp3')).size > 50 * 1024 * 1024);
   const wav = Buffer.alloc(44+44100*2);
   wav.write('RIFF'); wav.writeUInt32LE(wav.length-8,4); wav.write('WAVEfmt ',8);
   wav.writeUInt32LE(16,16); wav.writeUInt16LE(1,20); wav.writeUInt16LE(1,22);

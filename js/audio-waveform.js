@@ -31,7 +31,8 @@ window.CVAudioWaveform = (() => {
   const MAX_CACHE = 8;
   const cache = new Map();
   let waveAbort = null;
-  let waveDecodePending = false;
+  let fullReady = false;
+  let segmentToken = 0;
   let peaks = null;
   let file = null;
   let image = null;
@@ -117,7 +118,7 @@ window.CVAudioWaveform = (() => {
           const fromMemory = mergeEntry(entry, memory && entryData(memory));
           const fromDisk = mergeEntry(entry, record.snapshot);
           rememberProgressive(binding, entry);
-          if ((fromMemory || fromDisk) && diskBinding === binding) {
+          if ((fromMemory || fromDisk) && diskBinding === binding && !fullReady) {
             restored = true;
             peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration;
             ready = true; shape = null;
@@ -145,6 +146,7 @@ window.CVAudioWaveform = (() => {
       activeEntry.duration = duration;
       rememberProgressive(diskBinding, activeEntry);
     }
+    maybeLoad(duration);
   }
 
   function markSkipped(track, time, duration) {
@@ -153,7 +155,8 @@ window.CVAudioWaveform = (() => {
     const bucket = Math.min(BUCKETS - 1, Math.floor(time/entry.duration*BUCKETS));
     if (entry.skipped[bucket]) return;
     entry.skipped[bucket] = 1;
-    peaks = entry.peaks; known = entry.known; skipped = entry.skipped; referenceDuration = entry.duration;
+    if (!fullReady) { peaks = entry.peaks; known = entry.known; }
+    skipped = entry.skipped; referenceDuration = entry.duration;
     ready = true;
     document.body.classList.add('waveform-ready');
     shape = null; build(); paint();
@@ -162,7 +165,7 @@ window.CVAudioWaveform = (() => {
 
   function prioritizeSeek(track) {
     if (image !== track) return;
-    token++;
+    segmentToken++;
     segmentQueue = [];
     if (segmentTimer) {
       if (segmentIdle) window.cancelIdleCallback(segmentTimer); else clearTimeout(segmentTimer);
@@ -171,13 +174,12 @@ window.CVAudioWaveform = (() => {
   }
   function offerSegment(track, bytes, start, end, duration) {
     if (image !== track || !track.mp3Windowed || !Number.isFinite(duration) || duration <= 0 || end <= start) return;
-    // A background whole-file decode is building (or already built) the shape;
-    // the progressive queue would only waste idle decodes behind playback.
-    if (MP3_FULL_DECODE_BYTES >= track.file?.size) return;
+    // Keep playback-derived peaks available if the whole-file decoder fails.
+    if (fullReady) return;
     const entry = progressiveEntry(track, duration);
     // Only bytes already read by playback enter this bounded, low-priority queue.
     if (segmentQueue.length >= 48) segmentQueue.shift();
-    segmentQueue.push({ bytes: bytes.slice(), start, end, duration: entry.duration, entry, token });
+    segmentQueue.push({ bytes: bytes.slice(), start, end, duration: entry.duration, entry, token: segmentToken });
     scheduleSegment();
   }
   function scheduleSegment() {
@@ -191,12 +193,12 @@ window.CVAudioWaveform = (() => {
       segmentTimer = null;
       if (!image?.loaded || window.CVVideo?.element.seeking) { scheduleSegment(); return; }
       const job = segmentQueue.shift();
-      if (!job || job.token !== token) { scheduleSegment(); return; }
+      if (!job || job.token !== segmentToken) { scheduleSegment(); return; }
       decodingSegment = true;
       try {
         const offline = new OfflineAudioContext(1, 1, 8000);
         const decoded = await offline.decodeAudioData(job.bytes.buffer);
-        if (job.token !== token) return;
+        if (job.token !== segmentToken) return;
         const pcm = decoded.getChannelData(0);
         const from = Math.max(0, Math.floor(job.start/job.duration*BUCKETS));
         const to = Math.min(BUCKETS, Math.ceil(job.end/job.duration*BUCKETS));
@@ -251,14 +253,14 @@ window.CVAudioWaveform = (() => {
     return buckets;
   }
 
-  async function decode(target, fromCache) {
+  async function decode(target, signal) {
     const url = window.CVMedia.mediaUrl(target.path);
     if (!url) return null;
     // The cached whole-file decode must never re-enter the 2-slot media read
     // pool: a full-range read there would supersede the live playback window
     // (readMediaRange drops any job sharing its key). The plain protocol
     // handler streams the file straight from disk, off the pool entirely.
-    const response = await fetch(fromCache ? url : url + '&incremental=1&waveform=full', { signal: waveAbort?.signal });
+    const response = await fetch(url, { signal });
     if (!response.ok) throw new Error('waveform fetch failed: ' + response.status);
     // 8 kHz is the lowest practical rate for a few hundred pixel columns and it
     // resamples on decode, so the buffer stays small even for long tracks.
@@ -378,7 +380,8 @@ window.CVAudioWaveform = (() => {
     }
     segmentTimer = null; segmentQueue = []; known = null; skipped = null; damageShape = null;
     segmentCount = 0; segmentBytes = 0; displayDuration = 0; referenceDuration = 0;
-    waveDecodePending = false;
+    fullReady = false; segmentToken++;
+    waveAbort?.abort(); waveAbort = null;
     activeEntry = null; diskBinding = null; restored = false;
     peaks = null; shape = null; shapeKey = ''; ready = false; progress = 0; started = false;
     document.body.classList.remove('waveform-ready');
@@ -386,10 +389,11 @@ window.CVAudioWaveform = (() => {
   }
 
   async function load(target, duration) {
-    const current = ++token;
+    const current = token;
     const binding = diskBinding;
     started = true;
-    if (target.size > MAX_DECODE_BYTES) return;
+    const controller = new AbortController();
+    waveAbort = controller;
     const record = await binding?.promise;
     if (current !== token || file !== target) return;
     const key = record?.id || keyOf(target);
@@ -401,7 +405,9 @@ window.CVAudioWaveform = (() => {
     }
     if (!result) {
       try {
-        result = await decode(target, true);
+        if (/\.mp3$/i.test(target.name)) await new Promise(resolve => setTimeout(resolve, 1200));
+        if (current !== token || file !== target) return;
+        result = await decode(target, controller.signal);
       } catch (error) {
         // A missing waveform must never break playback: the plain range stays.
         console.warn('Audio waveform unavailable:', error.message);
@@ -414,26 +420,26 @@ window.CVAudioWaveform = (() => {
       }
     }
     if (!result) return;
-    peaks = result;
+    peaks = result; known = null; fullReady = true;
+    prioritizeSeek(image);
+    shape = null;
     ready = true;
     document.body.classList.add('waveform-ready');
     build();
     paint();
   }
 
-  // The player calls this on every timeline sync, so decoding starts as soon as
-  // the duration is known and never blocks the attach. Windowed MP3s skip it:
-  // their whole-track shape comes from the background decode kicked off by
-  // attach(), or from the progressive path for big files.
+  // Start exactly one full decode per attachment, once a usable duration is
+  // known. A seek only invalidates segment jobs, never this whole-track job.
+  function maybeLoad(duration) {
+    if (started || !file || !Number.isFinite(duration) || duration <= 0) return;
+    const cap = /\.mp3$/i.test(file.name) ? MP3_FULL_DECODE_BYTES : MAX_DECODE_BYTES;
+    if (file.size > cap) { started = true; return; }
+    void load(file, duration);
+  }
+
   function setProgress(current, duration) {
-    if (!started && file && !image?.mp3Windowed && duration > 0) void load(file, duration);
-    // Windowed MP3s may learn the duration only through playback. Hand it to
-    // the background decode, but never re-decode one that already succeeded
-    // (ready is true then; the pending flag covers the in-flight decode).
-    if (image?.mp3Windowed && !ready && !waveDecodePending && duration > 0) {
-      waveDecodePending = true;
-      void backgroundFullDecode(file, duration, true);
-    }
+    maybeLoad(duration);
     if (!ready) return;
     if (displayDuration !== duration) { displayDuration = duration; shape = null; build(); }
     const next = duration > 0 ? current / duration : 0;
@@ -444,40 +450,13 @@ window.CVAudioWaveform = (() => {
 
   function attach(next) {
     reset();
-    const current = ++token;
-    waveAbort?.abort();
-    waveAbort = null;
+    token++;
     image = next;
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
     if (file?.path) {
       if (/\.mp3$/i.test(file.name)) activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0 };
       restore(next);
-      // Windowed MP3s under the cap decode the whole track in the background
-      // so the waveform appears complete at once. mp3Windowed is set by the
-      // streamer when it opens the media element, after attach(), so watch
-      // for it instead of reading it once; the cache probe may also carry a
-      // duration, and one that only arrives through playback is picked up by
-      // setProgress instead.
-      void (async () => {
-        for (let i = 0; i < 100; i++) {
-          if (token !== current || image !== next) return;
-          if (next?.mp3Windowed) break;
-          await new Promise(resolve => setTimeout(resolve, 50));
-        }
-        if (!next?.mp3Windowed) return;
-        const record = await diskBinding?.promise;
-        if (token !== current || image !== next) return;
-        const cachedDuration = record?.snapshot?.duration;
-        const duration = Number.isFinite(cachedDuration) && cachedDuration > 0 ? cachedDuration : activeEntry?.duration || 0;
-        // A full snapshot restores the whole shape immediately; without one,
-        // decode the track in the background.
-        if (record?.snapshot?.kind === 'full' && Array.isArray(record.snapshot.peaks) && record.snapshot.peaks.length) {
-          void load(file, duration);
-          return;
-        }
-        void backgroundFullDecode(file, duration);
-      })();
     }
   }
 
@@ -499,74 +478,7 @@ window.CVAudioWaveform = (() => {
     new ResizeObserver(() => { if (!ready) return; shape = null; build(); paint(); }).observe(canvas);
     new MutationObserver(() => { if (!ready) return; shape = null; build(); paint(); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
-    // A tab switch abandons the in-flight waveform decode: stop its fetch so
-    // the old file's bytes are not kept around and its late result cannot
-    // paint. attach() bumps the token and aborts directly; this only covers
-    // the case where nothing else re-runs attach.
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') { waveAbort?.abort(); token++; }
-    });
   }
 
-  // Windowed MP3s normally build their waveform progressively from the bytes
-  // playback reads. Ordinary-sized MP3s instead get one background whole-file
-  // decode right away, so the shape appears complete from the start. Larger
-  // files keep the progressive path: a full decode's PCM would compete with
-  // playback. The fetch is a plain whole-file read (no incremental flag), so
-  // it never enters the 2-slot media pool the playback window depends on.
-  async function backgroundFullDecode(target, duration, knownDuration = false) {
-    if (!target?.path || target.size <= 0 || target.size > MP3_FULL_DECODE_BYTES) return;
-    if (knownDuration && activeEntry?.duration) duration = Math.max(duration || 0, activeEntry.duration);
-    const current = ++token;
-    waveAbort?.abort();
-    const controller = new AbortController();
-    waveAbort = controller;
-    waveDecodePending = true;
-    try {
-      // Give the playback window the first beat of disk; the decode is a guest.
-      await new Promise(resolve => setTimeout(resolve, 1200));
-      if (current !== token || file !== target) return;
-      const binding = diskBinding;
-      const key = keyOf(target);
-      let result = cache.get(key);
-      if (!result) {
-        try {
-          result = await decode(target, true);
-        } catch (error) {
-          // A missing waveform must never break playback: the progressive path
-          // and the plain range keep working.
-          console.warn('Audio waveform unavailable:', error.message);
-          return;
-        }
-        if (current !== token || file !== target) return;
-        if (result) {
-          remember(key, result);
-          // A duration discovered through playback (setProgress/setDuration) is
-          // preferred: it is exact, while a cache-seeded value may be 0.
-          const known = Number.isFinite(duration) && duration > 0 ? duration : activeEntry?.duration || 0;
-          persist(binding, { kind: 'full', duration: known, peaks: Array.from(result, value => Math.round(value * 65535)) });
-        }
-      }
-      if (!result) return;
-      // The progressive path may have marked skipped regions from playback.
-      // Keep them visible over the whole-track shape.
-      if (activeEntry && skipped && activeEntry.skipped.some(value => value)) {
-        for (let i = 0; i < BUCKETS; i++) if (activeEntry.skipped[i]) result[i] = 0;
-      }
-      peaks = result;
-      // Decoding an ordinary MP3 whole means the progressive path is no longer
-      // needed: retire it so its idle decodes stop queueing behind playback.
-      // Damage marks found meanwhile stay in the entry and build() draws them
-      // over the full shape.
-      started = true;
-      ready = true;
-      document.body.classList.add('waveform-ready');
-      build();
-      paint();
-    } finally {
-      waveDecodePending = false;
-    }
-  }
-
-  return { initialize, attach, setProgress, setDuration, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0,restored}) };
+  return { initialize, attach, setProgress, setDuration, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({full:fullReady,segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0,restored}) };
 })();

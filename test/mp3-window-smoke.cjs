@@ -54,9 +54,9 @@ if (!process.versions.electron) {
     } finally { fs.closeSync(fd); }
     return file;
   }
-  const cbr = fixture('Large CBR.mp3', 100000, false);
+  const cbr = fixture('Large CBR.mp3', 130000, false);
   const vbr = fixture('Large VBR.mp3', 13000, true);
-  assert.ok(fs.statSync(cbr).size > 32 * 1024 * 1024);
+  assert.ok(fs.statSync(cbr).size > 50 * 1024 * 1024);
   assert.ok(fs.statSync(vbr).size > 8 * 1024 * 1024);
   let skipped = 0;
   const { utilityProcess } = require('electron');

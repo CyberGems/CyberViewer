@@ -204,3 +204,6 @@ console.log(`SMOKE PASS ${APP} (${cfg.files.length} paths, ${cfg.keywords.length
 
 execFileSync(process.execPath, ['scripts/check-github-star.mjs'], { stdio: 'inherit' });
 execFileSync(process.execPath, ['scripts/check-light-theme.mjs'], { stdio: 'inherit' });
+if (APP === 'CyberViewer') {
+  execFileSync(process.execPath, ['--test', 'test/audio-waveform.test.js'], { stdio: 'inherit' });
+}
