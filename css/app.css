@@ -4545,15 +4545,11 @@
     flex: 0 0 42px;
     width: 42px;
     height: 42px;
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.38);
-    border-radius: 8px;
     color: var(--cyber-accent-ink);
-    background: rgba(var(--cyber-accent-rgb), 0.08);
-    box-shadow: 0 0 14px rgba(var(--cyber-accent-rgb), 0.14);
   }
   .tray-pin-icon svg {
-    width: 23px;
-    height: 23px;
+    width: 42px;
+    height: 42px;
     display: block;
     fill: none;
     stroke: currentColor;
@@ -4564,11 +4560,6 @@
   .tray-pin-brand-icon {
     width: 24px;
     height: 24px;
-    padding: 3px;
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.32);
-    border-radius: 7px;
-    background: rgba(var(--cyber-accent-rgb), 0.08);
-    box-shadow: 0 0 12px rgba(var(--cyber-accent-rgb), 0.14);
   }
   .tray-pin-brand-icon img {
     display: block;
@@ -4578,8 +4569,8 @@
   }
   .tray-pin-logo-img {
     display: block;
-    width: 27px;
-    height: 27px;
+    width: 42px;
+    height: 42px;
     object-fit: contain;
   }
   .tray-pin-hero p {
