@@ -455,16 +455,27 @@ window.CVAudioWaveform = (() => {
       restore(next);
       // Windowed MP3s under the cap decode the whole track in the background
       // so the waveform appears complete at once. mp3Windowed is set by the
-      // player after attach, so wait for the next tick (the cache probe may
-      // also carry a duration); a duration that only arrives through playback
-      // is picked up by setProgress instead.
+      // streamer when it opens the media element, after attach(), so watch
+      // for it instead of reading it once; the cache probe may also carry a
+      // duration, and one that only arrives through playback is picked up by
+      // setProgress instead.
       void (async () => {
-        await new Promise(resolve => setTimeout(resolve, 0));
+        for (let i = 0; i < 100; i++) {
+          if (token !== current || image !== next) return;
+          if (next?.mp3Windowed) break;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
         if (!next?.mp3Windowed) return;
         const record = await diskBinding?.promise;
         if (token !== current || image !== next) return;
         const cachedDuration = record?.snapshot?.duration;
         const duration = Number.isFinite(cachedDuration) && cachedDuration > 0 ? cachedDuration : activeEntry?.duration || 0;
+        // A full snapshot restores the whole shape immediately; without one,
+        // decode the track in the background.
+        if (record?.snapshot?.kind === 'full' && Array.isArray(record.snapshot.peaks) && record.snapshot.peaks.length) {
+          void load(file, duration);
+          return;
+        }
         void backgroundFullDecode(file, duration);
       })();
     }
@@ -514,7 +525,7 @@ window.CVAudioWaveform = (() => {
     try {
       // Give the playback window the first beat of disk; the decode is a guest.
       await new Promise(resolve => setTimeout(resolve, 1200));
-      if (current !== token || image !== target) return;
+      if (current !== token || file !== target) return;
       const binding = diskBinding;
       const key = keyOf(target);
       let result = cache.get(key);
@@ -527,7 +538,7 @@ window.CVAudioWaveform = (() => {
           console.warn('Audio waveform unavailable:', error.message);
           return;
         }
-        if (current !== token || image !== target) return;
+        if (current !== token || file !== target) return;
         if (result) {
           remember(key, result);
           // A duration discovered through playback (setProgress/setDuration) is
