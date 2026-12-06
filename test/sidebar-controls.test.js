@@ -37,9 +37,10 @@ describe('sidebar navigation controls', () => {
   });
 
   it('uses a tapered hover beam centered around the sidebar toggle handle', () => {
-    assert.match(css, /#sidebar-edge-rail::before\s*\{[\s\S]*?filter:\s*blur\(3px\);/);
-    assert.match(css, /#sidebar-edge-rail::after\s*\{[\s\S]*?height:\s*176px;[\s\S]*?linear-gradient\(\s*to bottom,\s*transparent 0%,[\s\S]*?transparent 100%\s*\);/);
-    assert.match(css, /body\.statusbar-visible:not\(\.empty-state\):not\(\.ghost-mode\) #sidebar-edge-rail::before,\s*body\.statusbar-visible:not\(\.empty-state\):not\(\.ghost-mode\) #sidebar-edge-rail::after\s*\{\s*top:\s*calc\(50% \+ 18px\);/);
+    assert.match(css, /#sidebar-edge-rail::before\s*\{[\s\S]*?width:\s*3px;[\s\S]*?filter:\s*blur\(2px\);/);
+    assert.match(css, /#sidebar-edge-rail::after\s*\{[\s\S]*?height:\s*216px;[\s\S]*?linear-gradient\(\s*to bottom,\s*transparent 0%,[\s\S]*?transparent 100%\s*\);/);
+    assert.doesNotMatch(css, /body\.statusbar-visible:not\(\.empty-state\):not\(\.ghost-mode\) #sidebar-edge-rail\b/);
+    assert.match(css, /#sidebar-handle:hover,\s*#sidebar-handle:focus-visible\s*\{[\s\S]*?box-shadow:\s*1px 0 6px -1px rgba\(var\(--cyber-accent-rgb\), 0\.24\);/);
     assert.match(css, /html\[data-theme='light'\] #sidebar-edge-rail::after\s*\{[\s\S]*?var\(--cyber-accent-bright\)/);
     assert.doesNotMatch(css, /body\.sidebar-handle-hover #sidebar-edge-rail\s*\{[\s\S]*?box-shadow:/);
   });

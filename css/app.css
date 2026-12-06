@@ -1755,46 +1755,38 @@
     transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
   #sidebar-edge-rail::before {
-    left: -2.5px;
-    width: 6px;
-    height: 168px;
-    filter: blur(3px);
+    left: -1px;
+    width: 3px;
+    height: 204px;
+    filter: blur(2px);
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      rgba(var(--cyber-accent-rgb), 0.45) 30%,
-      rgba(var(--cyber-accent-rgb), 0.45) 70%,
+      rgba(var(--cyber-accent-rgb), 0.3) 26%,
+      rgba(var(--cyber-accent-rgb), 0.3) 74%,
       transparent 100%
     );
   }
   #sidebar-edge-rail::after {
     left: -0.5px;
     width: 2px;
-    height: 176px;
+    height: 216px;
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      rgba(var(--cyber-accent-rgb), 0.38) 14%,
-      var(--cyber-accent) 28%,
-      var(--cyber-accent) 72%,
-      rgba(var(--cyber-accent-rgb), 0.38) 86%,
+      rgba(var(--cyber-accent-rgb), 0.36) 14%,
+      var(--cyber-accent) 26%,
+      var(--cyber-accent) 74%,
+      rgba(var(--cyber-accent-rgb), 0.36) 86%,
       transparent 100%
     );
-  }
-  body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail {
-    bottom: 36px;
-  }
-  /* Keep the tapered glow centered on #sidebar-handle when the 36px statusbar shortens the rail. */
-  body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail::before,
-  body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail::after {
-    top: calc(50% + 18px);
   }
   body:not(.sidebar-open) #sidebar-edge-rail {
     left: 0;
   }
   body:not(.sidebar-open) #sidebar-edge-rail::before {
     left: 0;
-    width: 4px;
+    width: 2.5px;
   }
   body:not(.sidebar-open) #sidebar-edge-rail::after {
     left: 0;
@@ -1846,7 +1838,7 @@
   body.sidebar-open #sidebar-handle:hover,
   body.sidebar-open.sidebar-handle-hover #sidebar-handle {
     /* Inward glow, away from the panel edge it now sits beside. */
-    box-shadow: -2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
+    box-shadow: -1px 0 6px -1px rgba(var(--cyber-accent-rgb), 0.24);
   }
   body.ghost-mode #sidebar-handle {
     display: none;
@@ -1859,14 +1851,14 @@
     /* Full-perimeter outline: the open-state rule below would otherwise drop
        the inner border and the lit outline would miss one side of the shape. */
     border-color: var(--cyber-accent);
-    box-shadow: 2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
+    box-shadow: 1px 0 6px -1px rgba(var(--cyber-accent-rgb), 0.24);
     outline: none;
   }
   /* Keep the grip on top of the rail while hovered so the accent outline is
      never partially covered by the rail's own z-order. */
   body.sidebar-open #sidebar-handle.sidebar-handle-hover,
   body.sidebar-open #sidebar-handle:hover {
-    box-shadow: -2px 0 14px -2px rgba(var(--cyber-accent-rgb), 0.4);
+    box-shadow: -1px 0 6px -1px rgba(var(--cyber-accent-rgb), 0.24);
     z-index: 37;
   }
   #sidebar-handle-arrow {
@@ -9160,14 +9152,14 @@ html[data-theme='light'] #sidebar-edge-rail::after {
     to bottom,
     transparent 0%,
     rgba(var(--cyber-accent-rgb), 0.32) 14%,
-    var(--cyber-accent-bright) 28%,
-    var(--cyber-accent-bright) 72%,
+    var(--cyber-accent-bright) 26%,
+    var(--cyber-accent-bright) 74%,
     rgba(var(--cyber-accent-rgb), 0.32) 86%,
     transparent 100%
   );
 }
 html[data-theme='light'] body.sidebar-handle-hover #sidebar-edge-rail::before {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 /* Neon glows read as smudges on a pale surface: drop the text halos. */
