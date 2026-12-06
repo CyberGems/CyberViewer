@@ -186,6 +186,9 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 ### Propiedades de medios
 - Abre **Propiedades** en una imagen, video local, pista de audio, video de YouTube o playlist para consultar el origen y los datos del medio. Los videos locales muestran un fotograma del archivo y YouTube usa su miniatura cuando está disponible.
 - Las propiedades de playlists indican la posición actual y el total cuando se conoce. Las acciones de copia permiten copiar la ruta o enlace de origen y un resumen conciso.
+- **Editor de etiquetas MP3:** al abrir **Propiedades** (`P`) en un archivo MP3 local aparecen cuatro pestañas (**Básico**, **Letra**, **ID3v1** e **ID3v2**) para consultar y editar metadatos sin alterar el flujo de audio.
+- **ID3v1.1, ID3v2.3 y herramientas de audio:** edita los campos estándar, letras no sincronizadas (`USLT`) y campos desconocidos, copia entre ID3v1 e ID3v2, rellena desde el nombre del archivo, ajusta mayúsculas o calcula **Ganancia de pista (dB)** y **BPM**.
+- **Edición de carátula:** cambia la portada desde un archivo, arrastra una imagen sobre la vista previa, pégala desde el portapapeles (`Ctrl+V` en **Básico**), guárdala en disco o quítala, y luego pulsa `Ctrl+S` o **Guardar**.
 
 ### ✏️ Edición
 - **Rotar:** 90° a la izquierda (`Q`) o a la derecha (`E`). Por defecto, la rotación es una vista previa: usa el botón flotante **Guardar** o `Intro` para aplicarla, y **Descartar** o `Escape` para cancelarla.
@@ -428,10 +431,10 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `Ctrl+Mayús+T` | Reabrir pestaña cerrada |
 | `W` | Abrir la carpeta que la contiene |
 | `Alt+O` | Abrir carpeta |
-| `Ctrl+S` | Guardar como |
+| `Ctrl+S` | Guardar como (o guardar etiquetas MP3 en Propiedades) |
 | `Ctrl+P` | Imprimir / Exportar a PDF |
 | `Ctrl+C` | Copiar imagen al portapapeles |
-| `Ctrl+V` | Pegar imagen desde el portapapeles |
+| `Ctrl+V` | Pegar imagen desde el portapapeles (o carátula MP3 en Propiedades) |
 | `F` | Alternar favorito |
 | `Ctrl+,` | Abrir la configuración |
 | `P` | Propiedades |

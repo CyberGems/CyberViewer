@@ -186,6 +186,9 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 ### Media properties
 - Open **Properties** for an image, local video, audio track, YouTube video, or playlist to inspect its source and media details. Local video previews use a frame from the file; YouTube previews use the video's thumbnail when available.
 - YouTube playlist properties show the current position and total count when available. Copy actions provide the source path or link and a concise properties summary.
+- **MP3 Tag Editor:** opening **Properties** (`P`) on a local MP3 reveals four tabs (**Basic**, **Lyrics**, **ID3v1**, and **ID3v2**) to inspect and edit metadata without altering the audio stream.
+- **ID3v1.1, ID3v2.3, and audio tools:** edit standard fields, unsynchronized lyrics (`USLT`), and unknown frames, copy between ID3v1 and ID3v2, fill tags from the filename, adjust text case, or calculate **Track Gain (dB)** and **BPM**.
+- **Cover art editing:** change the embedded cover from a file picker, drag and drop an image onto the preview, paste from the clipboard (`Ctrl+V` on **Basic**), export the cover to disk, or remove it, then press `Ctrl+S` or click **Save**.
 
 ### ✏️ Editing
 - **Rotate:** left 90° (`Q`) or right 90° (`E`). By default, rotation is a preview: use the floating **Save** button or `Enter` to commit it, and **Discard** or `Escape` to cancel it.
@@ -428,10 +431,10 @@ Found a wording issue or a better translation? Open a pull request against one l
 | `Ctrl+Shift+T` | Reopen closed tab |
 | `W` | Open containing folder |
 | `Alt+O` | Open folder |
-| `Ctrl+S` | Save As |
+| `Ctrl+S` | Save As (or save MP3 tags in Properties) |
 | `Ctrl+P` | Print / Export PDF |
 | `Ctrl+C` | Copy image to clipboard |
-| `Ctrl+V` | Paste image from clipboard |
+| `Ctrl+V` | Paste image from clipboard (or paste MP3 cover in Properties) |
 | `F` | Toggle favorite |
 | `Ctrl+,` | Open settings |
 | `P` | Properties |
