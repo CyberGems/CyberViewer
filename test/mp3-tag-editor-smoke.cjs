@@ -280,7 +280,13 @@ app.whenReady().then(async () => {
   assert.equal(parsed.common.picture?.[0]?.format, 'image/png');
   console.log('PASS Saved ID3v1, ID3v2, lyrics, and PNG cover verified on disk and live stage');
 
-  // 9. Close modal, open an image, and verify MP3 tag UI stays hidden while Copy Name still works
+  // 9. Close modal, click #audio-tags subtitle to reopen Properties, then verify non-MP3 behavior
+  await evaluate("closeModal('modal-properties');");
+  await until(() => evaluate("return !$('modal-properties').classList.contains('active');"), 'properties closed');
+  await evaluate("$('audio-tags').click();");
+  await until(() => evaluate("return $('modal-properties').classList.contains('active') && $('modal-properties').dataset.mp3Editor === 'true';"), 'clicking #audio-tags opens MP3 properties');
+  console.log('PASS Clicking #audio-tags subtitle opens Properties');
+
   await evaluate("closeModal('modal-properties');");
   await evaluate(`await openImagePath(${JSON.stringify(pngPath)});`);
   await until(() => evaluate("return state.images[state.current]?.loaded && state.images[state.current]?.file?.name === 'sample.png';"), 'image loaded');

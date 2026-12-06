@@ -775,11 +775,11 @@ window.CVVideo = (() => {
       if (!overPopup) { closeMenu(); window.CVAudioEqualizer.setOpen(false); }
     }, true);
     $('video-play').addEventListener('click', () => void toggle());
-    // The audio caption's cover art and title are the nearest thing an audio
-    // track has to an image, so clicking either one opens the same Properties
-    // inspector (P). Both buttons live inside #audio-stage, which otherwise
-    // ignores the pointer, so the rest of the caption keeps toggling playback.
-    for (const id of ['audio-name-btn', 'audio-cover-btn']) {
+    // The audio caption's cover art, title, and subtitle are the nearest thing
+    // an audio track has to an image, so clicking any of them opens the same
+    // Properties inspector (P). These buttons live inside #audio-stage, which
+    // otherwise ignores the pointer, so the rest keeps toggling playback.
+    for (const id of ['audio-name-btn', 'audio-tags', 'audio-cover-btn']) {
       const propsTarget = $(id);
       if (!propsTarget) continue;
       const openProps = (event) => {

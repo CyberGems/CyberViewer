@@ -299,7 +299,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
   'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle',
-  'audio-name-btn', 'audio-cover-btn'
+  'audio-name-btn', 'audio-tags', 'audio-cover-btn'
 ].forEach(id => ttBind($(id)));
 
 const ZOOM_MIN = 0.05;

@@ -378,6 +378,12 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     assert.doesNotMatch(closeMatch[0], /\b(?:title|data-tooltip)=/);
     // Path row appears directly after Name row
     assert.match(html, /class="props-row props-name-row"[\s\S]*?<\/div>\s*<div class="props-row props-path-row">/);
+    // Audio subtitle (#audio-tags) is a clickable button wired to Properties tooltip + P hint
+    const audioTagsMatch = html.match(/<button\b[^>]*id="audio-tags"[^>]*>/);
+    assert.ok(audioTagsMatch, 'Expected #audio-tags to be a <button> in CyberViewer.html');
+    assert.match(audioTagsMatch[0], /type="button"/);
+    assert.match(audioTagsMatch[0], /data-i18n-tooltip="audio_props_hint"/);
+    assert.match(audioTagsMatch[0], /data-tooltip-kbd="P"/);
   });
 
   it('uses CSS theme tokens only in the MP3 tag editor section and preserves .props-path-val', () => {

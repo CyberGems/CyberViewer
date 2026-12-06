@@ -196,17 +196,18 @@ describe('nav arrow badge tooltips', () => {
     assert.doesNotMatch(ui.en.prev_file_title, /image/i);
   });
 
-  it('opens Properties from the audio title and cover art', () => {
-    // The track title and its embedded cover are the closest thing audio has to
-    // an image, so both open the same inspector with a click or the keyboard.
+  it('opens Properties from the audio title, subtitle, and cover art', () => {
+    // The track title, subtitle, and embedded cover are the closest thing audio
+    // has to an image, so all three open the same inspector on click or keyboard.
     assert.match(html, /<button type="button" class="audio-name-btn" id="audio-name-btn"[^>]*data-i18n-tooltip="audio_props_hint"/);
+    assert.match(html, /<button type="button" class="audio-tags-btn" id="audio-tags"[^>]*data-i18n-tooltip="audio_props_hint"[^>]*hidden/);
     assert.match(html, /<button type="button" class="audio-cover-btn" id="audio-cover-btn"[^>]*data-i18n-tooltip="audio_props_hint"[^>]*hidden/);
     assert.match(html, /id="audio-cover" alt="" draggable="false"/);
-    assert.match(videoJs, /for \(const id of \['audio-name-btn', 'audio-cover-btn'\]\)/);
+    assert.match(videoJs, /for \(const id of \['audio-name-btn', 'audio-tags', 'audio-cover-btn'\]\)/);
     assert.match(videoJs, /propsTarget\.addEventListener\('click', openProps\)/);
     assert.match(videoJs, /propsTarget\.addEventListener\('dblclick', \(event\) => event\.stopPropagation\(\)\)/);
     assert.match(videoJs, /if \(event\.key !== ' ' && event\.key !== 'Enter'\) return;/);
-    assert.match(appJs, /'audio-name-btn', 'audio-cover-btn'/);
+    assert.match(appJs, /'audio-name-btn', 'audio-tags', 'audio-cover-btn'/);
     // The visualizer writes into the button, and the wrapper only appears when
     // the file really carries a picture.
     const visuals = fs.readFileSync(path.join(root, 'js', 'audio-visualizer.js'), 'utf8');
@@ -215,6 +216,7 @@ describe('nav arrow badge tooltips', () => {
     assert.match(visuals, /coverBtn\.hidden = true/);
     const audioCss = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
     assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent\); \}/);
+    assert.match(audioCss, /#audio-tags:hover \{ color: var\(--cyber-accent\); \}/);
     assert.match(audioCss, /\.audio-cover-btn\[hidden\] \{ display: none; \}/);
     const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
     for (const lang of ['en', 'es']) assert.ok(ui[lang].audio_props_hint.trim(), `${lang}.audio_props_hint`);
