@@ -412,4 +412,64 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     // Text inputs and textareas inside #modal-properties are covered by editableTextTarget
     assert.match(app, /target\.closest\('textarea, \[contenteditable\]:not\(\[contenteditable="false"\]\)'\)/);
   });
+
+  it('falls back to non-truncating in-place write when rename hits EPERM on writable MP3s and respects read-only', async () => {
+    const dir = makeTempDir();
+    const mp3 = path.join(dir, 'rename-eperm.mp3');
+    const audio = fakeMpegPayload(1024);
+    fs.writeFileSync(mp3, audio);
+
+    const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    const res = await writeMp3Tags(mp3, {
+      id3v1: { remove: true },
+      id3v2: { title: 'InPlace Title', artist: 'InPlace Artist' },
+      coverAction: 'replace',
+      coverData: `data:image/png;base64,${pngBytes.toString('base64')}`
+    }, {
+      _rename: async () => {
+        const err = new Error('operation not permitted');
+        err.code = 'EPERM';
+        throw err;
+      }
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.tags.id3v2.title, 'InPlace Title');
+    assert.equal(res.tags.id3v2.cover?.mime, 'image/png');
+    const diskBuf = fs.readFileSync(mp3);
+    assert.ok(diskBuf.subarray(parseId3v2(diskBuf).audioStart).equals(audio));
+    assert.equal(fs.readdirSync(dir).filter(name => name.includes('.cvtag.')).length, 0);
+
+    // Read-only MP3 rejects with EACCES and leaves file bytes untouched when rename fails
+    fs.chmodSync(mp3, 0o444);
+    try {
+      await assert.rejects(
+        writeMp3Tags(mp3, { id3v1: { remove: true }, id3v2: { title: 'Blocked' }, coverAction: 'keep' }, {
+          _rename: async () => {
+            const err = new Error('operation not permitted');
+            err.code = 'EPERM';
+            throw err;
+          }
+        }),
+        err => err.code === 'EACCES'
+      );
+      const afterReadOnly = await readMp3Tags(mp3);
+      assert.equal(afterReadOnly.id3v2.title, 'InPlace Title');
+    } finally {
+      fs.chmodSync(mp3, 0o666);
+    }
+  });
+
+  it('bounds error toasts and maps save error codes to localized messages', () => {
+    const tagEditorJs = fs.readFileSync(path.join(root, 'js/mp3-tag-editor.js'), 'utf8');
+    const videoPlayerJs = fs.readFileSync(path.join(root, 'js/video-player.js'), 'utf8');
+    assert.match(app, /if \(type === 'error' \|\| type === 'danger'\)/);
+    assert.match(app, /max-width:\s*min\(560px,\s*calc\(100vw - 48px\)\)/);
+    assert.match(app, /overflow-wrap:\s*anywhere;/);
+    assert.doesNotMatch(tagEditorJs, /toast\([^;]*'danger'/);
+    assert.match(tagEditorJs, /function formatSaveError\(res\)/);
+    assert.match(tagEditorJs, /tag_save_error_permission/);
+    assert.match(tagEditorJs, /tag_save_error_busy/);
+    assert.match(videoPlayerJs, /releaseMediaHandle/);
+    assert.match(main, /cancelMediaReads/);
+  });
 });

@@ -7382,7 +7382,7 @@ function showToast(txt, type = 'info', durationMs = 2500) {
   let color = '#000';
   let border = 'none';
   let shadow = '';
-  if (type === 'error') bg = 'rgba(255, 80, 80, 0.95)';
+  if (type === 'error' || type === 'danger') bg = 'rgba(255, 80, 80, 0.95)';
   if (type === 'success') bg = 'rgba(0, 255, 170, 0.95)';
   if (type === 'warning') {
     bg = 'rgba(var(--cyber-danger-rgb), 0.12)';
@@ -7409,7 +7409,12 @@ function showToast(txt, type = 'info', durationMs = 2500) {
     animation: toast-in 220ms ease, toast-out 280ms ease ${fadeAt}ms forwards;
     pointer-events: none;
     letter-spacing: 1px;
-    white-space: nowrap;
+    max-width: min(560px, calc(100vw - 48px));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.35;
+    box-sizing: border-box;
   `;
   t.textContent = txt;
   document.body.appendChild(t);
@@ -12794,6 +12799,16 @@ async function showPropertiesPanel(rawPath) {
 
   if (isMp3 && window.CVMp3TagEditor) {
     void window.CVMp3TagEditor.open(fpath, im, {
+      beforeSave: async (targetPath, savedIm) => {
+        if (state.images[state.current] === savedIm && window.CVVideo?.active?.()) {
+          const released = window.CVVideo.releaseMediaHandle?.();
+          if (released) {
+            await new Promise(resolve => setTimeout(resolve, 40));
+            return { released };
+          }
+        }
+        return null;
+      },
       onSaved: async (res, savedPath, savedIm) => {
         if (Number.isFinite(res.size)) {
           savedIm.size = res.size;
@@ -12813,26 +12828,25 @@ async function showPropertiesPanel(rawPath) {
         }
 
         window.CVAudioVisuals?.refreshTags?.();
-
-        if ((res.headerOffsetChanged || res.fileSizeChanged) && state.images[state.current] === savedIm && window.CVVideo?.active?.()) {
-          const videoEl = window.CVVideo.element;
-          const wasPlaying = videoEl ? !videoEl.paused : false;
-          const resumeAt = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
-          savedIm.videoTime = resumeAt;
-          try {
-            const mediaUrl = await window.electronAPI.toMediaUrl(savedPath);
-            if (mediaUrl && state.images[state.current] === savedIm) {
-              window.CVVideo.load(savedIm, mediaUrl, () => {
-                if (resumeAt > 0 && videoEl && Math.abs(videoEl.currentTime - resumeAt) > 0.5) {
-                  videoEl.currentTime = resumeAt;
-                }
-                if (wasPlaying && videoEl && videoEl.paused) {
-                  void videoEl.play().catch(() => {});
-                }
-              });
-            }
-          } catch (_) { /* keep existing playback if reload fails */ }
-        }
+      },
+      afterSave: async (saveCtx, _ok, _res, savedPath, savedIm) => {
+        if (!saveCtx?.released || state.images[state.current] !== savedIm) return;
+        const videoEl = window.CVVideo?.element;
+        const { wasPlaying, resumeAt } = saveCtx.released;
+        savedIm.videoTime = resumeAt;
+        try {
+          const mediaUrl = await window.electronAPI.toMediaUrl(savedPath);
+          if (mediaUrl && state.images[state.current] === savedIm) {
+            window.CVVideo.load(savedIm, mediaUrl, () => {
+              if (resumeAt > 0 && videoEl && Math.abs(videoEl.currentTime - resumeAt) > 0.5) {
+                videoEl.currentTime = resumeAt;
+              }
+              if (wasPlaying && videoEl && videoEl.paused) {
+                void videoEl.play().catch(() => {});
+              }
+            });
+          }
+        } catch (_) { /* keep UI intact if media reload fails */ }
       }
     });
   }

@@ -325,6 +325,23 @@ window.CVVideo = (() => {
     lastSavedSecond = -1;
   }
 
+  // Tear down the active media stream before overwriting tags so Chromium and
+  // cvlocal release every open file descriptor on Windows without clearing the
+  // audio stage chrome.
+  function releaseMediaHandle() {
+    if (!owner) return null;
+    const snapshot = {
+      wasPlaying: !element.paused,
+      resumeAt: Number.isFinite(element.currentTime) ? element.currentTime : 0
+    };
+    element.pause();
+    disposeMp3?.(); disposeMp3 = null;
+    sourceUrl = null;
+    element.removeAttribute('src');
+    element.load();
+    return snapshot;
+  }
+
   function load(image, url, onReady, recovery = null) {
     if (url.startsWith('cvlocal:')) {
       url = url.replace(/&playback=[^&]*/g, '');
@@ -1116,5 +1133,6 @@ window.CVVideo = (() => {
       document.querySelector('.cyber-toast')?.setAttribute('data-media-recovery', 'true');
     },
     streamDiagnostics: () => disposeMp3?.diagnostics() || null,
-    prepareNavigation };
+    prepareNavigation,
+    releaseMediaHandle };
 })();

@@ -45,6 +45,7 @@ const {
   isExistingMediaFile, isVideoPath, isAudioPath
 } = require('./lib/paths');
 const { createMediaResponse } = require('./lib/media-protocol');
+const { cancelMediaReads } = require('./lib/media-read-pool');
 const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thumb-cache');
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { analyzeWaveform } = require('./lib/waveform-analysis');
@@ -3287,7 +3288,7 @@ ipcMain.handle('waveform:analyze', async (event, filePath, duration, requestId) 
       typeof requestId !== 'string' || requestId.length > 128) return null;
   const previous = waveformAnalysis;
   previous?.controller.abort();
-  const job = { controller: new AbortController(), sender: event.sender, requestId, done: null };
+  const job = { controller: new AbortController(), filePath: allowed, sender: event.sender, requestId, done: null };
   waveformAnalysis = job;
   const cancel = () => job.controller.abort();
   event.sender.once('destroyed', cancel);
@@ -3400,6 +3401,15 @@ ipcMain.handle('get-audio-tags', async (event, filePath) => {
   }
 });
 
+function sameFsPath(a, b) {
+  if (!a || !b) return false;
+  const resolvedA = path.resolve(String(a));
+  const resolvedB = path.resolve(String(b));
+  return process.platform === 'win32'
+    ? resolvedA.toLowerCase() === resolvedB.toLowerCase()
+    : resolvedA === resolvedB;
+}
+
 ipcMain.handle('mp3-tags:read', async (_event, filePath) => {
   try {
     const absPath = resolveAllowedPath(filePath);
@@ -3408,7 +3418,8 @@ ipcMain.handle('mp3-tags:read', async (_event, filePath) => {
     }
     return await readMp3Tags(absPath);
   } catch (error) {
-    return { ok: false, error: error.message || 'Failed to read MP3 tags' };
+    console.error('mp3-tags:read failed:', error);
+    return { ok: false, errorCode: error.code || '', error: error.message || 'Failed to read MP3 tags' };
   }
 });
 
@@ -3418,9 +3429,16 @@ ipcMain.handle('mp3-tags:write', async (_event, filePath, payload) => {
     if (!/\.mp3$/i.test(absPath) || !isExistingMediaFile(absPath)) {
       return { ok: false, error: 'Not an MP3 file' };
     }
+    if (waveformAnalysis && sameFsPath(waveformAnalysis.filePath, absPath)) {
+      const activeWaveform = waveformAnalysis;
+      activeWaveform.controller.abort();
+      await activeWaveform.done?.catch(() => {});
+    }
+    await cancelMediaReads(absPath);
     return await writeMp3Tags(absPath, payload || {});
   } catch (error) {
-    return { ok: false, error: error.message || 'Failed to write MP3 tags' };
+    console.error('mp3-tags:write failed:', error);
+    return { ok: false, errorCode: error.code || '', error: error.message || 'Failed to write MP3 tags' };
   }
 });
 
@@ -3481,7 +3499,8 @@ ipcMain.handle('mp3-tags:pick-cover', async (event) => {
     const raw = await fs.promises.readFile(chosen);
     return normalizeCoverImageBuffer(raw, path.extname(chosen).toLowerCase());
   } catch (error) {
-    return { ok: false, error: error.message || 'Failed to read cover image' };
+    console.error('mp3-tags:pick-cover failed:', error);
+    return { ok: false, errorCode: error.code || '', error: error.message || 'Failed to read cover image' };
   }
 });
 
@@ -3495,7 +3514,8 @@ ipcMain.handle('mp3-tags:prepare-cover', async (_event, payload = {}) => {
     const extHint = typeof payload.name === 'string' ? path.extname(payload.name).toLowerCase() : '';
     return normalizeCoverImageBuffer(raw, extHint);
   } catch (error) {
-    return { ok: false, error: error.message || 'Failed to process cover image' };
+    console.error('mp3-tags:prepare-cover failed:', error);
+    return { ok: false, errorCode: error.code || '', error: error.message || 'Failed to process cover image' };
   }
 });
 
@@ -3532,7 +3552,8 @@ ipcMain.handle('mp3-tags:save-cover', async (event, payload = {}) => {
     await fs.promises.writeFile(result.filePath, outBuf);
     return { ok: true, path: result.filePath };
   } catch (error) {
-    return { ok: false, error: error.message || 'Failed to save cover image' };
+    console.error('mp3-tags:save-cover failed:', error);
+    return { ok: false, errorCode: error.code || '', error: error.message || 'Failed to save cover image' };
   }
 });
 

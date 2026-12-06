@@ -886,12 +886,12 @@ window.CVMp3TagEditor = (() => {
       const res = await window.electronAPI.readMp3Tags(nextPath);
       if (myToken !== token || !active || filePath !== nextPath) return;
       if (!res || !res.ok) {
-        toast((res && res.error) || t('tag_read_error'), 'danger');
+        toast(t('tag_read_error'), 'error');
         return;
       }
       hydrateFromTags(res);
     } catch (_) {
-      if (myToken === token && active) toast(t('tag_read_error'), 'danger');
+      if (myToken === token && active) toast(t('tag_read_error'), 'error');
     }
   }
 
@@ -931,6 +931,15 @@ window.CVMp3TagEditor = (() => {
     if (saveBtn) { saveBtn.hidden = true; saveBtn.disabled = true; }
   }
 
+  function formatSaveError(res) {
+    const code = String(res?.errorCode || '').toUpperCase();
+    if (code === 'EBUSY') return t('tag_save_error_busy');
+    if (code === 'EPERM' || code === 'EACCES' || code === 'EROFS') return t('tag_save_error_permission');
+    if (code === 'ENOENT') return t('tag_save_error_not_found');
+    if (code === 'ENOSPC') return t('tag_save_error_no_space');
+    return t('tag_save_error');
+  }
+
   async function save() {
     if (!active || saving || !isDirty() || !window.electronAPI?.writeMp3Tags) return false;
     syncFormToDraft();
@@ -941,7 +950,13 @@ window.CVMp3TagEditor = (() => {
     if (activeTab === 'id3v1' || activeTab === 'id3v2') applyFieldConstraints();
     else updateCoverUI();
 
+    let saveCtx = null;
+    let saveSucceeded = false;
+    let saveRes = null;
     try {
+      if (hooks?.beforeSave) {
+        saveCtx = await hooks.beforeSave(targetPath, imageRef);
+      }
       const payload = {
         id3v1: { ...draft.id3v1 },
         id3v2: { ...draft.id3v2, lyrics: draft.lyrics },
@@ -950,11 +965,13 @@ window.CVMp3TagEditor = (() => {
         removeUnknownIds: [...draft.removeUnknownIds]
       };
       const res = await window.electronAPI.writeMp3Tags(targetPath, payload);
+      saveRes = res;
       if (myToken !== token || !active || filePath !== targetPath) return false;
       if (!res || !res.ok) {
-        toast((res && res.error) || t('tag_save_error'), 'danger');
+        toast(formatSaveError(res), 'error');
         return false;
       }
+      saveSucceeded = true;
       if (res.tags) {
         hydrateFromTags(res.tags);
       }
@@ -964,9 +981,12 @@ window.CVMp3TagEditor = (() => {
       toast(t('tag_saved'), 'success');
       return true;
     } catch (_) {
-      if (myToken === token) toast(t('tag_save_error'), 'danger');
+      if (myToken === token) toast(t('tag_save_error'), 'error');
       return false;
     } finally {
+      if (saveCtx && hooks?.afterSave) {
+        await hooks.afterSave(saveCtx, saveSucceeded, saveRes, targetPath, imageRef);
+      }
       if (myToken === token) {
         saving = false;
         if (active) {
@@ -986,7 +1006,7 @@ window.CVMp3TagEditor = (() => {
       const res = await window.electronAPI.prepareMp3Cover({ base64, name });
       if (myToken !== token || !active) return false;
       if (!res || !res.ok || !res.dataUrl) {
-        toast((res && res.error) || t('tag_cover_error'), 'danger');
+        toast(t('tag_cover_error'), 'error');
         return false;
       }
       draft.coverAction = 'replace';
@@ -997,7 +1017,7 @@ window.CVMp3TagEditor = (() => {
       toast(t('tag_cover_updated'), 'success');
       return true;
     } catch (_) {
-      if (myToken === token) toast(t('tag_cover_error'), 'danger');
+      if (myToken === token) toast(t('tag_cover_error'), 'error');
       return false;
     }
   }
@@ -1015,7 +1035,7 @@ window.CVMp3TagEditor = (() => {
       const extName = res.mime === 'image/png' ? 'cover.png' : 'cover.jpg';
       return await applyPreparedCover(res.buffer, extName);
     } catch (_) {
-      if (myToken === token) toast(t('tag_cover_error'), 'danger');
+      if (myToken === token) toast(t('tag_cover_error'), 'error');
       return false;
     }
   }
@@ -1032,13 +1052,13 @@ window.CVMp3TagEditor = (() => {
       });
       if (!res || res.canceled) return false;
       if (!res.ok) {
-        toast((res && res.error) || t('tag_cover_error'), 'danger');
+        toast(t('tag_cover_error'), 'error');
         return false;
       }
       toast(t('tag_cover_saved'), 'success');
       return true;
     } catch (_) {
-      toast(t('tag_cover_error'), 'danger');
+      toast(t('tag_cover_error'), 'error');
       return false;
     }
   }
@@ -1048,18 +1068,18 @@ window.CVMp3TagEditor = (() => {
     const file = files[0];
     const looksLikeImage = (file.type && file.type.startsWith('image/')) || COVER_IMAGE_EXT_RE.test(file.name || '');
     if (!looksLikeImage) {
-      toast(t('tag_cover_error'), 'danger');
+      toast(t('tag_cover_error'), 'error');
       return;
     }
     if (file.size > MAX_COVER_DROP_BYTES) {
-      toast(t('tag_cover_error'), 'danger');
+      toast(t('tag_cover_error'), 'error');
       return;
     }
     try {
       const buf = await file.arrayBuffer();
       await applyPreparedCover(arrayBufferToBase64(buf), file.name || 'cover.jpg');
     } catch (_) {
-      toast(t('tag_cover_error'), 'danger');
+      toast(t('tag_cover_error'), 'error');
     }
   }
 
@@ -1071,7 +1091,7 @@ window.CVMp3TagEditor = (() => {
       if (myToken !== token || !active) return;
       if (!res || res.canceled) return;
       if (!res.ok || !res.dataUrl) {
-        toast((res && res.error) || t('tag_cover_error'), 'danger');
+        toast(t('tag_cover_error'), 'error');
         return;
       }
       draft.coverAction = 'replace';
@@ -1080,7 +1100,7 @@ window.CVMp3TagEditor = (() => {
       updateCoverUI();
       updateSaveButton();
     } catch (_) {
-      if (myToken === token) toast(t('tag_cover_error'), 'danger');
+      if (myToken === token) toast(t('tag_cover_error'), 'error');
     }
   }
 
@@ -1103,7 +1123,7 @@ window.CVMp3TagEditor = (() => {
       const res = await window.electronAPI.analyzeMp3Gain(targetPath);
       if (myToken !== token || !active || filePath !== targetPath || res?.aborted) return;
       if (!res || !res.ok || !res.trackGain) {
-        toast(t('tag_analyze_error'), 'danger');
+        toast(t('tag_analyze_error'), 'error');
         return;
       }
       draft.id3v2.trackGain = res.trackGain;
@@ -1112,7 +1132,7 @@ window.CVMp3TagEditor = (() => {
       }
       updateSaveButton();
     } catch (_) {
-      if (myToken === token) toast(t('tag_analyze_error'), 'danger');
+      if (myToken === token) toast(t('tag_analyze_error'), 'error');
     } finally {
       if (myToken === token) {
         analyzingGain = false;
@@ -1131,7 +1151,7 @@ window.CVMp3TagEditor = (() => {
       const res = await window.electronAPI.analyzeMp3Bpm(targetPath);
       if (myToken !== token || !active || filePath !== targetPath || res?.aborted) return;
       if (!res || !res.ok || !res.bpm) {
-        toast(t('tag_analyze_error'), 'danger');
+        toast(t('tag_analyze_error'), 'error');
         return;
       }
       draft.id3v2.bpm = res.bpm;
@@ -1140,7 +1160,7 @@ window.CVMp3TagEditor = (() => {
       }
       updateSaveButton();
     } catch (_) {
-      if (myToken === token) toast(t('tag_analyze_error'), 'danger');
+      if (myToken === token) toast(t('tag_analyze_error'), 'error');
     } finally {
       if (myToken === token) {
         analyzingBpm = false;
