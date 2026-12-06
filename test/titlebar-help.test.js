@@ -123,7 +123,9 @@ describe('title bar Help menu', () => {
     // 2-column grid structure in HTML & CSS
     assert.match(html, /class="shortcuts-grid"[\s\S]*?class="shortcuts-col"[\s\S]*?data-i18n="shortcuts_sec_view"[\s\S]*?data-i18n="shortcuts_sec_edit"/);
     assert.match(css, /\.shortcuts-grid\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*1fr 1fr;/);
-    assert.match(css, /\.shortcuts-popover\s*\{[\s\S]*?right:\s*clamp\(12px,\s*calc\(100vw - 672px\),\s*138px\);[\s\S]*?width:\s*min\(660px,\s*calc\(100vw - 24px\)\);[\s\S]*?max-height:\s*calc\(100vh - 66px\);/);
+    assert.match(css, /\.shortcuts-grid\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
+    assert.match(appJs, /document\.body\.appendChild\(shortcutsPopover\);/);
+    assert.match(css, /\.shortcuts-popover\s*\{[\s\S]*?right:\s*clamp\(12px,\s*calc\(100vw - 672px\),\s*138px\);[\s\S]*?width:\s*min\(660px,\s*calc\(100vw - 24px\)\);[\s\S]*?max-height:\s*calc\(100vh - 66px\);[\s\S]*?-webkit-backdrop-filter:\s*blur\(26px\) saturate\(145%\);[\s\S]*?backdrop-filter:\s*blur\(26px\) saturate\(145%\);/);
     assert.match(css, /\.shortcuts-list dd\s*\{[\s\S]*?white-space:\s*normal;/);
     assert.doesNotMatch(css, /\.shortcuts-list dd\s*\{[^}]*text-overflow:\s*ellipsis;/);
 

@@ -11495,6 +11495,10 @@ $('btn-config').addEventListener('click', openConfig);
   const shortcutsPopover = $('shortcuts-popover');
 
   if (!shortcutsButton || !shortcutsPopover) return;
+  // Portal out of #topbar so Chromium samples and blurs the viewer behind it,
+  // matching main-menu behavior instead of losing backdrop-filter inside a
+  // composited ancestor.
+  document.body.appendChild(shortcutsPopover);
   shortcutsButton.addEventListener('click', () => {
     setShortcutsPopoverOpen(shortcutsPopover.hidden);
   });

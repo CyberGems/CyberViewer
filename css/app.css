@@ -7214,13 +7214,23 @@
     scrollbar-width: thin;
     box-sizing: border-box;
     padding: 14px 18px;
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.42);
+    border: 1px solid rgba(var(--cyber-accent-rgb), 0.3);
     border-radius: 6px;
-    background: linear-gradient(135deg, rgba(var(--cyber-menu-raise-rgb), 0.96), rgba(var(--cyber-ink-rgb), 0.94));
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 18px rgba(var(--cyber-accent-rgb), 0.12);
-    -webkit-backdrop-filter: blur(18px) saturate(130%);
-    backdrop-filter: blur(18px) saturate(130%);
+    background:
+      linear-gradient(135deg, rgba(var(--cyber-menu-raise-rgb), 0.72), rgba(var(--cyber-ink-rgb), 0.68)),
+      rgba(var(--cyber-drawer-rgb), 0.68);
+    box-shadow:
+      0 0 18px rgba(var(--cyber-accent-rgb), 0.1),
+      0 14px 34px rgba(0, 0, 0, 0.58),
+      inset 0 1px 0 rgba(var(--cyber-tint-rgb), 0.045);
+    -webkit-backdrop-filter: blur(26px) saturate(145%);
+    backdrop-filter: blur(26px) saturate(145%);
     -webkit-app-region: no-drag;
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .shortcuts-popover {
+      background: var(--cyber-panel);
+    }
   }
   .shortcuts-popover[hidden] { display: none; }
   .shortcuts-popover-title {
@@ -7235,6 +7245,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 24px;
   }
+  .shortcuts-grid[hidden] { display: none; }
   @media (max-width: 580px) {
     .shortcuts-grid {
       grid-template-columns: 1fr;
@@ -9197,9 +9208,19 @@ html[data-theme='light'] .menu-sub {
   }
 }
 html[data-theme='light'] .shortcuts-popover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(248, 250, 253, 0.9));
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(248, 250, 253, 0.84)),
+    rgba(255, 255, 255, 0.82);
   border-color: var(--cyber-border);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.08),
+    0 14px 34px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme='light'] .shortcuts-popover {
+    background: var(--cyber-panel);
+  }
 }
 
 /* Light neon accents read as washed fills on pale surfaces: the row hover bar
