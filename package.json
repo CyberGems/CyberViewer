@@ -19,6 +19,7 @@
     "i18n:sync": "node scripts/sync-i18n-ui.js",
     "test:video": "node scripts/test-video.cjs",
     "test:audio": "node test/audio-smoke.cjs",
+    "test:mp3-tags": "node test/mp3-tag-editor-smoke.cjs",
     "test:video-speed": "node test/video-speed-smoke.cjs",
     "test:youtube": "node scripts/test-youtube.cjs",
     "i18n:check": "node scripts/check-i18n.js",
