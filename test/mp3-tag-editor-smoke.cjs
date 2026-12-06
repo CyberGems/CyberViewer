@@ -164,6 +164,11 @@ app.whenReady().then(async () => {
   await until(() => evaluate("return window.__copiedClipboardText === 'Sample Track.mp3';"), 'copy name button');
   console.log('PASS Path sits under Name and Copy Name copies the filename');
 
+  await until(() => evaluate(`
+    const box = document.querySelector('#modal-properties .props-modal-box');
+    return !!box && box.getAnimations().every(a => a.playState !== 'running');
+  `), 'properties modal open animation settled');
+
   const measureBox = () => evaluate(`
     const box = document.querySelector('#modal-properties .props-modal-box').getBoundingClientRect();
     const footer = document.querySelector('#modal-properties .props-footer').getBoundingClientRect();
