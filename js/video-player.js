@@ -327,18 +327,27 @@ window.CVVideo = (() => {
 
   // Tear down the active media stream before overwriting tags so Chromium and
   // cvlocal release every open file descriptor on Windows without clearing the
-  // audio stage chrome.
+  // audio stage chrome. Clear owner before unloading so sync() does not overwrite
+  // cached position or paused state for afterSave.
   function releaseMediaHandle() {
     if (!owner) return null;
     const snapshot = {
       wasPlaying: !element.paused,
       resumeAt: Number.isFinite(element.currentTime) ? element.currentTime : 0
     };
+    if (cleanup) cleanup();
+    cleanup = null;
+    clearTimeout(timeout);
+    timeout = null;
+    clearTimeout(startupTimeout);
+    startupTimeout = null;
     element.pause();
     disposeMp3?.(); disposeMp3 = null;
     sourceUrl = null;
+    owner = null;
     element.removeAttribute('src');
     element.load();
+    sync();
     return snapshot;
   }
 
@@ -349,7 +358,9 @@ window.CVVideo = (() => {
     }
     delete image.mediaError;
     if (!recovery) delete image.mediaRecoveryStopped;
-    const savedTime = recovery ? 0 : window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
+    const savedTime = recovery
+      ? (Number.isFinite(recovery.time) ? recovery.time : 0)
+      : window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
     const navigationPlayback = pendingPlayback?.path === mediaPathKey(image.file.path) ? pendingPlayback.play : null;
     pendingPlayback = null;
     unload();

@@ -12840,20 +12840,13 @@ async function showPropertiesPanel(rawPath) {
       },
       afterSave: async (saveCtx, _ok, _res, savedPath, savedIm) => {
         if (!saveCtx?.released || state.images[state.current] !== savedIm) return;
-        const videoEl = window.CVVideo?.element;
         const { wasPlaying, resumeAt } = saveCtx.released;
         savedIm.videoTime = resumeAt;
+        savedIm.pausedOnTabReturn = !wasPlaying;
         try {
           const mediaUrl = await window.electronAPI.toMediaUrl(savedPath);
           if (mediaUrl && state.images[state.current] === savedIm) {
-            window.CVVideo.load(savedIm, mediaUrl, () => {
-              if (resumeAt > 0 && videoEl && Math.abs(videoEl.currentTime - resumeAt) > 0.5) {
-                videoEl.currentTime = resumeAt;
-              }
-              if (wasPlaying && videoEl && videoEl.paused) {
-                void videoEl.play().catch(() => {});
-              }
-            });
+            window.CVVideo.load(savedIm, mediaUrl, () => {}, { play: wasPlaying, time: resumeAt });
           }
         } catch (_) { /* keep UI intact if media reload fails */ }
       }

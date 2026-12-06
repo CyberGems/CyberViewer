@@ -256,13 +256,25 @@ app.whenReady().then(async () => {
   }
   console.log('PASS MP3 tag editor switches cleanly across all three themes');
 
-  // 8. Save tags + cover, verify close controls lock during save, and verify live UI refresh & disk persistence
+  // 8. Start playback, save tags + cover, verify playback pauses cleanly during save and resumes automatically afterward
+  await evaluate(`
+    window.CVVideo.element.loop = true;
+    await window.CVVideo.toggle();
+  `);
+  await until(() => evaluate(`
+    const el = window.CVVideo.element;
+    return !el.paused && el.currentTime >= 0.4 && el.currentTime < 1.5;
+  `), 'MP3 actively playing before save');
+  const timeBeforeSave = await evaluate('return window.CVVideo.element.currentTime;');
+
   const duringSave = await evaluate(`
     $('props-tag-save-btn').click();
     const stateWhileSaving = {
       isSaving: window.CVMp3TagEditor.isSaving() === true,
       closeDisabled: $('props-close-btn').disabled === true,
-      headerCloseDisabled: document.querySelector('#modal-properties .modal-close-btn').disabled === true
+      headerCloseDisabled: document.querySelector('#modal-properties .modal-close-btn').disabled === true,
+      pausedDuringSave: window.CVVideo.element.paused === true,
+      controlsShowingPlaying: $('video-controls').classList.contains('video-playing')
     };
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     $('modal-properties').click();
@@ -275,6 +287,8 @@ app.whenReady().then(async () => {
   assert.equal(duringSave.isSaving, true, 'isSaving() is true immediately on Save');
   assert.equal(duringSave.closeDisabled, true, 'Footer Close button disabled while saving');
   assert.equal(duringSave.headerCloseDisabled, true, 'Header X close button disabled while saving');
+  assert.equal(duringSave.pausedDuringSave, true, 'Playback pauses cleanly during save');
+  assert.equal(duringSave.controlsShowingPlaying, false, 'Play/Pause UI reflects paused state during save');
   assert.equal(duringSave.propsOpen, true, 'Properties remains open while saving');
   assert.equal(duringSave.confirmOpen, false, 'Discard confirmation does not open while saving');
 
@@ -285,6 +299,15 @@ app.whenReady().then(async () => {
       document.querySelector('#modal-properties .modal-close-btn').disabled === false;
   `), 'save completed and close controls re-enabled');
   console.log('PASS Properties close controls lock while saving without triggering Discard prompt');
+
+  await until(() => evaluate(`
+    const el = window.CVVideo.element;
+    return !el.paused &&
+      $('video-controls').classList.contains('video-playing') &&
+      el.currentTime > ${Number(timeBeforeSave)} + 0.15;
+  `), 'MP3 resumes playing automatically from saved position after tag write');
+  await evaluate('window.CVVideo.element.pause(); window.CVVideo.element.loop = false;');
+  console.log('PASS Playing MP3 pauses during tag write and resumes automatically afterward');
   await until(() => evaluate(`
     return $('audio-name-btn')?.textContent === 'Smoke Title — 東京' &&
       $('audio-tags')?.textContent === 'Smoke Artist · Smoke Album' &&

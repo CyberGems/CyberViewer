@@ -481,4 +481,12 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     assert.match(app, /if \(window\.CVMp3TagEditor\.isSaving\?\.\(\)\)\s*\{\s*e\.preventDefault\(\);\s*return;\s*\}/);
     assert.match(css, /#modal-properties #props-close-btn:disabled,\s*#modal-properties \.modal-close-btn:disabled/);
   });
+
+  it('pauses and resumes MP3 playback cleanly through CVVideo recovery pipeline on save', () => {
+    const videoPlayerJs = fs.readFileSync(path.join(root, 'js/video-player.js'), 'utf8');
+    assert.match(videoPlayerJs, /releaseMediaHandle\(\)[\s\S]*?owner = null;[\s\S]*?element\.load\(\);[\s\S]*?sync\(\);/);
+    assert.match(videoPlayerJs, /recovery\.time/);
+    assert.match(app, /afterSave:[\s\S]*?CVVideo\.load\(savedIm,\s*mediaUrl,\s*\(\)\s*=>\s*\{\},\s*\{\s*play:\s*wasPlaying,\s*time:\s*resumeAt\s*\}\)/);
+    assert.doesNotMatch(app, /afterSave:[\s\S]*?videoEl\.play\(/);
+  });
 });
