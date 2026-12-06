@@ -3750,7 +3750,7 @@ else window.addEventListener('load', stabilizeUI, { once: true });
 
 function showImage(idx, direction, isInitial = false) {
   if (idx < 0 || idx >= state.images.length) return;
-  if (state.transitioning && direction !== null) return;
+  if (state.transitioning && direction !== null && !window.CVFormats.isPlayable(state.images[state.current])) return;
   if (!window.CVWorkspace.beforeShow(state.images[idx])) return;
   window.CVYouTube.unload();
   window.CVVideo.unload();
@@ -6083,7 +6083,7 @@ function goToBoundary(which) {
 
 function prev() {
   registerCanvasInteraction();
-  if (state.images.length === 0 || state.transitioning) return;
+  if (state.images.length === 0 || (state.transitioning && !window.CVFormats.isPlayable(state.images[state.current]))) return;
   const next = (state.current - 1 + state.images.length) % state.images.length;
   showImage(next, 'right');
   hideActionBarOnNavigate();
@@ -6092,7 +6092,7 @@ function prev() {
 
 function next() {
   registerCanvasInteraction();
-  if (state.images.length === 0 || state.transitioning) return;
+  if (state.images.length === 0 || (state.transitioning && !window.CVFormats.isPlayable(state.images[state.current]))) return;
   const nxt = (state.current + 1) % state.images.length;
   showImage(nxt, 'left');
   hideActionBarOnNavigate();

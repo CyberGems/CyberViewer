@@ -12,6 +12,7 @@ window.CVVideo = (() => {
   let disposeMp3 = null;
   let sourceUrl = null;
   let timeout = null;
+  let startupTimeout = null;
   let generation = 0;
   let lastSavedSecond = -1;
   let idleTimer = null;
@@ -274,6 +275,8 @@ window.CVVideo = (() => {
     window.CVAudioWaveform.attach(null);
     clearTimeout(timeout);
     timeout = null;
+    clearTimeout(startupTimeout);
+    startupTimeout = null;
     if (owner) owner.pausedOnTabReturn = element.paused;
     if (owner?.loaded && !element.seeking && Number.isFinite(element.currentTime)) owner.videoTime = element.currentTime;
     if (cleanup) cleanup();
@@ -356,7 +359,7 @@ window.CVVideo = (() => {
     const live = () => token === generation && owner === image && state.images[state.current] === image;
     const fail = (reason) => {
       if (!live() || timing.failed) return;
-      if (audio && image.loaded && disposeMp3) {
+      if (audio && finished && image.loaded && disposeMp3) {
         timing.failed = true;
         const looping = element.loop;
         image.mediaRecoveryStopped = !looping;
@@ -373,6 +376,7 @@ window.CVVideo = (() => {
       }
       image.mediaError = typeof reason === 'string' ? reason : element.error?.code === 2 ? 'read' : element.error?.code === 4 ? 'codec' : 'decode';
       clearTimeout(timeout);
+      clearTimeout(startupTimeout);
       finished = true;
       timing.failed = true;
       disposeMp3?.(); disposeMp3 = null;
@@ -406,6 +410,7 @@ window.CVVideo = (() => {
       if (savedTime > 0) stamp('restored');
       finished = true;
       clearTimeout(timeout);
+      clearTimeout(startupTimeout);
       image.w = element.videoWidth; image.h = element.videoHeight;
       if (!audio && (!image.w || !image.h)) { fail(); return; }
       image.loaded = true;
@@ -476,6 +481,9 @@ window.CVVideo = (() => {
       element.removeEventListener('seeked', ready); element.removeEventListener('error', fail);
     };
     element.addEventListener('progress', armTimeout);
+    // Disk progress is not decoder readiness. Recovered zero-filled ranges or
+    // a seek into unreadable audio can otherwise keep extending the idle timer.
+    startupTimeout = setTimeout(() => fail('stalled'), 20000);
     armTimeout();
     disposeMp3 = window.CVMp3Stream.open(element, image, url, fail);
     if (!disposeMp3) element.src = url;
