@@ -12629,6 +12629,13 @@ async function showPropertiesPanel(rawPath) {
 
   // Instant fields
   if ($('props-name')) $('props-name').textContent = name || '-';
+  const copyNameButton = $('props-copy-name');
+  if (copyNameButton) {
+    copyNameButton.dataset.i18nTitle = 'props_copy_name_tooltip';
+    copyNameButton.setAttribute('aria-label', i18nLang.props_copy_name_tooltip || CVI18n.t('props_copy_name_tooltip'));
+    setCyberTooltip(copyNameButton, i18nLang.props_copy_name_tooltip);
+    copyNameButton.disabled = !name || name === '-';
+  }
   if ($('props-format')) {
     $('props-format').textContent = youtube ? sourceType : mime ? (ext + ' · ' + mime) : (ext || '-');
   }
@@ -12854,6 +12861,26 @@ if ($('props-native-btn')) {
   $('props-native-btn').addEventListener('click', () => {
     if (propsNativePath && isElectron && window.electronAPI.openNativeProperties) {
       window.electronAPI.openNativeProperties(propsNativePath);
+    }
+  });
+}
+
+if ($('props-copy-name')) {
+  $('props-copy-name').addEventListener('click', async () => {
+    const i18nLang = CVI18n.pack();
+    const nameText = ($('props-name')?.textContent || '').trim();
+    if (!nameText || nameText === '-') return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(nameText);
+      } else if (isElectron && window.electronAPI && window.electronAPI.copyText) {
+        await window.electronAPI.copyText(nameText);
+      } else {
+        throw new Error('no clipboard');
+      }
+      showToast(i18nLang.toast_name_copied || 'NAME COPIED', 'success');
+    } catch (_) {
+      showToast(i18nLang.toast_copy_error || 'ERROR COPYING', 'error');
     }
   });
 }

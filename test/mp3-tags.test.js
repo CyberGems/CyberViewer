@@ -360,7 +360,7 @@ describe('MP3 tag editor UI wiring and conventions', () => {
       'props-mp3-tabs', 'props-tab-basic', 'props-tab-lyrics', 'props-tab-id3v1', 'props-tab-id3v2',
       'props-panel-basic', 'props-panel-lyrics', 'props-panel-tags', 'props-unknown-drawer',
       'props-cover-actions', 'props-cover-change-btn', 'props-cover-paste-btn', 'props-cover-save-btn', 'props-cover-remove-btn',
-      'props-cover-drop-overlay',
+      'props-cover-drop-overlay', 'props-copy-name', 'props-copy-path',
       'props-tag-save-btn', 'props-close-btn',
       'tag-track', 'tag-track-total', 'tag-disk', 'tag-disk-total',
       'tag-title', 'tag-artist', 'tag-album', 'tag-genre', 'tag-year', 'tag-comment',
@@ -376,6 +376,8 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     const closeMatch = html.match(/<button[^>]*id="props-close-btn"[^>]*>/);
     assert.ok(closeMatch);
     assert.doesNotMatch(closeMatch[0], /\b(?:title|data-tooltip)=/);
+    // Path row appears directly after Name row
+    assert.match(html, /class="props-row props-name-row"[\s\S]*?<\/div>\s*<div class="props-row props-path-row">/);
   });
 
   it('uses CSS theme tokens only in the MP3 tag editor section and preserves .props-path-val', () => {

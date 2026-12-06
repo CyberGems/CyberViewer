@@ -1251,9 +1251,13 @@
         <div class="props-left-col">
           <div class="props-section">
             <div class="props-section-label" id="props-file-section-label" data-i18n="props_section_file">Archivo</div>
-            <div class="props-row"><span class="props-key" data-i18n="props_k_name">Nombre</span><span class="props-val" id="props-name">-</span></div>
-            <div class="props-row"><span class="props-key" data-i18n="props_k_modified">Modificado</span><span class="props-val" id="props-modified">-</span></div>
-            <div class="props-row"><span class="props-key" data-i18n="props_k_created">Creado</span><span class="props-val" id="props-created">-</span></div>
+            <div class="props-row props-name-row">
+              <span class="props-key" data-i18n="props_k_name">Nombre</span>
+              <span class="props-val props-name-val" id="props-name">-</span>
+              <button type="button" class="top-btn props-path-copy-btn cyber-tooltip tooltip-align-right tooltip-single-line" id="props-copy-name" data-i18n-aria="props_copy_name_tooltip" data-i18n-title="props_copy_name_tooltip" aria-label="Copiar nombre">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
+              </button>
+            </div>
             <div class="props-row props-path-row">
               <span class="props-key" id="props-path-key" data-i18n="props_k_path">Ruta</span>
               <span class="props-path-val-wrap tooltip-align-left tooltip-path-value" id="props-path-tooltip">
@@ -1263,6 +1267,8 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
               </button>
             </div>
+            <div class="props-row"><span class="props-key" data-i18n="props_k_modified">Modificado</span><span class="props-val" id="props-modified">-</span></div>
+            <div class="props-row"><span class="props-key" data-i18n="props_k_created">Creado</span><span class="props-val" id="props-created">-</span></div>
             <div class="props-row"><span class="props-key" id="props-index-key" data-i18n="props_k_index">En carpeta</span><span class="props-val props-val-digit" id="props-index">-</span></div>
             <div class="props-row"><span class="props-key" data-i18n="props_k_fav">Favorito</span><span class="props-val" id="props-fav">-</span></div>
           </div>

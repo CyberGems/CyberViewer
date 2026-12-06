@@ -644,6 +644,7 @@
     "props_preview_lbl": "Anteprima",
     "props_copy_path": "Copia",
     "props_copy_path_tooltip": "Copia percorso o link sorgente",
+    "props_copy_name_tooltip": "Copia nome",
     "props_audio_codec": "Codec audio",
     "props_section_properties": "Proprietà",
     "props_copy_summary": "Copia riepilogo",

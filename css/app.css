@@ -5014,11 +5014,17 @@
     font-weight: 600;
     letter-spacing: 0.5px;
   }
+  .props-name-row,
   .props-path-row {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     min-width: 0;
+  }
+  .props-name-val {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: right;
   }
   .props-path-val-wrap {
     display: block;
@@ -5212,11 +5218,15 @@
     height: 14px;
     flex: 0 0 14px;
   }
-  #modal-properties .props-path-copy-btn:hover {
+  #modal-properties .props-path-copy-btn:hover:not(:disabled) {
     border-color: rgba(var(--cyber-accent-rgb), 0.35);
     background: rgba(var(--cyber-accent-rgb), 0.07);
     box-shadow: none;
     color: var(--cyber-accent-ink);
+  }
+  #modal-properties .props-path-copy-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .footer-props-hit {
     cursor: pointer;
