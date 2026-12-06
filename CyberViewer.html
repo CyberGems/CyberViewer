@@ -1292,10 +1292,16 @@
               <img id="props-youtube-thumbnail" class="props-youtube-thumbnail" alt="" hidden>
               <div id="props-video-preview" class="props-video-preview" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></div>
               <div id="props-youtube-preview" class="props-youtube-preview" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg><span>YouTube</span></div>
+              <div id="props-cover-drop-overlay" class="props-cover-drop-overlay" hidden aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span data-i18n="tag_cover_drop_hint">Drop image to set cover</span>
+              </div>
             </div>
             <div class="props-preview-readout" id="props-readout">—</div>
             <div class="props-cover-actions" id="props-cover-actions" hidden>
               <button type="button" class="top-btn props-cover-btn" id="props-cover-change-btn" data-i18n="tag_cover_change">Change cover</button>
+              <button type="button" class="top-btn props-cover-btn cyber-tooltip tooltip-align-right" id="props-cover-paste-btn" data-i18n="tag_cover_paste" data-i18n-title="tag_cover_paste_tooltip">Paste cover</button>
+              <button type="button" class="top-btn props-cover-btn" id="props-cover-save-btn" data-i18n="tag_cover_save">Save cover</button>
               <button type="button" class="top-btn props-cover-btn" id="props-cover-remove-btn" data-i18n="tag_cover_remove">Remove cover</button>
             </div>
           </div>

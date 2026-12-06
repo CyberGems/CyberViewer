@@ -3424,13 +3424,51 @@ ipcMain.handle('mp3-tags:write', async (_event, filePath, payload) => {
   }
 });
 
+const MAX_COVER_RAW_BYTES = 16 * 1024 * 1024;
+
+function normalizeCoverImageBuffer(raw, extHint = '') {
+  if (!Buffer.isBuffer(raw) || !raw.length) {
+    return { ok: false, error: 'Empty image file' };
+  }
+  if (raw.length > MAX_COVER_RAW_BYTES) {
+    return { ok: false, error: 'Cover image exceeds size limit' };
+  }
+  const ext = String(extHint || '').toLowerCase();
+  const isPng = raw.length >= 8 && raw[0] === 0x89 && raw[1] === 0x50 && raw[2] === 0x4e && raw[3] === 0x47;
+  const isJpeg = raw.length >= 3 && raw[0] === 0xff && raw[1] === 0xd8;
+
+  let mime = '';
+  let outBuf = null;
+  if (isPng && (!ext || ext === '.png') && raw.length <= MAX_COVER_BYTES) {
+    mime = 'image/png';
+    outBuf = raw;
+  } else if (isJpeg && (!ext || ext === '.jpg' || ext === '.jpeg') && raw.length <= MAX_COVER_BYTES) {
+    mime = 'image/jpeg';
+    outBuf = raw;
+  } else {
+    const img = nativeImage.createFromBuffer(raw);
+    if (img.isEmpty()) return { ok: false, error: 'Unsupported cover image' };
+    mime = 'image/jpeg';
+    outBuf = img.toJPEG(90);
+  }
+  if (!outBuf || !outBuf.length || outBuf.length > MAX_COVER_BYTES) {
+    return { ok: false, error: 'Cover image exceeds 10 MB limit' };
+  }
+  return {
+    ok: true,
+    mime,
+    size: outBuf.length,
+    dataUrl: `data:${mime};base64,${outBuf.toString('base64')}`
+  };
+}
+
 ipcMain.handle('mp3-tags:pick-cover', async (event) => {
   const owner = BrowserWindow.fromWebContents(event.sender) || win;
   const lang = getUiLang();
   const result = await dialog.showOpenDialog(owner, {
     title: tMenu('dialog_pick_cover_title', lang),
     filters: [
-      { name: tMenu('dialog_pick_cover_filter', lang), extensions: ['jpg', 'jpeg', 'png', 'webp'] },
+      { name: tMenu('dialog_pick_cover_filter', lang), extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'tif', 'tiff'] },
       { name: tMenu('dialog_open_filter_all', lang), extensions: ['*'] }
     ],
     properties: ['openFile']
@@ -3441,33 +3479,60 @@ ipcMain.handle('mp3-tags:pick-cover', async (event) => {
   const chosen = result.filePaths[0];
   try {
     const raw = await fs.promises.readFile(chosen);
-    if (!raw.length) return { ok: false, error: 'Empty image file' };
-    const ext = path.extname(chosen).toLowerCase();
-    let mime = '';
-    let outBuf = null;
-    if (ext === '.png' && raw.length >= 8 && raw[0] === 0x89 && raw[1] === 0x50 && raw[2] === 0x4e && raw[3] === 0x47) {
-      mime = 'image/png';
-      outBuf = raw;
-    } else if ((ext === '.jpg' || ext === '.jpeg') && raw.length >= 3 && raw[0] === 0xff && raw[1] === 0xd8) {
-      mime = 'image/jpeg';
-      outBuf = raw;
-    } else {
-      const img = nativeImage.createFromBuffer(raw);
-      if (img.isEmpty()) return { ok: false, error: 'Unsupported cover image' };
-      mime = 'image/jpeg';
-      outBuf = img.toJPEG(90);
-    }
-    if (!outBuf || !outBuf.length || outBuf.length > MAX_COVER_BYTES) {
-      return { ok: false, error: 'Cover image exceeds 10 MB limit' };
-    }
-    return {
-      ok: true,
-      mime,
-      size: outBuf.length,
-      dataUrl: `data:${mime};base64,${outBuf.toString('base64')}`
-    };
+    return normalizeCoverImageBuffer(raw, path.extname(chosen).toLowerCase());
   } catch (error) {
     return { ok: false, error: error.message || 'Failed to read cover image' };
+  }
+});
+
+ipcMain.handle('mp3-tags:prepare-cover', async (_event, payload = {}) => {
+  try {
+    const base64 = typeof payload.base64 === 'string' ? payload.base64 : '';
+    if (!base64 || base64.length > Math.ceil(MAX_COVER_RAW_BYTES * 1.4)) {
+      return { ok: false, error: 'Invalid or oversized cover image' };
+    }
+    const raw = Buffer.from(base64, 'base64');
+    const extHint = typeof payload.name === 'string' ? path.extname(payload.name).toLowerCase() : '';
+    return normalizeCoverImageBuffer(raw, extHint);
+  } catch (error) {
+    return { ok: false, error: error.message || 'Failed to process cover image' };
+  }
+});
+
+ipcMain.handle('mp3-tags:save-cover', async (event, payload = {}) => {
+  try {
+    const dataUrl = typeof payload.dataUrl === 'string' ? payload.dataUrl.trim() : '';
+    const match = /^data:(image\/(?:jpeg|jpg|png));base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
+    if (!match) return { ok: false, error: 'Invalid cover image data' };
+    const isPng = match[1].toLowerCase() === 'image/png';
+    const ext = isPng ? 'png' : 'jpg';
+    const outBuf = Buffer.from(match[2], 'base64');
+    if (!outBuf.length || outBuf.length > MAX_COVER_BYTES) {
+      return { ok: false, error: 'Invalid cover image size' };
+    }
+
+    const owner = BrowserWindow.fromWebContents(event.sender) || win;
+    const lang = getUiLang();
+    const rawBase = typeof payload.defaultName === 'string' ? path.basename(payload.defaultName) : '';
+    const safeName = (rawBase.replace(/[<>:"/\\|?*]/g, '_').replace(/\.(?:png|jpe?g)$/i, '') || 'cover') + `.${ext}`;
+    const lastDir = getLastOpenDirectory();
+    const defaultPath = lastDir ? path.join(lastDir, safeName) : safeName;
+
+    const result = await dialog.showSaveDialog(owner, {
+      title: tMenu('dialog_save_cover_title', lang),
+      defaultPath,
+      filters: [
+        { name: isPng ? 'PNG' : 'JPEG', extensions: isPng ? ['png'] : ['jpg', 'jpeg'] },
+        { name: tMenu('dialog_save_filter_all', lang), extensions: ['*'] }
+      ]
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, canceled: true };
+    }
+    await fs.promises.writeFile(result.filePath, outBuf);
+    return { ok: true, path: result.filePath };
+  } catch (error) {
+    return { ok: false, error: error.message || 'Failed to save cover image' };
   }
 });
 

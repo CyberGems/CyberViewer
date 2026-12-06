@@ -935,7 +935,14 @@
     "props_k_tags": "Etiquetas",
     "tag_none": "Ninguna",
     "tag_cover_change": "Cambiar carátula",
+    "tag_cover_paste": "Pegar carátula",
+    "tag_cover_paste_tooltip": "Pegar carátula desde el portapapeles (Ctrl+V)",
+    "tag_cover_save": "Guardar carátula",
     "tag_cover_remove": "Quitar carátula",
+    "tag_cover_drop_hint": "Suelta una imagen para usarla de carátula",
+    "tag_cover_updated": "Vista previa de carátula actualizada (pulsa Guardar para aplicar)",
+    "tag_cover_saved": "Carátula guardada",
+    "tag_cover_clipboard_empty": "No hay imagen en el portapapeles",
     "tag_lyrics_label": "Letra (USLT)",
     "tag_lyrics_removed_notice": "La etiqueta ID3v2 está marcada para eliminarse.",
     "tag_clear": "Limpiar",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Restaurar oculto ({count})",
     "restore_hidden_other": "Restaurar ocultos ({count})",
     "dialog_pick_cover_title": "Seleccionar carátula",
-    "dialog_pick_cover_filter": "Imágenes"
+    "dialog_pick_cover_filter": "Imágenes",
+    "dialog_save_cover_title": "Guardar carátula"
   },
   "tray": {
     "back": "Volver",

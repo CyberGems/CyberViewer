@@ -935,7 +935,14 @@
     "props_k_tags": "Tags",
     "tag_none": "Nenhuma",
     "tag_cover_change": "Alterar capa",
+    "tag_cover_paste": "Colar capa",
+    "tag_cover_paste_tooltip": "Colar imagem de capa da área de transferência (Ctrl+V)",
+    "tag_cover_save": "Salvar capa",
     "tag_cover_remove": "Remover capa",
+    "tag_cover_drop_hint": "Solte uma imagem para definir a capa",
+    "tag_cover_updated": "Pré-visualização da capa atualizada (clique em Salvar para aplicar)",
+    "tag_cover_saved": "Imagem de capa salva",
+    "tag_cover_clipboard_empty": "Nenhuma imagem na área de transferência",
     "tag_lyrics_label": "Letra (USLT)",
     "tag_lyrics_removed_notice": "A tag ID3v2 está marcada para remoção.",
     "tag_clear": "Limpar",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Restaurar oculto ({count})",
     "restore_hidden_other": "Restaurar ocultas ({count})",
     "dialog_pick_cover_title": "Selecionar imagem de capa",
-    "dialog_pick_cover_filter": "Imagens"
+    "dialog_pick_cover_filter": "Imagens",
+    "dialog_save_cover_title": "Salvar imagem de capa"
   },
   "tray": {
     "back": "Voltar",

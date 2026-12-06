@@ -45,8 +45,21 @@ window.CVMp3TagEditor = (() => {
   ];
   const V2_ONLY_BUTTON_IDS = ['tag-url-open-btn', 'tag-mood-btn', 'tag-calc-gain-btn', 'tag-calc-bpm-btn'];
 
+  const MAX_COVER_DROP_BYTES = 16 * 1024 * 1024;
+  const COVER_IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|bmp|gif|tiff?)$/i;
+
   const $ = id => document.getElementById(id);
   const t = (key, values) => window.CVI18n ? window.CVI18n.t(key, values) : key;
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
 
   function toast(message, kind = 'info') {
     if (typeof window.showToast === 'function') window.showToast(message, kind);
@@ -66,6 +79,7 @@ window.CVMp3TagEditor = (() => {
   let unknownFields = [];
   let draft = createEmptyDraft();
   let openMenu = null;
+  let coverDragDepth = 0;
 
   function createEmptyDraft() {
     return {
@@ -135,17 +149,32 @@ window.CVMp3TagEditor = (() => {
     val.textContent = parts.length ? parts.join(' · ') : t('tag_none');
   }
 
+  function setCoverDragActive(on) {
+    const stage = $('props-preview-stage');
+    const overlay = $('props-cover-drop-overlay');
+    if (stage) stage.classList.toggle('is-cover-drag-over', Boolean(on));
+    if (overlay) overlay.hidden = !on;
+    if (!on) coverDragDepth = 0;
+  }
+
   function updateCoverUI() {
     const actions = $('props-cover-actions');
     const changeBtn = $('props-cover-change-btn');
+    const pasteBtn = $('props-cover-paste-btn');
+    const saveBtn = $('props-cover-save-btn');
     const removeBtn = $('props-cover-remove-btn');
     const preview = $('props-preview');
     if (!actions || !preview) return;
     actions.hidden = !active;
-    if (!active) return;
+    if (!active) {
+      setCoverDragActive(false);
+      return;
+    }
 
     const hasCover = Boolean(draft.coverPreviewUrl);
     if (changeBtn) changeBtn.disabled = saving || draft.id3v2.remove;
+    if (pasteBtn) pasteBtn.disabled = saving || draft.id3v2.remove;
+    if (saveBtn) saveBtn.disabled = saving || !hasCover;
     if (removeBtn) removeBtn.disabled = saving || draft.id3v2.remove || !hasCover;
 
     if ($('modal-properties')?.dataset.previewKind === 'audio') {
@@ -739,6 +768,7 @@ window.CVMp3TagEditor = (() => {
   function selectTab(nextTab, skipSync = false) {
     if (!active) return;
     closeMenu();
+    setCoverDragActive(false);
     if (!skipSync) syncFormToDraft();
     unknownOpen = false;
     const drawer = $('props-unknown-drawer');
@@ -879,6 +909,7 @@ window.CVMp3TagEditor = (() => {
     unknownFields = [];
     draft = createEmptyDraft();
     closeMenu();
+    setCoverDragActive(false);
 
     const modal = $('modal-properties');
     if (modal) delete modal.dataset.mp3Editor;
@@ -945,6 +976,90 @@ window.CVMp3TagEditor = (() => {
           updateSaveButton();
         }
       }
+    }
+  }
+
+  async function applyPreparedCover(base64, name = '') {
+    if (!active || saving || draft.id3v2.remove || !window.electronAPI?.prepareMp3Cover) return false;
+    const myToken = token;
+    try {
+      const res = await window.electronAPI.prepareMp3Cover({ base64, name });
+      if (myToken !== token || !active) return false;
+      if (!res || !res.ok || !res.dataUrl) {
+        toast((res && res.error) || t('tag_cover_error'), 'danger');
+        return false;
+      }
+      draft.coverAction = 'replace';
+      draft.coverData = res.dataUrl;
+      draft.coverPreviewUrl = res.dataUrl;
+      updateCoverUI();
+      updateSaveButton();
+      toast(t('tag_cover_updated'), 'success');
+      return true;
+    } catch (_) {
+      if (myToken === token) toast(t('tag_cover_error'), 'danger');
+      return false;
+    }
+  }
+
+  async function pasteCover() {
+    if (!active || saving || draft.id3v2.remove || !window.electronAPI?.readClipboardImage) return false;
+    const myToken = token;
+    try {
+      const res = await window.electronAPI.readClipboardImage();
+      if (myToken !== token || !active) return false;
+      if (!res || !res.ok || !res.buffer) {
+        toast(t('tag_cover_clipboard_empty'), 'info');
+        return false;
+      }
+      const extName = res.mime === 'image/png' ? 'cover.png' : 'cover.jpg';
+      return await applyPreparedCover(res.buffer, extName);
+    } catch (_) {
+      if (myToken === token) toast(t('tag_cover_error'), 'danger');
+      return false;
+    }
+  }
+
+  async function saveCover() {
+    if (!active || saving || !draft.coverPreviewUrl || !window.electronAPI?.saveMp3Cover) return false;
+    const baseName = (String(filePath || '').split(/[\\/]/).pop() || 'track').replace(/\.mp3$/i, '') || 'track';
+    const isPng = draft.coverPreviewUrl.startsWith('data:image/png');
+    const defaultName = `${baseName}-cover.${isPng ? 'png' : 'jpg'}`;
+    try {
+      const res = await window.electronAPI.saveMp3Cover({
+        dataUrl: draft.coverPreviewUrl,
+        defaultName
+      });
+      if (!res || res.canceled) return false;
+      if (!res.ok) {
+        toast((res && res.error) || t('tag_cover_error'), 'danger');
+        return false;
+      }
+      toast(t('tag_cover_saved'), 'success');
+      return true;
+    } catch (_) {
+      toast(t('tag_cover_error'), 'danger');
+      return false;
+    }
+  }
+
+  async function handleCoverDrop(files) {
+    if (!active || activeTab !== 'basic' || saving || draft.id3v2.remove || !files?.length) return;
+    const file = files[0];
+    const looksLikeImage = (file.type && file.type.startsWith('image/')) || COVER_IMAGE_EXT_RE.test(file.name || '');
+    if (!looksLikeImage) {
+      toast(t('tag_cover_error'), 'danger');
+      return;
+    }
+    if (file.size > MAX_COVER_DROP_BYTES) {
+      toast(t('tag_cover_error'), 'danger');
+      return;
+    }
+    try {
+      const buf = await file.arrayBuffer();
+      await applyPreparedCover(arrayBufferToBase64(buf), file.name || 'cover.jpg');
+    } catch (_) {
+      toast(t('tag_cover_error'), 'danger');
     }
   }
 
@@ -1083,7 +1198,43 @@ window.CVMp3TagEditor = (() => {
 
     $('props-tag-save-btn')?.addEventListener('click', () => { void save(); });
     $('props-cover-change-btn')?.addEventListener('click', () => { void handlePickCover(); });
+    $('props-cover-paste-btn')?.addEventListener('click', () => { void pasteCover(); });
+    $('props-cover-save-btn')?.addEventListener('click', () => { void saveCover(); });
     $('props-cover-remove-btn')?.addEventListener('click', handleRemoveCover);
+
+    const previewPanel = $('props-preview-stage')?.closest('.props-preview-panel');
+    if (previewPanel) {
+      const canAcceptDrop = (e) => active && activeTab === 'basic' && !saving && !draft.id3v2.remove &&
+        e.dataTransfer?.types && [...e.dataTransfer.types].includes('Files');
+      previewPanel.addEventListener('dragenter', e => {
+        if (!canAcceptDrop(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        coverDragDepth++;
+        setCoverDragActive(true);
+      });
+      previewPanel.addEventListener('dragover', e => {
+        if (!canAcceptDrop(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'copy';
+        setCoverDragActive(true);
+      });
+      previewPanel.addEventListener('dragleave', e => {
+        if (!active || activeTab !== 'basic') return;
+        e.stopPropagation();
+        coverDragDepth--;
+        if (coverDragDepth <= 0) setCoverDragActive(false);
+      });
+      previewPanel.addEventListener('drop', e => {
+        if (!active || activeTab !== 'basic') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const files = e.dataTransfer?.files;
+        setCoverDragActive(false);
+        if (files?.length) void handleCoverDrop(files);
+      });
+    }
 
     $('tag-lyrics')?.addEventListener('input', () => {
       syncFormToDraft();
@@ -1192,7 +1343,9 @@ window.CVMp3TagEditor = (() => {
     open,
     reset,
     save,
+    pasteCover,
     isActive: () => active,
+    isBasicTab: () => active && activeTab === 'basic' && !unknownOpen,
     isDirty,
     hasOpenOverlay,
     closeOverlays,

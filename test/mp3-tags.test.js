@@ -359,7 +359,8 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     for (const id of [
       'props-mp3-tabs', 'props-tab-basic', 'props-tab-lyrics', 'props-tab-id3v1', 'props-tab-id3v2',
       'props-panel-basic', 'props-panel-lyrics', 'props-panel-tags', 'props-unknown-drawer',
-      'props-cover-actions', 'props-cover-change-btn', 'props-cover-remove-btn',
+      'props-cover-actions', 'props-cover-change-btn', 'props-cover-paste-btn', 'props-cover-save-btn', 'props-cover-remove-btn',
+      'props-cover-drop-overlay',
       'props-tag-save-btn', 'props-close-btn',
       'tag-track', 'tag-track-total', 'tag-disk', 'tag-disk-total',
       'tag-title', 'tag-artist', 'tag-album', 'tag-genre', 'tag-year', 'tag-comment',
@@ -384,13 +385,22 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     const block = css.slice(start, end);
     assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b/);
     assert.match(css, /html\[data-theme='light'\] \.tag-checkbox:checked/);
+    assert.match(css, /html\[data-theme='light'\] #props-preview-stage\.is-cover-drag-over/);
   });
 
   it('exposes MP3 tag IPC channels in preload.js and main.js', () => {
-    for (const ch of ['mp3-tags:read', 'mp3-tags:write', 'mp3-tags:pick-cover', 'mp3-tags:analyze-gain', 'mp3-tags:analyze-bpm']) {
+    for (const ch of [
+      'mp3-tags:read', 'mp3-tags:write', 'mp3-tags:pick-cover',
+      'mp3-tags:prepare-cover', 'mp3-tags:save-cover',
+      'mp3-tags:analyze-gain', 'mp3-tags:analyze-bpm'
+    ]) {
       assert.ok(preload.includes(`'${ch}'`), `Missing ${ch} in preload.js`);
       assert.ok(main.includes(`'${ch}'`), `Missing ${ch} in main.js`);
     }
+    // Cover paste shortcut and modal drag-drop isolation
+    assert.match(app, /CVMp3TagEditor\?\.isBasicTab\?\.\(\)/);
+    assert.match(app, /CVMp3TagEditor\.pasteCover\(\)/);
+    assert.match(app, /if \(\$?\('modal-properties'\)\?\.classList\.contains\('active'\) && window\.CVMp3TagEditor\?\.isActive\(\)\)/);
     // Text inputs and textareas inside #modal-properties are covered by editableTextTarget
     assert.match(app, /target\.closest\('textarea, \[contenteditable\]:not\(\[contenteditable="false"\]\)'\)/);
   });

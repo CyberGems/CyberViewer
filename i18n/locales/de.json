@@ -935,7 +935,14 @@
     "props_k_tags": "Tags",
     "tag_none": "Keine",
     "tag_cover_change": "Cover ändern",
+    "tag_cover_paste": "Cover einfügen",
+    "tag_cover_paste_tooltip": "Cover-Bild aus der Zwischenablage einfügen (Strg+V)",
+    "tag_cover_save": "Cover speichern",
     "tag_cover_remove": "Cover entfernen",
+    "tag_cover_drop_hint": "Bild hier ablegen, um es als Cover festzulegen",
+    "tag_cover_updated": "Cover-Vorschau aktualisiert (zum Anwenden auf Speichern klicken)",
+    "tag_cover_saved": "Cover-Bild gespeichert",
+    "tag_cover_clipboard_empty": "Kein Bild in der Zwischenablage",
     "tag_lyrics_label": "Liedtext (USLT)",
     "tag_lyrics_removed_notice": "Der ID3v2-Tag ist zum Entfernen markiert.",
     "tag_clear": "Leeren",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Ausgeblendetes wiederherstellen ({count})",
     "restore_hidden_other": "Ausgeblendete wiederherstellen ({count})",
     "dialog_pick_cover_title": "Cover-Bild auswählen",
-    "dialog_pick_cover_filter": "Bilder"
+    "dialog_pick_cover_filter": "Bilder",
+    "dialog_save_cover_title": "Cover-Bild speichern"
   },
   "tray": {
     "back": "Zurück",

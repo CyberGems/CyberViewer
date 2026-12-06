@@ -120,6 +120,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readMp3Tags: (path) => ipcRenderer.invoke('mp3-tags:read', path),
   writeMp3Tags: (path, payload) => ipcRenderer.invoke('mp3-tags:write', path, payload),
   pickMp3Cover: () => ipcRenderer.invoke('mp3-tags:pick-cover'),
+  prepareMp3Cover: (payload) => ipcRenderer.invoke('mp3-tags:prepare-cover', payload),
+  saveMp3Cover: (payload) => ipcRenderer.invoke('mp3-tags:save-cover', payload),
   analyzeMp3Gain: (path) => ipcRenderer.invoke('mp3-tags:analyze-gain', path),
   analyzeMp3Bpm: (path) => ipcRenderer.invoke('mp3-tags:analyze-bpm', path),
   validatePaths: (paths) => ipcRenderer.invoke('validate-paths', paths),

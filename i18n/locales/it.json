@@ -935,7 +935,14 @@
     "props_k_tags": "Tag",
     "tag_none": "Nessuno",
     "tag_cover_change": "Cambia copertina",
+    "tag_cover_paste": "Incolla copertina",
+    "tag_cover_paste_tooltip": "Incolla l’immagine di copertina dagli appunti (Ctrl+V)",
+    "tag_cover_save": "Salva copertina",
     "tag_cover_remove": "Rimuovi copertina",
+    "tag_cover_drop_hint": "Rilascia un’immagine per impostare la copertina",
+    "tag_cover_updated": "Anteprima della copertina aggiornata (fai clic su Salva per applicare)",
+    "tag_cover_saved": "Copertina salvata",
+    "tag_cover_clipboard_empty": "Nessuna immagine negli appunti",
     "tag_lyrics_label": "Testo (USLT)",
     "tag_lyrics_removed_notice": "Il tag ID3v2 è contrassegnato per la rimozione.",
     "tag_clear": "Pulisci",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Ripristina nascosto ({count})",
     "restore_hidden_other": "Ripristina nascoste ({count})",
     "dialog_pick_cover_title": "Seleziona immagine di copertina",
-    "dialog_pick_cover_filter": "Immagini"
+    "dialog_pick_cover_filter": "Immagini",
+    "dialog_save_cover_title": "Salva immagine di copertina"
   },
   "tray": {
     "back": "Indietro",

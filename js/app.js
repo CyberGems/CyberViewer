@@ -6859,6 +6859,13 @@ document.addEventListener('keydown', e => {
 
   if (editableTextTarget(e.target) || e.target.closest?.('select')) return;
 
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v' &&
+      $('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isBasicTab?.()) {
+    e.preventDefault();
+    void window.CVMp3TagEditor.pasteCover();
+    return;
+  }
+
   // ── TITLEBAR HOTKEYS (same assignments as the CyberNotes title bar) ──
   // Modifiers are read directly: the shared isCtrl const is declared further
   // down and would hit its temporal dead zone here.
@@ -7997,6 +8004,10 @@ function dropOnViewer(files) {
 }
 
 document.addEventListener('dragenter', e => {
+  if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
+    if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+    return;
+  }
   if (e.dataTransfer.types.includes('Files')) {
     e.preventDefault();
     dragCount++;
@@ -8006,11 +8017,19 @@ document.addEventListener('dragenter', e => {
 });
 
 document.addEventListener('dragleave', () => {
+  if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) return;
   dragCount--;
   if (dragCount <= 0) clearFileDropZone();
 });
 
 document.addEventListener('dragover', e => {
+  if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
+    if (e.dataTransfer?.types?.includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+    }
+    return;
+  }
   if (!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
   e.dataTransfer.dropEffect = 'copy';
@@ -8019,6 +8038,11 @@ document.addEventListener('dragover', e => {
 });
 
 document.addEventListener('drop', e => {
+  if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
+    e.preventDefault();
+    clearFileDropZone();
+    return;
+  }
   e.preventDefault();
   const overTabs = updateFileDropZone(e.clientX, e.clientY);
   const index = overTabs ? tabFileDropIndex(e.clientX) : null;

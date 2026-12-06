@@ -51,7 +51,8 @@
     "restore_hidden_one": "Restore hidden ({count})",
     "restore_hidden_other": "Restore hidden ({count})",
     "dialog_pick_cover_title": "Select cover image",
-    "dialog_pick_cover_filter": "Images"
+    "dialog_pick_cover_filter": "Images",
+    "dialog_save_cover_title": "Save cover image"
   },
   "es": {
     "file": "Archivo",
@@ -105,7 +106,8 @@
     "restore_hidden_one": "Restaurar oculto ({count})",
     "restore_hidden_other": "Restaurar ocultos ({count})",
     "dialog_pick_cover_title": "Seleccionar carátula",
-    "dialog_pick_cover_filter": "Imágenes"
+    "dialog_pick_cover_filter": "Imágenes",
+    "dialog_save_cover_title": "Guardar carátula"
   },
   "de": {
     "file": "Datei",
@@ -159,7 +161,8 @@
     "restore_hidden_one": "Ausgeblendetes wiederherstellen ({count})",
     "restore_hidden_other": "Ausgeblendete wiederherstellen ({count})",
     "dialog_pick_cover_title": "Cover-Bild auswählen",
-    "dialog_pick_cover_filter": "Bilder"
+    "dialog_pick_cover_filter": "Bilder",
+    "dialog_save_cover_title": "Cover-Bild speichern"
   },
   "fr": {
     "file": "Fichier",
@@ -213,7 +216,8 @@
     "restore_hidden_one": "Restaurer le masqué ({count})",
     "restore_hidden_other": "Restaurer les masquées ({count})",
     "dialog_pick_cover_title": "Choisir une pochette",
-    "dialog_pick_cover_filter": "Images"
+    "dialog_pick_cover_filter": "Images",
+    "dialog_save_cover_title": "Enregistrer la pochette"
   },
   "it": {
     "file": "File",
@@ -267,7 +271,8 @@
     "restore_hidden_one": "Ripristina nascosto ({count})",
     "restore_hidden_other": "Ripristina nascoste ({count})",
     "dialog_pick_cover_title": "Seleziona immagine di copertina",
-    "dialog_pick_cover_filter": "Immagini"
+    "dialog_pick_cover_filter": "Immagini",
+    "dialog_save_cover_title": "Salva immagine di copertina"
   },
   "pt": {
     "file": "Arquivo",
@@ -321,6 +326,7 @@
     "restore_hidden_one": "Restaurar oculto ({count})",
     "restore_hidden_other": "Restaurar ocultas ({count})",
     "dialog_pick_cover_title": "Selecionar imagem de capa",
-    "dialog_pick_cover_filter": "Imagens"
+    "dialog_pick_cover_filter": "Imagens",
+    "dialog_save_cover_title": "Salvar imagem de capa"
   }
 }

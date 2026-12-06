@@ -5246,6 +5246,7 @@
   .props-mp3-tabs[hidden],
   .props-tab-panel[hidden],
   .props-cover-actions[hidden],
+  .props-cover-drop-overlay[hidden],
   .tag-unknown-drawer[hidden],
   #props-tag-save-btn[hidden],
   .props-tab-dot[hidden],
@@ -5303,21 +5304,48 @@
     flex-shrink: 0;
   }
   .props-cover-actions {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
     margin-top: 2px;
   }
   .props-cover-btn {
-    flex: 1 1 0;
     justify-content: center;
-    padding: 6px 10px;
+    padding: 6px 8px;
     font-size: 11px;
     letter-spacing: 0.4px;
     text-transform: none;
     border-radius: 5px;
     color: var(--cyber-text);
     background: rgba(var(--cyber-tint-rgb), 0.03);
+    min-width: 0;
+  }
+  .props-cover-drop-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 16px;
+    background: rgba(var(--cyber-shell-deep-rgb), 0.86);
+    color: var(--cyber-accent-ink);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .props-cover-drop-overlay svg {
+    width: 28px;
+    height: 28px;
+  }
+  #props-preview-stage.is-cover-drag-over {
+    border-style: solid;
+    border-color: var(--cyber-accent);
+    box-shadow: inset 0 0 0 2px rgba(var(--cyber-accent-rgb), 0.35);
   }
   .props-cover-btn:disabled {
     opacity: 0.42;
@@ -9094,6 +9122,10 @@ html[data-theme='light'] .tag-dropdown-menu {
 html[data-theme='light'] .props-mp3-tab.active {
   background: rgba(var(--cyber-accent-rgb), 0.12);
   border-color: rgba(var(--cyber-accent-rgb), 0.45);
+}
+html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
+  border-color: var(--cyber-accent-bright);
+  box-shadow: inset 0 0 0 2px rgba(var(--cyber-accent-rgb), 0.3);
 }
 
 /* Modal buttons brighten slightly on hover without the neon glow. */

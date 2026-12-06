@@ -935,7 +935,14 @@
     "props_k_tags": "Tags",
     "tag_none": "None",
     "tag_cover_change": "Change cover",
+    "tag_cover_paste": "Paste cover",
+    "tag_cover_paste_tooltip": "Paste cover image from clipboard (Ctrl+V)",
+    "tag_cover_save": "Save cover",
     "tag_cover_remove": "Remove cover",
+    "tag_cover_drop_hint": "Drop image to set cover",
+    "tag_cover_updated": "Cover preview updated (click Save to apply)",
+    "tag_cover_saved": "Cover image saved",
+    "tag_cover_clipboard_empty": "No image in clipboard",
     "tag_lyrics_label": "Lyrics (USLT)",
     "tag_lyrics_removed_notice": "ID3v2 tag is marked for removal.",
     "tag_clear": "Clear",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Restore hidden ({count})",
     "restore_hidden_other": "Restore hidden ({count})",
     "dialog_pick_cover_title": "Select cover image",
-    "dialog_pick_cover_filter": "Images"
+    "dialog_pick_cover_filter": "Images",
+    "dialog_save_cover_title": "Save cover image"
   },
   "tray": {
     "back": "Back",

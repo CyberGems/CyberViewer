@@ -935,7 +935,14 @@
     "props_k_tags": "Tags",
     "tag_none": "Aucun",
     "tag_cover_change": "Changer la pochette",
+    "tag_cover_paste": "Coller la pochette",
+    "tag_cover_paste_tooltip": "Coller la pochette depuis le presse-papiers (Ctrl+V)",
+    "tag_cover_save": "Enregistrer la pochette",
     "tag_cover_remove": "Retirer la pochette",
+    "tag_cover_drop_hint": "Déposez une image pour définir la pochette",
+    "tag_cover_updated": "Aperçu de la pochette mis à jour (cliquez sur Enregistrer pour appliquer)",
+    "tag_cover_saved": "Pochette enregistrée",
+    "tag_cover_clipboard_empty": "Aucune image dans le presse-papiers",
     "tag_lyrics_label": "Paroles (USLT)",
     "tag_lyrics_removed_notice": "Le tag ID3v2 est marqué pour suppression.",
     "tag_clear": "Effacer",
@@ -1052,7 +1059,8 @@
     "restore_hidden_one": "Restaurer le masqué ({count})",
     "restore_hidden_other": "Restaurer les masquées ({count})",
     "dialog_pick_cover_title": "Choisir une pochette",
-    "dialog_pick_cover_filter": "Images"
+    "dialog_pick_cover_filter": "Images",
+    "dialog_save_cover_title": "Enregistrer la pochette"
   },
   "tray": {
     "back": "Retour",
