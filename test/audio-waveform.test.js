@@ -81,6 +81,9 @@ test('a partial cached MP3 becomes a complete shape despite seeks and progress u
   assert.equal(h.saves.at(-1)[1].duration, 120);
   h.api.markSkipped(h.track, 95, 120);
   assert.equal(h.api.diagnostics().full, true, 'damage does not replace full peaks with a partial entry');
+  assert.equal(h.api.damageAt(95), 95);
+  assert.equal(h.api.damageAt(90), null);
+  assert.equal(h.api.diagnostics().damage[0], 95);
 });
 
 test('failed full MP3 analysis keeps progressive peaks and does not retry every update', async () => {

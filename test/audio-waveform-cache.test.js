@@ -28,6 +28,16 @@ function snapshot(bucket = 50) {
   return value;
 }
 
+test('full waveforms retain precise damage from later playback and cache hydration', () => {
+  const full = { kind: 'full', duration: 3600, peaks: Array(BUCKETS).fill(32768) };
+  const partial = { ...snapshot(), duration: 3600, damage: [42.123456, 60.75] };
+  const merged = mergeSnapshots(full, partial);
+  assert.equal(merged.kind, 'full');
+  assert.equal(merged.peaks[1499], 32768);
+  assert.deepEqual(merged.damage, [42.123456, 60.75]);
+  assert.deepEqual(mergeSnapshots(merged, full).damage, merged.damage);
+});
+
 test('space limits prune oldest waveforms and apply reduced limits immediately', async t => {
   const {dir,root,store}=await fixture(t,{maxEntries:Infinity,maxBytes:Infinity});
   const ids=[];

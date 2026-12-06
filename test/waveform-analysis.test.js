@@ -35,3 +35,23 @@ test('cancelled analysis never starts a decoder', async () => {
   const controller = new AbortController(); controller.abort();
   await assert.rejects(analyzeWaveform('unused.mp3', 7200, () => {}, controller.signal), { name: 'AbortError' });
 });
+
+test('an input read failure stays partial even when the decoder exits successfully', async () => {
+  const { EventEmitter } = require('node:events');
+  const { PassThrough } = require('node:stream');
+  const spawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.kill = () => {};
+    process.nextTick(() => {
+      child.stdout.write(Buffer.alloc(8000 * 4));
+      child.stderr.write('Error during demuxing: Input/output error');
+      child.emit('close', 0);
+    });
+    return child;
+  };
+  const result = await analyzeWaveform('damaged.mp3', 120, () => {}, undefined, { spawn });
+  assert.equal(result.complete, false);
+  assert.equal(result.snapshot.kind, 'progressive');
+  assert.equal(result.snapshot.duration, 120);
+  assert.ok(result.snapshot.known.some(value => value === 0));
+});

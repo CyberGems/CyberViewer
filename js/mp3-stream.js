@@ -43,6 +43,24 @@ window.CVMp3Stream = (() => {
   const BEHIND = 15;
   const CHUNK = 32768;
 
+  // Observe the decoder clock at each gap, rather than interpolating missing
+  // compressed bytes over a duration which no longer includes those bytes.
+  async function appendRecovered(bytes, position, gaps, append, endTime) {
+    const boundaries = [];
+    let offset = 0;
+    for (const gap of [...gaps].sort((a, b) => a.position - b.position)) {
+      const first = Math.max(offset, Math.min(bytes.length, gap.position - position));
+      const end = Math.max(first, Math.min(bytes.length, gap.position + gap.length - position));
+      if (end <= first) continue;
+      if (first > offset) await append(bytes.subarray(offset, first));
+      boundaries.push(endTime());
+      await append(bytes.subarray(first, end));
+      offset = end;
+    }
+    if (offset < bytes.length) await append(bytes.subarray(offset));
+    return boundaries;
+  }
+
   function open(element, image, url, fail) {
     if (!/\.mp3$/i.test(image.file.name) || !url.startsWith('cvlocal:') ||
         !window.MediaSource?.isTypeSupported('audio/mpeg')) return null;
@@ -205,11 +223,13 @@ window.CVMp3Stream = (() => {
               }
               const segmentStart = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : buffer.timestampOffset;
               if (!layout && cursor-prefixOffset>1024*1024) throw new Error('No MPEG audio header in probe window');
-              await wait(buffer, 'updateend', () => buffer.appendBuffer(bytes));
+              const boundaries = await appendRecovered(bytes, cursor, pendingGaps,
+                part => wait(buffer, 'updateend', () => buffer.appendBuffer(part)),
+                () => buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : buffer.timestampOffset);
+              if (disposed || currentRevision !== revision) continue;
               cursor += bytes.length;
               const bufferedEnd = buffer.buffered.length ? buffer.buffered.end(buffer.buffered.length - 1) : 0;
-              for (const gap of pendingGaps) {
-                const time = segmentStart + Math.max(0, Math.min(1, (gap.position-cursor+bytes.length)/bytes.length)) * Math.max(0, bufferedEnd-segmentStart);
+              for (const time of boundaries) {
                 notices.push(time);
                 unscaledGaps.push(time);
               }
@@ -283,5 +303,5 @@ window.CVMp3Stream = (() => {
     dispose.diagnostics = () => ({ bytesRead, size, cursor, indexEntries: index.length, ahead: AHEAD, behind: BEHIND, revision, wanted, eof, sourceState: source.readyState });
     return dispose;
   }
-  return { open, estimateDuration: (bytes, size) => inspect(bytes, size)?.duration || 0 };
+  return { open, appendRecovered, estimateDuration: (bytes, size) => inspect(bytes, size)?.duration || 0 };
 })();

@@ -312,6 +312,7 @@ window.CVVideo = (() => {
     $('video-preview-frame').removeAttribute('src');
     $('video-seek-preview').classList.remove('preview-pending');
     $('video-seek-preview').hidden = true;
+    $('audio-damage-note').hidden = true;
     element.removeAttribute('src');
     element.load();
     element.hidden = true;
@@ -1023,9 +1024,13 @@ window.CVVideo = (() => {
       const rect = event.currentTarget.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       const time = ratio * element.duration;
+      const damage = window.CVFormats.isAudio(owner) ? window.CVAudioWaveform.damageAt(time, element.duration / rect.width) : null;
+      $('audio-damage-note').hidden = damage === null;
+      previewBox.classList.toggle('has-damage', damage !== null);
       previewBox.hidden = false;
-      previewBox.style.left = `${Math.max(92, Math.min(rect.width - 92, event.clientX - rect.left))}px`;
-      $('video-seek-preview-time').textContent = window.CVFormats.formatTime(time);
+      const margin = Math.min(rect.width / 2, damage === null ? 92 : 140);
+      previewBox.style.left = `${Math.max(margin, Math.min(rect.width - margin, event.clientX - rect.left))}px`;
+      $('video-seek-preview-time').textContent = window.CVFormats.formatTime(damage ?? time);
       if (window.CVFormats.isAudio(owner)) return;
       previewPendingTime = time;
       previewGeneration++;

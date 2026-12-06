@@ -8,6 +8,21 @@ const vm = require('node:vm');
 const context = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/mp3-stream.js'), 'utf8'), context);
 const { estimateDuration } = context.window.CVMp3Stream;
+const { appendRecovered } = context.window.CVMp3Stream;
+
+test('damage boundaries follow decoded audio before the gap instead of interpolated bytes', async () => {
+  let clock = 42;
+  const bytes = Buffer.from([1, 1, 1, 0, 0, 1, 1, 1]);
+  const parts = [];
+  const boundaries = await appendRecovered(bytes, 100, [{ position: 103, length: 2 }], async part => {
+    parts.push(Array.from(part));
+    // Compressed zeros have no decoded duration; readable bytes are VBR here.
+    for (const value of part) clock += value * .25;
+  }, () => clock);
+  assert.deepEqual(Array.from(boundaries), [42.75]);
+  assert.deepEqual(parts, [[1, 1, 1], [0, 0], [1, 1, 1]]);
+  assert.equal(clock, 43.5);
+});
 
 test('estimates a CBR duration using the audio size after ID3, without scanning the track', () => {
   const prefix = Buffer.alloc(100);

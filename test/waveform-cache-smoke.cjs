@@ -91,6 +91,7 @@ if (!process.versions.electron) {
         await until(()=>evaluate('return window.CVAudioWaveform.diagnostics().restored;'),'persisted MP3 waveform');
         const actual=await evaluate('return window.CVAudioWaveform.diagnostics();');
         assert.ok(actual.known>=expected.known && actual.skipped>=expected.skipped,JSON.stringify({actual,expected}));
+        for(const time of expected.damage) assert.ok(actual.damage.some(value=>Math.abs(value-time)<.001),'Exact damage timestamp restored: '+time);
         assert.equal(skips,0,'Damage is restored without re-reading its region');
         assert.ok(await evaluate('return window.CVVideo.streamDiagnostics().bytesRead<1024*1024;'),'Only the initial playback window was read');
         for(const theme of await evaluate('return CV_THEMES;')) {

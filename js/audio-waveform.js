@@ -40,11 +40,15 @@ window.CVAudioWaveform = (() => {
 
   const entryData = entry => ({ kind: 'progressive', duration: entry.duration,
     peaks: Array.from(entry.peaks, value => Math.round(Math.min(1, value)*65535)),
-    known: Array.from(entry.known), skipped: Array.from(entry.skipped) });
+    known: Array.from(entry.known), skipped: Array.from(entry.skipped), damage: [...entry.damage] });
 
   function mergeEntry(entry, saved) {
-    if (!saved || saved.kind !== 'progressive' || !Number.isFinite(saved.duration) || saved.duration <= 0) return false;
+    if (!saved || !Number.isFinite(saved.duration) || saved.duration <= 0) return false;
     if (!entry.duration) entry.duration = saved.duration;
+    for (const time of saved.damage || []) if (!entry.damage.some(value => Math.abs(time - value) < .001) && entry.damage.length < 4096) entry.damage.push(time);
+    entry.damage.sort((a, b) => a - b);
+    for (const time of entry.damage) entry.skipped[Math.min(BUCKETS - 1, Math.floor(time / entry.duration * BUCKETS))] = 1;
+    if (saved.kind !== 'progressive') return false;
     const ratio = saved.duration/entry.duration;
     for (let i = 0; i < BUCKETS; i++) {
       const first = Math.floor(i*ratio), end = Math.min(BUCKETS, Math.ceil((i+1)*ratio));
@@ -132,7 +136,8 @@ window.CVAudioWaveform = (() => {
     if (image !== track || !track.mp3Windowed || !Number.isFinite(time) || time < 0 || !Number.isFinite(duration) || duration <= 0) return;
     const entry = progressiveEntry(track, duration);
     const bucket = Math.min(BUCKETS - 1, Math.floor(time/entry.duration*BUCKETS));
-    if (entry.skipped[bucket]) return;
+    if (entry.damage.some(value => Math.abs(value - time) < .001) || entry.damage.length >= 4096) return;
+    entry.damage.push(time); entry.damage.sort((a, b) => a - b);
     entry.skipped[bucket] = 1;
     if (!fullReady) { peaks = entry.peaks; known = entry.known; }
     skipped = entry.skipped; referenceDuration = entry.duration;
@@ -217,7 +222,11 @@ window.CVAudioWaveform = (() => {
     });
     const abort = () => window.electronAPI.cancelWaveformAnalysis(requestId);
     signal.addEventListener('abort', abort, { once: true });
-    try { return await window.electronAPI.analyzeWaveform(target.path, duration, requestId); }
+    try {
+      const result = await window.electronAPI.analyzeWaveform(target.path, duration, requestId);
+      if (!signal.aborted && result?.snapshot && !result.complete) onProgress(result.snapshot);
+      return result;
+    }
     finally { unsubscribe(); signal.removeEventListener('abort', abort); }
   }
 
@@ -267,22 +276,19 @@ window.CVAudioWaveform = (() => {
     }
     shape = off;
     damageShape = null;
-    if (skipped?.some(value => value)) {
+    if (activeEntry?.damage.length) {
       const damage = document.createElement('canvas');
       damage.width = w; damage.height = h;
       const dctx = damage.getContext('2d');
       const pixel = w/Math.max(1, canvas.getBoundingClientRect().width);
       const color = getComputedStyle(document.documentElement).getPropertyValue('--cyber-danger-ink').trim();
-      // Missing MPEG bytes have no duration on the recovered timeline. Show
-      // their boundaries, with a minimum visible width rather than invented PCM.
-      for (let i = 0; i < BUCKETS;) {
-        if (!skipped[i]) { i++; continue; }
-        const first = i;
-        while (i < BUCKETS && skipped[i]) i++;
-        const x = first/BUCKETS/ratio*w;
+      // Exact decoder boundaries use the same clock as the playhead. The
+      // minimum visible width does not invent a duration for the lost bytes.
+      for (const time of activeEntry.damage) {
+        const x = time / (displayDuration || referenceDuration || 1) * w;
         if (x >= w) break;
-        const width = Math.max(4*pixel, (i-first)/BUCKETS/ratio*w);
-        const left = Math.min(x, Math.max(0, w-width));
+        const width = 4 * pixel;
+        const left = Math.min(x, Math.max(0, w - width));
         dctx.save();
         dctx.beginPath(); dctx.rect(left, 0, width, h); dctx.clip();
         dctx.fillStyle = color; dctx.globalAlpha = .2; dctx.fillRect(left, 0, width, h);
@@ -390,6 +396,7 @@ window.CVAudioWaveform = (() => {
     }
     if (!result) return;
     peaks = result; known = null; fullReady = true;
+    if (activeEntry) skipped = activeEntry.skipped;
     prioritizeSeek(image);
     shape = null;
     ready = true;
@@ -422,7 +429,7 @@ window.CVAudioWaveform = (() => {
     file = next?.file && window.CVFormats.isAudio(next) ? next.file : null;
     if (!file) started = true;
     if (file?.path) {
-      if (/\.mp3$/i.test(file.name)) activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0 };
+      if (/\.mp3$/i.test(file.name)) activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0, damage: [] };
       restore(next);
     }
   }
@@ -437,7 +444,7 @@ window.CVAudioWaveform = (() => {
       // Clearing cache must not seek, reload media or trigger a full-file scan.
       started = true;
       if (file?.path && track.mp3Windowed) {
-        activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0 };
+        activeEntry = { peaks: new Float32Array(BUCKETS), known: new Uint8Array(BUCKETS), skipped: new Uint8Array(BUCKETS), duration: 0, damage: [] };
         restore(track);
       }
     });
@@ -447,5 +454,16 @@ window.CVAudioWaveform = (() => {
       .observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
 
-  return { initialize, attach, setProgress, setDuration, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({full:fullReady,segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0,restored}) };
+  function damageAt(time, tolerance = 0) {
+    const duration = displayDuration || referenceDuration;
+    if (!duration) return null;
+    const pixels = Math.max(1, canvas?.getBoundingClientRect().width || 1);
+    const at = time / duration * pixels, padding = tolerance / duration * pixels;
+    return activeEntry?.damage.find(value => {
+      const left = Math.min(value / duration * pixels, Math.max(0, pixels - 4));
+      return at >= left - padding && at <= left + 4 + padding;
+    }) ?? null;
+  }
+
+  return { damageAt, initialize, attach, setProgress, setDuration, offerSegment, markSkipped, prioritizeSeek, diagnostics: () => ({damage:[...(activeEntry?.damage || [])],full:fullReady,segments:segmentCount,bytes:segmentBytes,queued:segmentQueue.length,known:known?known.reduce((a,b)=>a+b,0):0,skipped:skipped?skipped.reduce((a,b)=>a+b,0):0,restored}) };
 })();

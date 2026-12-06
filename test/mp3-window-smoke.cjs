@@ -138,8 +138,21 @@ if (!process.versions.electron) {
     assert.equal(await evaluate('return [...document.querySelectorAll(".cyber-toast")].some(e=>e.textContent===window.CVI18n.t("media_recovered"));'),true,'Recovery banner remains readable');
     await evaluate('window.CVVideo.element.pause();');
     const marked = await evaluate('return window.CVAudioWaveform.diagnostics().skipped;');
+    const hoverDamage = () => evaluate(`const mark=window.CVAudioWaveform.diagnostics().damage[0],e=$('video-seek'),r=e.getBoundingClientRect();
+      e.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:r.left+mark/window.CVVideo.element.duration*r.width,clientY:r.top+r.height/2}));
+      return {mark,note:$('audio-damage-note').textContent,visible:!$('audio-damage-note').hidden,
+        preview:!$('video-seek-preview').hidden,time:$('video-seek-preview-time').textContent};`);
+    for(const code of await evaluate('return CVI18n.languages.CODES;')) {
+      await evaluate('state.settings.app.language='+JSON.stringify(code)+'; CVI18n.setLanguage('+JSON.stringify(code)+'); updateLanguage();');
+      const hover=await hoverDamage();
+      assert.ok(hover.visible && hover.preview, code);
+      assert.equal(hover.note,await evaluate('return CVI18n.t("media_recovered");'),code);
+      assert.equal(hover.time,await evaluate('return CVFormats.formatTime('+hover.mark+');'),code);
+    }
+    await evaluate('state.settings.app.language="es"; CVI18n.setLanguage("es"); updateLanguage();');
     for (const theme of await evaluate('return CV_THEMES;')) {
       await evaluate('applyAppearanceTheme('+JSON.stringify(theme)+');');
+      await hoverDamage();
       await delay(150);
       const pixels = await evaluate(`const c=$('audio-track-waveform'), ctx=c.getContext('2d');
         const swatch=document.createElement('canvas').getContext('2d');
@@ -156,6 +169,7 @@ if (!process.versions.electron) {
       fs.writeFileSync(path.join(dir,'skipped-waveform-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
     }
     console.log('PASS skipped audio stays visible and differs from unread regions in every theme');
+    console.log('PASS exact damage hover boundary and localized warning in all six languages');
     await seek(10);
     assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().skipped;'),marked,'Seeking preserves discovered damage');
     await evaluate('window.CVVideo.element.currentTime=200; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=450; await new Promise(r=>setTimeout(r,30)); window.CVVideo.element.currentTime=60;');

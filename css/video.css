@@ -628,4 +628,21 @@ body.audio-active #video-seek-preview-time { margin-top: 0; }
   color: #fff;
   font: 11px var(--font-mono, monospace);
 }
+#audio-damage-note {
+  width: min(280px, 70vw);
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--cyber-danger-ink);
+  border-radius: 6px;
+  background: var(--cyber-panel);
+  color: var(--cyber-text);
+  font: 12px/1.5 var(--font-main, sans-serif);
+  text-align: center;
+  box-sizing: border-box;
+}
+#audio-damage-note[hidden] { display: none; }
+#video-seek-preview.has-damage #video-seek-preview-time {
+  background: var(--cyber-panel);
+  color: var(--cyber-danger-ink);
+}
 #video-menu .menu-ico { width: 14px; height: 14px; flex-shrink: 0; color: var(--cyber-muted); }
