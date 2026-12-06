@@ -55,6 +55,9 @@ if (!process.versions.electron) {
     if(reader) child.on('message',message=>{if(message.event?.type==='skipped') skips++;});
     return child;
   };
+  let wholeWaveformReads = 0;
+  const analyzer = require('../lib/waveform-analysis'), analyze = analyzer.analyzeWaveform;
+  analyzer.analyzeWaveform = (file, ...args) => { if(file.endsWith('.wav')) wholeWaveformReads++; return analyze(file, ...args); };
   require('../main');
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function until(check,label,timeout=20000) {
@@ -67,8 +70,6 @@ if (!process.versions.electron) {
     await until(()=>(win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('CyberViewer.html'))),'window');
     const evaluate=body=>win.webContents.executeJavaScript('(async()=>{'+body+'})()',true);
     await until(()=>evaluate('return window.CVWorkspace?.ready;'),'workspace');
-    await evaluate(`window.__wholeWaveformReads=0; const original=window.fetch;
-      window.fetch=(url,options)=>{if(String(url).startsWith('cvlocal:') && options?.method!=='HEAD' && !options?.headers?.Range) window.__wholeWaveformReads++; return original(url,options);};`);
     const mp3=path.join(dir,'Large CBR.mp3'), wav=path.join(dir,'Tone.wav');
     const open=async file=>{
       await evaluate('await openImagePath('+JSON.stringify(file)+');');
@@ -121,11 +122,11 @@ if (!process.versions.electron) {
     await until(()=>evaluate('return document.body.classList.contains("waveform-ready");'),'WAV waveform');
     if(phase==='restore') {
       assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().restored;'),true);
-      assert.equal(await evaluate('return window.__wholeWaveformReads;'),0,'Cached waveform requires no full-file fetch');
+      assert.equal(wholeWaveformReads,0,'Cached waveform requires no full-file fetch');
       console.log('PASS full waveform also restores without decoding the source again');
     } else {
       assert.equal(await evaluate('return window.CVAudioWaveform.diagnostics().restored;'),false);
-      assert.equal(await evaluate('return window.__wholeWaveformReads;'),1);
+      assert.equal(wholeWaveformReads,1);
       console.log('PASS '+(phase==='changed'?'modified source invalidates the old waveform':'full waveform generated once'));
     }
     await until(()=>evaluate('const r=await window.electronAPI.openWaveformCache('+JSON.stringify(wav)+'); return r?.snapshot?.kind==="full" && r.snapshot.peaks.some(n=>n>1000);'),'full waveform accepted by cache');

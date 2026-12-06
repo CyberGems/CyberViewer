@@ -139,7 +139,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - Open MP3, PCM WAV, FLAC, Ogg Vorbis/Opus (.ogg, .oga, .opus), and AAC (.aac ADTS, .m4a MP4) directly, without conversion or an additional playback engine. Unusual codecs or profiles inside these containers may not be supported.
 - MP3 playback uses a sliding audio buffer, including files larger than 8 MiB, instead of loading the whole track. Seeking cancels obsolete reads and fetches the required region. Unreadable or stalled blocks can be skipped with a notice; the source file is never changed.
 - The seek bar shows a waveform with the played part highlighted and a playhead marking the position. Hovering the bar shows the timestamp at that position. Seeking, shortcuts and keyboard control keep working as before.
-- MP3 waveforms up to 50 MB decode the whole track in the background and appear complete at once. Larger MP3s grow from segments already read by playback, and unvisited regions stay blank. Hatched warning marks show where damaged audio was skipped. Background analysis yields during loading and seeking. Other tracks over 160 MB keep the plain seek bar.
+- Waveforms are generated completely in the background for tracks of any duration or file size. A low-priority decoder streams samples into fixed-size peak arrays, independently of playback. Hatched warning marks show where damaged audio was skipped.
 - Waveforms and damage marks survive restarting the app through a local cache with a configurable space limit, without rereading the whole track. A changed file size or modification time invalidates its cached data.
 - Settings > Backup & Data shows a usage bar, occupied space, configured limit and percentage for each cache, and lets you clear them independently. Tracks and the saved session stay intact; waveforms rebuild as you play. Bars turn yellow at 80% and red at 95%; the gray theme uses distinct gray tones.
 - Cache space limits are configured independently in Settings > Backup & Data (200 MiB for thumbnails and 16 MiB for waveforms by default). Oldest generated data is removed automatically, including when a limit is reduced.
@@ -512,6 +512,8 @@ Enjoying **CyberViewer**? Leave a ⭐ on GitHub to support development and help 
 ## 📄 License
 
 CyberViewer is distributed under the terms of the GNU General Public License v3.0. See [LICENSE](./LICENSE) for the full license text.
+
+Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks. Analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
 
 This project uses AI coding assistants. See [AI disclosure](AI-DISCLOSURE.md).
 

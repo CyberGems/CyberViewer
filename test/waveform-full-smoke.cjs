@@ -30,6 +30,9 @@ if (!process.versions.electron) {
   for (let i = 0; i < 4; i++) tag[6 + i] = (tagSize >>> ((3 - i) * 7)) & 127;
   fs.writeFileSync(file, tag); fs.appendFileSync(file, Buffer.concat(Array(4600).fill(frame)));
   assert.ok(fs.statSync(file).size > 50 * 1024 * 1024);
+  let fullReads = 0;
+  const analyzer = require('../lib/waveform-analysis'), analyze = analyzer.analyzeWaveform;
+  analyzer.analyzeWaveform = (...args) => { fullReads++; return analyze(...args); };
   require('../main');
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const until = async (check, label) => {
@@ -48,13 +51,11 @@ if (!process.versions.electron) {
       const accepted=await window.electronAPI.saveWaveformCache(record.id,{kind:'progressive',duration:120,
         peaks:Array(1500).fill(12000),known:Array.from({length:1500},(_,i)=>Number(i<80)),skipped:Array(1500).fill(0)},record.generation);
       if(!accepted) throw Error('Could not seed partial cache');
-      const original=window.fetch; window.__fullReads=0;
-      window.fetch=(url,options)=>{if(!String(url).includes('incremental')&&!options?.headers?.Range)window.__fullReads++;return original(url,options);};
       window.CVAudioWaveform.attach(state.images[state.current]);
       window.CVAudioWaveform.setProgress(0,120);`);
     await evaluate('window.CVVideo.element.currentTime=75;');
     await until(() => evaluate('return !window.CVVideo.element.seeking && window.CVAudioWaveform.diagnostics().full;'), 'full waveform after seek');
-    assert.equal(await evaluate('return window.__fullReads;'), 1, 'one background read despite restore, seek and progress');
+    assert.equal(fullReads, 1, 'one background read despite restore, seek and progress');
     for (const theme of await evaluate('return CV_THEMES;')) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ');');
       await delay(100);
@@ -68,8 +69,31 @@ if (!process.versions.electron) {
     await until(() => evaluate(`const record=await window.electronAPI.openWaveformCache(${JSON.stringify(file)});return record.snapshot?.kind==='full';`), 'full disk snapshot');
     await evaluate('window.CVAudioWaveform.attach(state.images[state.current]); window.CVAudioWaveform.setProgress(75,120);');
     await until(() => evaluate('const d=window.CVAudioWaveform.diagnostics();return d.full && d.restored;'), 'full cache restored');
-    assert.equal(await evaluate('return window.__fullReads;'), 1, 'full cache restores without a second read');
+    assert.equal(fullReads, 1, 'full cache restores without a second read');
     console.log('PASS MP3 full cache restores without re-decoding; screenshots: ' + dir);
+    const longFile = path.join(dir, 'Long.wav'), seconds = 3601, rate = 8000;
+    const wav = Buffer.alloc(44);
+    wav.write('RIFF'); wav.writeUInt32LE(36 + seconds * rate * 2, 4); wav.write('WAVEfmt ', 8);
+    wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(seconds * rate * 2, 40);
+    const fd = fs.openSync(longFile, 'w');
+    fs.writeSync(fd, wav); fs.ftruncateSync(fd, 44 + seconds * rate * 2);
+    const tone = Buffer.alloc(rate * 2);
+    for (let i = 0; i < rate; i++) tone.writeInt16LE(Math.round(Math.sin(i * Math.PI * 440 / rate) * 20000), i * 2);
+    fs.writeSync(fd, tone, 0, tone.length, 44); fs.writeSync(fd, tone, 0, tone.length, 44 + (seconds - 1) * rate * 2);
+    fs.closeSync(fd);
+    await evaluate('await openImagePath(' + JSON.stringify(longFile) + ');');
+    await until(() => evaluate('return state.images[state.current]?.loaded && !state.transitioning;'), 'hour-long WAV playback');
+    await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
+    const counter = await evaluate('window.__waveHeartbeats=0; window.__waveTimer=setInterval(()=>window.__waveHeartbeats++,20); return performance.now();');
+    await until(() => evaluate('return window.CVAudioWaveform.diagnostics().full;'), 'hour-long WAV full background shape');
+    const responsiveness = await evaluate('clearInterval(window.__waveTimer); return {ticks:window.__waveHeartbeats,elapsed:performance.now()-' + counter + ',time:window.CVVideo.element.currentTime};');
+    assert.ok(responsiveness.time > .1, 'playback advances during analysis');
+    assert.ok(responsiveness.ticks * 20 / responsiveness.elapsed > .5, JSON.stringify(responsiveness));
+    const saved = await evaluate('return (await window.electronAPI.openWaveformCache(' + JSON.stringify(longFile) + ')).snapshot;');
+    assert.ok(saved.duration > 3600 && saved.peaks[0] > 1000 && saved.peaks[1499] > 1000);
+    console.log('PASS waveform covers both ends of a one-hour track while playback and renderer timers advance', responsiveness);
     clearTimeout(watchdog); app.quit();
   }).catch(error => { console.error(error); app.exit(1); });
 }

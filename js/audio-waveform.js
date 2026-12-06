@@ -1,32 +1,12 @@
 /* global OfflineAudioContext, AbortController */
 'use strict';
 
-// Waveform for the audio seek bar. Windowed MP3 uses bytes already read by
-// playback; the other formats retain the bounded full-file decode fallback.
-// Both paths keep only small peak arrays after analysis.
-//
-// Decoding waits until the duration is known, and long tracks are skipped on
-// purpose: decoding an hour of audio still allocates a large buffer, and a
-// missing waveform is better than a stalled UI. The plain range stays usable
-// either way.
+// Full-track analysis streams PCM in a background process and retains only
+// peak vectors. Playback-derived segments remain available during analysis.
 window.CVAudioWaveform = (() => {
   const canvas = document.getElementById('audio-track-waveform');
   const ctx = canvas ? canvas.getContext('2d') : null;
-  // Peak resolution kept per track. Well above the bar's pixel width, so
-  // resizing the window never re-decodes the file.
   const BUCKETS = 1500;
-  // Peak memory of a full decode is the Float32 PCM at 8 kHz, about 110 MB per
-  // hour, and it is released as soon as the 6 KB peak array exists. Above this
-  // cap the file is skipped: a three-hour audiobook would stall for a shape a
-  // few hundred pixels wide, and the plain bar stays perfectly usable.
-  //
-  // FLAC, Ogg/Opus and MP4 still need container headers for a full decode.
-  // MP3 segment analysis below never fetches data or waits in the media pump.
-  const MAX_DECODE_BYTES = 160 * 1024 * 1024;
-  // Bound decoded PCM as well as compressed bytes. At 8 kHz mono, thirty
-  // minutes uses about 55 MiB of retained PCM during reduction. A high-bitrate
-  // track can exceed 50 MiB without needing more PCM than a smaller MP3.
-  const MAX_DECODE_SECONDS = 30 * 60;
   const MAX_CACHE = 8;
   const cache = new Map();
   let waveAbort = null;
@@ -230,42 +210,15 @@ window.CVAudioWaveform = (() => {
     while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
   }
 
-  // Reduce a decoded buffer to BUCKETS peak values. Peak (not RMS) matches what
-  // audio editors draw: the transients that define the shape of a track.
-  function reduce(samples, channels) {
-    const buckets = new Float32Array(BUCKETS);
-    const per = samples / BUCKETS;
-    let max = 0;
-    for (let i = 0; i < BUCKETS; i++) {
-      const start = Math.floor(i * per);
-      const end = Math.min(samples, Math.max(start + 1, Math.floor((i + 1) * per)));
-      let peak = 0;
-      for (let j = start; j < end; j++) {
-        const value = Math.abs(channels[j]);
-        if (value > peak) peak = value;
-      }
-      buckets[i] = peak;
-      if (peak > max) max = peak;
-    }
-    // Normalize so a quiet master still fills the bar.
-    if (max > 0) for (let i = 0; i < BUCKETS; i++) buckets[i] /= max;
-    return buckets;
-  }
-
-  async function decode(target, signal) {
-    const url = window.CVMedia.mediaUrl(target.path);
-    if (!url) return null;
-    // The cached whole-file decode must never re-enter the 2-slot media read
-    // pool: a full-range read there would supersede the live playback window
-    // (readMediaRange drops any job sharing its key). The plain protocol
-    // handler streams the file straight from disk, off the pool entirely.
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error('waveform fetch failed: ' + response.status);
-    // 8 kHz is the lowest practical rate for a few hundred pixel columns and it
-    // resamples on decode, so the buffer stays small even for long tracks.
-    const offline = new OfflineAudioContext(1, 1, 8000);
-    const buffer = await offline.decodeAudioData(await response.arrayBuffer());
-    return reduce(buffer.length, buffer.getChannelData(0));
+  async function decode(target, signal, duration, onProgress) {
+    const requestId = `${token}:${cacheEpoch}`;
+    const unsubscribe = window.electronAPI.onWaveformProgress(event => {
+      if (event.requestId === requestId && !signal.aborted) onProgress(event.snapshot);
+    });
+    const abort = () => window.electronAPI.cancelWaveformAnalysis(requestId);
+    signal.addEventListener('abort', abort, { once: true });
+    try { return await window.electronAPI.analyzeWaveform(target.path, duration, requestId); }
+    finally { unsubscribe(); signal.removeEventListener('abort', abort); }
   }
 
   function measure() {
@@ -406,7 +359,24 @@ window.CVAudioWaveform = (() => {
       try {
         if (/\.mp3$/i.test(target.name)) await new Promise(resolve => setTimeout(resolve, 1200));
         if (current !== token || file !== target) return;
-        result = await decode(target, controller.signal);
+        const analysis = await decode(target, controller.signal, duration, snapshot => {
+          if (current !== token || file !== target || fullReady) return;
+          if (activeEntry) {
+            mergeEntry(activeEntry, snapshot);
+            peaks = activeEntry.peaks; known = activeEntry.known;
+            skipped = activeEntry.skipped; referenceDuration = activeEntry.duration;
+            persist(binding, entryData(activeEntry));
+          } else {
+            peaks = Float32Array.from(snapshot.peaks, value => value / 65535);
+            known = Uint8Array.from(snapshot.known); referenceDuration = snapshot.duration;
+            persist(binding, snapshot);
+          }
+          ready = true; shape = null;
+          document.body.classList.add('waveform-ready'); build(); paint();
+        });
+        if (!analysis?.complete) return;
+        result = Float32Array.from(analysis.snapshot.peaks, value => value / 65535);
+        duration = analysis.snapshot.duration;
       } catch (error) {
         // A missing waveform must never break playback: the plain range stays.
         console.warn('Audio waveform unavailable:', error.message);
@@ -432,7 +402,6 @@ window.CVAudioWaveform = (() => {
   // known. A seek only invalidates segment jobs, never this whole-track job.
   function maybeLoad(duration) {
     if (started || !file || !Number.isFinite(duration) || duration <= 0) return;
-    if (file.size > MAX_DECODE_BYTES || duration > MAX_DECODE_SECONDS) { started = true; return; }
     void load(file, duration);
   }
 

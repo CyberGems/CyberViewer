@@ -97,7 +97,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openContainingFolder: (path) => ipcRenderer.invoke('open-containing-folder', path),
   openNativeProperties: (path) => ipcRenderer.send('open-native-properties', path),
   getFileInfo: (path) => ipcRenderer.invoke('get-file-info', path),
-  openWaveformCache: path => ipcRenderer.invoke('waveform-cache:open', path),
+    analyzeWaveform: (path, duration, requestId) => ipcRenderer.invoke('waveform:analyze', path, duration, requestId),
+    cancelWaveformAnalysis: requestId => ipcRenderer.send('waveform:cancel', requestId),
+    onWaveformProgress: callback => {
+      const handler = (_event, value) => callback(value);
+      ipcRenderer.on('waveform:progress', handler);
+      return () => ipcRenderer.removeListener('waveform:progress', handler);
+    },
+    openWaveformCache: path => ipcRenderer.invoke('waveform-cache:open', path),
   saveWaveformCache: (id, snapshot, generation) => ipcRenderer.invoke('waveform-cache:save', id, snapshot, generation),
   waveformCacheStats: () => ipcRenderer.invoke('waveform-cache:stats'),
   clearWaveformCache: () => ipcRenderer.invoke('waveform-cache:clear'),

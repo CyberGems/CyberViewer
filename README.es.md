@@ -139,7 +139,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - Abre MP3, WAV PCM, FLAC, Ogg Vorbis/Opus (.ogg, .oga, .opus) y AAC (.aac ADTS, .m4a MP4) directamente, sin conversión ni otro motor de reproducción. Los códecs o perfiles poco habituales dentro de estos contenedores pueden no ser compatibles.
 - La reproducción MP3 usa un búfer de audio por ventanas, también en archivos de más de 8 MiB, en vez de cargar toda la pista. Buscar cancela las lecturas anteriores y solicita la región necesaria. Los bloques ilegibles o atascados pueden omitirse con un aviso; el archivo original nunca se modifica.
 - La barra de progreso muestra la forma de onda con la parte reproducida resaltada y un cursor que marca la posición. Al pasar el cursor por la barra aparece la marca de tiempo de esa posición. La búsqueda, los atajos y el control por teclado siguen funcionando igual.
-- Las ondas de los MP3 de hasta 50 MB se decodifican completas en segundo plano y aparecen enteras de una vez. Las de tamaño mayor crecen con los segmentos que ya lee el reproductor, y las regiones no visitadas quedan vacías. Las marcas rayadas de advertencia indican dónde se omitió audio dañado. El análisis en segundo plano cede prioridad durante la carga y la búsqueda. Las demás pistas de más de 160 MB conservan la barra simple.
+- Las ondas se generan completas en segundo plano para pistas de cualquier duración o tamaño. Un decodificador de baja prioridad procesa las muestras en arreglos de picos de tamaño fijo, independientemente de la reproducción. Las marcas rayadas de advertencia indican dónde se omitió audio dañado.
 - Las ondas y las marcas de daño sobreviven al reinicio de la app mediante una caché local con límite de espacio configurable, sin releer toda la pista. Un cambio en el tamaño o la fecha de modificación del archivo invalida sus datos guardados.
 - Configuración > Respaldo y datos muestra una barra de uso, el espacio ocupado, el límite configurado y el porcentaje de cada caché, y permite borrarlas por separado. Las pistas y la sesión guardada permanecen intactas; las ondas se regeneran al reproducir. Las barras se vuelven amarillas al 80 % y rojas al 95 %; el tema gris utiliza tonos de gris diferenciados.
 - Los límites de espacio se configuran por separado en Configuración > Respaldo y datos (200 MiB para miniaturas y 16 MiB para ondas de forma predeterminada). Los datos generados más antiguos se eliminan automáticamente, también al reducir un límite.
@@ -512,6 +512,8 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 ## 📄 Licencia
 
 CyberViewer se distribuye bajo los términos de la Licencia Pública General GNU v3.0. Consulta [LICENSE](./LICENSE) para el texto completo de la licencia.
+
+Las formas de onda se analizan localmente en segundo plano con [FFmpeg](https://ffmpeg.org/) incluido, también para pistas largas. El análisis procesa las muestras en un arreglo fijo de picos, sin conservar la pista decodificada en memoria. El ejecutable de Windows procede de [las compilaciones de Gyan](https://www.gyan.dev/ffmpeg/builds/) mediante [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), bajo GPLv3. Su licencia, información de compilación y enlace al código fuente correspondiente se incluyen junto al ejecutable en `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
 
 Este proyecto usa asistentes de programación con IA. Consulta la [declaración de uso de IA](AI-DISCLOSURE.es.md).
 

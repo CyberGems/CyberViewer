@@ -1,4 +1,5 @@
 'use strict';
+/* global AbortController */
 
 const {
   app, BrowserWindow, shell, ipcMain, screen, Tray, Menu,
@@ -44,6 +45,9 @@ const {
 const { createMediaResponse } = require('./lib/media-protocol');
 const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thumb-cache');
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
+const { analyzeWaveform } = require('./lib/waveform-analysis');
+let waveformAnalysis = null;
+app.on('before-quit', () => waveformAnalysis?.controller.abort());
 const { clampWindowBounds, MIN_W, MIN_H, nextBoundsAttempt, boundsMatch, provisionalBoundsForMaximize } = require('./lib/window-bounds');
 const { initUpdater, setAutoCheckEnabled, isPortableBuild } = require('./lib/updater');
 const { buildBackup, parseBackup } = require('./lib/settings-backup');
@@ -3273,6 +3277,36 @@ ipcMain.handle('get-file-info', (event, filePath) => {
   } catch (e) {
     return null;
   }
+});
+
+ipcMain.handle('waveform:analyze', async (event, filePath, duration, requestId) => {
+  const allowed = resolveAllowedPath(filePath);
+  if (!isAudioPath(allowed) || !Number.isFinite(duration) || duration <= 0 ||
+      typeof requestId !== 'string' || requestId.length > 128) return null;
+  const previous = waveformAnalysis;
+  previous?.controller.abort();
+  const job = { controller: new AbortController(), sender: event.sender, requestId, done: null };
+  waveformAnalysis = job;
+  const cancel = () => job.controller.abort();
+  event.sender.once('destroyed', cancel);
+  job.done = (async () => {
+    // A cancelled process must exit before its replacement starts. There is
+    // only one background decoder, independent of the playback read pool.
+    await previous?.done.catch(() => {});
+    if (job.controller.signal.aborted) return null;
+    return analyzeWaveform(allowed, duration, snapshot => {
+      if (!event.sender.isDestroyed() && waveformAnalysis === job) event.sender.send('waveform:progress', { requestId, snapshot });
+    }, job.controller.signal);
+  })();
+  try { return await job.done; }
+  catch (error) { if (error.name !== 'AbortError') console.warn('Waveform analysis unavailable:', error.message); return null; }
+  finally {
+    event.sender.removeListener('destroyed', cancel);
+    if (waveformAnalysis === job) waveformAnalysis = null;
+  }
+});
+ipcMain.on('waveform:cancel', (event, requestId) => {
+  if (waveformAnalysis?.sender === event.sender && waveformAnalysis.requestId === requestId) waveformAnalysis.controller.abort();
 });
 
 ipcMain.handle('waveform-cache:open', async (_event, filePath) => {
