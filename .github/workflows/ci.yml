@@ -99,3 +99,15 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+  mp3-tags:
+    name: MP3 Tag Editor Tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run test:mp3-tags
