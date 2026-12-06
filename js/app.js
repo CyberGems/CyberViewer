@@ -2,6 +2,11 @@
 // ── Media / format helpers (from js/media-helpers.js) ──
 /* exported clearViewer, mergeNeighbors, ttBind, cropSelectionSnapshot, setCyberTooltipRows */
 const CVMedia = (typeof window !== 'undefined' && window.CVMedia) ? window.CVMedia : {};
+// The global show/hide chord lives in lib/hotkey.js, shared with the main
+// process and the tray popup. The fallback keeps the window alive if the
+// module is missing, the same way the CVMedia shims above behave.
+const CVHotkey = (typeof window !== 'undefined' && window.CVHotkey) ? window.CVHotkey : {};
+const DEFAULT_HOTKEY = CVHotkey.DEFAULT_HOTKEY || 'Alt+Shift+V';
 const mediaUrl = CVMedia.mediaUrl || function () { return ''; };
 const canvasExport = CVMedia.canvasExport || function (c, p) { return { buffer: '', filePath: p }; };
 const formatBytes = CVMedia.formatBytes || function () { return '-'; };
@@ -8666,7 +8671,7 @@ function syncOnboardingControls() {
   const hotkeyEl = $('ob-hotkey-kbd');
   if (hotkeyEl) {
     const raw = (appSettings.toggleHotkey || '').trim();
-    hotkeyEl.textContent = !raw || raw === 'disabled' ? 'Alt+Shift+V' : raw;
+    hotkeyEl.textContent = !raw || raw === CVHotkey.DISABLED ? DEFAULT_HOTKEY : raw;
   }
 }
 
@@ -9227,7 +9232,7 @@ function openConfig() {
   // Disabled state reads as the CyberNotes-style Disabled marker.
   $('cfg-hotkey').placeholder = (!s.toggleHotkey || s.toggleHotkey === 'disabled')
     ? (CVI18n.pack().toggle_hotkey_disabled || 'Disabled')
-    : 'Alt+Shift+V';
+    : DEFAULT_HOTKEY;
   
   // Auto-hide settings (independent per element)
   $('cfg-banner-autohide').checked = s.bannerAutoHide !== false;
@@ -9410,7 +9415,7 @@ function getFactoryAppSettings() {
     language: 'en',
     preferredDisplayId: 'auto',
     contextMenuEnabled: false,
-    toggleHotkey: 'Alt+Shift+V',
+    toggleHotkey: DEFAULT_HOTKEY,
     checkUpdatesOnStartup: true,
     updateNotify: {
       lastNotifiedAvailable: null,
@@ -10205,7 +10210,7 @@ if (clearRecentImagesBtn) {
   // Placeholder reflects the state: a value hides it, "disabled" reads as the
   // CyberNotes-style Disabled marker, and capture mode asks for the keys.
   function syncHotkeyPlaceholder() {
-    input.placeholder = input.value ? 'Alt+Shift+V' : tDisabled();
+    input.placeholder = input.value ? DEFAULT_HOTKEY : tDisabled();
     input.classList.toggle('is-disabled-hotkey', !input.value);
   }
 
@@ -10272,7 +10277,7 @@ if (clearRecentImagesBtn) {
   const restoreBtn = $('cfg-hotkey-restore');
   if (restoreBtn) {
     restoreBtn.addEventListener('click', () => {
-      input.value = 'Alt+Shift+V';
+      input.value = DEFAULT_HOTKEY;
       setCapturing(false);
       scheduleConfigAutosave({ immediate: true });
     });

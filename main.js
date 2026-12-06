@@ -16,6 +16,7 @@ const starRepository = createGitHubStarAction(() => shell.openExternal('https://
 ipcMain.handle('github:star', () => starRepository());
 const { formatTrayTooltip } = require('./lib/tray-tooltip');
 const { loadTrayMenuDocument } = require('./lib/tray-menu-load');
+const { DEFAULT_HOTKEY, resolveToggleHotkey } = require('./lib/hotkey');
 const { isPortableDataBuild, portableExecutableFile, portableUserDataPath } = require('./lib/portable-data');
 
 // Dev isolation: automated verification runs must never touch the user's saved
@@ -149,18 +150,6 @@ function nudgeCompositorFrame() {
   } catch (_) { /* ignore */ }
 }
 
-/** Matches the config placeholder. Empty/missing settings resolve to this. */
-const DEFAULT_TOGGLE_HOTKEY = 'Alt+Shift+V';
-
-function isToggleHotkeyDisabled(value) {
-  return value === 'disabled';
-}
-
-function resolveToggleHotkey(value) {
-  if (isToggleHotkeyDisabled(value)) return '';
-  const s = value == null ? '' : String(value).trim();
-  return s || DEFAULT_TOGGLE_HOTKEY;
-}
 
 const pathAllowlist = createPathAllowlist([__dirname]);
 
@@ -261,7 +250,7 @@ function loadSettings() {
         if (data.app.showSuiteRecommendations === undefined) data.app.showSuiteRecommendations = true;
         if (data.app.dblClickAction === undefined) data.app.dblClickAction = 'fullscreen';
         if (data.app.toggleHotkey === undefined || data.app.toggleHotkey === '') {
-          data.app.toggleHotkey = DEFAULT_TOGGLE_HOTKEY;
+          data.app.toggleHotkey = DEFAULT_HOTKEY;
         }
       }
       return data;
@@ -288,7 +277,7 @@ function loadSettings() {
       preferredDisplayId: 'auto',
       language: 'en',
       contextMenuEnabled: false,
-      toggleHotkey: DEFAULT_TOGGLE_HOTKEY,
+      toggleHotkey: DEFAULT_HOTKEY,
       checkUpdatesOnStartup: true,
       updateNotify: {
         lastNotifiedAvailable: null,
