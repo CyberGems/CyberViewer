@@ -13,6 +13,8 @@ window.CVAudioVisuals = (() => {
     'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off']);
   const bands = new Float32Array(64);
   const peaks = new Float32Array(64);
+  const matrix = new window.CVMatrixEnvelope();
+  let matrixFrequencies = null;
   // RMS per slice plus its held peak; both accumulate only while playing, so a
   // paused canvas keeps the exact envelope it froze at.
   const slices = new Float32Array(64);
@@ -78,6 +80,7 @@ window.CVAudioVisuals = (() => {
     if (!ready || analyser) return;
     analyser = window.CVAudioEngine.getAnalyser();
     frequencies = new Uint8Array(analyser.frequencyBinCount);
+    matrixFrequencies = new Float32Array(analyser.frequencyBinCount);
     waveform = new Uint8Array(analyser.fftSize);
     waveform.fill(128);
   }
@@ -153,6 +156,10 @@ window.CVAudioVisuals = (() => {
 
   function sample(delta) {
     analyser.getByteFrequencyData(frequencies);
+    if (mode === 'grid') {
+      analyser.getFloatFrequencyData(matrixFrequencies);
+      matrix.update(matrixFrequencies, analyser.context.sampleRate, delta);
+    }
     if (mode === 'waveform' || mode === 'helix' || mode === 'envelope' || mode === 'prism') {
       analyser.getByteTimeDomainData(waveform);
       if (mode !== 'helix' && mode !== 'waveform') {
@@ -631,9 +638,9 @@ window.CVAudioVisuals = (() => {
     ctx.fillStyle = palette.soft;
     ctx.fillRect(left - gap, bottom + gap * .5, cols * (cell + gap), Math.max(1, unit * .002));
     for (let c = 0; c < cols; c++) {
-      const index = Math.floor(c / cols * 63), value = bands[index] * level;
-      const peak = Math.min(rows, Math.max(.5, Math.pow(peaks[index] * level, .6) * rows + .5));
-      const x = left + c * (cell + gap), lit = Math.pow(value, .6) * rows;
+      const position = c / (cols - 1), value = matrix.at(position) * level;
+      const peak = Math.min(rows, Math.max(.5, matrix.at(position, true) * level * rows + .5));
+      const x = left + c * (cell + gap), lit = value * rows;
       ctx.fillStyle = barGradient;
       for (let r = 0; r < rows; r++) {
         let alpha = Math.min(1, Math.max(0, lit - r)) * (.25 + r / rows * .65);
@@ -845,6 +852,7 @@ window.CVAudioVisuals = (() => {
     tunnelBass = 0; tunnelEnergy = 0; tunnelHighs = 0; tunnelTravel = 0; tunnelSpin = 0;
     clearTimeout(flashTimer); flashTimer = 0; flash?.classList.remove('is-visible');
     bands.fill(0); peaks.fill(0); tunnelBands.fill(0); tunnelPeaks.fill(0); waveform?.fill(128);
+    matrix.reset();
     wavePoints.fill(0); slices.fill(0); slicePeaks.fill(0);
     image = next && window.CVFormats.isAudio(next) ? next : null;
     stage.hidden = !image;

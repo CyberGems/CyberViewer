@@ -343,6 +343,7 @@ app.whenReady().then(async () => {
     await evaluate('window.__audioHidden=false; Object.defineProperty(document,"hidden",{configurable:true,get:()=>window.__audioHidden});');
     await evaluate(`
       const read = AnalyserNode.prototype.getByteFrequencyData;
+      const readFloat = AnalyserNode.prototype.getFloatFrequencyData;
       const readWaveform = AnalyserNode.prototype.getByteTimeDomainData;
       window.__audioPeak=0; window.__analysisReads=0;
       AnalyserNode.prototype.getByteFrequencyData=function(bytes){
@@ -351,6 +352,9 @@ app.whenReady().then(async () => {
       };
       AnalyserNode.prototype.getByteTimeDomainData=function(bytes){
         if(window.__silenceVisualizer) bytes.fill(128); else readWaveform.call(this,bytes);
+      };
+      AnalyserNode.prototype.getFloatFrequencyData=function(values){
+        if(window.__silenceVisualizer) values.fill(-Infinity); else readFloat.call(this,values);
       };
       const raf=window.requestAnimationFrame;
       window.__paintTimes=[];
@@ -429,9 +433,16 @@ app.whenReady().then(async () => {
       if (['spectrum', 'terrain', 'grid'].includes(mode)) {
         const layout = await evaluate('return window.__visualLayout();');
         console.log(`VISUAL_LAYOUT ${mode} ${JSON.stringify(layout)}`);
-        const topLimit = mode === 'spectrum' ? .18 : mode === 'terrain' ? .17 : .16;
-        assert.ok(layout.top >= 0 && layout.top < layout.height * topLimit,
-          mode + ' uses the upper part of the caption-safe area: ' + JSON.stringify(layout));
+        if (mode === 'grid') {
+          // This moderate tone mix should leave room for stronger accents.
+          // Matrix used to lift this fixture almost to the top on every beat.
+          assert.ok(layout.top > layout.height * .18 && layout.top < layout.height * .65,
+            'Matrix leaves headroom while retaining visible columns: ' + JSON.stringify(layout));
+        } else {
+          const topLimit = mode === 'spectrum' ? .18 : .17;
+          assert.ok(layout.top >= 0 && layout.top < layout.height * topLimit,
+            mode + ' uses the upper part of the caption-safe area: ' + JSON.stringify(layout));
+        }
         assert.equal(layout.litBelow, 0, mode + ' does not paint over the track caption: ' + JSON.stringify(layout));
       }
       const audible = await evaluate('return window.__visualEnergy();');

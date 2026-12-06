@@ -113,7 +113,9 @@ describe('caption-safe visualization layout', () => {
     assert.match(grid, /bottom = visualBottom - h \* \.02/);
     assert.match(grid, /available = bottom - visualTop/);
     assert.match(grid, /Math\.round\(\(available \+ gap\) \/ \(cell \+ gap\)\)/);
-    assert.match(grid, /lit = Math\.pow\(value, \.6\) \* rows/);
+    assert.match(grid, /lit = value \* rows/);
+    assert.match(grid, /position = c \/ \(cols - 1\)/);
+    assert.match(grid, /matrix\.at\(position\)/);
     assert.match(terrain, /floor = visualBottom - h \* \.008/);
     assert.match(terrain, /area = visualBottom - visualTop/);
   });
