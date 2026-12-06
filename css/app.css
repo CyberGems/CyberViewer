@@ -1726,7 +1726,8 @@
   /*
    * Edge rail = dedicated full-height element (never half-height flex bugs).
    * Handle = only the pill hit target (not a full-height flex box).
-   * Hover: same 1px thickness; soft outer glow only.
+   * Hover: resting 1px rail stays neutral; a short tapered beam + soft halo
+   * lights up around the toggle handle and fades smoothly at both ends.
    */
   #sidebar-edge-rail {
     position: absolute;
@@ -1740,20 +1741,68 @@
     border: 0;
     background: rgba(var(--cyber-rail-rgb), 0.75);
     pointer-events: none;
-    transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    transition: opacity 0.15s ease;
+  }
+  #sidebar-edge-rail::before,
+  #sidebar-edge-rail::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    border-radius: 999px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.75);
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #sidebar-edge-rail::before {
+    left: -2.5px;
+    width: 6px;
+    height: 168px;
+    filter: blur(3px);
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(var(--cyber-accent-rgb), 0.45) 30%,
+      rgba(var(--cyber-accent-rgb), 0.45) 70%,
+      transparent 100%
+    );
+  }
+  #sidebar-edge-rail::after {
+    left: -0.5px;
+    width: 2px;
+    height: 176px;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(var(--cyber-accent-rgb), 0.38) 14%,
+      var(--cyber-accent) 28%,
+      var(--cyber-accent) 72%,
+      rgba(var(--cyber-accent-rgb), 0.38) 86%,
+      transparent 100%
+    );
   }
   body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail {
     bottom: 36px;
   }
+  /* Keep the tapered glow centered on #sidebar-handle when the 36px statusbar shortens the rail. */
+  body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail::before,
+  body.statusbar-visible:not(.empty-state):not(.ghost-mode) #sidebar-edge-rail::after {
+    top: calc(50% + 18px);
+  }
   body:not(.sidebar-open) #sidebar-edge-rail {
     left: 0;
   }
-  body.sidebar-handle-hover #sidebar-edge-rail {
-    background: rgba(var(--cyber-accent-rgb), 0.5);
-    /* Tight glow — reduced by half */
-    box-shadow:
-      0 0 2px rgba(var(--cyber-accent-rgb), 0.25),
-      0 0 4px rgba(var(--cyber-accent-rgb), 0.11);
+  body:not(.sidebar-open) #sidebar-edge-rail::before {
+    left: 0;
+    width: 4px;
+  }
+  body:not(.sidebar-open) #sidebar-edge-rail::after {
+    left: 0;
+  }
+  body.sidebar-handle-hover #sidebar-edge-rail::before,
+  body.sidebar-handle-hover #sidebar-edge-rail::after {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
   }
   body.ghost-mode #sidebar-edge-rail {
     display: none;
@@ -1837,6 +1886,8 @@
     text-shadow: 0 0 6px rgba(var(--cyber-accent-rgb), 0.5);
   }
   @media (prefers-reduced-motion: reduce) {
+    #sidebar-edge-rail::before,
+    #sidebar-edge-rail::after,
     #sidebar-handle,
     #sidebar-handle-arrow {
       transition: none;
@@ -9103,6 +9154,20 @@ html[data-theme='light'] #main-img {
 }
 html[data-theme='light'] #viewer-wrap::before {
   opacity: 0.5;
+}
+html[data-theme='light'] #sidebar-edge-rail::after {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(var(--cyber-accent-rgb), 0.32) 14%,
+    var(--cyber-accent-bright) 28%,
+    var(--cyber-accent-bright) 72%,
+    rgba(var(--cyber-accent-rgb), 0.32) 86%,
+    transparent 100%
+  );
+}
+html[data-theme='light'] body.sidebar-handle-hover #sidebar-edge-rail::before {
+  opacity: 0.55;
 }
 
 /* Neon glows read as smudges on a pale surface: drop the text halos. */
