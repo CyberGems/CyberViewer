@@ -1002,6 +1002,13 @@ function setShortcutsPopoverOpen(open) {
       gridVideo.hidden = !video;
     }
     button.blur();
+    const modeBadge = $('shortcuts-popover-mode');
+    if (modeBadge) {
+      const audio = video && window.CVFormats?.isAudio?.(state.images[state.current]);
+      const modeKey = !video ? 'shortcuts_mode_image' : (audio ? 'shortcuts_mode_audio' : 'shortcuts_mode_video');
+      modeBadge.dataset.i18n = modeKey;
+      modeBadge.textContent = CVI18n.t(modeKey);
+    }
   }
   return next;
 }

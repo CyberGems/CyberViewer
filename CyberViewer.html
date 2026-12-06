@@ -35,7 +35,10 @@
     <svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M14 9.5h.01M17.5 9.5h.01M6.5 13h.01M10 13h.01M14 13h.01M17.5 13h.01M8.5 15.5h7"/></svg>
   </button>
   <section id="shortcuts-popover" class="shortcuts-popover" role="dialog" aria-labelledby="shortcuts-popover-title" hidden>
-    <div id="shortcuts-popover-title" class="shortcuts-popover-title" data-i18n="shortcuts_title">Atajos de teclado</div>
+    <div class="shortcuts-popover-header">
+      <div id="shortcuts-popover-title" class="shortcuts-popover-title" data-i18n="shortcuts_title">Atajos de teclado</div>
+      <span id="shortcuts-popover-mode" class="shortcuts-popover-mode" data-i18n="shortcuts_mode_image">Imágenes</span>
+    </div>
     <div class="shortcuts-grid" id="shortcuts-grid-image">
       <div class="shortcuts-col">
         <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_view">VISTA Y NAVEGACIÓN</div>
@@ -54,18 +57,14 @@
           <div><dt><kbd>S</kbd></dt><dd data-i18n="shortcuts_slideshow">PRESENTACIÓN</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>O</kbd></dt><dd data-i18n="open_dir">ABRIR</dd></div>
           <div><dt><kbd>Alt</kbd><kbd>O</kbd></dt><dd data-i18n="menu_open_folder">ABRIR CARPETA</dd></div>
+          <div><dt><kbd>Ctrl</kbd><kbd>L</kbd></dt><dd data-i18n="youtube_open">Abrir enlace de YouTube</dd></div>
+          <div><dt><kbd>W</kbd></dt><dd data-i18n="shortcuts_show_folder">MOSTRAR EN CARPETA</dd></div>
           <div><dt><kbd>F</kbd></dt><dd data-i18n="shortcuts_favorite">FAVORITO</dd></div>
           <div><dt><kbd>P</kbd></dt><dd data-i18n="shortcuts_props">PROPIEDADES</dd></div>
-          <div><dt><kbd>F1</kbd></dt><dd data-i18n="shortcuts_about">ACERCA DE</dd></div>
-          <div><dt><kbd>?</kbd></dt><dd data-i18n="shortcuts_help">ATAJOS</dd></div>
         </dl>
       </div>
       <div class="shortcuts-col">
         <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_edit">EDICIÓN Y ACCIONES</div>
-        <dl class="shortcuts-list video-shortcuts">
-          <div><dt><kbd data-i18n="key_space">Espacio</kbd></dt><dd data-i18n="video_toggle_keys">REPRODUCIR / PAUSAR</dd></div>
-          <div><dt><kbd>M</kbd></dt><dd data-i18n="video_mute_keys">SILENCIAR / ACTIVAR SONIDO</dd></div>
-        </dl>
         <dl class="shortcuts-list">
           <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd data-i18n="shortcuts_rotate">ROTAR 90°</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>Z</kbd></dt><dd data-i18n="edit_undo">DESHACER</dd></div>
@@ -84,6 +83,8 @@
           <div><dt><kbd>Win</kbd><kbd>↑</kbd></dt><dd data-i18n="shortcuts_max">MAXIMIZAR / RESTAURAR</dd></div>
           <div><dt><kbd>Alt</kbd><kbd>F4</kbd></dt><dd data-i18n="shortcuts_close_window">CERRAR VENTANA</dd></div>
           <div><dt><kbd>Alt</kbd><kbd>Shift</kbd><kbd>V</kbd></dt><dd data-i18n="shortcuts_global_hotkey">MOSTRAR / OCULTAR VENTANA</dd></div>
+          <div><dt><kbd>F1</kbd></dt><dd data-i18n="shortcuts_about">ACERCA DE</dd></div>
+          <div><dt><kbd>?</kbd></dt><dd data-i18n="shortcuts_help">ATAJOS</dd></div>
         </dl>
       </div>
     </div>
@@ -95,23 +96,43 @@
           <div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd data-i18n="video_seek_keys">SALTAR 5 S</dd></div>
           <div><dt><kbd>M</kbd></dt><dd data-i18n="video_mute_keys">SILENCIAR / ACTIVAR SONIDO</dd></div>
           <div><dt><kbd>&gt;</kbd><kbd>&lt;</kbd></dt><dd data-i18n="video_speed_keys">VELOCIDAD</dd></div>
+          <div><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd data-i18n="shortcuts_prev_next">ANTERIOR / SIGUIENTE</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>F</kbd></dt><dd data-i18n="menu_fullscreen">PANTALLA COMPLETA</dd></div>
         </dl>
-      </div>
-      <div class="shortcuts-col audio-visual-keys">
-        <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_audio">AUDIO</div>
-        <dl class="shortcuts-list">
-          <div><dt><kbd>V</kbd></dt><dd data-i18n="shortcuts_visualizer_next">VISUALIZACIÓN SIGUIENTE</dd></div>
-          <div><dt><kbd>Shift</kbd><kbd>V</kbd></dt><dd data-i18n="shortcuts_visualizer_prev">VISUALIZACIÓN ANTERIOR</dd></div>
-        </dl>
+        <div class="shortcuts-sub audio-visual-keys">
+          <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_audio">AUDIO</div>
+          <dl class="shortcuts-list">
+            <div><dt><kbd>V</kbd></dt><dd data-i18n="shortcuts_visualizer_next">VISUALIZACIÓN SIGUIENTE</dd></div>
+            <div><dt><kbd>Shift</kbd><kbd>V</kbd></dt><dd data-i18n="shortcuts_visualizer_prev">VISUALIZACIÓN ANTERIOR</dd></div>
+            <div><dt><kbd>Ctrl</kbd><kbd>S</kbd></dt><dd data-i18n="shortcuts_mp3_save_tags">GUARDAR ETIQUETAS MP3 (EN PROPIEDADES)</dd></div>
+          </dl>
+        </div>
+        <div class="shortcuts-sub">
+          <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_tabs">PESTAÑAS</div>
+          <dl class="shortcuts-list">
+            <div><dt><kbd>Ctrl</kbd><kbd>Tab</kbd></dt><dd data-i18n="tabs_cycle">Cambiar de pestaña</dd></div>
+            <div><dt><kbd>Ctrl</kbd><kbd>W</kbd></dt><dd data-i18n="tabs_close">Cerrar pestaña</dd></div>
+            <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd data-i18n="tabs_reopen">Reabrir pestaña cerrada</dd></div>
+          </dl>
+        </div>
       </div>
       <div class="shortcuts-col">
         <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_general">GENERAL</div>
         <dl class="shortcuts-list">
           <div><dt><kbd>Ctrl</kbd><kbd>O</kbd></dt><dd data-i18n="menu_open">Abrir archivo...</dd></div>
+          <div><dt><kbd>Alt</kbd><kbd>O</kbd></dt><dd data-i18n="menu_open_folder">ABRIR CARPETA</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>L</kbd></dt><dd data-i18n="youtube_open">Abrir enlace de YouTube</dd></div>
-          <div><dt><kbd>Ctrl</kbd><kbd>I</kbd></dt><dd data-i18n="shortcuts_props">PROPIEDADES</dd></div>
+          <div><dt><kbd>W</kbd></dt><dd data-i18n="shortcuts_show_folder">MOSTRAR EN CARPETA</dd></div>
+          <div><dt><kbd>F</kbd></dt><dd data-i18n="shortcuts_favorite">FAVORITO</dd></div>
+          <div><dt><kbd>P</kbd></dt><dd data-i18n="shortcuts_props">PROPIEDADES</dd></div>
+          <div><dt><kbd>Del</kbd></dt><dd data-i18n="shortcuts_delete">PAPELERA</dd></div>
           <div><dt><kbd>Esc</kbd></dt><dd data-i18n="shortcuts_close">CERRAR</dd></div>
+          <div><dt><kbd>Ctrl</kbd><kbd>,</kbd></dt><dd data-i18n="shortcuts_config">CONFIGURACIÓN</dd></div>
+          <div><dt><kbd>Alt</kbd><kbd>M</kbd></dt><dd data-i18n="shortcuts_menu">MENÚ</dd></div>
+          <div><dt><kbd>Win</kbd><kbd>↓</kbd></dt><dd data-i18n="shortcuts_min">MINIMIZAR</dd></div>
+          <div><dt><kbd>Win</kbd><kbd>↑</kbd></dt><dd data-i18n="shortcuts_max">MAXIMIZAR / RESTAURAR</dd></div>
+          <div><dt><kbd>Alt</kbd><kbd>F4</kbd></dt><dd data-i18n="shortcuts_close_window">CERRAR VENTANA</dd></div>
+          <div><dt><kbd>Alt</kbd><kbd>Shift</kbd><kbd>V</kbd></dt><dd data-i18n="shortcuts_global_hotkey">MOSTRAR / OCULTAR VENTANA</dd></div>
           <div><dt><kbd>F1</kbd></dt><dd data-i18n="shortcuts_about">ACERCA DE</dd></div>
           <div><dt><kbd>?</kbd></dt><dd data-i18n="shortcuts_help">ATAJOS</dd></div>
         </dl>

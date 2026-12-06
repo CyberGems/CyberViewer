@@ -7233,13 +7233,31 @@
     }
   }
   .shortcuts-popover[hidden] { display: none; }
-  .shortcuts-popover-title {
+  .shortcuts-popover-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     margin-bottom: 10px;
+  }
+  .shortcuts-popover-title {
     color: var(--cyber-accent-ink);
     font: 700 11px/1.2 var(--font-ui);
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
+  .shortcuts-popover-mode {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border: 1px solid rgba(var(--cyber-accent-rgb), 0.35);
+    border-radius: 999px;
+    background: rgba(var(--cyber-accent-rgb), 0.12);
+    color: var(--cyber-accent-ink);
+    font: 700 9px/1.3 var(--font-ui);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .shortcuts-sub { margin-top: 12px; }
   .shortcuts-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -129,6 +129,19 @@ describe('title bar Help menu', () => {
     assert.match(css, /\.shortcuts-list dd\s*\{[\s\S]*?white-space:\s*normal;/);
     assert.doesNotMatch(css, /\.shortcuts-list dd\s*\{[^}]*text-overflow:\s*ellipsis;/);
 
+    // Header mode indicator and audited per-mode sheets
+    assert.match(html, /id="shortcuts-popover-mode"[^>]*data-i18n="shortcuts_mode_image"/);
+    assert.match(appJs, /const modeKey = !video \? 'shortcuts_mode_image' : \(audio \? 'shortcuts_mode_audio' : 'shortcuts_mode_video'\);/);
+    const imgGrid = html.slice(html.indexOf('id="shortcuts-grid-image"'), html.indexOf('id="shortcuts-grid-video"'));
+    const vidGrid = html.slice(html.indexOf('id="shortcuts-grid-video"'), html.indexOf('</section>', html.indexOf('id="shortcuts-grid-video"')));
+    assert.doesNotMatch(imgGrid, /video-shortcuts/);
+    assert.equal((vidGrid.match(/class="shortcuts-col"/g) || []).length, 2, 'video/audio shortcuts sheet uses 2 balanced columns');
+    assert.match(vidGrid, /<kbd>P<\/kbd><\/dt><dd data-i18n="shortcuts_props"/);
+    assert.doesNotMatch(vidGrid, /<kbd>Ctrl<\/kbd><kbd>I<\/kbd>/);
+    assert.match(vidGrid, /data-i18n="shortcuts_sec_tabs"/);
+    assert.match(vidGrid, /data-i18n="shortcuts_show_folder"/);
+    assert.match(vidGrid, /data-i18n="shortcuts_mp3_save_tags"/);
+
     // Key combinations present
     const expectedKeys = [
       '<kbd>B</kbd>', '<kbd>A</kbd>', '<kbd>S</kbd>', '<kbd>Ctrl</kbd><kbd>O</kbd>',
