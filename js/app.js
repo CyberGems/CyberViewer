@@ -6816,6 +6816,10 @@ document.addEventListener('keydown', e => {
       return;
     }
     if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
+      if (window.CVMp3TagEditor.isSaving?.()) {
+        e.preventDefault();
+        return;
+      }
       if (window.CVMp3TagEditor.hasOpenOverlay()) {
         window.CVMp3TagEditor.closeOverlays();
         e.preventDefault();
@@ -6926,12 +6930,16 @@ document.addEventListener('keydown', e => {
       return;
     }
     if ($('modal-properties').classList.contains('active')) {
+      if (window.CVMp3TagEditor?.isSaving?.()) {
+        e.preventDefault();
+        return;
+      }
       const target = e.target;
       const inTagInteractive = window.CVMp3TagEditor?.isActive() && target && target !== $('props-close-btn')
         && (target.closest?.('.props-mp3-tabs, .tag-editor-grid, .tag-editor-actions, .tag-unknown-drawer, .props-cover-actions, #props-panel-lyrics') || target === $('props-tag-save-btn'));
       if (!inTagInteractive) {
         const btn = $('props-close-btn');
-        if (btn) btn.click();
+        if (btn && !btn.disabled) btn.click();
         e.preventDefault();
       }
       return;
@@ -8408,6 +8416,7 @@ function closeModal(id) {
 window.closeModal = closeModal;
 
 function requestClosePropertiesModal() {
+  if (window.CVMp3TagEditor?.isSaving?.()) return;
   if (window.CVMp3TagEditor?.isActive() && window.CVMp3TagEditor.isDirty()) {
     showCyberConfirm({
       title: CVI18n.t('tag_discard_title'),

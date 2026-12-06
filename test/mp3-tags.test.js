@@ -472,4 +472,13 @@ describe('MP3 tag editor UI wiring and conventions', () => {
     assert.match(videoPlayerJs, /releaseMediaHandle/);
     assert.match(main, /cancelMediaReads/);
   });
+
+  it('disables Properties close controls while saving MP3 tags', () => {
+    const tagEditorJs = fs.readFileSync(path.join(root, 'js/mp3-tag-editor.js'), 'utf8');
+    assert.match(tagEditorJs, /isSaving:\s*\(\)\s*=>\s*active\s*&&\s*saving/);
+    assert.match(tagEditorJs, /const closeLocked = active && saving;/);
+    assert.match(app, /if \(window\.CVMp3TagEditor\?\.isSaving\?\.\(\)\) return;/);
+    assert.match(app, /if \(window\.CVMp3TagEditor\.isSaving\?\.\(\)\)\s*\{\s*e\.preventDefault\(\);\s*return;\s*\}/);
+    assert.match(css, /#modal-properties #props-close-btn:disabled,\s*#modal-properties \.modal-close-btn:disabled/);
+  });
 });

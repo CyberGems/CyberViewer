@@ -121,9 +121,15 @@ window.CVMp3TagEditor = (() => {
 
   function updateSaveButton() {
     const saveBtn = $('props-tag-save-btn');
-    if (!saveBtn) return;
-    saveBtn.hidden = !active;
-    saveBtn.disabled = !active || saving || !isDirty();
+    if (saveBtn) {
+      saveBtn.hidden = !active;
+      saveBtn.disabled = !active || saving || !isDirty();
+    }
+    const closeLocked = active && saving;
+    const closeBtn = $('props-close-btn');
+    if (closeBtn) closeBtn.disabled = closeLocked;
+    const headerCloseBtn = $('modal-properties')?.querySelector('.modal-close-btn');
+    if (headerCloseBtn) headerCloseBtn.disabled = closeLocked;
   }
 
   function updateTabDots() {
@@ -929,6 +935,10 @@ window.CVMp3TagEditor = (() => {
     if (coverActions) coverActions.hidden = true;
     const saveBtn = $('props-tag-save-btn');
     if (saveBtn) { saveBtn.hidden = true; saveBtn.disabled = true; }
+    const closeBtn = $('props-close-btn');
+    if (closeBtn) closeBtn.disabled = false;
+    const headerCloseBtn = modal?.querySelector('.modal-close-btn');
+    if (headerCloseBtn) headerCloseBtn.disabled = false;
   }
 
   function formatSaveError(res) {
@@ -1365,6 +1375,7 @@ window.CVMp3TagEditor = (() => {
     save,
     pasteCover,
     isActive: () => active,
+    isSaving: () => active && saving,
     isBasicTab: () => active && activeTab === 'basic' && !unknownOpen,
     isDirty,
     hasOpenOverlay,

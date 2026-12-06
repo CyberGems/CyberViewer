@@ -256,9 +256,35 @@ app.whenReady().then(async () => {
   }
   console.log('PASS MP3 tag editor switches cleanly across all three themes');
 
-  // 8. Save tags + cover and verify live UI refresh & disk persistence
-  await evaluate("$('props-tag-save-btn').click();");
-  await until(() => evaluate("return $('props-tag-save-btn').disabled === true;"), 'save completed');
+  // 8. Save tags + cover, verify close controls lock during save, and verify live UI refresh & disk persistence
+  const duringSave = await evaluate(`
+    $('props-tag-save-btn').click();
+    const stateWhileSaving = {
+      isSaving: window.CVMp3TagEditor.isSaving() === true,
+      closeDisabled: $('props-close-btn').disabled === true,
+      headerCloseDisabled: document.querySelector('#modal-properties .modal-close-btn').disabled === true
+    };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    $('modal-properties').click();
+    return {
+      ...stateWhileSaving,
+      propsOpen: $('modal-properties').classList.contains('active'),
+      confirmOpen: $('modal-cyber-confirm').classList.contains('active')
+    };
+  `);
+  assert.equal(duringSave.isSaving, true, 'isSaving() is true immediately on Save');
+  assert.equal(duringSave.closeDisabled, true, 'Footer Close button disabled while saving');
+  assert.equal(duringSave.headerCloseDisabled, true, 'Header X close button disabled while saving');
+  assert.equal(duringSave.propsOpen, true, 'Properties remains open while saving');
+  assert.equal(duringSave.confirmOpen, false, 'Discard confirmation does not open while saving');
+
+  await until(() => evaluate(`
+    return !window.CVMp3TagEditor.isSaving() &&
+      $('props-tag-save-btn').disabled === true &&
+      $('props-close-btn').disabled === false &&
+      document.querySelector('#modal-properties .modal-close-btn').disabled === false;
+  `), 'save completed and close controls re-enabled');
+  console.log('PASS Properties close controls lock while saving without triggering Discard prompt');
   await until(() => evaluate(`
     return $('audio-name-btn')?.textContent === 'Smoke Title — 東京' &&
       $('audio-tags')?.textContent === 'Smoke Artist · Smoke Album' &&

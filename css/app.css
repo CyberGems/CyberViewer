@@ -5293,6 +5293,12 @@
   }
 
   /* ── MP3 TAG EDITOR (AIMP-style inside #modal-properties) ── */
+  #modal-properties #props-close-btn:disabled,
+  #modal-properties .modal-close-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
   #modal-properties[data-mp3-editor='true'] .props-modal-box {
     max-width: 920px !important;
     height: min(668px, calc(100vh - 48px));
