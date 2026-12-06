@@ -48,8 +48,16 @@ const { createMediaResponse } = require('./lib/media-protocol');
 const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thumb-cache');
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { analyzeWaveform } = require('./lib/waveform-analysis');
+const { readMp3Tags, writeMp3Tags, MAX_COVER_BYTES } = require('./lib/mp3-tags');
+const { analyzeTrackGain, analyzeBpm } = require('./lib/mp3-analysis');
 let waveformAnalysis = null;
-app.on('before-quit', () => waveformAnalysis?.controller.abort());
+let mp3GainAnalysis = null;
+let mp3BpmAnalysis = null;
+app.on('before-quit', () => {
+  waveformAnalysis?.controller.abort();
+  mp3GainAnalysis?.controller.abort();
+  mp3BpmAnalysis?.controller.abort();
+});
 const { clampWindowBounds, MIN_W, MIN_H, nextBoundsAttempt, boundsMatch, provisionalBoundsForMaximize } = require('./lib/window-bounds');
 const { initUpdater, setAutoCheckEnabled, isPortableBuild } = require('./lib/updater');
 const { buildBackup, parseBackup } = require('./lib/settings-backup');
@@ -3389,6 +3397,123 @@ ipcMain.handle('get-audio-tags', async (event, filePath) => {
     };
   } catch (_) {
     return { ok: false };
+  }
+});
+
+ipcMain.handle('mp3-tags:read', async (_event, filePath) => {
+  try {
+    const absPath = resolveAllowedPath(filePath);
+    if (!/\.mp3$/i.test(absPath) || !isExistingMediaFile(absPath)) {
+      return { ok: false, error: 'Not an MP3 file' };
+    }
+    return await readMp3Tags(absPath);
+  } catch (error) {
+    return { ok: false, error: error.message || 'Failed to read MP3 tags' };
+  }
+});
+
+ipcMain.handle('mp3-tags:write', async (_event, filePath, payload) => {
+  try {
+    const absPath = resolveAllowedPath(filePath);
+    if (!/\.mp3$/i.test(absPath) || !isExistingMediaFile(absPath)) {
+      return { ok: false, error: 'Not an MP3 file' };
+    }
+    return await writeMp3Tags(absPath, payload || {});
+  } catch (error) {
+    return { ok: false, error: error.message || 'Failed to write MP3 tags' };
+  }
+});
+
+ipcMain.handle('mp3-tags:pick-cover', async (event) => {
+  const owner = BrowserWindow.fromWebContents(event.sender) || win;
+  const lang = getUiLang();
+  const result = await dialog.showOpenDialog(owner, {
+    title: tMenu('dialog_pick_cover_title', lang),
+    filters: [
+      { name: tMenu('dialog_pick_cover_filter', lang), extensions: ['jpg', 'jpeg', 'png', 'webp'] },
+      { name: tMenu('dialog_open_filter_all', lang), extensions: ['*'] }
+    ],
+    properties: ['openFile']
+  });
+  if (result.canceled || !result.filePaths.length) {
+    return { ok: false, canceled: true };
+  }
+  const chosen = result.filePaths[0];
+  try {
+    const raw = await fs.promises.readFile(chosen);
+    if (!raw.length) return { ok: false, error: 'Empty image file' };
+    const ext = path.extname(chosen).toLowerCase();
+    let mime = '';
+    let outBuf = null;
+    if (ext === '.png' && raw.length >= 8 && raw[0] === 0x89 && raw[1] === 0x50 && raw[2] === 0x4e && raw[3] === 0x47) {
+      mime = 'image/png';
+      outBuf = raw;
+    } else if ((ext === '.jpg' || ext === '.jpeg') && raw.length >= 3 && raw[0] === 0xff && raw[1] === 0xd8) {
+      mime = 'image/jpeg';
+      outBuf = raw;
+    } else {
+      const img = nativeImage.createFromBuffer(raw);
+      if (img.isEmpty()) return { ok: false, error: 'Unsupported cover image' };
+      mime = 'image/jpeg';
+      outBuf = img.toJPEG(90);
+    }
+    if (!outBuf || !outBuf.length || outBuf.length > MAX_COVER_BYTES) {
+      return { ok: false, error: 'Cover image exceeds 10 MB limit' };
+    }
+    return {
+      ok: true,
+      mime,
+      size: outBuf.length,
+      dataUrl: `data:${mime};base64,${outBuf.toString('base64')}`
+    };
+  } catch (error) {
+    return { ok: false, error: error.message || 'Failed to read cover image' };
+  }
+});
+
+ipcMain.handle('mp3-tags:analyze-gain', async (event, filePath) => {
+  let absPath;
+  try {
+    absPath = resolveAllowedPath(filePath);
+    if (!/\.mp3$/i.test(absPath) || !isExistingMediaFile(absPath)) {
+      return { ok: false, error: 'Not an MP3 file' };
+    }
+  } catch (error) {
+    return { ok: false, error: error.message || 'Invalid path' };
+  }
+  mp3GainAnalysis?.controller.abort();
+  const job = { controller: new AbortController(), sender: event.sender };
+  mp3GainAnalysis = job;
+  const cancel = () => job.controller.abort();
+  event.sender.once('destroyed', cancel);
+  try {
+    return await analyzeTrackGain(absPath, job.controller.signal);
+  } finally {
+    event.sender.removeListener('destroyed', cancel);
+    if (mp3GainAnalysis === job) mp3GainAnalysis = null;
+  }
+});
+
+ipcMain.handle('mp3-tags:analyze-bpm', async (event, filePath) => {
+  let absPath;
+  try {
+    absPath = resolveAllowedPath(filePath);
+    if (!/\.mp3$/i.test(absPath) || !isExistingMediaFile(absPath)) {
+      return { ok: false, error: 'Not an MP3 file' };
+    }
+  } catch (error) {
+    return { ok: false, error: error.message || 'Invalid path' };
+  }
+  mp3BpmAnalysis?.controller.abort();
+  const job = { controller: new AbortController(), sender: event.sender };
+  mp3BpmAnalysis = job;
+  const cancel = () => job.controller.abort();
+  event.sender.once('destroyed', cancel);
+  try {
+    return await analyzeBpm(absPath, job.controller.signal);
+  } finally {
+    event.sender.removeListener('destroyed', cancel);
+    if (mp3BpmAnalysis === job) mp3BpmAnalysis = null;
   }
 });
 

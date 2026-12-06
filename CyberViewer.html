@@ -1233,6 +1233,19 @@
       <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-properties" data-i18n-title="close" title="Cerrar">&#10005;</button>
     </div>
     <div class="modal-body">
+      <div class="props-mp3-tabs" id="props-mp3-tabs" role="tablist" data-i18n-aria="props_mp3_tabs_aria" aria-label="MP3 tag sections" hidden>
+        <button type="button" class="props-mp3-tab active" id="props-tab-basic" data-props-tab="basic" role="tab" aria-selected="true" aria-controls="props-panel-basic" data-i18n="props_tab_basic">Basic</button>
+        <button type="button" class="props-mp3-tab" id="props-tab-lyrics" data-props-tab="lyrics" role="tab" aria-selected="false" aria-controls="props-panel-lyrics" data-i18n="props_tab_lyrics">Lyrics</button>
+        <button type="button" class="props-mp3-tab" id="props-tab-id3v1" data-props-tab="id3v1" role="tab" aria-selected="false" aria-controls="props-panel-tags">
+          <span data-i18n="props_tab_id3v1">ID3v1</span>
+          <span class="props-tab-dot" id="props-dot-id3v1" hidden aria-hidden="true"></span>
+        </button>
+        <button type="button" class="props-mp3-tab" id="props-tab-id3v2" data-props-tab="id3v2" role="tab" aria-selected="false" aria-controls="props-panel-tags">
+          <span data-i18n="props_tab_id3v2">ID3v2</span>
+          <span class="props-tab-dot" id="props-dot-id3v2" hidden aria-hidden="true"></span>
+        </button>
+      </div>
+      <div id="props-panel-basic" class="props-tab-panel" role="tabpanel">
       <div class="props-grid-layout">
         <!-- LEFT: structured data -->
         <div class="props-left-col">
@@ -1260,6 +1273,7 @@
             <div class="props-row"><span class="props-key" data-i18n="props_k_size">Tamaño</span><span class="props-val props-val-digit" id="props-size">-</span></div>
             <div class="props-row" id="props-audio-codec-row" hidden><span class="props-key" data-i18n="props_audio_codec">Códec de audio</span><span class="props-val" id="props-audio-codec">-</span></div>
             <div class="props-row" id="props-duration-row" hidden><span class="props-key" data-i18n="audio_duration">Duración</span><span class="props-val props-val-digit" id="props-duration">-</span></div>
+            <div class="props-row" id="props-mp3-tags-row" hidden><span class="props-key" data-i18n="props_k_tags">Tags</span><span class="props-val" id="props-mp3-tags-val">-</span></div>
             <div class="props-row"><span class="props-key" data-i18n="props_k_dims">Dimensiones</span><span class="props-val props-val-digit" id="props-dims">-</span></div>
             <div class="props-row"><span class="props-key" data-i18n="props_k_ratio">Proporción</span><span class="props-val props-val-digit" id="props-ratio">-</span></div>
             <div class="props-row"><span class="props-key" data-i18n="props_k_mp">Megapíxeles</span><span class="props-val props-val-digit" id="props-mp">-</span></div>
@@ -1280,8 +1294,202 @@
               <div id="props-youtube-preview" class="props-youtube-preview" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg><span>YouTube</span></div>
             </div>
             <div class="props-preview-readout" id="props-readout">—</div>
+            <div class="props-cover-actions" id="props-cover-actions" hidden>
+              <button type="button" class="top-btn props-cover-btn" id="props-cover-change-btn" data-i18n="tag_cover_change">Change cover</button>
+              <button type="button" class="top-btn props-cover-btn" id="props-cover-remove-btn" data-i18n="tag_cover_remove">Remove cover</button>
+            </div>
           </div>
         </div>
+      </div>
+      </div>
+
+      <div id="props-panel-lyrics" class="props-tab-panel" role="tabpanel" hidden>
+        <div class="tag-lyrics-bar">
+          <div class="tag-lyrics-heading">
+            <label class="tag-lyrics-label" for="tag-lyrics" data-i18n="tag_lyrics_label">Lyrics (USLT)</label>
+            <span class="tag-lyrics-notice" id="tag-lyrics-notice" data-i18n="tag_lyrics_removed_notice" hidden>ID3v2 tag is marked for removal.</span>
+          </div>
+          <button type="button" class="top-btn tag-mini-btn" id="tag-lyrics-clear-btn" data-i18n="tag_clear">Clear</button>
+        </div>
+        <textarea id="tag-lyrics" class="tag-input tag-textarea tag-lyrics-textarea" data-i18n-aria="props_tab_lyrics" aria-label="Lyrics" spellcheck="true"></textarea>
+      </div>
+
+      <div id="props-panel-tags" class="props-tab-panel" role="tabpanel" hidden>
+        <div class="tag-editor-grid">
+          <div class="tag-col tag-col-left">
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-track" data-i18n="tag_track">Track #</label>
+              <div class="tag-control tag-pair-row">
+                <div class="tag-pair-group">
+                  <input type="text" inputmode="numeric" id="tag-track" class="tag-input tag-input-short" maxlength="6" data-i18n-aria="tag_track" aria-label="Track #">
+                  <span class="tag-pair-sep" aria-hidden="true">/</span>
+                  <input type="text" inputmode="numeric" id="tag-track-total" class="tag-input tag-input-short" maxlength="6" data-i18n-aria="tag_track_total" aria-label="Total tracks">
+                </div>
+                <label class="tag-inline-label" for="tag-disk" data-i18n="tag_disk">Disk #</label>
+                <div class="tag-pair-group">
+                  <input type="text" inputmode="numeric" id="tag-disk" class="tag-input tag-input-short" maxlength="6" data-i18n-aria="tag_disk" aria-label="Disk #">
+                  <span class="tag-pair-sep" aria-hidden="true">/</span>
+                  <input type="text" inputmode="numeric" id="tag-disk-total" class="tag-input tag-input-short" maxlength="6" data-i18n-aria="tag_disk_total" aria-label="Total disks">
+                </div>
+              </div>
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-title" data-i18n="tag_title">Title</label>
+              <input type="text" id="tag-title" class="tag-input" data-i18n-aria="tag_title" aria-label="Title">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-artist" data-i18n="tag_artist">Artist</label>
+              <input type="text" id="tag-artist" class="tag-input" data-i18n-aria="tag_artist" aria-label="Artist">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-album" data-i18n="tag_album">Album</label>
+              <input type="text" id="tag-album" class="tag-input" data-i18n-aria="tag_album" aria-label="Album">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-genre" data-i18n="tag_genre">Genre</label>
+              <div class="tag-control tag-genre-year-row">
+                <div class="tag-combo-wrap">
+                  <input type="text" id="tag-genre" class="tag-input tag-combo-input" autocomplete="off" data-i18n-aria="tag_genre" aria-label="Genre">
+                  <button type="button" class="tag-combo-btn" id="tag-genre-btn" data-i18n-aria="tag_genre_list" aria-label="Choose genre" aria-haspopup="listbox" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <label class="tag-inline-label" for="tag-year" data-i18n="tag_year">Year</label>
+                <input type="text" id="tag-year" class="tag-input tag-input-year" maxlength="10" data-i18n-aria="tag_year" aria-label="Year">
+              </div>
+            </div>
+            <div class="tag-field-row tag-field-row-top">
+              <label class="tag-label tag-label-top" for="tag-comment" data-i18n="tag_comment">Comment</label>
+              <textarea id="tag-comment" class="tag-input tag-textarea tag-comment-textarea" data-i18n-aria="tag_comment" aria-label="Comment"></textarea>
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-url" data-i18n="tag_url">URL</label>
+              <div class="tag-input-addon">
+                <input type="text" id="tag-url" class="tag-input" inputmode="url" spellcheck="false" data-i18n-aria="tag_url" aria-label="URL">
+                <button type="button" class="tag-addon-btn cyber-tooltip tooltip-align-right" id="tag-url-open-btn" data-i18n-aria="tag_url_open" data-i18n-title="tag_url_open" aria-label="Open URL" disabled>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-album-artist" data-i18n="tag_album_artist">Album Artist</label>
+              <input type="text" id="tag-album-artist" class="tag-input" data-i18n-aria="tag_album_artist" aria-label="Album Artist">
+            </div>
+            <div class="tag-field-row" id="tag-unknown-row">
+              <span class="tag-label" aria-hidden="true"></span>
+              <div class="tag-unknown-trigger-wrap">
+                <button type="button" class="tag-link-btn" id="tag-unknown-btn" data-i18n="tag_unknown_fields">Unknown fields...</button>
+                <span class="tag-unknown-badge" id="tag-unknown-count" hidden>0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="tag-col tag-col-right">
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-copyright" data-i18n="tag_copyright">Copyright</label>
+              <input type="text" id="tag-copyright" class="tag-input" data-i18n-aria="tag_copyright" aria-label="Copyright">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-publisher" data-i18n="tag_publisher">Publisher</label>
+              <input type="text" id="tag-publisher" class="tag-input" data-i18n-aria="tag_publisher" aria-label="Publisher">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-composer" data-i18n="tag_composer">Composer</label>
+              <input type="text" id="tag-composer" class="tag-input" data-i18n-aria="tag_composer" aria-label="Composer">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-conductor" data-i18n="tag_conductor">Conductor</label>
+              <input type="text" id="tag-conductor" class="tag-input" data-i18n-aria="tag_conductor" aria-label="Conductor">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-encoded-by" data-i18n="tag_encoded_by">Encoded By</label>
+              <input type="text" id="tag-encoded-by" class="tag-input" data-i18n-aria="tag_encoded_by" aria-label="Encoded By">
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-mood" data-i18n="tag_mood">Mood</label>
+              <div class="tag-combo-wrap">
+                <input type="text" id="tag-mood" class="tag-input tag-combo-input" autocomplete="off" data-i18n-aria="tag_mood" aria-label="Mood">
+                <button type="button" class="tag-combo-btn" id="tag-mood-btn" data-i18n-aria="tag_mood_list" aria-label="Choose mood" aria-haspopup="listbox" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="tag-field-row tag-split-row">
+              <label class="tag-label" for="tag-catalog" data-i18n="tag_catalog">Catalog</label>
+              <div class="tag-split-pair">
+                <input type="text" id="tag-catalog" class="tag-input" data-i18n-aria="tag_catalog" aria-label="Catalog">
+                <label class="tag-sub-label" for="tag-isrc" data-i18n="tag_isrc">ISRC</label>
+                <input type="text" id="tag-isrc" class="tag-input" maxlength="24" data-i18n-aria="tag_isrc" aria-label="ISRC">
+              </div>
+            </div>
+            <div class="tag-field-row tag-split-row">
+              <label class="tag-label" for="tag-rating" data-i18n="tag_rating">User Rating</label>
+              <div class="tag-split-pair">
+                <input type="number" id="tag-rating" class="tag-input" min="0" max="5" step="1" value="0" data-i18n-aria="tag_rating" aria-label="User Rating">
+                <label class="tag-sub-label" for="tag-key" data-i18n="tag_key">Key</label>
+                <input type="text" id="tag-key" class="tag-input" maxlength="16" data-i18n-aria="tag_key" aria-label="Key">
+              </div>
+            </div>
+            <div class="tag-field-row tag-split-row">
+              <label class="tag-label" for="tag-track-gain" data-i18n="tag_track_gain">Track Gain (dB)</label>
+              <div class="tag-split-pair">
+                <div class="tag-input-addon">
+                  <input type="text" id="tag-track-gain" class="tag-input" data-i18n-aria="tag_track_gain" aria-label="Track Gain (dB)">
+                  <button type="button" class="tag-addon-btn cyber-tooltip tooltip-align-right" id="tag-calc-gain-btn" data-i18n-aria="tag_calc_gain" data-i18n-title="tag_calc_gain" aria-label="Calculate Track Gain">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  </button>
+                </div>
+                <label class="tag-sub-label" for="tag-bpm" data-i18n="tag_bpm">BPM</label>
+                <div class="tag-input-addon">
+                  <input type="text" id="tag-bpm" class="tag-input" maxlength="12" data-i18n-aria="tag_bpm" aria-label="BPM">
+                  <button type="button" class="tag-addon-btn cyber-tooltip tooltip-align-right" id="tag-calc-bpm-btn" data-i18n-aria="tag_calc_bpm" data-i18n-title="tag_calc_bpm" aria-label="Detect BPM">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="tag-field-row tag-split-row">
+              <label class="tag-label" for="tag-album-gain" data-i18n="tag_album_gain">Album Gain (dB)</label>
+              <div class="tag-split-pair">
+                <input type="text" id="tag-album-gain" class="tag-input" data-i18n-aria="tag_album_gain" aria-label="Album Gain (dB)">
+                <span class="tag-sub-label" aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="tag-field-row">
+              <label class="tag-label" for="tag-compilation" data-i18n="tag_compilation">Part Of Compilation</label>
+              <div class="tag-compilation-wrap">
+                <input type="checkbox" id="tag-compilation" class="tag-checkbox" data-i18n-aria="tag_compilation" aria-label="Part Of Compilation">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tag-editor-actions">
+          <label class="tag-remove-label" for="tag-remove-checkbox">
+            <input type="checkbox" id="tag-remove-checkbox" class="tag-checkbox">
+            <span data-i18n="tag_remove">Remove tag</span>
+          </label>
+          <div class="tag-action-menus">
+            <button type="button" class="top-btn tag-menu-btn" id="tag-copy-btn" aria-haspopup="menu" aria-expanded="false">
+              <span data-i18n="tag_copy_to">Copy to...</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <button type="button" class="top-btn tag-menu-btn" id="tag-case-btn" aria-haspopup="menu" aria-expanded="false">
+              <span data-i18n="tag_case">Case</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="props-unknown-drawer" class="tag-unknown-drawer" hidden>
+        <div class="tag-unknown-drawer-head">
+          <span class="tag-unknown-drawer-title" data-i18n="tag_unknown_title">Unknown fields</span>
+          <button type="button" class="top-btn tag-mini-btn" id="tag-unknown-close-btn" data-i18n="tag_unknown_back">Back</button>
+        </div>
+        <p class="tag-unknown-empty" id="tag-unknown-empty" data-i18n="tag_unknown_empty" hidden>No additional frames in this tag.</p>
+        <div class="tag-unknown-list" id="tag-unknown-list"></div>
       </div>
     </div>
     <div class="modal-footer props-footer">
@@ -1296,7 +1504,13 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>
         </button>
       </div>
-      <button type="button" class="top-btn btn-primary" id="props-close-btn" data-close-modal="modal-properties"><span class="btn-label" data-i18n="props_close">Cerrar</span><span class="btn-key-hint" aria-hidden="true"><svg class="btn-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a3 3 0 0 1-3 3H4m0 0l5-5m-5 5l5 5"/></svg></span></button>
+      <div class="props-footer-right">
+        <button type="button" class="top-btn btn-primary props-tag-save-btn" id="props-tag-save-btn" hidden disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
+          <span class="btn-label" data-i18n="tag_save">Save</span>
+        </button>
+        <button type="button" class="top-btn btn-primary" id="props-close-btn" data-close-modal="modal-properties"><span class="btn-label" data-i18n="props_close">Cerrar</span><span class="btn-key-hint" aria-hidden="true"><svg class="btn-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a3 3 0 0 1-3 3H4m0 0l5-5m-5 5l5 5"/></svg></span></button>
+      </div>
     </div>
   </div>
 </div>
@@ -2241,6 +2455,7 @@
 <script src="js/audio-waveform.js"></script>
 <script src="js/youtube-player.js"></script>
 <script src="js/config-selects.js"></script>
+<script src="js/mp3-tag-editor.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

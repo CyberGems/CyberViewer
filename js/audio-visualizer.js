@@ -970,5 +970,5 @@ window.CVAudioVisuals = (() => {
     new ResizeObserver(resize).observe(caption);
     new MutationObserver(resize).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
-  return { initialize, attach, prepare, refresh, localize, cycle };
+  return { initialize, attach, prepare, refresh, localize, cycle, refreshTags: () => { if (image) void showTags(image); } };
 })();

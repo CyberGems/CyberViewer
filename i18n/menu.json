@@ -49,7 +49,9 @@
     "video_edit_unsupported": "Video and audio editing is not supported",
     "explorer_verb": "View with CyberViewer",
     "restore_hidden_one": "Restore hidden ({count})",
-    "restore_hidden_other": "Restore hidden ({count})"
+    "restore_hidden_other": "Restore hidden ({count})",
+    "dialog_pick_cover_title": "Select cover image",
+    "dialog_pick_cover_filter": "Images"
   },
   "es": {
     "file": "Archivo",
@@ -101,7 +103,9 @@
     "video_edit_unsupported": "La edición de video y audio no está disponible",
     "explorer_verb": "Ver con CyberViewer",
     "restore_hidden_one": "Restaurar oculto ({count})",
-    "restore_hidden_other": "Restaurar ocultos ({count})"
+    "restore_hidden_other": "Restaurar ocultos ({count})",
+    "dialog_pick_cover_title": "Seleccionar carátula",
+    "dialog_pick_cover_filter": "Imágenes"
   },
   "de": {
     "file": "Datei",
@@ -153,7 +157,9 @@
     "video_edit_unsupported": "Das Bearbeiten von Video und Audio wird nicht unterstützt",
     "explorer_verb": "Mit CyberViewer anzeigen",
     "restore_hidden_one": "Ausgeblendetes wiederherstellen ({count})",
-    "restore_hidden_other": "Ausgeblendete wiederherstellen ({count})"
+    "restore_hidden_other": "Ausgeblendete wiederherstellen ({count})",
+    "dialog_pick_cover_title": "Cover-Bild auswählen",
+    "dialog_pick_cover_filter": "Bilder"
   },
   "fr": {
     "file": "Fichier",
@@ -205,7 +211,9 @@
     "video_edit_unsupported": "L’édition de vidéos et d’audio n’est pas prise en charge",
     "explorer_verb": "Afficher avec CyberViewer",
     "restore_hidden_one": "Restaurer le masqué ({count})",
-    "restore_hidden_other": "Restaurer les masquées ({count})"
+    "restore_hidden_other": "Restaurer les masquées ({count})",
+    "dialog_pick_cover_title": "Choisir une pochette",
+    "dialog_pick_cover_filter": "Images"
   },
   "it": {
     "file": "File",
@@ -257,7 +265,9 @@
     "video_edit_unsupported": "La modifica di video e audio non è supportata",
     "explorer_verb": "Visualizza con CyberViewer",
     "restore_hidden_one": "Ripristina nascosto ({count})",
-    "restore_hidden_other": "Ripristina nascoste ({count})"
+    "restore_hidden_other": "Ripristina nascoste ({count})",
+    "dialog_pick_cover_title": "Seleziona immagine di copertina",
+    "dialog_pick_cover_filter": "Immagini"
   },
   "pt": {
     "file": "Arquivo",
@@ -309,6 +319,8 @@
     "video_edit_unsupported": "A edição de vídeo e áudio não tem suporte",
     "explorer_verb": "Exibir com o CyberViewer",
     "restore_hidden_one": "Restaurar oculto ({count})",
-    "restore_hidden_other": "Restaurar ocultas ({count})"
+    "restore_hidden_other": "Restaurar ocultas ({count})",
+    "dialog_pick_cover_title": "Selecionar imagem de capa",
+    "dialog_pick_cover_filter": "Imagens"
   }
 }
