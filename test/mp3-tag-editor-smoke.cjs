@@ -164,6 +164,13 @@ app.whenReady().then(async () => {
   await until(() => evaluate("return window.__copiedClipboardText === 'Sample Track.mp3';"), 'copy name button');
   console.log('PASS Path sits under Name and Copy Name copies the filename');
 
+  const measureBox = () => evaluate(`
+    const box = document.querySelector('#modal-properties .props-modal-box').getBoundingClientRect();
+    const footer = document.querySelector('#modal-properties .props-footer').getBoundingClientRect();
+    return { width: box.width, height: box.height, footerTop: footer.top };
+  `);
+  const baseBox = await measureBox();
+
   // 3. Edit ID3v2 fields
   await evaluate(`
     $('props-tab-id3v2').click();
@@ -181,7 +188,15 @@ app.whenReady().then(async () => {
     $('tag-compilation').checked = true;
     $('tag-compilation').dispatchEvent(new Event('change', { bubbles: true }));
   `);
+  const v2Box = await measureBox();
+  assert.ok(Math.abs(v2Box.height - baseBox.height) <= 1 && Math.abs(v2Box.footerTop - baseBox.footerTop) <= 1, 'ID3v2 keeps consistent modal size');
   assert.equal(await evaluate("return $('props-tag-save-btn').disabled === false;"), true, 'Save enables on ID3v2 edit');
+
+  // Check Unknown fields drawer also keeps consistent modal size
+  await evaluate("$('tag-unknown-btn').click();");
+  const unkBox = await measureBox();
+  assert.ok(Math.abs(unkBox.height - baseBox.height) <= 1 && Math.abs(unkBox.footerTop - baseBox.footerTop) <= 1, 'Unknown drawer keeps consistent modal size');
+  await evaluate("$('tag-unknown-close-btn').click();");
 
   // 4. Edit Lyrics
   await evaluate(`
@@ -190,9 +205,14 @@ app.whenReady().then(async () => {
     ly.value = 'Line one\\nLine two';
     ly.dispatchEvent(new Event('input', { bubbles: true }));
   `);
+  const lyricsBox = await measureBox();
+  assert.ok(Math.abs(lyricsBox.height - baseBox.height) <= 1 && Math.abs(lyricsBox.footerTop - baseBox.footerTop) <= 1, 'Lyrics keeps consistent modal size');
 
   // 5. Verify ID3v1 constraints and edit ID3v1 title
   await evaluate("$('props-tab-id3v1').click();");
+  const v1Box = await measureBox();
+  assert.ok(Math.abs(v1Box.height - baseBox.height) <= 1 && Math.abs(v1Box.footerTop - baseBox.footerTop) <= 1, 'ID3v1 keeps consistent modal size');
+  console.log('PASS Modal size and footer position remain consistent across all MP3 tabs');
   const v1State = await evaluate(`
     return {
       titleDisabled: $('tag-title').disabled,

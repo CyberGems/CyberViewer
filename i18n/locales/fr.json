@@ -938,7 +938,7 @@
     "tag_cover_change": "Changer la pochette",
     "tag_cover_paste": "Coller la pochette",
     "tag_cover_paste_tooltip": "Coller la pochette depuis le presse-papiers (Ctrl+V)",
-    "tag_cover_save": "Enregistrer la pochette",
+    "tag_cover_save": "Enregistrer la pochette sous...",
     "tag_cover_remove": "Retirer la pochette",
     "tag_cover_drop_hint": "Déposez une image pour définir la pochette",
     "tag_cover_updated": "Aperçu de la pochette mis à jour (cliquez sur Enregistrer pour appliquer)",

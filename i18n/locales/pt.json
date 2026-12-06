@@ -938,7 +938,7 @@
     "tag_cover_change": "Alterar capa",
     "tag_cover_paste": "Colar capa",
     "tag_cover_paste_tooltip": "Colar imagem de capa da área de transferência (Ctrl+V)",
-    "tag_cover_save": "Salvar capa",
+    "tag_cover_save": "Salvar capa como...",
     "tag_cover_remove": "Remover capa",
     "tag_cover_drop_hint": "Solte uma imagem para definir a capa",
     "tag_cover_updated": "Pré-visualização da capa atualizada (clique em Salvar para aplicar)",

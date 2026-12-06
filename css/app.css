@@ -5252,12 +5252,51 @@
   /* ── MP3 TAG EDITOR (AIMP-style inside #modal-properties) ── */
   #modal-properties[data-mp3-editor='true'] .props-modal-box {
     max-width: 920px !important;
+    height: min(668px, calc(100vh - 48px));
+  }
+  #modal-properties[data-mp3-editor='true'] .modal-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  #modal-properties[data-mp3-editor='true'] .props-mp3-tabs {
+    flex-shrink: 0;
+  }
+  #modal-properties[data-mp3-editor='true'] .props-tab-panel,
+  #modal-properties[data-mp3-editor='true'] .tag-unknown-drawer {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  #modal-properties[data-mp3-editor='true'] #props-panel-basic .props-grid-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  #modal-properties[data-mp3-editor='true'] .props-preview-stage {
+    max-height: none;
+  }
+  #modal-properties[data-mp3-editor='true'] .tag-lyrics-textarea {
+    flex: 1 1 auto;
+    min-height: 220px !important;
+    resize: none;
+  }
+  #modal-properties[data-mp3-editor='true'] .tag-editor-actions {
+    margin-top: auto;
+    padding-top: 10px;
+  }
+  #modal-properties[data-mp3-editor='true'] .tag-unknown-list {
+    flex: 1 1 auto;
+    max-height: none;
   }
   .props-mp3-tabs[hidden],
   .props-tab-panel[hidden],
+  #modal-properties[data-mp3-editor='true'] .props-tab-panel[hidden],
   .props-cover-actions[hidden],
   .props-cover-drop-overlay[hidden],
   .tag-unknown-drawer[hidden],
+  #modal-properties[data-mp3-editor='true'] .tag-unknown-drawer[hidden],
   #props-tag-save-btn[hidden],
   .props-tab-dot[hidden],
   .tag-unknown-badge[hidden],
@@ -5325,6 +5364,9 @@
     font-size: 11px;
     letter-spacing: 0.4px;
     text-transform: none;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
     border-radius: 5px;
     color: var(--cyber-text);
     background: rgba(var(--cyber-tint-rgb), 0.03);

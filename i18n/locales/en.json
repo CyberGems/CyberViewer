@@ -938,7 +938,7 @@
     "tag_cover_change": "Change cover",
     "tag_cover_paste": "Paste cover",
     "tag_cover_paste_tooltip": "Paste cover image from clipboard (Ctrl+V)",
-    "tag_cover_save": "Save cover",
+    "tag_cover_save": "Save cover as...",
     "tag_cover_remove": "Remove cover",
     "tag_cover_drop_hint": "Drop image to set cover",
     "tag_cover_updated": "Cover preview updated (click Save to apply)",

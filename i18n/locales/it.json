@@ -938,7 +938,7 @@
     "tag_cover_change": "Cambia copertina",
     "tag_cover_paste": "Incolla copertina",
     "tag_cover_paste_tooltip": "Incolla l’immagine di copertina dagli appunti (Ctrl+V)",
-    "tag_cover_save": "Salva copertina",
+    "tag_cover_save": "Salva copertina come...",
     "tag_cover_remove": "Rimuovi copertina",
     "tag_cover_drop_hint": "Rilascia un’immagine per impostare la copertina",
     "tag_cover_updated": "Anteprima della copertina aggiornata (fai clic su Salva per applicare)",

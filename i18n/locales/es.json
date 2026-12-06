@@ -938,7 +938,7 @@
     "tag_cover_change": "Cambiar carátula",
     "tag_cover_paste": "Pegar carátula",
     "tag_cover_paste_tooltip": "Pegar carátula desde el portapapeles (Ctrl+V)",
-    "tag_cover_save": "Guardar carátula",
+    "tag_cover_save": "Guardar carátula como...",
     "tag_cover_remove": "Quitar carátula",
     "tag_cover_drop_hint": "Suelta una imagen para usarla de carátula",
     "tag_cover_updated": "Vista previa de carátula actualizada (pulsa Guardar para aplicar)",

@@ -938,7 +938,7 @@
     "tag_cover_change": "Cover ändern",
     "tag_cover_paste": "Cover einfügen",
     "tag_cover_paste_tooltip": "Cover-Bild aus der Zwischenablage einfügen (Strg+V)",
-    "tag_cover_save": "Cover speichern",
+    "tag_cover_save": "Cover speichern unter...",
     "tag_cover_remove": "Cover entfernen",
     "tag_cover_drop_hint": "Bild hier ablegen, um es als Cover festzulegen",
     "tag_cover_updated": "Cover-Vorschau aktualisiert (zum Anwenden auf Speichern klicken)",
