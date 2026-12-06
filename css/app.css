@@ -7205,15 +7205,15 @@
 
   .shortcuts-popover {
     position: fixed;
-    top: 54px;
-    right: 138px;
+    top: 50px;
+    right: clamp(12px, calc(100vw - 672px), 138px);
     z-index: 1000001;
-    width: min(390px, calc(100vw - 24px));
-    max-height: min(480px, calc(100vh - 70px));
+    width: min(660px, calc(100vw - 24px));
+    max-height: calc(100vh - 66px);
     overflow-y: auto;
     scrollbar-width: thin;
     box-sizing: border-box;
-    padding: 12px 14px;
+    padding: 14px 18px;
     border: 1px solid rgba(var(--cyber-accent-rgb), 0.42);
     border-radius: 6px;
     background: linear-gradient(135deg, rgba(var(--cyber-menu-raise-rgb), 0.96), rgba(var(--cyber-ink-rgb), 0.94));
@@ -7233,9 +7233,9 @@
   .shortcuts-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    gap: 24px;
   }
-  @media (max-width: 440px) {
+  @media (max-width: 580px) {
     .shortcuts-grid {
       grid-template-columns: 1fr;
       gap: 12px;
@@ -7261,8 +7261,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     min-height: 27px;
+    padding: 3px 0;
     border-top: 1px solid rgba(var(--cyber-accent-rgb), 0.10);
   }
   .shortcuts-list > div:first-child {
@@ -7272,13 +7273,14 @@
   .shortcuts-list dd { margin: 0; }
   .shortcuts-list dt { display: flex; gap: 3px; flex-shrink: 0; align-items: center; }
   .shortcuts-list dd {
+    flex: 1 1 auto;
+    min-width: 0;
     color: var(--cyber-muted);
-    font: 600 10px/1 var(--font-ui);
+    font: 600 10px/1.25 var(--font-ui);
     letter-spacing: 0.06em;
     text-align: right;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
   .shortcuts-list kbd {
     min-width: 16px;
