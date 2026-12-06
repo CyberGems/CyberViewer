@@ -13,8 +13,8 @@ if (!process.versions.electron) {
   try {
     fs.writeSync(mp3, tag);
     const frames = Buffer.concat(Array(1000).fill(frame));
-    // Stay above the 50 MiB whole-decode cap: this fixture specifically tests
-    // persistence of progressive peaks and damage rather than a full snapshot.
+    // More than thirty minutes of audio keeps this fixture progressive: it
+    // tests persistence of partial peaks and damage rather than a full snapshot.
     for (let i=0; i<130; i++) fs.writeSync(mp3, frames);
   } finally { fs.closeSync(mp3); }
   assert.ok(fs.statSync(path.join(dir, 'Large CBR.mp3')).size > 50 * 1024 * 1024);

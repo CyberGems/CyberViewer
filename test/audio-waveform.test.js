@@ -115,11 +115,26 @@ test('switching tracks cancels obsolete analysis and cache clearing does not sca
   assert.equal(h.api.diagnostics().full, false);
 });
 
-test('large MP3s keep bounded progressive analysis without a full read', async () => {
+test('MP3s above 50 MiB still get a full shape when duration and memory are bounded', async () => {
+  const h = harness(); h.track.file.size = 100 * 1024 * 1024;
+  h.api.attach(h.track); h.api.setDuration(h.track, 1200);
+  await h.run(1200);
+  assert.equal(h.reads.length, 1);
+  assert.equal(h.api.diagnostics().full, true);
+});
+
+test('long MP3s keep bounded progressive analysis without a full read', async () => {
   const h = harness(); h.track.file.size = 60 * 1024 * 1024;
   h.api.attach(h.track); h.api.setDuration(h.track, 3600);
   h.api.offerSegment(h.track, new Uint8Array(100), 0, 10, 3600);
   await h.run(100); await h.run(1200);
   assert.equal(h.reads.length, 0);
   assert.ok(h.api.diagnostics().known > 0);
+});
+
+test('oversized compressed files remain progressive even with a short declared duration', async () => {
+  const h = harness(); h.track.file.size = 161 * 1024 * 1024;
+  h.api.attach(h.track); h.api.setDuration(h.track, 120);
+  await h.run(1200);
+  assert.equal(h.reads.length, 0);
 });

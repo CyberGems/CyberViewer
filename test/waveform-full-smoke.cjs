@@ -23,7 +23,13 @@ if (!process.versions.electron) {
   }, window: { width: 1100, height: 800, maximized: false } }));
   const frame = Buffer.alloc(417); frame.set([0xff, 0xfb, 0x90, 0]);
   const file = path.join(dir, 'Whole track.mp3');
-  fs.writeFileSync(file, Buffer.concat(Array(4600).fill(frame)));
+  // A large valid ID3 padding area crosses the former 50 MiB limit while
+  // keeping actual decoding fast and the playback window small.
+  const tagSize = 51 * 1024 * 1024, tag = Buffer.alloc(tagSize + 10);
+  tag.write('ID3'); tag[3] = 4;
+  for (let i = 0; i < 4; i++) tag[6 + i] = (tagSize >>> ((3 - i) * 7)) & 127;
+  fs.writeFileSync(file, tag); fs.appendFileSync(file, Buffer.concat(Array(4600).fill(frame)));
+  assert.ok(fs.statSync(file).size > 50 * 1024 * 1024);
   require('../main');
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   const until = async (check, label) => {

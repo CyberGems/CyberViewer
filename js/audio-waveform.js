@@ -23,11 +23,10 @@ window.CVAudioWaveform = (() => {
   // FLAC, Ogg/Opus and MP4 still need container headers for a full decode.
   // MP3 segment analysis below never fetches data or waits in the media pump.
   const MAX_DECODE_BYTES = 160 * 1024 * 1024;
-  // MP3s play through the sliding-window streamer, which only feeds the bytes
-  // playback has read. A background full decode of ordinary MP3s (up to this
-  // cap) builds the whole waveform right away; larger files stay progressive,
-  // where the PCM of a full decode would compete with playback for memory.
-  const MP3_FULL_DECODE_BYTES = 50 * 1024 * 1024;
+  // Bound decoded PCM as well as compressed bytes. At 8 kHz mono, thirty
+  // minutes uses about 55 MiB of retained PCM during reduction. A high-bitrate
+  // track can exceed 50 MiB without needing more PCM than a smaller MP3.
+  const MAX_DECODE_SECONDS = 30 * 60;
   const MAX_CACHE = 8;
   const cache = new Map();
   let waveAbort = null;
@@ -433,8 +432,7 @@ window.CVAudioWaveform = (() => {
   // known. A seek only invalidates segment jobs, never this whole-track job.
   function maybeLoad(duration) {
     if (started || !file || !Number.isFinite(duration) || duration <= 0) return;
-    const cap = /\.mp3$/i.test(file.name) ? MP3_FULL_DECODE_BYTES : MAX_DECODE_BYTES;
-    if (file.size > cap) { started = true; return; }
+    if (file.size > MAX_DECODE_BYTES || duration > MAX_DECODE_SECONDS) { started = true; return; }
     void load(file, duration);
   }
 
