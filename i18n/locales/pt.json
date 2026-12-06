@@ -466,6 +466,7 @@
     "shortcuts_min": "MINIMIZAR",
     "shortcuts_max": "MAXIMIZAR",
     "shortcuts_close_window": "FECHAR JANELA",
+    "shortcuts_global_hotkey": "MOSTRAR / OCULTAR JANELA",
     "titlebar_about": "Sobre o CyberViewer",
     "menu_next": "Próxima imagem",
     "menu_prev": "Imagem anterior",

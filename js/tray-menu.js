@@ -46,7 +46,9 @@ let currentState = {
   version: '',
   lang: 'en',
   isVisible: false,
-  shortcut: 'Alt+Shift+V',
+  // The main process sends the resolved chord with every state update;
+  // renderView only runs from that handler, so there is no default here.
+  shortcut: '',
   showTrayRecents: true,
   showSuiteRecommendations: true,
   recents: [],

@@ -466,6 +466,7 @@
     "shortcuts_min": "RIDUCI",
     "shortcuts_max": "INGRANDISCI",
     "shortcuts_close_window": "CHIUDI FINESTRA",
+    "shortcuts_global_hotkey": "MOSTRA / NASCONDI FINESTRA",
     "titlebar_about": "Informazioni su CyberViewer",
     "menu_next": "Immagine successiva",
     "menu_prev": "Immagine precedente",

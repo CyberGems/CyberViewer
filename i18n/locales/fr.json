@@ -466,6 +466,7 @@
     "shortcuts_min": "RÉDUIRE",
     "shortcuts_max": "AGRANDIR",
     "shortcuts_close_window": "FERMER LA FENÊTRE",
+    "shortcuts_global_hotkey": "AFFICHER / MASQUER LA FENÊTRE",
     "titlebar_about": "À propos de CyberViewer",
     "menu_next": "Image suivante",
     "menu_prev": "Image précédente",

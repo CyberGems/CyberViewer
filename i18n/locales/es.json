@@ -466,6 +466,7 @@
     "shortcuts_min": "MINIMIZAR",
     "shortcuts_max": "MAXIMIZAR",
     "shortcuts_close_window": "CERRAR VENTANA",
+    "shortcuts_global_hotkey": "MOSTRAR / OCULTAR VENTANA",
     "titlebar_about": "Acerca de CyberViewer",
     "menu_next": "Imagen siguiente",
     "menu_prev": "Imagen anterior",

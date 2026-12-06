@@ -466,6 +466,7 @@
     "shortcuts_min": "MINIMIEREN",
     "shortcuts_max": "MAXIMIEREN",
     "shortcuts_close_window": "FENSTER SCHLIESSEN",
+    "shortcuts_global_hotkey": "FENSTER EIN-/AUSBLENDEN",
     "titlebar_about": "Info zu CyberViewer",
     "menu_next": "Nächstes Bild",
     "menu_prev": "Vorheriges Bild",

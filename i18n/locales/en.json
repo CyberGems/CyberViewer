@@ -466,6 +466,7 @@
     "shortcuts_min": "MINIMIZE",
     "shortcuts_max": "MAXIMIZE",
     "shortcuts_close_window": "CLOSE WINDOW",
+    "shortcuts_global_hotkey": "SHOW / HIDE WINDOW",
     "titlebar_about": "About CyberViewer",
     "menu_next": "Next Image",
     "menu_prev": "Previous Image",
