@@ -136,10 +136,13 @@ window.CVVideo = (() => {
     syncSiblings();
     syncSpeedUi();
     if (owner?.loaded && !element.seeking && state.images[state.current] === owner) {
-      state.videoTime = current;
-      owner.videoTime = current;
-      const second = Math.floor(current);
-      if (second !== lastSavedSecond) { lastSavedSecond = second; window.CVWorkspace.changed(); }
+      // Keep the finished timeline visible, but return to completed media at
+      // the start. A paused or interrupted near-end position remains resumable.
+      const resumeTime = element.ended ? 0 : current;
+      state.videoTime = resumeTime;
+      owner.videoTime = resumeTime;
+      const second = Math.floor(resumeTime);
+      if (element.ended || second !== lastSavedSecond) { lastSavedSecond = second; window.CVWorkspace.changed(); }
     }
     const played = element.played;
     let playedSeconds = 0;
@@ -278,7 +281,7 @@ window.CVVideo = (() => {
     clearTimeout(startupTimeout);
     startupTimeout = null;
     if (owner) owner.pausedOnTabReturn = element.paused;
-    if (owner?.loaded && !element.seeking && Number.isFinite(element.currentTime)) owner.videoTime = element.currentTime;
+    if (owner?.loaded && !element.seeking && Number.isFinite(element.currentTime)) owner.videoTime = element.ended ? 0 : element.currentTime;
     if (cleanup) cleanup();
     cleanup = null;
     owner = null;

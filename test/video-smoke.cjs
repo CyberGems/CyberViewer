@@ -583,6 +583,8 @@ app.whenReady().then(async () => {
     await evaluate("window.CVVideo.element.pause(); $('video-prev').click();");
     await loaded();
     await waitFor(() => evaluate("return state.images[state.current].file.name === 'a.mp4';"), 'back to first autoplay-next video');
+    assert.ok(await evaluate('return window.CVVideo.element.paused && window.CVVideo.element.currentTime<.12 && Number($("video-seek").value)<.12;'),
+      'Returning while paused to a completed video after auto-advance stays paused at zero');
     await evaluate("$('video-loop').click();");
     assert.equal(await evaluate('return window.CVVideo.element.loop;'), true);
     assert.equal(await evaluate('return state.settings.app.mediaAutoAdvance;'), false);

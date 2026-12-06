@@ -289,6 +289,8 @@ app.whenReady().then(async () => {
     await ready();
     assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.wav');
     console.log('PASS audio autoplay-next persists, respects its switch and disables after the last folder track');
+    assert.ok(await evaluate('return window.CVVideo.element.paused && window.CVVideo.element.currentTime<.12 && Number($("video-seek").value)<.12;'),
+      'Returning while paused to completed audio after auto-advance stays paused at zero');
     const tabCount = await evaluate('return window.CVWorkspace.model.tabs.length;');
     await evaluate("state.settings.app.mediaSiblingsNewTab = true; window.CVVideo.sync(); $('video-next').click();");
     await waitFor(() => evaluate(`return window.CVWorkspace.model.tabs.length === ${tabCount + 1};`), 'audio sibling in new tab');
