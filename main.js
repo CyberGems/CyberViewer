@@ -15,6 +15,7 @@ const { createGitHubStarAction } = require('./lib/github-star');
 const starRepository = createGitHubStarAction(() => shell.openExternal('https://github.com/CyberGems/CyberViewer'));
 ipcMain.handle('github:star', () => starRepository());
 const { formatTrayTooltip } = require('./lib/tray-tooltip');
+const { loadTrayMenuDocument } = require('./lib/tray-menu-load');
 const { isPortableDataBuild, portableExecutableFile, portableUserDataPath } = require('./lib/portable-data');
 
 // Dev isolation: automated verification runs must never touch the user's saved
@@ -437,6 +438,7 @@ app.on('before-quit', event => {
   isQuitting = true;
   quitRequested = true;
   if (trayMenuPrewarmTimer) { clearTimeout(trayMenuPrewarmTimer); trayMenuPrewarmTimer = null; }
+  trayMenuLoad?.cancel();
   const resuming = waveformQuitResuming;
   waveformQuitResuming = false;
   if (!resuming && audioWaveformCache.pending) {
@@ -1110,6 +1112,7 @@ function getSuiteAppsList(lang) {
 let trayMenuWin = null;
 let trayMenuLoaded = false;
 let trayMenuPrewarmTimer = null;
+let trayMenuLoad = null;
 let trayMenuAnchor = null;
 let trayMenuHideTimer = null;
 let trayMenuShowPending = false;
@@ -1267,9 +1270,11 @@ function ensureTrayMenuWin() {
 
   menuWin.setAlwaysOnTop(true, 'pop-up-menu');
   lockTrayNavigation(menuWin);
-  menuWin.loadFile(path.join(__dirname, 'tray-menu.html')).catch((error) => {
+  const loading = loadTrayMenuDocument(menuWin, path.join(__dirname, 'tray-menu.html'), error => {
     console.error('[TRAY] the tray menu failed to load:', error);
   });
+  trayMenuLoad = loading;
+  void loading.done.then(() => { if (trayMenuLoad === loading) trayMenuLoad = null; });
 
   // A dead tray renderer leaves no dead menu: the window is dropped and the
   // next opening rebuilds it.

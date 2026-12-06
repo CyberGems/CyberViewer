@@ -50,7 +50,8 @@ describe('suite-standard tray popup wiring', () => {
 
   it('loads the popup window frameless, transparent, and prewarmed from createTray', () => {
     assert.match(mainJs, /function ensureTrayMenuWin\(\)/);
-    assert.match(mainJs, /loadFile\(path\.join\(__dirname, 'tray-menu\.html'\)\)/);
+    assert.match(mainJs, /loadTrayMenuDocument\(menuWin, path\.join\(__dirname, 'tray-menu\.html'\)/);
+    assert.match(mainJs, /trayMenuLoad\?\.cancel\(\)/);
     assert.match(mainJs, /preload: path\.join\(__dirname, 'tray-preload\.js'\)/);
     const createTrayStart = mainJs.indexOf('function createTray()');
     const hotkeyStart = mainJs.indexOf('Global toggle hotkey', createTrayStart);
