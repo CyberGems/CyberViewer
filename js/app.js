@@ -3752,6 +3752,7 @@ function showImage(idx, direction, isInitial = false) {
   if (idx < 0 || idx >= state.images.length) return;
   if (state.transitioning && direction !== null && !window.CVFormats.isPlayable(state.images[state.current])) return;
   if (!window.CVWorkspace.beforeShow(state.images[idx])) return;
+  if (direction) window.CVVideo.prepareNavigation(state.images[idx]);
   window.CVYouTube.unload();
   window.CVVideo.unload();
   if (state.resolveMainImage) state.resolveMainImage();

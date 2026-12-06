@@ -36,8 +36,9 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /auto\.setAttribute\('aria-checked', String\(autoEnabled && !element\.loop\)\)/);
     assert.match(player, /media_auto_advance_loop_audio' : 'media_auto_advance_loop_video/);
     assert.match(player, /media_auto_advance_no_audio' : 'media_auto_advance_no_video/);
-    assert.match(player, /const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey\(image\.file\.path\) === pendingAutoPlayPath;/);
-    assert.match(player, /playAfterOpen \|\| window\.CVMedia\.shouldPlayMediaOnOpen/);
+    assert.match(player, /const navigationPlayback = pendingPlayback\?\.path === mediaPathKey\(image\.file\.path\) \? pendingPlayback.play : null;/);
+    assert.match(player, /navigationPlayback \?\? window\.CVMedia\.shouldPlayMediaOnOpen/);
+    assert.match(player, /playAfterOpen = !element\.paused && !element\.ended/);
     assert.match(player, /openSibling\(1, \{ playAfterOpen: true \}\)/);
     assert.match(player, /element\.addEventListener\('ended', advanceOnEnded\)/);
     assert.match(player, /const enabled = state\.settings\.app\.mediaAutoAdvance === false;\s*state\.settings\.app\.mediaAutoAdvance = enabled;/);

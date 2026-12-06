@@ -30,7 +30,7 @@ window.CVVideo = (() => {
   let previewStarted = false;
   let previewPendingTime = -1;
   let loadedAt = 0;
-  let pendingAutoPlayPath = '';
+  let pendingPlayback = null;
   // Timeline of the latest local media open, in ms since load() started:
   // metadata parsed, first frame decoded, saved position restored and the
   // moment the spinner gave way to the frame. Read it with
@@ -333,8 +333,8 @@ window.CVVideo = (() => {
     delete image.mediaError;
     if (!recovery) delete image.mediaRecoveryStopped;
     const savedTime = recovery ? 0 : window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
-    const playAfterOpen = !!pendingAutoPlayPath && mediaPathKey(image.file.path) === pendingAutoPlayPath;
-    pendingAutoPlayPath = '';
+    const navigationPlayback = pendingPlayback?.path === mediaPathKey(image.file.path) ? pendingPlayback.play : null;
+    pendingPlayback = null;
     unload();
     sourceUrl = url;
     const token = generation;
@@ -445,7 +445,7 @@ window.CVVideo = (() => {
           sync();
         }).catch(() => { /* keep pending */ });
       }
-      if (live() && (recovery ? recovery.play : playAfterOpen || window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
+      if (live() && (recovery ? recovery.play : navigationPlayback ?? window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image))) void play();
     };
     let readDeadline = 0;
     const armTimeout = () => {
@@ -660,13 +660,20 @@ window.CVVideo = (() => {
     auto.dataset.tooltip = autoHint;
     auto.setAttribute('aria-label', autoHint);
   }
-  function openSibling(direction, { playAfterOpen = false } = {}) {
+  function prepareNavigation(image) {
+    if (!owner || owner === image || !window.CVFormats.isPlayable(image)) return;
+    const path = mediaPathKey(image.file.path);
+    // Auto-advance already supplies an explicit Play intent while the old
+    // element is ended/paused. Manual folder arrows inherit its live state.
+    if (pendingPlayback?.path !== path) pendingPlayback = { path, play: !element.paused && !element.ended };
+  }
+  function openSibling(direction, { playAfterOpen = !element.paused && !element.ended } = {}) {
     const sibling = videoSibling(direction);
     if (!sibling || !sibling.file.path) return;
-    if (playAfterOpen) pendingAutoPlayPath = mediaPathKey(sibling.file.path);
+    const intent = pendingPlayback = { path: mediaPathKey(sibling.file.path), play: playAfterOpen };
     if (state.settings.app.mediaSiblingsNewTab) {
       void window.openImagePath(sibling.file.path, { reusePath: false }).then(opened => {
-        if (!opened) pendingAutoPlayPath = '';
+        if (!opened && pendingPlayback === intent) pendingPlayback = null;
       });
       return;
     }
@@ -674,7 +681,7 @@ window.CVVideo = (() => {
     const index = state.images.indexOf(sibling);
     if (index >= 0 && showImage) showImage(index, direction > 0 ? 'left' : 'right');
     else void window.openImagePath(sibling.file.path).then(opened => {
-      if (!opened) pendingAutoPlayPath = '';
+      if (!opened && pendingPlayback === intent) pendingPlayback = null;
     });
   }
   function advanceOnEnded() {
@@ -1108,5 +1115,6 @@ window.CVVideo = (() => {
       showToast(text('media_recovered'), 'warning', 10000);
       document.querySelector('.cyber-toast')?.setAttribute('data-media-recovery', 'true');
     },
-    streamDiagnostics: () => disposeMp3?.diagnostics() || null };
+    streamDiagnostics: () => disposeMp3?.diagnostics() || null,
+    prepareNavigation };
 })();

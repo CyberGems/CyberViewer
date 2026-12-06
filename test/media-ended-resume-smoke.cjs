@@ -71,11 +71,19 @@ if (!process.versions.electron) {
         await evaluate('state.settings.app.videoAutoplay=false;');
         await evaluate('await openImagePath(' + JSON.stringify(path.join(dir, ext, 'a.' + ext)) + ');'); await ready();
         await until(() => evaluate('return state.images.length===2;'), 'folder siblings');
-        const finish = async newTab => {
+        const finish = async (newTab, pause = true) => {
           await evaluate(`state.settings.app.mediaAutoAdvance=true; state.settings.app.mediaSiblingsNewTab=${newTab};
             const e=window.CVVideo.element; e.loop=false; e.muted=true; e.currentTime=e.duration-.2;
             await new Promise(resolve=>{if(!e.seeking)resolve();else e.addEventListener('seeked',resolve,{once:true});}); await e.play();`);
           await until(() => evaluate('return state.images[state.current]?.file.name===' + JSON.stringify('b.' + ext) + ' && !state.transitioning && !window.CVVideo.element.paused;'), 'auto advance ' + ext);
+          if (pause) await evaluate('window.CVVideo.element.pause();');
+        };
+        const previousPlaying = async button => {
+          await evaluate('$("' + button + '").click();');
+          await until(() => evaluate('return state.images[state.current]?.file.name===' + JSON.stringify('a.' + ext) +
+            ' && !state.transitioning && !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.05;'), 'previous completed track keeps Play: ' + ext + ' ' + button);
+          const resumed = await position();
+          assert.ok(resumed.time < 1, ext + ': completed track starts playing from zero: ' + JSON.stringify(resumed));
           await evaluate('window.CVVideo.element.pause();');
         };
         const originalId = await evaluate('return window.CVWorkspace.model.activeId;');
@@ -83,18 +91,27 @@ if (!process.versions.electron) {
         await evaluate('state.settings.app.videoAutoplay=true; $("video-prev").click();');
         await atStart(ext + ' returning in the same tab');
         console.log('PASS ' + ext + ': previous completed track returns to zero in the same tab');
+        await finish(false, false); await previousPlaying('video-prev');
+        console.log('PASS ' + ext + ': previous transport button keeps Play from zero');
         // A pause just before the end must remain resumable, rather than being
         // mistaken for completion by a duration/position tolerance.
         const nearEnd = await evaluate('const e=window.CVVideo.element; e.pause(); e.currentTime=e.duration-.4; return e.currentTime;');
         await ready(); await evaluate('window.CVVideo.sync(); $("video-next").click();'); await ready();
         await evaluate('$("video-prev").click();'); await ready();
         assert.ok(Math.abs((await position()).time - nearEnd) < .15, ext + ': unfinished near-end position survives');
+        assert.equal((await position()).paused, true, 'Paused folder navigation stays paused');
+        await finish(false, false); await previousPlaying('btn-prev');
+        console.log('PASS ' + ext + ': folder arrow keeps Play from zero');
         await finish(true);
         const nextId = await evaluate('return window.CVWorkspace.model.activeId;'); assert.notEqual(nextId, originalId);
         await evaluate('window.CVVideo.element.currentTime=1.25;'); await ready();
+        await evaluate('window.CVVideo.sync(); $("video-prev").click();');
+        await atStart(ext + ' previous in a new tab while paused');
         await evaluate('window.CVVideo.sync(); await window.CVWorkspace.activate(' + JSON.stringify(originalId) + ');');
         await atStart(ext + ' returning to the previous tab');
         expected.push({ id: originalId, time: 0 }, { id: nextId, time: 1.25 });
+        await finish(true, false); await previousPlaying('video-prev');
+        console.log('PASS ' + ext + ': previous in a new tab keeps Play from zero');
         console.log('PASS ' + ext + ': completed tab resets and unfinished near-end playback is retained');
       }
       await evaluate('await window.CVWorkspace.flush();');
