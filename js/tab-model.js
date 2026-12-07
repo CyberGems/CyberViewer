@@ -7,6 +7,25 @@
   'use strict';
 
   const MAX_TABS = 2000;
+  const TAB_REVEAL_PADDING_PX = 4;
+  const TAB_CLIP_TOLERANCE_PX = 1;
+  const TAB_HOVER_REVEAL_MS = 140;
+
+  function computeClippedTabScrollDelta(tab, strip, padding = TAB_REVEAL_PADDING_PX) {
+    const tabWidth = tab.right - tab.left;
+    const stripWidth = strip.right - strip.left;
+    if (tabWidth <= 0 || stripWidth <= 0) return 0;
+
+    const clippedRight = tab.right > strip.right + TAB_CLIP_TOLERANCE_PX;
+    const clippedLeft = tab.left < strip.left - TAB_CLIP_TOLERANCE_PX;
+    if (clippedLeft === clippedRight) return 0;
+
+    const effectivePadding = Math.max(0, Math.min(padding, Math.floor((stripWidth - tabWidth) / 2)));
+    if (clippedRight) {
+      return Math.ceil(tab.right - strip.right + effectivePadding);
+    }
+    return Math.floor(tab.left - strip.left - effectivePadding);
+  }
   function pathKey(value) {
     const source = youtube?.parse(value);
     if (source) return 'youtube:' + source.url;
@@ -112,5 +131,15 @@
       })) };
     }
   }
-  return { TabModel, MAX_TABS, pathKey, defaultView, cleanView };
+  return {
+    TabModel,
+    MAX_TABS,
+    TAB_REVEAL_PADDING_PX,
+    TAB_CLIP_TOLERANCE_PX,
+    TAB_HOVER_REVEAL_MS,
+    computeClippedTabScrollDelta,
+    pathKey,
+    defaultView,
+    cleanView
+  };
 });

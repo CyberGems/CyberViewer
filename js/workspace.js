@@ -11,7 +11,7 @@
 // Tabs retain document metadata and compressed clipboard blobs, never a hidden
 // full-resolution <img>, canvas, renderer process, or complete folder per tab.
 window.CVWorkspace = (() => {
-  const { TabModel, pathKey, defaultView } = window.CVTabs;
+  const { TabModel, pathKey, defaultView, TAB_HOVER_REVEAL_MS, computeClippedTabScrollDelta } = window.CVTabs;
   const model = new TabModel();
   const imageHistory = window.CVImageHistory.create({ onEvict: tab => dropHistoryOverride(tab.image) });
   const historyOverrides = new WeakMap();
@@ -1171,6 +1171,17 @@ window.CVWorkspace = (() => {
     const list = $('image-tab-list');
     let tabWheelRaf = null;
     let tabWheelTarget = 0;
+    let tabHoverRevealTimer = null;
+    let tabScrollIdleTimer = null;
+    let suppressTabRevealUntilMove = false;
+    let tabRevealPointerOrigin = null;
+    let hoveredTabShell = null;
+    const clearTabHoverRevealTimer = () => {
+      if (tabHoverRevealTimer) {
+        clearTimeout(tabHoverRevealTimer);
+        tabHoverRevealTimer = null;
+      }
+    };
     const stopTabWheelScroll = () => {
       if (tabWheelRaf) cancelAnimationFrame(tabWheelRaf);
       tabWheelRaf = null;
@@ -1193,6 +1204,7 @@ window.CVWorkspace = (() => {
       tabWheelRaf = requestAnimationFrame(stepTabWheelScroll);
     };
     list.addEventListener('wheel', event => {
+      clearTabHoverRevealTimer();
       if (event.ctrlKey || list.scrollWidth <= list.clientWidth) { stopTabWheelScroll(); return; }
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       if (!delta) return;
@@ -1207,6 +1219,65 @@ window.CVWorkspace = (() => {
     list.addEventListener('pointerover', event => {
       const button = event.target.closest('.image-tab');
       if (button) prepareTooltip(button);
+
+      const shell = event.target.closest('.image-tab-shell');
+      if (shell === hoveredTabShell) return;
+      hoveredTabShell = shell;
+      clearTabHoverRevealTimer();
+      if (
+        !shell ||
+        list.scrollWidth <= list.clientWidth + 2 ||
+        suppressTabRevealUntilMove ||
+        tabScrollIdleTimer ||
+        tabWheelRaf ||
+        tabScrollRaf ||
+        tabDrag ||
+        tabDragPending
+      ) {
+        return;
+      }
+      const pointerPos = { x: event.clientX, y: event.clientY };
+      tabHoverRevealTimer = setTimeout(() => {
+        tabHoverRevealTimer = null;
+        if (
+          !shell.isConnected ||
+          !shell.matches(':hover') ||
+          suppressTabRevealUntilMove ||
+          tabScrollIdleTimer ||
+          tabWheelRaf ||
+          tabScrollRaf ||
+          tabDrag ||
+          tabDragPending
+        ) {
+          return;
+        }
+        const delta = computeClippedTabScrollDelta(
+          shell.getBoundingClientRect(),
+          list.getBoundingClientRect()
+        );
+        if (delta !== 0) {
+          suppressTabRevealUntilMove = true;
+          tabRevealPointerOrigin = pointerPos;
+          list.scrollBy({ left: delta, behavior: 'smooth' });
+        }
+      }, TAB_HOVER_REVEAL_MS);
+    });
+    list.addEventListener('pointermove', event => {
+      if (!suppressTabRevealUntilMove) return;
+      if (
+        !tabRevealPointerOrigin ||
+        Math.abs(event.clientX - tabRevealPointerOrigin.x) >= 3 ||
+        Math.abs(event.clientY - tabRevealPointerOrigin.y) >= 3
+      ) {
+        suppressTabRevealUntilMove = false;
+        tabRevealPointerOrigin = null;
+      }
+    });
+    list.addEventListener('pointerleave', () => {
+      hoveredTabShell = null;
+      clearTabHoverRevealTimer();
+      suppressTabRevealUntilMove = false;
+      tabRevealPointerOrigin = null;
     });
     list.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -1254,6 +1325,7 @@ window.CVWorkspace = (() => {
       if (tabScrollRaf) { cancelAnimationFrame(tabScrollRaf); tabScrollRaf = null; }
     };
     const startTabScroll = (direction) => {
+      clearTabHoverRevealTimer();
       stopTabScroll();
       stopTabWheelScroll();
       tabScrollHeld = true;
@@ -1271,6 +1343,7 @@ window.CVWorkspace = (() => {
       ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stopTabScroll));
       btn.addEventListener('click', () => {
         if (tabScrollHeld) { tabScrollHeld = false; return; }
+        clearTabHoverRevealTimer();
         stopTabWheelScroll();
         tabList.scrollBy({ left: direction * tabList.clientWidth * 0.75, behavior: 'smooth' });
       });
@@ -1279,6 +1352,13 @@ window.CVWorkspace = (() => {
     bindHoldScroll($('image-tabs-scroll-right'), 1);
     bindTabDrag();
     tabList.addEventListener('scroll', syncTabOverflow, { passive: true });
+    tabList.addEventListener('scroll', () => {
+      clearTabHoverRevealTimer();
+      if (tabScrollIdleTimer) clearTimeout(tabScrollIdleTimer);
+      tabScrollIdleTimer = setTimeout(() => {
+        tabScrollIdleTimer = null;
+      }, TAB_HOVER_REVEAL_MS);
+    }, { passive: true });
     window.addEventListener('resize', revealActiveTab);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) requestAnimationFrame(revealActiveTab);
