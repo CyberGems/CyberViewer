@@ -77,7 +77,7 @@ Open a photo, a video or an audio track and it appears in the same window, at fu
 <p align="center">
   <img src="./docs/screenshots/main-en.png" alt="CyberViewer dark gallery workspace showing image tabs, thumbnail sidebar, crisp artwork canvas, and bottom editing HUD" />
 </p>
-<p align="center"><em>Multi-tab image viewer with folder thumbnail strip, lossless zoom canvas, quick editing toolbar, and metadata footer.</em></p>
+<p align="center"><em>Multi-tab image viewer with a folder thumbnail strip, fit and 1:1 controls, quick editing icons and a status bar with zoom, dimensions and file size.</em></p>
 
 <p align="center">
   <img src="./docs/screenshots/audio-en.png" alt="CyberViewer audio playback view with real-time spectrum bars, track waveform seek bar, and floating 10-band equalizer" />

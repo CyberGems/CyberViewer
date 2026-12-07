@@ -77,7 +77,7 @@ Abre una foto, un video o una pista de audio y aparece en la misma ventana, a ta
 <p align="center">
   <img src="./docs/screenshots/main-es.png" alt="Visor oscuro de CyberViewer con pestañas de imágenes, barra lateral de miniaturas, lienzo nítido y barra inferior de edición" />
 </p>
-<p align="center"><em>Visor de imágenes multipestaña con tira lateral de miniaturas, lienzo sin pérdida, barra rápida de edición y pie de metadatos.</em></p>
+<p align="center"><em>Visor de imágenes multipestaña con tira de miniaturas de carpeta, controles de ajustar y 1:1, iconos de edición rápida y barra de estado con zoom, dimensiones y tamaño de archivo.</em></p>
 
 <p align="center">
   <img src="./docs/screenshots/audio-es.png" alt="Reproductor de audio de CyberViewer con analizador espectral en vivo, forma de onda en la barra de progreso y ecualizador de 10 bandas" />
