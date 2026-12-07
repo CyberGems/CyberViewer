@@ -7211,7 +7211,6 @@
     width: min(660px, calc(100vw - 24px));
     max-height: calc(100vh - 66px);
     overflow-y: auto;
-    scrollbar-width: thin;
     box-sizing: border-box;
     padding: 14px 18px;
     border: 1px solid rgba(var(--cyber-accent-rgb), 0.3);
@@ -7226,6 +7225,23 @@
     -webkit-backdrop-filter: blur(26px) saturate(145%);
     backdrop-filter: blur(26px) saturate(145%);
     -webkit-app-region: no-drag;
+  }
+  .shortcuts-popover::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .shortcuts-popover::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .shortcuts-popover::-webkit-scrollbar-thumb {
+    background: rgba(var(--cyber-accent-rgb), 0.35);
+    border-radius: 3px;
+  }
+  .shortcuts-popover::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--cyber-accent-rgb), 0.65);
+  }
+  .shortcuts-popover::-webkit-scrollbar-button {
+    display: none;
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .shortcuts-popover {

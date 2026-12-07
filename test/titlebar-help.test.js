@@ -126,6 +126,9 @@ describe('title bar Help menu', () => {
     assert.match(css, /\.shortcuts-grid\[hidden\]\s*\{\s*display:\s*none;\s*\}/);
     assert.match(appJs, /document\.body\.appendChild\(shortcutsPopover\);/);
     assert.match(css, /\.shortcuts-popover\s*\{[\s\S]*?right:\s*clamp\(12px,\s*calc\(100vw - 672px\),\s*138px\);[\s\S]*?width:\s*min\(660px,\s*calc\(100vw - 24px\)\);[\s\S]*?max-height:\s*calc\(100vh - 66px\);[\s\S]*?-webkit-backdrop-filter:\s*blur\(26px\) saturate\(145%\);[\s\S]*?backdrop-filter:\s*blur\(26px\) saturate\(145%\);/);
+    assert.doesNotMatch(css, /\.shortcuts-popover\s*\{[^}]*scrollbar-width:\s*thin;/);
+    assert.match(css, /\.shortcuts-popover::-webkit-scrollbar\s*\{[\s\S]*?width:\s*6px;/);
+    assert.match(css, /\.shortcuts-popover::-webkit-scrollbar-thumb\s*\{[\s\S]*?rgba\(var\(--cyber-accent-rgb\),\s*0\.35\);/);
     assert.match(css, /\.shortcuts-list dd\s*\{[\s\S]*?white-space:\s*normal;/);
     assert.doesNotMatch(css, /\.shortcuts-list dd\s*\{[^}]*text-overflow:\s*ellipsis;/);
 
