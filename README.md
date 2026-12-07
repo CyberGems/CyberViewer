@@ -29,6 +29,12 @@
 
 </div>
 
+<p align="center">
+  <a href="https://cybergems.org/apps/cyberviewer/">
+    <img src="https://cybergems.org/featured/cyberviewer-en.webp" alt="CyberViewer featured desktop preview" width="840" />
+  </a>
+</p>
+
 ---
 
 ## 📑 Table of Contents

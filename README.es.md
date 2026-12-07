@@ -29,6 +29,12 @@
 
 </div>
 
+<p align="center">
+  <a href="https://cybergems.org/es/apps/cyberviewer/">
+    <img src="https://cybergems.org/featured/cyberviewer-es.webp" alt="Vista destacada de CyberViewer en escritorio" width="840" />
+  </a>
+</p>
+
 ---
 
 ## 📑 Table of Contents
