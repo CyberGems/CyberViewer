@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Licencia-GPL--3.0-1F2428.svg?style=flat-square&color=334155" alt="Licencia" />&nbsp;
+  <img src="https://img.shields.io/badge/Licencia-GPL--3.0--only-1F2428.svg?style=flat-square&color=334155" alt="Licencia" />&nbsp;
   <img src="https://img.shields.io/badge/Plataforma-Windows_10%2F11-1F2428.svg?style=flat-square&color=334155" alt="Plataforma" />&nbsp;
   <img src="https://img.shields.io/badge/Electron-45-1F2428.svg?style=flat-square&logo=electron&logoColor=white&color=334155" alt="Electron" />&nbsp;
   <a href="https://github.com/CyberGems/CyberViewer/wiki/Home-es"><img src="https://img.shields.io/badge/Wiki-Documentaci%C3%B3n-1F2428?style=flat-square&logo=gitbook&logoColor=white&color=334155" alt="Wiki" /></a>&nbsp;
@@ -63,12 +63,12 @@
 
 Abre una foto, un video o una pista de audio y aparece en la misma ventana, a tamaño completo, en segundos. Las imágenes se mantienen nítidas con cualquier zoom y se pueden recortar, rotar, redimensionar, voltear o corregir de color al momento; el video se reproduce en pestañas de medios junto a ellas, con control de velocidad, repetición y vista previa de fotogramas en la barra de progreso; el audio comparte reproductor, atajos y restauración de posición. Las pestañas, los favoritos y los archivos recientes mantienen tu trabajo a mano, y cualquier carpeta puede convertirse en una presentación a pantalla completa; activa **Restaurar sesión anterior** y todo el espacio de trabajo se reabre tras reiniciar. Cuando una imagen está lista, cópiala, imprímela, expórtala a PDF o úsala como fondo de escritorio, sin abrir un editor completo. Tus ajustes y favoritos se respaldan de forma programada en la carpeta que elijas, para que una reinstalación no te cueste la configuración. Construido con **Electron 45** y **JavaScript vanilla**.
 
-*Gratuito y de código abierto (GPLv3). CyberViewer no añade publicidad ni analítica. La reproducción opcional de YouTube se conecta a YouTube y usa su reproductor oficial.*
+*Gratuito y de código abierto (identificador SPDX: GPL-3.0-only). CyberViewer no añade publicidad ni analítica. La reproducción opcional de YouTube se conecta a YouTube y usa su reproductor oficial.*
 
 
-- **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). CyberViewer no envía tus datos por su cuenta. Las únicas conexiones automáticas están listadas ahí y ninguna contiene datos personales.
+- **Privacidad:** consulta [PRIVACY.es.md](PRIVACY.es.md). CyberViewer no envía tus datos por su cuenta. Las conexiones que realiza están listadas ahí y ninguna contiene tus datos de sesión, imágenes o ajustes.
 
-> 🌐 La interfaz admite varios idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization-es) para ver la lista actual y cómo cambiarlos.
+> 🌐 La interfaz incluye seis idiomas. Consulta [Idiomas y localización](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization-es) para ver la lista y cómo cambiarlos.
 
 ---
 
@@ -296,7 +296,7 @@ Consulta [¿Cómo se usa CyberViewer?](https://github.com/CyberGems/CyberViewer/
 ## 🛠️ Stack tecnológico y arquitectura
 
 - **Plataforma:** Windows 10 / 11 (x64)
-- **Framework:** Electron 45.3.0 + JavaScript vanilla
+- **Framework:** Electron 45 + JavaScript vanilla
 - **Seguridad:** `contextIsolation: true`, `nodeIntegration: false`, protocolo propio `cvlocal://` con lista de permitidos de rutas, cabeceras CSP
 - **UI:** ventana propia sin marco, esquinas redondeadas de DWM, consciente de DPI en múltiples monitores
 
@@ -517,7 +517,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 
 ## 📄 Licencia
 
-CyberViewer se distribuye bajo los términos de la Licencia Pública General GNU v3.0. Consulta [LICENSE](./LICENSE) para el texto completo de la licencia.
+CyberViewer se distribuye bajo la Licencia Pública General GNU v3.0 solo (identificador SPDX: GPL-3.0-only). Consulta [LICENSE](./LICENSE) para el texto completo de la licencia.
 
 Las formas de onda se analizan localmente en segundo plano con [FFmpeg](https://ffmpeg.org/) incluido, también para pistas largas. El análisis procesa las muestras en un arreglo fijo de picos, sin conservar la pista decodificada en memoria. El ejecutable de Windows procede de [las compilaciones de Gyan](https://www.gyan.dev/ffmpeg/builds/) mediante [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), bajo GPLv3. Su licencia, información de compilación y enlace al código fuente correspondiente se incluyen junto al ejecutable en `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
 

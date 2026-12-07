@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/License-GPL--3.0-1F2428.svg?style=flat-square&color=334155" alt="License" />&nbsp;
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-1F2428.svg?style=flat-square&color=334155" alt="License" />&nbsp;
   <img src="https://img.shields.io/badge/Platform-Windows_10%2F11-1F2428.svg?style=flat-square&color=334155" alt="Platform" />&nbsp;
   <img src="https://img.shields.io/badge/Electron-45-1F2428.svg?style=flat-square&logo=electron&logoColor=white&color=334155" alt="Electron" />&nbsp;
   <a href="https://github.com/CyberGems/CyberViewer/wiki"><img src="https://img.shields.io/badge/Wiki-Documentation-1F2428?style=flat-square&logo=gitbook&logoColor=white&color=334155" alt="Wiki" /></a>&nbsp;
@@ -63,12 +63,12 @@
 
 Open a photo, a video or an audio track and it appears in the same window, at full size, in seconds. Images stay sharp at any zoom and can be cropped, rotated, resized, flipped or color-corrected on the spot; video plays in media tabs beside them, with speed control, repeat and frame previews on the progress bar; audio shares the same player, shortcuts and position restore. Tabs, favorites and recent files keep your work within reach, and any folder can become a fullscreen slideshow; turn on *Restore previous session* and the whole workspace reopens after a restart. When an image is ready, copy it, print it, export it to PDF or set it as your wallpaper — no full editor required. Your settings and favorites are backed up on a schedule to the folder you pick, so a reinstall doesn't cost you your setup. Built with **Electron 45** and **vanilla JavaScript**.
 
-*Free and open source (GPLv3). CyberViewer adds no advertising or analytics. Optional YouTube playback connects to YouTube and uses its official player.*
+*Free and open source (SPDX: GPL-3.0-only). CyberViewer adds no advertising or analytics. Optional YouTube playback connects to YouTube and uses its official player.*
 
 
-- **Privacy:** see [PRIVACY.md](PRIVACY.md). CyberViewer does not send your data anywhere by itself. The only automatic connections are listed there, and none of them carries personal data.
+- **Privacy:** see [PRIVACY.md](PRIVACY.md). CyberViewer does not send your data anywhere by itself. The connections it makes are listed there, and none of them carries your session data, images or settings.
 
-> 🌐 The interface supports multiple languages. See [Languages and localization](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization) for the current list and how to switch.
+> 🌐 The interface ships six languages. See [Languages and localization](https://github.com/CyberGems/CyberViewer/wiki/Languages-and-Localization) for the list and how to switch.
 
 ---
 
@@ -296,7 +296,7 @@ See [How Do You Use CyberViewer?](https://github.com/CyberGems/CyberViewer/wiki/
 ## 🛠️ Tech Stack & Architecture
 
 - **Platform:** Windows 10 / 11 (x64)
-- **Framework:** Electron 45.3.0 + vanilla JavaScript
+- **Framework:** Electron 45 + vanilla JavaScript
 - **Security:** `contextIsolation: true`, `nodeIntegration: false`, custom `cvlocal://` protocol with path allowlist, CSP headers
 - **UI:** Custom frameless window, DWM-rounded corners, multi-monitor DPI-aware
 
@@ -517,7 +517,7 @@ Enjoying **CyberViewer**? Leave a ⭐ on GitHub to support development and help 
 
 ## 📄 License
 
-CyberViewer is distributed under the terms of the GNU General Public License v3.0. See [LICENSE](./LICENSE) for the full license text.
+CyberViewer is distributed under the GNU General Public License v3.0 only (SPDX: GPL-3.0-only). See [LICENSE](./LICENSE) for the full license text.
 
 Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks. Analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
 

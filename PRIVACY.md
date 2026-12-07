@@ -1,18 +1,18 @@
 # Privacy — CyberViewer
 
-CyberViewer runs on your PC and keeps your data on your PC. It has **no account, no telemetry, no analytics SDK and no ads**. It never sends your session data, images or settings to its author or to anyone else.
+CyberViewer runs on your PC and keeps your data on your PC. It has no account, no analytics SDK and no ads. It makes only the connections listed below, and it never sends your session data, images or settings to its author.
 
-Everything it knows (session data, images or settings) stays in `%APPDATA%\CyberViewer\` (settings, session images, backups, thumbnail cache and logs). The installer cleans file associations but does not remove app data.
+Installed builds keep data in `%APPDATA%\CyberViewer\` (settings, session images, backups, thumbnail cache and logs). Portable builds keep settings, session images, backups, the thumbnail cache and logs in a `data` folder beside the executable. The installer cleans file associations but does not remove app data.
 
 ## When CyberViewer goes online
 
-These are all the connections CyberViewer makes by itself. None of them sends your session data, images or settings. Like any request on the internet, the server sees your IP address.
+These are the connections CyberViewer can make. The update check starts on its own; the star action and YouTube playback start only when you use them. None of them sends your session data, images or settings. Like any request on the internet, the server sees your IP address.
 
 | When | Where | What for | How to turn it off |
 |---|---|---|---|
-| 8 seconds after launch | GitHub Releases, with release notes from `api.github.com` | Check for a newer version | `checkUpdatesOnStartup` in Settings |
-
-YouTube playback loads `www.youtube.com` and Google video hosts only when you start a video.
+| 8 seconds after launch, only in packaged builds and only with Update notifications on | GitHub Releases; release notes may be fetched from `api.github.com` when an update is available | Check for a newer version | Update notifications in Settings > System |
+| Only when you choose Star on GitHub in About, Help or the tray Help flyout | GitHub API through the locally installed `gh` CLI, then github.com if the CLI cannot star | Add a star, or open the repository so you can finish the action | Do not use the star action |
+| Only when you open a YouTube link or paste a link with no image | `www.youtube.com`, `www.youtube-nocookie.com`, `s.ytimg.com`, `i.ytimg.com` and Google video hosts during playback | Play the official embedded player | Do not open YouTube links |
 
 ## What CyberViewer reads on your PC
 
