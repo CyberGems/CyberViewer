@@ -160,6 +160,46 @@ describe('mp3-tags engine', () => {
     assert.ok(fs.readFileSync(withV1).equals(v1Original), 'audio bytes must be untouched');
   });
 
+  it('keeps an existing ID3v1 footer when the payload only edits ID3v2', async () => {
+    const dir = makeTempDir();
+    const mp3 = path.join(dir, 'keep-v1.mp3');
+    const audio = fakeMpegPayload(2048);
+    const v1 = Buffer.alloc(128, 0);
+    v1.write('TAG', 0, 'latin1');
+    v1.write('Keep Artist', 33, 'latin1');
+    v1.write('Keep Title', 3, 'latin1');
+    fs.writeFileSync(mp3, Buffer.concat([audio, v1]));
+
+    const res = await writeMp3Tags(mp3, { id3v2: { title: 'New Title' } });
+    assert.equal(res.ok, true);
+    assert.equal(res.tags.id3v2.title, 'New Title');
+    assert.equal(res.tags.id3v1.present, true);
+    assert.equal(res.tags.id3v1.artist, 'Keep Artist');
+    assert.equal(res.tags.id3v1.title, 'Keep Title');
+    // The footer bytes are preserved exactly, not re-encoded.
+    assert.ok(fs.readFileSync(mp3).subarray(-128).equals(v1));
+  });
+
+  it('serializes concurrent saves of the same MP3 so neither edit is lost', async () => {
+    const dir = makeTempDir();
+    const mp3 = path.join(dir, 'concurrent.mp3');
+    const audio = fakeMpegPayload(2048);
+    fs.writeFileSync(mp3, audio);
+
+    const [first, second] = await Promise.all([
+      writeMp3Tags(mp3, { id3v1: { remove: true }, id3v2: { title: 'First' } }),
+      writeMp3Tags(mp3, { id3v1: { remove: true }, id3v2: { title: 'Second', artist: 'Second Artist' } })
+    ]);
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, true);
+
+    const final = await readMp3Tags(mp3);
+    assert.equal(final.id3v2.title, 'Second');
+    assert.equal(final.id3v2.artist, 'Second Artist');
+    const disk = fs.readFileSync(mp3);
+    assert.ok(disk.subarray(disk.length - audio.length).equals(audio), 'audio bytes must be intact');
+  });
+
   it('round-trips all AIMP ID3v2.3 fields, Unicode UTF-16, cover art, lyrics, and music-metadata parsing', async () => {
     const dir = makeTempDir();
     const mp3 = path.join(dir, 'full.mp3');
