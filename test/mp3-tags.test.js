@@ -127,6 +127,39 @@ describe('mp3-tags engine', () => {
     assert.ok(fs.readFileSync(mp3).equals(audio));
   });
 
+  it('refuses to rewrite an MP3 whose ID3v2 header claims more bytes than the file holds', async () => {
+    const dir = makeTempDir();
+    const audio = fakeMpegPayload(2048);
+    const header = Buffer.concat([
+      Buffer.from('ID3', 'latin1'),
+      Buffer.from([3, 0, 0]),
+      synchsafe32(200000)
+    ]);
+
+    // Truncated download without an ID3v1 footer.
+    const plain = path.join(dir, 'truncated.mp3');
+    const plainOriginal = Buffer.concat([header, audio]);
+    fs.writeFileSync(plain, plainOriginal);
+    await assert.rejects(
+      () => writeMp3Tags(plain, { id3v2: { title: 'Edited' } }),
+      (error) => error.code === 'EAUDIO'
+    );
+    assert.ok(fs.readFileSync(plain).equals(plainOriginal), 'audio bytes must be untouched');
+
+    // Same truncation with an ID3v1 footer, where the clamp used to empty the audio.
+    const withV1 = path.join(dir, 'truncated-v1.mp3');
+    const v1 = Buffer.alloc(128, 0);
+    v1.write('TAG', 0, 'latin1');
+    v1.write('Old Artist', 33, 'latin1');
+    const v1Original = Buffer.concat([header, audio, v1]);
+    fs.writeFileSync(withV1, v1Original);
+    await assert.rejects(
+      () => writeMp3Tags(withV1, { id3v2: { title: 'Edited' } }),
+      (error) => error.code === 'EAUDIO'
+    );
+    assert.ok(fs.readFileSync(withV1).equals(v1Original), 'audio bytes must be untouched');
+  });
+
   it('round-trips all AIMP ID3v2.3 fields, Unicode UTF-16, cover art, lyrics, and music-metadata parsing', async () => {
     const dir = makeTempDir();
     const mp3 = path.join(dir, 'full.mp3');
