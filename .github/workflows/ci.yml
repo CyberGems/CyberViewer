@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
       - run: npm run i18n:check
       - run: npm run installer:check
@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       - name: Ensure FFmpeg
         shell: pwsh
         run: |
@@ -65,7 +65,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       # The only suite that exercises the language switch, the themed modal,
       # the tab strip, close-all and the session flows end to end.
       - run: npm run test:workspace
@@ -87,7 +87,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       - run: npm run test:e2e
       - name: Upload Playwright report
         if: failure()
@@ -109,5 +109,5 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install
+      - run: npm ci
       - run: npm run test:mp3-tags
