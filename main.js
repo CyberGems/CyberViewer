@@ -200,10 +200,14 @@ function normalizeModalOverlayOpacity(value) {
 }
 
 function loadSettings() {
-  try {
-    if (fs.existsSync(settingsPath)) {
-      const data = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-      if (data && (!data.window || typeof data.window !== 'object')) {
+  // The main file is authoritative, but a damaged one must not silently reset
+  // every setting: fall back to the last valid copy saved beside it.
+  for (const file of [settingsPath, settingsPath + '.bak']) {
+    try {
+      if (!fs.existsSync(file)) continue;
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!data || typeof data !== 'object') throw new Error('Invalid settings payload');
+      if (!data.window || typeof data.window !== 'object') {
         data.window = { width: 1280, height: 800, maximized: true };
       }
       if (data && data.app) {
@@ -263,9 +267,9 @@ function loadSettings() {
         }
       }
       return data;
+    } catch (e) {
+      console.error(`Error loading settings from ${file}:`, e);
     }
-  } catch (e) {
-    console.error('Error cargando settings:', e);
   }
   return {
     window: { width: 1280, height: 800, maximized: true },
@@ -330,9 +334,26 @@ function saveSettings(data) {
       app: { ...current.app, ...(data.app || {}) }
     };
     merged.app.modalOverlayOpacity = normalizeModalOverlayOpacity(merged.app.modalOverlayOpacity);
-    fs.writeFileSync(settingsPath, JSON.stringify(merged, null, 2));
+    // Write a sibling file and rename it into place: a crash mid-write must
+    // never leave settings.json unparsable. The previous valid copy stays
+    // beside it as .bak for loadSettings to recover from.
+    const tmpPath = settingsPath + '.tmp';
+    const fd = fs.openSync(tmpPath, 'w');
+    try {
+      fs.writeFileSync(fd, JSON.stringify(merged, null, 2));
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    try {
+      if (fs.existsSync(settingsPath)) {
+        JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+        fs.copyFileSync(settingsPath, settingsPath + '.bak');
+      }
+    } catch (_) { /* a damaged previous file is not worth backing up */ }
+    fs.renameSync(tmpPath, settingsPath);
   } catch (e) {
-    console.error('Error guardando settings:', e);
+    console.error('Error saving settings:', e);
   }
 }
 
