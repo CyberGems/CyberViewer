@@ -907,25 +907,18 @@ function createWindow() {
   });
 
   // Only web links reach the system browser: the url comes from the
-  // renderer, so any other scheme is dropped.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const target = new URL(url);
-      if (target.protocol === 'https:' || target.protocol === 'http:') {
-        void shell.openExternal(target.toString());
-      }
-    } catch (_) { /* ignore anything that is not a URL */ }
-    return { action: 'deny' };
-  });
+  // renderer, so any other scheme is dropped, and navigation itself is
+  // blocked so a remote page can never mount with this preload attached.
+  lockWindowNavigation(win);
 }
 
 /**
- * The suite-standard tray menu never navigates and never opens windows: a
- * web link leaves through the user's browser and anything else is dropped.
+ * The suite-standard window never navigates and never opens windows: a web
+ * link leaves through the user's browser and anything else is dropped.
  * Without this, a compromised renderer could mount a remote page with the
  * preload attached.
  */
-function lockTrayNavigation(win) {
+function lockWindowNavigation(win) {
   const openWebLink = (url) => {
     try {
       const target = new URL(url);
@@ -1267,7 +1260,7 @@ function ensureTrayMenuWin() {
   trayMenuWin = menuWin;
 
   menuWin.setAlwaysOnTop(true, 'pop-up-menu');
-  lockTrayNavigation(menuWin);
+  lockWindowNavigation(menuWin);
   const loading = loadTrayMenuDocument(menuWin, path.join(__dirname, 'tray-menu.html'), error => {
     console.error('[TRAY] the tray menu failed to load:', error);
   });
