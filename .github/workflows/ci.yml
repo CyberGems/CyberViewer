@@ -111,3 +111,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:mp3-tags
+  smoke:
+    name: Standalone Smoke Suites
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Media startup/recovery, MP3 window, sidebar captions, tray menu load
+      # and the three waveform suites; each runs in its own isolated profile.
+      - run: npm run test:smoke

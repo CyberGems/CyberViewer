@@ -12,6 +12,7 @@
     "build:portable": "electron-builder --win portable --x64 --publish never",
     "test": "node --test test/**/*.test.js",
     "test:workspace": "node scripts/test-workspace.cjs",
+    "test:smoke": "node scripts/run-smoke-suites.cjs",
     "test:e2e": "playwright test",
     "shots": "node scripts/capture-shots.mjs",
     "demo": "node scripts/record-demo.mjs",
