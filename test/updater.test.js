@@ -294,6 +294,40 @@ describe('updater helpers', () => {
     }
   });
 
+  it('opens only allowlisted external hosts through the OS browser', async () => {
+    const { mod, ipcHandlers, electronStub, restore } = loadUpdaterWithStubs();
+    try {
+      mod.initUpdater({ checkUpdatesOnStartup: false });
+      const opened = [];
+      electronStub.shell.openExternal = async url => { opened.push(url); };
+      const handler = ipcHandlers['open-external'];
+      for (const url of [
+        'https://cybergems.org/apps/',
+        'https://github.com/CyberGems/CyberViewer/releases',
+        'https://www.youtube.com/watch?v=M7lc1UVf-VE'
+      ]) {
+        assert.deepEqual(await handler({}, url), { success: true }, url);
+      }
+      for (const url of [
+        'https://evil.test/',
+        'http://cybergems.org/',
+        'https://cybergems.org.evil.test/',
+        'javascript:alert(1)',
+        'file:///C:/Windows/win.ini',
+        'not a url'
+      ]) {
+        assert.equal((await handler({}, url)).success, false, url);
+      }
+      assert.deepEqual(opened, [
+        'https://cybergems.org/apps/',
+        'https://github.com/CyberGems/CyberViewer/releases',
+        'https://www.youtube.com/watch?v=M7lc1UVf-VE'
+      ]);
+    } finally {
+      restore();
+    }
+  });
+
   it('exports releases URL', () => {
     const { mod, restore } = loadUpdaterWithStubs();
     try {
