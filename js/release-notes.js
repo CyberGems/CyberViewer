@@ -124,14 +124,14 @@
   }
 
   /**
-   * Changelog "peek" for the main-window update popup: a short bullet list
-   * from the localized notes. Prefers a highlights-style section
+   * Highlight list for the main-window update popup: every bullet of the
+   * localized notes. Prefers a highlights-style section
    * (novedades/what's new/cambios/...), falls back to any top-level bullets,
-   * then to the first descriptive sentences. Technical sections (downloads,
-   * checksums, installer recommendations) never leak into the peek.
+   * then to the descriptive sentences. Technical sections (downloads,
+   * checksums, installer recommendations) never leak into the notice, and the
+   * box scrolls instead of cutting the list, so no highlight goes missing.
    */
-  function parseChangelogPeek(body, lang, maxItems) {
-    const limit = Math.max(1, Math.min(8, Number(maxItems) || 4));
+  function parseChangelogHighlights(body, lang) {
     const markdown = extractLocalizedReleaseNotes(body, lang);
     if (!markdown) return [];
     const technicalHeader = /downloads|packages|virustotal|assets|descargas|instrucciones|checksums/i;
@@ -165,7 +165,6 @@
         const text = clean(line);
         if (text && !installerLine.test(text)) {
           items.push({ text, isSubItem: /^\s+[-*]\s+/.test(rawLine) });
-          if (items.length >= limit) return items;
         }
       }
     }
@@ -176,7 +175,6 @@
           const text = clean(line);
           if (text && !installerLine.test(text) && !/virustotal/i.test(text)) {
             items.push({ text, isSubItem: /^\s+[-*]\s+/.test(rawLine) });
-            if (items.length >= limit) return items;
           }
         }
       }
@@ -188,7 +186,6 @@
           const text = clean(line);
           if (text.length > 15) {
             items.push({ text, isSubItem: false });
-            if (items.length >= limit) return items;
           }
         }
       }
@@ -200,6 +197,6 @@
     sanitizeReleaseNotes,
     normalizeReleaseLang,
     extractLocalizedReleaseNotes,
-    parseChangelogPeek
+    parseChangelogHighlights
   };
 }));
