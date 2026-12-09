@@ -122,10 +122,12 @@ app.whenReady().then(async () => {
   // animation checks and restore it before the suite's own reduced-motion test.
   await evaluate(`{
     const descriptor = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
-    Object.defineProperty(MediaQueryList.prototype, 'matches', {
+    const noMotion = () => Object.defineProperty(MediaQueryList.prototype, 'matches', {
       configurable: true,
-      get() { return ${process.env.CV_TEST_REDUCED_MOTION === 'reduce'}; }
+      get() { return false; }
     });
+    noMotion();
+    window.__applyNoMotion = noMotion;
     window.__restoreMqlMatches = () => Object.defineProperty(MediaQueryList.prototype, 'matches', descriptor);
   }`);
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
@@ -863,6 +865,10 @@ app.whenReady().then(async () => {
     // compares frames, and a just-started visual has nothing to release yet.
     await delay(450);
     const waveformPlaying = await evaluate('return window.__visualEnergy();');
+    // The runner's system animations are off, which turns the visualizer off by
+    // design; the suite's own reduced-motion check already ran, so force the
+    // normal preference again for this measurement.
+    await evaluate('window.__applyNoMotion?.();');
     // Sample the release frame by frame inside the page. Counting painted
     // frames instead of wall-clock time keeps the ramp check honest on a loaded
     // machine: a slow machine paints fewer frames, it does not skip the ramp.
@@ -901,6 +907,7 @@ app.whenReady().then(async () => {
     }
     assert.ok(distance(pauseFrames.before, painted[painted.length - 1]) > 0,
       'the release settles into a different state than the playing frame');
+    await evaluate('window.__restoreMqlMatches?.();');
     // Wait for the canvas to actually stop changing instead of assuming the
     // release finished within a fixed delay. Two matching samples are not
     // enough: the decay is slow enough that two close reads can coincide while
