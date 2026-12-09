@@ -62,7 +62,9 @@
   // the swatch chip keep the vivid accent. Unknown accents fall back to the old
   // uniform darken.
   function darken(hex, factor) {
-    const c = hexToRgb(hex);
+    const h = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return hex;
+    const c = hexToRgb(h);
     const ch = (v) => Math.max(0, Math.min(255, Math.round(v * factor)));
     return '#' + [ch(c.r), ch(c.g), ch(c.b)]
       .map((v) => ('0' + v.toString(16)).slice(-2))
@@ -115,4 +117,14 @@
 
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? 'light' : 'dark');
+
+  // app.js applies the same tones at runtime (theme switching, accent previews);
+  // it reads them from here so the tables exist only once.
+  window.CVThemeBoot = {
+    grayAccent: GRAY_ACCENT,
+    grayAccentRgb: GRAY_ACCENT_RGB,
+    grayAccentInk: GRAY_ACCENT_INK,
+    lightAccentInk: accent => LIGHT_ACCENT_INK[String(accent || '').toLowerCase()] || darken(accent, 0.62),
+    lightAccentBright: accent => LIGHT_ACCENT_BRIGHT[String(accent || '').toLowerCase()] || darken(accent, 0.62)
+  };
 })();

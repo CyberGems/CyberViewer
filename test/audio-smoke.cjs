@@ -363,16 +363,28 @@ app.whenReady().then(async () => {
       const read = AnalyserNode.prototype.getByteFrequencyData;
       const readFloat = AnalyserNode.prototype.getFloatFrequencyData;
       const readWaveform = AnalyserNode.prototype.getByteTimeDomainData;
+      // __visualizerInput feeds the visualizer a known signal ('silence' or
+      // 'loud') so reactivity is measured against a controlled input instead
+      // of whatever the track happens to play at that instant.
       window.__audioPeak=0; window.__analysisReads=0;
       AnalyserNode.prototype.getByteFrequencyData=function(bytes){
-        if(window.__silenceVisualizer) bytes.fill(0); else read.call(this,bytes);
+        const mode=window.__visualizerInput;
+        if(mode==='silence') bytes.fill(0);
+        else if(mode==='loud') for(let i=0;i<bytes.length;i++) bytes[i]=Math.max(0,220-i*3);
+        else read.call(this,bytes);
         window.__analysisReads++; window.__audioPeak=Math.max(...bytes);
       };
       AnalyserNode.prototype.getByteTimeDomainData=function(bytes){
-        if(window.__silenceVisualizer) bytes.fill(128); else readWaveform.call(this,bytes);
+        const mode=window.__visualizerInput;
+        if(mode==='silence') bytes.fill(128);
+        else if(mode==='loud') for(let i=0;i<bytes.length;i++) bytes[i]=i%2?200:56;
+        else readWaveform.call(this,bytes);
       };
       AnalyserNode.prototype.getFloatFrequencyData=function(values){
-        if(window.__silenceVisualizer) values.fill(-Infinity); else readFloat.call(this,values);
+        const mode=window.__visualizerInput;
+        if(mode==='silence') values.fill(-Infinity);
+        else if(mode==='loud') for(let i=0;i<values.length;i++) values[i]=-10-i*.5;
+        else readFloat.call(this,values);
       };
       const raf=window.requestAnimationFrame;
       window.__paintTimes=[];
@@ -466,18 +478,29 @@ app.whenReady().then(async () => {
         }
         assert.equal(layout.litBelow, 0, mode + ' does not paint over the track caption: ' + JSON.stringify(layout));
       }
-      const audible = await evaluate('return window.__visualEnergy();');
-      await evaluate('window.__silenceVisualizer=true;');
-      // The decay runs per frame, so its duration depends on the machine:
-      // wait for the energy to stop changing instead of sleeping a fixed time.
-      await waitFor(async () => {
-        const first = await evaluate('return window.__visualEnergy();');
-        await delay(200);
-        const second = await evaluate('return window.__visualEnergy();');
-        return Math.abs(first.mean - second.mean) < 0.05 && Math.abs(first.variance - second.variance) < 1;
-      }, mode + ' visualizer settles after silencing');
-      const silent = await evaluate('return window.__visualEnergy();');
-      await evaluate('window.__silenceVisualizer=false;');
+      // Measure a settled response to a known input. The fixture is short, so
+      // rewind and resume before each sample or the canvas stops repainting.
+      const measure = async (input, settle) => {
+        await evaluate(`const e=window.CVVideo.element;
+          if(e.ended || e.currentTime>6){ e.currentTime=.5;
+            await new Promise(r=>{ if(!e.seeking) return r(); e.addEventListener('seeked',r,{once:true}); }); }
+          if(e.paused) await window.CVVideo.toggle();
+          window.__visualizerInput=${JSON.stringify(input)};`);
+        if (settle) {
+          await waitFor(async () => {
+            const first = await evaluate('return window.__visualEnergy();');
+            await delay(200);
+            const second = await evaluate('return window.__visualEnergy();');
+            return Math.abs(first.mean - second.mean) < 0.05 && Math.abs(first.variance - second.variance) < 1;
+          }, mode + ' visualizer settles with ' + input + ' input');
+        } else {
+          await delay(1200);
+        }
+        return evaluate('return window.__visualEnergy();');
+      };
+      const silent = await measure('silence', true);
+      const audible = await measure('loud', false);
+      await evaluate('window.__visualizerInput=null;');
       await delay(250);
       reactivity[mode] = { audible, silent };
       console.log(`AUDIO_REACTIVITY ${mode} ${JSON.stringify(reactivity[mode])}`);

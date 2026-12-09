@@ -576,6 +576,7 @@ window.CVWorkspace = (() => {
     catch (_) { /* pointer already gone; window listeners still track it */ }
     tabDrag = { id: pending.id, shell: pending.shell, ghost, grabX: pending.x - rect.left, grabY: pending.y - rect.top,
       originIndex: model.tabs.findIndex(tab => tab.id === pending.id), x: pending.x, y: pending.y, pointerId };
+    tabDropCache = null;
     tabDragClickTrap = true;
     previewTabDrop();
     positionTabGhost();
@@ -600,20 +601,36 @@ window.CVWorkspace = (() => {
     for (const node of $('image-tab-list').children) { node.style.transition = ''; node.style.transform = ''; }
   }
 
-  function previewTabDrop() {
-    if (!tabDrag) return;
-    const shells = [...$('image-tab-list').children];
-    let index = shells.length;
-    for (let i = 0; i < shells.length; i++) {
-      const rect = shells[i].getBoundingClientRect();
-      if (tabDrag.x < rect.left + rect.width / 2) { index = i; break; }
+  // Midpoints of every tab shell, read once per layout change instead of on
+  // every animation frame while a tab is dragged.
+  let tabDropCache = null;
+
+  function tabDropIndex(shells) {
+    const list = $('image-tab-list');
+    if (!tabDropCache || tabDropCache.count !== shells.length || tabDropCache.scrollLeft !== list.scrollLeft) {
+      tabDropCache = {
+        count: shells.length,
+        scrollLeft: list.scrollLeft,
+        mids: shells.map(node => { const rect = node.getBoundingClientRect(); return rect.left + rect.width / 2; })
+      };
     }
+    const index = tabDropCache.mids.findIndex(mid => tabDrag.x < mid);
+    return index === -1 ? tabDropCache.mids.length : index;
+  }
+
+  function previewTabDrop() {
+    // A reorder that is still animating has transient positions: wait for the
+    // FLIP to settle instead of measuring them.
+    if (!tabDrag || tabFlipCleanup) return;
+    const shells = [...$('image-tab-list').children];
+    const index = tabDropIndex(shells);
     if (model.tabs.findIndex(tab => tab.id === tabDrag.id) === index) return;
     settleTabFlip();
     const list = $('image-tab-list');
     const before = new Map([...list.children].map(node => [node, node.getBoundingClientRect().left]));
     model.moveTo(tabDrag.id, index);
     render();
+    tabDropCache = null;
     // FLIP: shift each moved shell back to where it was, then let the CSS
     // transition slide it into its new slot, like the tab strips in browsers.
     let moved = false;
@@ -651,6 +668,7 @@ window.CVWorkspace = (() => {
     const drag = tabDrag;
     if (!drag) return;
     tabDrag = null;
+    tabDropCache = null;
     if (tabDragRaf) { cancelAnimationFrame(tabDragRaf); tabDragRaf = 0; }
     settleTabFlip();
     drag.ghost.remove();
