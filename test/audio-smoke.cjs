@@ -31,6 +31,10 @@ if (!process.versions.electron) {
 
 const { app, BrowserWindow, clipboard, dialog, nativeImage } = require('electron');
 app.disableHardwareAcceleration();
+// The visualizer draws in requestAnimationFrame; an occluded CI window would
+// otherwise be throttled and the canvas would look static.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const dataDir = process.env.CV_AUDIO_TEST_DIR;
 if (!dataDir || !path.basename(dataDir).startsWith('cyberviewer-audio-test-')) throw Error('Isolated profile required');
 const restoring = process.env.CV_AUDIO_TEST_PHASE === 'restore';

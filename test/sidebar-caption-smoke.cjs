@@ -31,6 +31,10 @@ if (!process.versions.electron) {
 
 const { app, BrowserWindow, nativeImage } = require('electron');
 app.disableHardwareAcceleration();
+// The marquee measurement runs on requestAnimationFrame; an occluded CI window
+// would otherwise be throttled and the captions would never be measured.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const dataDir = process.env.CV_CAPTION_TEST_DIR;
 if (!dataDir || !path.basename(dataDir).startsWith('cyberviewer-caption-test-')) {
   throw Error('Isolated profile required');
@@ -115,8 +119,21 @@ app.whenReady().then(async () => {
   `), 'sidebar thumbnails');
 
   // ── Marquee: only the overflowing caption scrolls ──
-  await delay(400);
-  await evaluate('scheduleMarqueeMeasure(); await new Promise(resolve => requestAnimationFrame(resolve));');
+  // Wait for the sidebar width to settle before measuring: during its opening
+  // transition every caption overflows.
+  await waitFor(async () => {
+    const width = () => evaluate("return document.getElementById('sidebar').getBoundingClientRect().width;");
+    const first = await width();
+    await delay(150);
+    return first > 100 && first === await width();
+  }, 'sidebar width settled');
+  await evaluate('scheduleMarqueeMeasure();');
+  await waitFor(() => evaluate(`
+    const cards = [...document.querySelectorAll('#sidebar .thumb-item')];
+    const strip = name => cards.find(card => (card.querySelector('.thumb-name-text')?.textContent || '').startsWith(name))?.querySelector('.thumb-name');
+    return !!strip('A rather long')?.classList.contains('is-marquee') &&
+      !!strip('Short') && !strip('Short').classList.contains('is-marquee');
+  `), 'caption marquee settled');
   const layoutProbe = await evaluate(`
     const sidebar = document.getElementById('sidebar');
     const item = document.querySelector('#sidebar .thumb-item');
