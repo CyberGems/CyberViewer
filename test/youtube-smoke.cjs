@@ -62,7 +62,7 @@ app.whenReady().then(async () => {
     await loaded();
     await waitFor(async () => Math.abs((await info()).time - 12) < 1, 'restored YouTube playback time');
     assert.equal(await evaluate('return state.settings.app.videoAutoplay;'), true, 'The autoplay preference stays enabled');
-    assert.equal((await info()).videoId, 'M7lc1UVf-VE');
+    assert.equal((await info()).videoId, 'aqz-KE-bpKQ');
     assert.equal((await info()).state, 5);
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 2);
     const buildMenu = Menu.buildFromTemplate;
@@ -89,9 +89,9 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('custom-ctx-menu').classList.contains('open');"), false);
     console.log('PASS restart restores YouTube position without playing despite autoplay being enabled');
   } else {
-    await evaluate("window.CVYouTube.openDialog(); $('youtube-url').value='https://evil.test/watch?v=M7lc1UVf-VE'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
+    await evaluate("window.CVYouTube.openDialog(); $('youtube-url').value='https://evil.test/watch?v=aqz-KE-bpKQ'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
     assert.equal(await evaluate("return !$('youtube-url-error').hidden && window.CVWorkspace.model.tabs.length===0;"), true);
-    await evaluate("$('youtube-url').value='https://youtu.be/M7lc1UVf-VE?t=12'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
+    await evaluate("$('youtube-url').value='https://youtu.be/aqz-KE-bpKQ?t=12'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
     await loaded();
     assert.equal(await evaluate("return $('audio-equalizer-toggle').disabled && $('audio-equalizer-panel').hidden;"),true,'The local DSP equalizer stays unavailable inside YouTube');
     await evaluate('openPropertiesForCurrent();');
@@ -133,7 +133,7 @@ app.whenReady().then(async () => {
     })()`), 'none', 'the viewer drop overlay stays hidden over YouTube');
     assert.equal(await evaluate("return $('youtube-import').textContent;"), 'Abrir archivo local...');
     await evaluate("Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async url => { window.__copiedYouTubeLink = url; } }); $('youtube-copy').click();");
-    await waitFor(() => evaluate("return window.__copiedYouTubeLink === 'https://www.youtube.com/watch?v=M7lc1UVf-VE';"), 'standalone video link copied');
+    await waitFor(() => evaluate("return window.__copiedYouTubeLink === 'https://www.youtube.com/watch?v=aqz-KE-bpKQ';"), 'standalone video link copied');
     const titleParts = await evaluate(`const image = state.images[state.current], previous = image.file.name;
       image.file.name = '¡Kimi K3.1 Pro ya está aquí!'; syncFilenameDisplays(image);
       const parts = { base: $('titlebar-filename').querySelector('.titlebar-filename-base').textContent,
@@ -176,7 +176,7 @@ app.whenReady().then(async () => {
     const external = new URL(opened[0]);
     assert.equal(external.hostname, 'www.youtube.com');
     assert.equal(external.pathname, '/watch');
-    assert.equal(external.searchParams.get('v'), 'M7lc1UVf-VE');
+    assert.equal(external.searchParams.get('v'), 'aqz-KE-bpKQ');
     assert.equal(external.searchParams.get('t'), Math.floor(pausedTime) + 's');
     assert.ok(pausedTime >= 12, 'External link keeps the actual playback position');
     console.log('PASS valid/invalid link dialog, URL timestamp, isolated permissions, decoded playback, pause and external video action');
@@ -388,7 +388,7 @@ app.whenReady().then(async () => {
     assert.equal(webContents.getAllWebContents().filter(w => w.getURL().endsWith('/assets/youtube-player.html')).length, 1, 'Only one YouTube renderer stays active');
     console.log('PASS native and app fullscreen with Escape, modal layering, local media action, full playlist, external links and retained playback');
     fs.writeFileSync(path.join(dir, 'youtube-playlist.png'), (await child().capturePage()).toPNG());
-    await evaluate('await window.CVWorkspace.openYouTube("https://youtu.be/M7lc1UVf-VE?t=12");');
+    await evaluate('await window.CVWorkspace.openYouTube("https://youtu.be/aqz-KE-bpKQ?t=12");');
     await loaded(); await waitFor(async () => Math.abs((await info()).time - 12) < 1, 'final saved YouTube time');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush(); window.CVWorkspace.suspend(); await window.CVWorkspace.flush();');
     await waitFor(() => !child(), 'suspend releases YouTube renderer');
