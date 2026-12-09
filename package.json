@@ -6,6 +6,9 @@
   "author": "CyberGems <info@cybergems.org>",
   "license": "GPL-3.0-only",
   "homepage": "https://cybergems.org",
+  "engines": {
+    "node": ">=22.6"
+  },
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win --x64 --publish never",
