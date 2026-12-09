@@ -8568,15 +8568,15 @@ function setConfigAccentPreview(hex) {
   modal.style.setProperty('--preview-accent-rgb', hexToRgbTriplet(hex));
   // Accent-as-text inside the modal follows the theme's ink; small fills and
   // borders follow the theme's mid tone; large fills stay vivid.
-  modal.style.setProperty('--preview-accent-ink', theme === 'light' ? lightAccentInk(hex) : hex);
-  modal.style.setProperty('--preview-accent-mid', theme === 'light' ? lightAccentBright(hex) : hex);
+  modal.style.setProperty('--preview-accent-ink', theme === 'light' ? CV_THEME_BOOT.lightAccentInk(hex) : hex);
+  modal.style.setProperty('--preview-accent-mid', theme === 'light' ? CV_THEME_BOOT.lightAccentBright(hex) : hex);
 }
 
 const CV_THEMES = ['cyberviewer', 'gray', 'light'];
 const CV_THEME_BASE = { cyberviewer: '#080a0e', gray: '#0d0d0d', light: '#eef1f6' };
-const CV_GRAY_ACCENT = '#c9c9c9';
-const CV_GRAY_ACCENT_RGB = '201, 201, 201';
-const CV_GRAY_ACCENT_INK = '#dcdcdc';
+// The accent tone tables live in theme-boot.js, which paints them before the
+// first frame; the runtime reuses them instead of keeping a second copy.
+const CV_THEME_BOOT = window.CVThemeBoot;
 
 function normalizeAppearanceTheme(value) {
   return CV_THEMES.includes(value) ? value : 'cyberviewer';
@@ -8611,56 +8611,10 @@ function applyModalOverlayOpacity(value) {
   return percentage;
 }
 
-/** Darken a hex colour by a factor; fallback for accent text on the light theme. */
-function darkenHex(hex, factor) {
-  const h = String(hex || '').replace('#', '');
-  if (!/^[0-9a-fA-F]{6}$/.test(h)) return hex;
-  const channels = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  if (channels.some((n) => Number.isNaN(n))) return hex;
-  return '#' + channels
-    .map((v) => Math.max(0, Math.min(255, Math.round(v * factor))).toString(16).padStart(2, '0'))
-    .join('');
-}
-
-// Light-theme tones per accent swatch, mirrored from theme-boot.js. Hues reuse
-// the semantic colours already tuned in the light theme block of app.css
-// (accent2/3, danger, star, brand-accent). Unknown accents fall back to the old
-// uniform darken.
-const CV_LIGHT_ACCENT_INK = {
-  '#00d4ff': '#0284c7',
-  '#ff2d78': '#c01a58',
-  '#a8ff3e': '#467f00',
-  '#ffae00': '#b45309',
-  '#b967ff': '#7c3aed',
-  '#4d8dff': '#1d4ed8',
-  '#ff5c6c': '#c81e1e',
-  '#45e0c0': '#0f766e'
-};
-const CV_LIGHT_ACCENT_BRIGHT = {
-  '#00d4ff': '#0596c4',
-  '#ff2d78': '#d6336c',
-  '#a8ff3e': '#4f8f00',
-  '#ffae00': '#d97706',
-  '#b967ff': '#8b5cf6',
-  '#4d8dff': '#2563eb',
-  '#ff5c6c': '#dc2626',
-  '#45e0c0': '#0d9488'
-};
-
-function lightAccentInk(accent) {
-  const key = String(accent || '').toLowerCase();
-  return CV_LIGHT_ACCENT_INK[key] || darkenHex(accent, 0.62);
-}
-
-function lightAccentBright(accent) {
-  const key = String(accent || '').toLowerCase();
-  return CV_LIGHT_ACCENT_BRIGHT[key] || darkenHex(accent, 0.62);
-}
-
 /**
- * Apply a theme and accent to the document. Mirrors theme-boot.js so the runtime
- * path and the pre-paint path agree, including the localStorage mirror used to
- * avoid a flash on the next load.
+ * Apply a theme and accent to the document. Uses the same tone tables as
+ * theme-boot.js so the runtime path and the pre-paint path agree, including the
+ * localStorage mirror used to avoid a flash on the next load.
  */
 function applyAppearanceTheme(theme, accentColor) {
   const t = normalizeAppearanceTheme(theme);
@@ -8668,13 +8622,13 @@ function applyAppearanceTheme(theme, accentColor) {
   const root = document.documentElement;
 
   root.setAttribute('data-theme', t);
-  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_GRAY_ACCENT : accent);
-  root.style.setProperty('--cyber-accent-rgb', t === 'gray' ? CV_GRAY_ACCENT_RGB : hexToRgbTriplet(accent));
+  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : accent);
+  root.style.setProperty('--cyber-accent-rgb', t === 'gray' ? CV_THEME_BOOT.grayAccentRgb : hexToRgbTriplet(accent));
   if (t === 'light') {
-    root.style.setProperty('--cyber-accent-ink', lightAccentInk(accent));
-    root.style.setProperty('--cyber-accent-bright', lightAccentBright(accent));
+    root.style.setProperty('--cyber-accent-ink', CV_THEME_BOOT.lightAccentInk(accent));
+    root.style.setProperty('--cyber-accent-bright', CV_THEME_BOOT.lightAccentBright(accent));
   } else {
-    root.style.setProperty('--cyber-accent-ink', t === 'gray' ? CV_GRAY_ACCENT_INK : accent);
+    root.style.setProperty('--cyber-accent-ink', t === 'gray' ? CV_THEME_BOOT.grayAccentInk : accent);
     // Drop the inline override so the per-theme CSS bright applies again.
     root.style.removeProperty('--cyber-accent-bright');
   }
@@ -8686,8 +8640,8 @@ function applyAppearanceTheme(theme, accentColor) {
   if (previewModal) {
     const preview = previewModal.style.getPropertyValue('--preview-accent').trim();
     if (preview) {
-      previewModal.style.setProperty('--preview-accent-ink', t === 'light' ? lightAccentInk(preview) : preview);
-      previewModal.style.setProperty('--preview-accent-mid', t === 'light' ? lightAccentBright(preview) : preview);
+      previewModal.style.setProperty('--preview-accent-ink', t === 'light' ? CV_THEME_BOOT.lightAccentInk(preview) : preview);
+      previewModal.style.setProperty('--preview-accent-mid', t === 'light' ? CV_THEME_BOOT.lightAccentBright(preview) : preview);
     }
   }
 
