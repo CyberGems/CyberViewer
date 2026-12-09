@@ -18,6 +18,7 @@
     "test:smoke": "node scripts/run-smoke-suites.cjs",
     "test:e2e": "playwright test",
     "shots": "node scripts/capture-shots.mjs",
+    "shots:readme": "node scripts/capture-readme-shots.mjs",
     "demo": "node scripts/record-demo.mjs",
     "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js lib test js e2e",
     "i18n:sync": "node scripts/sync-i18n-ui.js",

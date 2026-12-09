@@ -1,0 +1,376 @@
+// Captures the README screenshot pairs (main, adjust, audio, video) from the
+// real Electron app, in every requested language and the default theme.
+// Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es]
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { _electron as electron } from '@playwright/test';
+
+const SUPPORTED_LANGS = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+const WINDOW = { width: 1520, height: 900 };
+const THEME = 'cyberviewer';
+
+// Sample media names follow the capture's language, per the docs rules.
+const NAMES = {
+  en: { images: ['Orion-Horizon.png', 'Orion-Architecture.png', 'Orion-Spectrum.png', 'Orion-Orbital.png', 'Orion-Workspace.png'], audio: 'Orion-Horizon-Mix.wav', video: 'Orion-Showcase.mp4', caption: 'ORION HORIZON · CONCEPT 01' },
+  es: { images: ['Orion-Horizonte.png', 'Orion-Arquitectura.png', 'Orion-Espectro.png', 'Orion-Orbital.png', 'Orion-Estudio.png'], audio: 'Orion-Horizonte-Mezcla.wav', video: 'Orion-Demostracion.mp4', caption: 'ORION HORIZONTE · CONCEPTO 01' },
+  de: { images: ['Orion-Horizont.png', 'Orion-Architektur.png', 'Orion-Spektrum.png', 'Orion-Orbital.png', 'Orion-Studio.png'], audio: 'Orion-Horizont-Mix.wav', video: 'Orion-Vorfuehrung.mp4', caption: 'ORION HORIZONT · KONZEPT 01' },
+  fr: { images: ['Orion-Horizon.png', 'Orion-Architecture.png', 'Orion-Spectre.png', 'Orion-Orbital.png', 'Orion-Atelier.png'], audio: 'Orion-Horizon-Mix.wav', video: 'Orion-Demonstration.mp4', caption: 'ORION HORIZON · CONCEPT 01' },
+  it: { images: ['Orion-Orizzonte.png', 'Orion-Architettura.png', 'Orion-Spettro.png', 'Orion-Orbitale.png', 'Orion-Studio.png'], audio: 'Orion-Orizzonte-Mix.wav', video: 'Orion-Dimostrazione.mp4', caption: 'ORION ORIZZONTE · CONCETTO 01' },
+  pt: { images: ['Orion-Horizonte.png', 'Orion-Arquitetura.png', 'Orion-Espectro.png', 'Orion-Orbital.png', 'Orion-Estudio.png'], audio: 'Orion-Horizonte-Mix.wav', video: 'Orion-Demonstracao.mp4', caption: 'ORION HORIZONTE · CONCEITO 01' },
+};
+
+const FOLDERS = { en: 'Gallery', es: 'Galería', de: 'Galerie', fr: 'Galerie', it: 'Galleria', pt: 'Galeria' };
+
+function parseArgs(argv) {
+  const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'] };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--out' && argv[i + 1]) opts.out = argv[++i];
+    else if (arg === '--langs' && argv[i + 1]) {
+      opts.langs = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => SUPPORTED_LANGS.includes(s));
+    }
+  }
+  if (!opts.langs.length) throw new Error(`No valid languages. Supported: ${SUPPORTED_LANGS.join(', ')}`);
+  return opts;
+}
+
+function resolveFfmpeg() {
+  try {
+    execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-version'], { stdio: 'ignore' });
+    return process.env.FFMPEG_PATH || 'ffmpeg';
+  } catch {
+    throw new Error('FFmpeg not found on PATH (or set FFMPEG_PATH).');
+  }
+}
+
+async function waitForMainPage(app) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    for (const win of app.windows()) {
+      if (win.url().includes('CyberViewer.html')) return win;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return await app.firstWindow();
+}
+
+async function capture(page, outDir, filename) {
+  const target = path.join(outDir, filename);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: target, scale: 'css' });
+  console.log(`shot: ${filename} (${Math.round(fs.statSync(target).size / 1024)} KB)`);
+}
+
+// Draws five abstract pieces of sample artwork in the page and writes them to disk.
+async function writeSampleImages(page, dir, lang) {
+  const { caption } = NAMES[lang];
+  const payloads = await page.evaluate((label) => {
+    const W = 1280, H = 760;
+    const base = (ctx, c1, c2) => {
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    };
+    const stars = (ctx, count, seed) => {
+      ctx.fillStyle = 'rgba(200, 240, 255, 0.75)';
+      let value = seed;
+      for (let i = 0; i < count; i++) {
+        value = (value * 16807) % 2147483647;
+        const x = (value / 2147483647) * W;
+        value = (value * 16807) % 2147483647;
+        const y = (value / 2147483647) * H * 0.8;
+        ctx.beginPath();
+        ctx.arc(x, y, i % 7 === 0 ? 1.8 : 1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    const horizon = (ctx) => {
+      base(ctx, '#07111e', '#0b2b45');
+      const glow = ctx.createRadialGradient(860, 300, 20, 860, 300, 380);
+      glow.addColorStop(0, 'rgba(0, 242, 255, 0.4)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+      stars(ctx, 60, 7);
+      ctx.fillStyle = 'rgba(0, 212, 255, 0.9)';
+      ctx.beginPath(); ctx.arc(860, 300, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(160, 240, 255, 0.6)';
+      ctx.beginPath(); ctx.arc(860, 300, 82, 0, Math.PI * 2); ctx.stroke();
+      const ranges = [[0, 560, 300, 420, 520, 610, 760, 540, 980, 640, 1280, 500], [0, 660, 340, 520, 620, 600, 900, 700, 1280, 640]];
+      ranges.forEach((points, layer) => {
+        ctx.fillStyle = layer ? '#081726' : '#0d2942';
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 212, 255, 0.35)';
+        ctx.stroke();
+      });
+      ctx.fillStyle = 'rgba(8, 20, 34, 0.72)';
+      ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
+      ctx.font = '600 20px Segoe UI, sans-serif';
+      const width = ctx.measureText(label).width + 56;
+      ctx.beginPath();
+      ctx.roundRect(220, 120, width, 46, 9);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#cdefff';
+      ctx.fillText(label, 248, 150);
+    };
+    const architecture = (ctx) => {
+      base(ctx, '#0a1522', '#123350');
+      ctx.strokeStyle = 'rgba(0, 212, 255, 0.22)';
+      for (let x = 0; x < W; x += 48) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 48) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(0, 242, 255, 0.8)';
+      ctx.lineWidth = 2;
+      [[240, 200, 520, 340], [520, 340, 860, 240], [860, 240, 1020, 460], [520, 340, 700, 560], [240, 200, 380, 480]].forEach(([x1, y1, x2, y2]) => {
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.fillStyle = '#0a1522';
+        ctx.beginPath(); ctx.arc(x1, y1, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+    };
+    const spectrum = (ctx) => {
+      base(ctx, '#0a0d1c', '#22143c');
+      for (let layer = 0; layer < 5; layer++) {
+        ctx.strokeStyle = `rgba(${120 + layer * 25}, ${90 + layer * 20}, 255, ${0.85 - layer * 0.13})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let x = 0; x <= W; x += 4) {
+          const y = H / 2 + Math.sin(x / (60 + layer * 24) + layer) * (90 - layer * 12) * Math.sin(x / W * Math.PI);
+          x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+    };
+    const orbital = (ctx) => {
+      base(ctx, '#061018', '#0b2a3c');
+      stars(ctx, 40, 11);
+      for (let ring = 1; ring <= 4; ring++) {
+        ctx.strokeStyle = `rgba(0, 212, 255, ${0.55 - ring * 0.08})`;
+        ctx.beginPath();
+        ctx.ellipse(W / 2, H / 2, 110 * ring, 60 * ring, ring * 0.4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(0, 230, 255, 0.9)';
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, 46, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 4; i++) {
+        const angle = i * 1.7;
+        ctx.fillStyle = 'rgba(180, 240, 255, 0.9)';
+        ctx.beginPath(); ctx.arc(W / 2 + Math.cos(angle) * 110 * (i + 1), H / 2 + Math.sin(angle) * 60 * (i + 1), 7, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    const workspace = (ctx) => {
+      base(ctx, '#0b1420', '#132c42');
+      const panels = [[80, 90, 520, 330], [620, 90, 580, 200], [620, 310, 280, 330], [920, 310, 280, 330], [80, 440, 520, 230]];
+      panels.forEach(([x, y, w, h], i) => {
+        ctx.fillStyle = i % 2 ? 'rgba(0, 212, 255, 0.12)' : 'rgba(0, 242, 255, 0.08)';
+        ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(150, 230, 255, 0.35)';
+        for (let line = 0; line < 4; line++) ctx.fillRect(x + 22, y + 28 + line * 22, (w - 44) * (0.35 + ((line + i) % 3) * 0.2), 6);
+      });
+    };
+    const draws = { horizon, architecture, spectrum, orbital, workspace };
+    return Object.values(draws).map((draw) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      draw(ctx);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+  }, caption);
+  return payloads.map((data, index) => {
+    const name = NAMES[lang].images[index];
+    const filePath = path.join(dir, name);
+    fs.writeFileSync(filePath, Buffer.from(data, 'base64'));
+    return { path: filePath, name, size: fs.statSync(filePath).size };
+  });
+}
+
+// 18 seconds of an evolving chord with a soft pulse, as 16-bit stereo WAV.
+function writeSampleAudio(filePath, seconds = 18, sampleRate = 44100) {
+  const frames = seconds * sampleRate;
+  const data = Buffer.alloc(frames * 4);
+  const chord = [220, 277.18, 329.63, 440];
+  for (let i = 0; i < frames; i++) {
+    const t = i / sampleRate;
+    const swell = 0.5 + 0.5 * Math.sin(2 * Math.PI * 0.11 * t);
+    const pulse = Math.exp(-8 * ((t * 2.5) % 1)) * 0.35;
+    let value = 0;
+    chord.forEach((freq, index) => {
+      value += Math.sin(2 * Math.PI * freq * t + index) * (0.16 + 0.08 * Math.sin(2 * Math.PI * (0.13 + index * 0.05) * t));
+    });
+    value += Math.sin(2 * Math.PI * 55 * t) * pulse;
+    value = Math.max(-1, Math.min(1, value * (0.55 + 0.35 * swell)));
+    const sample = Math.round(value * 32767);
+    data.writeInt16LE(sample, i * 4);
+    data.writeInt16LE(sample, i * 4 + 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(2, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 4, 28);
+  header.writeUInt16LE(4, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  fs.writeFileSync(filePath, Buffer.concat([header, data]));
+  return fs.statSync(filePath).size;
+}
+
+function writeSampleVideo(ffmpeg, imagePath, filePath, seconds = 8) {
+  execFileSync(ffmpeg, [
+    '-hide_banner', '-v', 'error', '-nostdin', '-y',
+    '-i', imagePath,
+    '-f', 'lavfi', '-i', `sine=frequency=330:sample_rate=44100:duration=${seconds}`,
+    '-t', String(seconds),
+    '-vf', `scale=1280:760,zoompan=z='min(zoom+0.0006,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${seconds * 25}:s=1280x760:fps=25,format=yuv420p`,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+    '-c:a', 'aac', '-b:a', '96k', '-shortest', '-movflags', '+faststart',
+    filePath,
+  ], { stdio: 'inherit', windowsHide: true });
+  return fs.statSync(filePath).size;
+}
+
+async function waitIdle(page) {
+  await page.waitForFunction(() => window.CVWorkspace?.ready && !window.CVWorkspace.busy, null, { timeout: 30000 });
+}
+
+async function captureLanguage(app, outDir, lang) {
+  const ffmpeg = resolveFfmpeg();
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-readme-'));
+  // The sidebar header shows the folder name, so give the media folder the
+  // localized name the README captures expect.
+  const mediaDir = path.join(dataDir, FOLDERS[lang]);
+  fs.mkdirSync(mediaDir, { recursive: true });
+  let win;
+  try {
+    fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({
+      window: { ...WINDOW, maximized: false },
+      app: {
+        language: lang, appearanceTheme: THEME, onboardingDone: true, closeChoiceMade: true,
+        closeToTray: false, checkUpdatesOnStartup: false, toggleHotkey: 'disabled', contextMenuEnabled: false,
+        autoBackup: { enabled: false },
+      },
+    }));
+    const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
+    delete env.ELECTRON_RUN_AS_NODE;
+    app = await electron.launch({ args: [path.resolve(import.meta.dirname, '..')], env });
+    win = await waitForMainPage(app);
+    await win.waitForLoadState('domcontentloaded');
+    await win.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
+    // The window may start maximized (and the display may be smaller than the
+    // capture size), so unmaximize and set the content size explicitly.
+    const appliedSize = await app.evaluate(({ BrowserWindow }, size) => {
+      const target = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
+      if (!target) return null;
+      if (target.isMaximized()) target.unmaximize();
+      target.setContentSize(size.width, size.height);
+      return target.getContentSize();
+    }, WINDOW);
+    console.log(`  requested content: ${WINDOW.width}×${WINDOW.height}, applied: ${appliedSize ? appliedSize.join('×') : 'no window'}`);
+    await win.waitForTimeout(450);
+    const contentSize = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    console.log(`  window content: ${contentSize.width}×${contentSize.height}`);
+
+    const images = await writeSampleImages(win, mediaDir, lang);
+    await win.evaluate(async (items) => { await window.CVWorkspace.openFiles(items); }, images.slice(0, 3));
+    await waitIdle(win);
+    await win.waitForTimeout(700);
+    // The main shot shows the thumbnail sidebar, so reveal it first.
+    await win.evaluate(() => { if (!state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
+    await win.waitForFunction(() => state.sidebarOpen === true);
+    await win.waitForTimeout(700);
+    await capture(win, outDir, `main-${lang}.png`);
+    await win.evaluate(() => { if (state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
+    await win.waitForFunction(() => state.sidebarOpen === false);
+
+    // Adjustments panel with a live preview.
+    await win.locator('#btn-adjust').click();
+    await win.waitForFunction(() => document.getElementById('modal-adjust')?.classList.contains('active'));
+    await win.evaluate(() => {
+      const set = (id, value) => {
+        const el = document.getElementById(id);
+        el.value = String(value);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      set('adj-brightness', 8);
+      set('adj-contrast', 14);
+      set('adj-saturation', 18);
+    });
+    await win.waitForTimeout(500);
+    await capture(win, outDir, `adjust-${lang}.png`);
+    await win.keyboard.press('Escape');
+    await win.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
+
+    // Audio player with the spectrum visualizer and the equalizer open.
+    const audioPath = path.join(mediaDir, NAMES[lang].audio);
+    const audioSize = writeSampleAudio(audioPath);
+    await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: audioPath, name: NAMES[lang].audio, size: audioSize });
+    await waitIdle(win);
+    await win.waitForFunction(() => !document.getElementById('audio-stage')?.hidden);
+    await win.waitForFunction(() => document.body.classList.contains('waveform-ready'), null, { timeout: 30000 });
+    await win.waitForTimeout(800);
+    await win.locator('#audio-equalizer-toggle').click();
+    await win.waitForFunction(() => !document.getElementById('audio-equalizer-panel')?.hidden);
+    await win.evaluate(() => {
+      const power = document.getElementById('audio-equalizer-power');
+      if (power.getAttribute('aria-checked') !== 'true') power.click();
+    });
+    await win.evaluate(() => {
+      const preset = document.getElementById('audio-equalizer-preset');
+      preset.value = 'electronic';
+      preset.dispatchEvent(new Event('input', { bubbles: true }));
+      preset.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await win.waitForTimeout(1200);
+    await capture(win, outDir, `audio-${lang}.png`);
+    await win.locator('#audio-equalizer-close').click();
+
+    // Video player.
+    const videoPath = path.join(mediaDir, NAMES[lang].video);
+    const videoSize = writeSampleVideo(ffmpeg, images[0].path, videoPath);
+    await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: videoPath, name: NAMES[lang].video, size: videoSize });
+    await waitIdle(win);
+    await win.waitForFunction(() => window.CVVideo?.element?.readyState >= 2, null, { timeout: 30000 });
+    await win.evaluate(() => window.CVVideo.element.play());
+    await win.waitForTimeout(2200);
+    // Hover inside the real viewport so the transport controls stay visible.
+    const viewport = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    await win.mouse.move(viewport.width / 2, viewport.height - 100);
+    await capture(win, outDir, `video-${lang}.png`);
+  } finally {
+    if (app) await app.close().catch(() => {});
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try { fs.rmSync(dataDir, { recursive: true, force: true }); break; }
+      catch { await new Promise((resolve) => setTimeout(resolve, 500)); }
+    }
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const outDir = path.resolve(process.cwd(), opts.out);
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const lang of opts.langs) {
+    console.log(`Capturing ${lang}...`);
+    await captureLanguage(null, outDir, lang);
+  }
+  console.log(`Captured ${opts.langs.length} language(s) -> ${outDir}`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
