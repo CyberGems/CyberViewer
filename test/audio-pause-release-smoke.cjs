@@ -86,6 +86,16 @@ app.whenReady().then(async () => {
   let win;
   await waitFor(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
+  // The runner disables system animations, which the app honors as reduced
+  // motion: the visualizer is then off by design and has no release to paint.
+  try {
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+    });
+  } catch (error) {
+    console.warn('Reduced-motion emulation unavailable:', error.message);
+  }
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
 
   await evaluate('await openImagePath(' + JSON.stringify(wav) + ');');

@@ -970,9 +970,5 @@ window.CVAudioVisuals = (() => {
     new ResizeObserver(resize).observe(caption);
     new MutationObserver(resize).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
   }
-  // Read-only state for the smoke suites: they judge the pause release from
-  // painted pixels, and this explains why nothing was painted when they fail.
-  window.__visualDebug = () => ({ live: playing(), visible: visible(), level, mode,
-    paused: media ? media.paused : null, ended: media ? media.ended : null, analyser: !!analyser });
   return { initialize, attach, prepare, refresh, localize, cycle, refreshTags: () => { if (image) void showTags(image); } };
 })();
