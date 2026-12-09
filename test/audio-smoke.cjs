@@ -458,7 +458,10 @@ app.whenReady().then(async () => {
             'Matrix leaves headroom while retaining visible columns: ' + JSON.stringify(layout));
         } else {
           const topLimit = mode === 'spectrum' ? .18 : .17;
-          assert.ok(layout.top >= 0 && layout.top < layout.height * topLimit,
+          // 2 px of slack: the runner's smaller work area changes the canvas
+          // geometry, and the tallest bar can land a fraction of a pixel over
+          // the relative limit without meaning anything.
+          assert.ok(layout.top >= 0 && layout.top < layout.height * topLimit + 2,
             mode + ' uses the upper part of the caption-safe area: ' + JSON.stringify(layout));
         }
         assert.equal(layout.litBelow, 0, mode + ' does not paint over the track caption: ' + JSON.stringify(layout));
