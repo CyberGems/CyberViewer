@@ -6890,6 +6890,9 @@ document.addEventListener('keydown', e => {
       hideCustomContextMenu(true);
       return;
     }
+    // The tab switcher owns its confirmation state; it closes itself and
+    // restores focus to its button.
+    if (window.CVWorkspace.closeSwitcher?.()) { e.preventDefault(); return; }
     if (window.CVVideo.closeMenu(true)) { e.preventDefault(); return; }
     if (closeShortcutsPopover()) {
       e.preventDefault();
