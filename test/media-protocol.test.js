@@ -36,6 +36,21 @@ describe('media byte ranges', () => {
       assert.equal(response.status, 499, 'Cancellation is distinct from a storage failure');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
+  it('serves only media extensions from an allowed directory', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-protocol-ext-'));
+    try {
+      const privateFile = path.join(dir, 'notes.txt');
+      const mediaFile = path.join(dir, 'photo.png');
+      fs.writeFileSync(privateFile, 'private');
+      fs.writeFileSync(mediaFile, 'png');
+      const allowlist = createPathAllowlist();
+      allowlist.allow(dir);
+      const request = file => ({ url: toMediaUrl(file), method: 'GET', headers: new Map() });
+      assert.equal((await createMediaResponse(request(privateFile), allowlist)).status, 403,
+        'a non-media file is not readable just because its folder is allowed');
+      assert.equal((await createMediaResponse(request(mediaFile), allowlist)).status, 200);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
   it('handles closed, open and suffix ranges with bounds checks', () => {
     assert.deepEqual(parseByteRange('bytes=3-6', 10), { start: 3, end: 6 });
     assert.deepEqual(parseByteRange('bytes=3-', 10), { start: 3, end: 9 });

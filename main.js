@@ -1993,6 +1993,13 @@ ipcMain.handle('open-folder-path', async (event, dirPath) => {
   if (!dirPath || typeof dirPath !== 'string') {
     return { ok: false, error: 'BAD_PATH' };
   }
+  // This handler exists for the recent-folders list, so only those paths are
+  // accepted: an arbitrary path from the renderer would enumerate any folder.
+  const recentFolders = loadSettings().app.recentFolders;
+  const known = Array.isArray(recentFolders) && recentFolders.some(item => sameFsPath(item, dirPath));
+  if (!known) {
+    return { ok: false, error: 'BAD_PATH' };
+  }
   return resolveFirstImageInDir(dirPath);
 });
 
@@ -2445,23 +2452,22 @@ async function loadPrintWindow(html) {
   return printWin;
 }
 
-ipcMain.handle('export-image-pdf', async (event, { dataUrl, width, height, title, options, savePath }) => {
+ipcMain.handle('export-image-pdf', async (event, { dataUrl, width, height, title, options }) => {
   try {
     if (!dataUrl) return { success: false, error: 'No image data' };
 
-    let targetPath = savePath;
-    if (!targetPath) {
-      const lang = getUiLang();
-      const t = menuI18n[lang] || menuI18n[languages.DEFAULT_LANGUAGE];
-      const baseName = (title || 'image').replace(/[\\/:*?"<>|]/g, '_');
-      const result = await dialog.showSaveDialog(win, {
-        title: t.export_pdf || 'Export PDF',
-        defaultPath: baseName + '.pdf',
-        filters: [{ name: 'PDF', extensions: ['pdf'] }]
-      });
-      if (result.canceled || !result.filePath) return { success: false, canceled: true };
-      targetPath = result.filePath;
-    }
+    // The destination always comes from the native dialog, never from the
+    // renderer: it decides where a file is overwritten on disk.
+    const lang = getUiLang();
+    const t = menuI18n[lang] || menuI18n[languages.DEFAULT_LANGUAGE];
+    const baseName = (title || 'image').replace(/[\\/:*?"<>|]/g, '_');
+    const result = await dialog.showSaveDialog(win, {
+      title: t.export_pdf || 'Export PDF',
+      defaultPath: baseName + '.pdf',
+      filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    });
+    if (result.canceled || !result.filePath) return { success: false, canceled: true };
+    const targetPath = result.filePath;
 
     const printOpts = CVMedia.resolveExportOptions(options, width, height, 'pdf');
     const html = CVMedia.bakePrintHtml(dataUrl, width, height, title);
@@ -2914,8 +2920,12 @@ ipcMain.handle('save-image', async (event, { filePath, rotation, buffer, createC
       const dir = path.dirname(cleanPath);
       const ext = path.extname(cleanPath);
       const base = path.basename(cleanPath, ext);
-      const suffix = (typeof copySuffix === 'string' && copySuffix) ? copySuffix : '_resized';
+      // The suffix is renderer input and lands in a path: keep it a plain
+      // filename fragment so it can never escape the source folder.
+      const rawSuffix = (typeof copySuffix === 'string' && copySuffix) ? copySuffix : '_resized';
+      const suffix = rawSuffix.replace(/[\\/:*?"<>|]/g, '_').replace(/\.{2,}/g, '.') || '_resized';
       let candidate = path.join(dir, `${base}${suffix}${ext}`);
+      if (path.dirname(candidate) !== dir) return { success: false, error: 'Invalid copy suffix' };
       let counter = 1;
       while (fs.existsSync(candidate)) {
         counter++;
