@@ -188,6 +188,7 @@ test('editable search field opens localized custom styled context menu on right-
     const searchInput = page.locator('#tab-search');
     await expect(searchInput).toBeVisible();
     await searchInput.fill('sample');
+    await searchInput.focus();
     await searchInput.click({ button: 'right' });
 
     const customMenu = page.locator('#custom-ctx-menu');
@@ -197,11 +198,21 @@ test('editable search field opens localized custom styled context menu on right-
     const menuItems = customMenu.locator('.menu-item');
     const itemCount = await menuItems.count();
     expect(itemCount).toBeGreaterThanOrEqual(6);
+    await expect(customMenu).toHaveAttribute('role', 'menu');
+    await expect(menuItems.first()).toHaveAttribute('role', 'menuitem');
 
     const menuText = await customMenu.innerText();
     expect(menuText).toContain('Copiar');
     expect(menuText).toContain('Pegar');
     expect(menuText).toContain('Seleccionar todo');
+
+    // Keyboard: entry focus and arrow navigation with real input.
+    const enabledItems = customMenu.locator('.menu-item:not(:disabled)');
+    await expect(enabledItems.first()).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(enabledItems.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(enabledItems.first()).toBeFocused();
 
     expect(pageErrors).toEqual([]);
   } finally {

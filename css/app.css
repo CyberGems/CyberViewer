@@ -1183,7 +1183,7 @@
     color: var(--cyber-text);
     z-index: 10;
   }
-  .menu-item:focus-visible {
+  .menu-item:focus-visible, .menu-cat:focus-visible {
     outline: 1px solid var(--cyber-accent);
     outline-offset: -1px;
   }

@@ -2300,6 +2300,7 @@ const submenuPortal = (() => {
 
 let contextMenuCloseListener = null;
 let contextMenuListenerTimer = null;
+let contextMenuReturnFocus = null;
 
 function clearContextMenuListeners() {
   if (contextMenuListenerTimer) {
@@ -2352,6 +2353,7 @@ function showCustomContextMenu(e, type, data) {
   submenuPortal.closeAll(menu);
   menu.innerHTML = '';
   menu.className = 'menu-panel context-menu-panel';
+  menu.setAttribute('role', 'menu');
 
   const template = buildMenuTemplate(type, data);
   if (!template || template.length === 0) return;
@@ -2402,6 +2404,19 @@ function showCustomContextMenu(e, type, data) {
   menu.style.visibility = 'visible';
   menu.classList.add('open');
 
+  // Keyboard entry: name the menu after its header (the file name) and move
+  // focus inside, remembering where it was so Escape can give it back.
+  contextMenuReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const headerTag = menu.querySelector('.menu-header-tag');
+  if (headerTag) {
+    headerTag.id = 'ctx-menu-header';
+    menu.setAttribute('aria-labelledby', 'ctx-menu-header');
+  } else {
+    menu.removeAttribute('aria-labelledby');
+  }
+  const firstItem = menu.querySelector('.menu-item:not(:disabled), .menu-cat[data-sub]');
+  if (firstItem) firstItem.focus({ preventScroll: true });
+
   const pathHeader = menu.querySelector('.menu-header-sub[data-tooltip]');
   if (pathHeader) {
     const rect = pathHeader.getBoundingClientRect();
@@ -2424,7 +2439,7 @@ function showCustomContextMenu(e, type, data) {
   }, 50);
 }
 
-function hideCustomContextMenu() {
+function hideCustomContextMenu(restoreFocus = false) {
   ttHide();
   clearContextMenuListeners();
   const menu = $('custom-ctx-menu');
@@ -2434,7 +2449,45 @@ function hideCustomContextMenu() {
     menu.classList.remove('open');
   }
   sidebar.querySelectorAll('.thumb-item.context-active').forEach(el => el.classList.remove('context-active'));
+  const returnTo = contextMenuReturnFocus;
+  contextMenuReturnFocus = null;
+  if (restoreFocus && returnTo && returnTo.isConnected && !returnTo.disabled) {
+    returnTo.focus({ preventScroll: true });
+  }
 }
+
+function contextMenuNavigableItems(menu) {
+  return Array.from(menu.querySelectorAll('.menu-item:not(:disabled), .menu-cat[data-sub]'))
+    .filter(el => (typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.offsetParent !== null));
+}
+
+function handleContextMenuKeydown(event) {
+  const menu = $('custom-ctx-menu');
+  if (!menu || !menu.classList.contains('open')) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    hideCustomContextMenu(true);
+    return;
+  }
+  if (event.key === 'Tab') {
+    hideCustomContextMenu();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = contextMenuNavigableItems(menu);
+  if (!items.length) return;
+  event.preventDefault();
+  const index = items.indexOf(document.activeElement);
+  let next;
+  if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = items.length - 1;
+  else if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
+  else next = index <= 0 ? items.length - 1 : index - 1;
+  items[next].focus();
+}
+
+$('custom-ctx-menu')?.addEventListener('keydown', handleContextMenuKeydown);
 
 function buildMenuTemplate(type, data) {
   const getTxt = (key, count) => {
@@ -3047,6 +3100,9 @@ function renderMenuTemplate(container, template) {
       const cat = document.createElement('div');
       cat.className = 'menu-cat';
       cat.setAttribute('data-sub', '');
+      cat.setAttribute('role', 'menuitem');
+      cat.setAttribute('aria-haspopup', 'menu');
+      cat.tabIndex = -1;
       if (item.enabled === false) cat.classList.add('disabled');
 
       const subIcon = iconForItem(item);
@@ -3064,6 +3120,7 @@ function renderMenuTemplate(container, template) {
 
       const sub = document.createElement('div');
       sub.className = 'menu-sub menu-recent-sub';
+      sub.setAttribute('role', 'menu');
       renderMenuTemplate(sub, item.items || []);
       cat.appendChild(sub);
 
@@ -3071,6 +3128,8 @@ function renderMenuTemplate(container, template) {
     } else {
       const btn = document.createElement('button');
       btn.className = 'menu-item';
+      btn.setAttribute('role', item.type === 'checkbox' ? 'menuitemcheckbox' : 'menuitem');
+      if (item.type === 'checkbox') btn.setAttribute('aria-checked', item.checked ? 'true' : 'false');
       if (item.enabled === false) {
         btn.classList.add('disabled');
         btn.classList.add('menu-recent-empty');
