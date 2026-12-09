@@ -838,8 +838,20 @@ window.CVWorkspace = (() => {
       : window.CVFormats.isAudio(tab.image) ? 'audio'
       : window.CVFormats.isVideo(tab.image) ? 'video' : 'image';
   }
-  function setCloseAllConfirmation(open, focus = false) {
-    const button = $('tab-switcher-close-all');
+  // One owner for closing the tab switcher: the central Escape chain in
+  // app.js calls it, so the focus restore cannot race a second key handler.
+  function closeSwitcher() {
+    if ($('tab-switcher').hidden) return false;
+    if (!$('tab-switcher-close-confirm').hidden) setCloseAllConfirmation(false, true);
+    else {
+      // Move focus out before hiding: hiding the panel that contains the
+      // focused list button would otherwise blur it to the body.
+      $('image-tabs-list-btn').focus();
+      $('tab-switcher').hidden = true;
+    }
+    return true;
+  }
+  function setCloseAllConfirmation(open, focus = false) {    const button = $('tab-switcher-close-all');
     const confirmation = $('tab-switcher-close-confirm');
     const showing = open && model.tabs.length > 0;
     button.hidden = showing;
@@ -1398,13 +1410,15 @@ window.CVWorkspace = (() => {
       if (event.key === 'ArrowDown' || event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); $('tab-switcher-list').querySelector('button')?.focus(); }
     });
     $('tab-switcher-list').addEventListener('keydown', event => {
-      event.stopPropagation();
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.stopPropagation();
         event.preventDefault();
         const items = [...$('tab-switcher-list').querySelectorAll('button')];
         const index = items.indexOf(document.activeElement);
         items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
       }
+      // Other keys, Escape included, keep bubbling: the document handler
+      // closes the switcher and returns focus to its button.
     });
     document.addEventListener('pointerdown', event => {
       if (!event.target.closest('#tab-switcher, #image-tabs-list-btn')) {
@@ -1413,13 +1427,6 @@ window.CVWorkspace = (() => {
       }
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !$('tab-switcher').hidden) {
-        // The context menu is the topmost layer: let it consume this Escape.
-        if (document.querySelector('#custom-ctx-menu.open')) return;
-        event.preventDefault(); event.stopImmediatePropagation();
-        if (!$('tab-switcher-close-confirm').hidden) setCloseAllConfirmation(false, true);
-        else { $('tab-switcher').hidden = true; $('image-tabs-list-btn').focus(); }
-      }
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       if (event.key === 'Tab' || event.key.toLowerCase() === 'w' || (event.shiftKey && event.key.toLowerCase() === 't')) {
         if (event.target.closest('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
@@ -1467,5 +1474,5 @@ window.CVWorkspace = (() => {
     activate, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
     suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
-    setHistoryOverride, dropHistoryOverride, clearHistory, historyPending };
+    setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher };
 })();

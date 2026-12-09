@@ -271,3 +271,79 @@ test('recent folder from the menu opens its first image', async () => {
     await ctx.close();
   }
 });
+
+test('tab switcher moves with the keyboard and activates with Enter', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const png = Buffer.from(MINIMAL_PNG_BASE64, 'base64');
+    const files = ['first.png', 'second.png'].map(name => {
+      const filePath = path.join(dataDir, name);
+      fs.writeFileSync(filePath, png);
+      return { path: filePath, name, size: png.length };
+    });
+    await page.evaluate(async (items) => { await window.CVWorkspace.openFiles(items); }, files);
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+
+    await page.locator('#image-tabs-list-btn').click();
+    await expect(page.locator('#tab-switcher')).toBeVisible();
+    await page.locator('#tab-search').focus();
+    await page.keyboard.press('ArrowDown');
+
+    const focusedName = await page.evaluate(() => document.activeElement.querySelector('.tab-switcher-item-name')?.textContent);
+    expect(focusedName).toBeTruthy();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.name)).toBe(focusedName);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Escape from the tab switcher closes it and restores focus', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const png = Buffer.from(MINIMAL_PNG_BASE64, 'base64');
+    const files = ['first.png', 'second.png'].map(name => {
+      const filePath = path.join(dataDir, name);
+      fs.writeFileSync(filePath, png);
+      return { path: filePath, name, size: png.length };
+    });
+    await page.evaluate(async (items) => { await window.CVWorkspace.openFiles(items); }, files);
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+
+    await page.locator('#image-tabs-list-btn').click();
+    await expect(page.locator('#tab-switcher')).toBeVisible();
+    await page.locator('#tab-search').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tab-switcher')).toBeHidden();
+    await expect(page.locator('#image-tabs-list-btn')).toBeFocused();
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
