@@ -361,11 +361,8 @@ const state = {
   isCropping: false,
   isGhost: false,
   zoomTimer: null,
-  lastZoomTime: 0,
   lastCanvasInteraction: 0,
   showingFavs: false,
-  nonFavImages: [],
-  nonFavCurrent: -1,
   settings: { 
     app: { 
       sidebarOpen: false,
@@ -1064,8 +1061,6 @@ function clearViewer(opts = {}) {
   state.images = [];
   state.viewerLoading = loading;
   state.transitioning = false;
-  state.nonFavImages = [];
-  state.nonFavCurrent = -1;
   state.showingFavs = false;
   syncCurrentIndex(-1);
   state.viewMode = 'auto';
@@ -1153,8 +1148,8 @@ function loadFiles(files, initialIdx = 0, internal = false) {
   const dir = firstPath ? folderDirFromPath(firstPath).toLowerCase() : '';
   const cachedFolder = dir ? folderScanCache.get(dir) : null;
   state.images = imgs.map(f => {
-    const document = window.CVWorkspace.model.active?.image;
-    if (document?.file === f) return document;
+    const activeImage = window.CVWorkspace.model.active?.image;
+    if (activeImage?.file === f) return activeImage;
     const p = f && f.path ? f.path.toLowerCase() : '';
     const cachedThumb = cachedFolder && p ? cachedFolder.thumbs.get(p) : null;
     return {
@@ -1172,7 +1167,6 @@ function loadFiles(files, initialIdx = 0, internal = false) {
   const pathsToAllow = state.images.filter(im => !window.CVYouTubeSource.isYouTube(im)).map(im => im.file && im.file.path).filter(Boolean);
   const finishLoad = () => {
     syncCurrentIndex(initialIdx);
-    console.log('Archivos cargados:', state.images.length);
     dropZone.style.display = 'none';
     state.viewerLoading = false;
     syncEmptyState();
@@ -4096,8 +4090,12 @@ function preloadAdjacent(idx) {
         
         // Mantener el tamaño de la caché bajo control (ej. máximo 15 imágenes precargadas)
         if (state.preloadCache.size > 15) {
-          const firstKey = state.preloadCache.keys().next().value;
+          const [firstKey, entry] = state.preloadCache.entries().next().value;
           state.preloadCache.delete(firstKey);
+          // An evicted Image must not fire onload later and claim pixels that
+          // are no longer cached; the byte-limit eviction below does the same.
+          if (entry._cvImage) entry._cvImage.loaded = false;
+          entry.onload = null; entry.onerror = null; entry.removeAttribute('src');
         }
         
         state.preloadCache.set(url, tmp);

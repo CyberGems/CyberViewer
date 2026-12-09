@@ -118,6 +118,13 @@ window.CVWorkspace = (() => {
     // the answers already stored for the other tabs.
     if (sidebarStatePerTab()) tab.sidebarOpen = !!state.sidebarOpen;
   }
+  // Modals that hold uncommitted image work. Declared once so a new one cannot
+  // silently escape the discard and quit guards.
+  const EDITING_MODAL_IDS = ['modal-adjust', 'modal-resize'];
+  const QUIT_BLOCKING_MODAL_IDS = [...EDITING_MODAL_IDS, 'modal-print-export', 'modal-youtube'];
+  function activeModalAmong(ids) {
+    return ids.map(id => document.getElementById(id)).find(el => el && el.classList.contains('active')) || null;
+  }
   function isEditing() {
     return busy || dialogDepth > 0 || state.isCropping || !!document.querySelector('.modal-overlay.active');
   }
@@ -129,7 +136,7 @@ window.CVWorkspace = (() => {
     // user turned that off in Config. busy (save/reload work), pending
     // confirm dialogs and other overlays (print/export, dialogs) still need
     // an explicit finish or cancel, since they hold real work or a decision.
-    const editingModal = document.querySelector('#modal-adjust.active, #modal-resize.active');
+    const editingModal = activeModalAmong(EDITING_MODAL_IDS);
     if ((state.isCropping || editingModal) && !busy && dialogDepth === 0 &&
       state.settings.app.tabsCancelPendingEdits !== false) {
       if (state.isCropping) {
@@ -430,8 +437,7 @@ window.CVWorkspace = (() => {
   function requestUpdateInstall(onProceed) {
     capture();
     if (state.isCropping) window.exitCropMode();
-    if (busy || dialogDepth > 0 ||
-      document.querySelector('#modal-adjust.active, #modal-resize.active, #modal-print-export.active, #modal-youtube.active')) {
+    if (busy || dialogDepth > 0 || activeModalAmong(QUIT_BLOCKING_MODAL_IDS)) {
       showToast(text('tabs_finish_edit'), 'warning');
       return;
     }
@@ -1441,8 +1447,7 @@ window.CVWorkspace = (() => {
       // pulling the hidden window back on screen. Crop holds nothing
       // committed either: it is cancelled, not used as a quit blocker.
       if (state.isCropping) window.exitCropMode();
-      if (busy || dialogDepth > 0 ||
-        document.querySelector('#modal-adjust.active, #modal-resize.active, #modal-print-export.active, #modal-youtube.active')) {
+      if (busy || dialogDepth > 0 || activeModalAmong(QUIT_BLOCKING_MODAL_IDS)) {
         showToast(text('tabs_finish_edit'), 'warning');
         return;
       }

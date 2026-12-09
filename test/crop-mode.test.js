@@ -29,7 +29,8 @@ describe('crop yields to tab switches and external opens', () => {
     // explicit finish or cancel.
     const canSwitch = workspace.match(/function canSwitch\(\) \{[\s\S]*?\n  \}/);
     assert.ok(canSwitch, 'canSwitch should exist');
-    assert.match(canSwitch[0], /const editingModal = document\.querySelector\('#modal-adjust\.active, #modal-resize\.active'\);/);
+    assert.match(workspace, /const EDITING_MODAL_IDS = \['modal-adjust', 'modal-resize'\];/);
+    assert.match(canSwitch[0], /const editingModal = activeModalAmong\(EDITING_MODAL_IDS\);/);
     assert.match(canSwitch[0], /if \(\(state\.isCropping \|\| editingModal\) && !busy && dialogDepth === 0 &&\s*\n\s*state\.settings\.app\.tabsCancelPendingEdits !== false\) \{/);
     assert.match(canSwitch[0], /const snap = typeof window\.cropSelectionSnapshot === 'function' \? window\.cropSelectionSnapshot\(\) : null;/);
     assert.match(canSwitch[0], /window\.exitCropMode\(\);\s*\n\s*if \(active\) active\.pendingCrop = snap;/);
