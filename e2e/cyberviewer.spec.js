@@ -23,10 +23,12 @@ async function waitForMainPage(app) {
 
 async function launchCyberViewer(seedSettings = null) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-pw-'));
-  if (seedSettings) {
+  // A function seed can prepare files inside the profile before the app starts.
+  const seed = typeof seedSettings === 'function' ? seedSettings(dataDir) : seedSettings;
+  if (seed) {
     const normalizedSeed = {
       window: { width: 1200, height: 760, maximized: false },
-      ...seedSettings
+      ...seed
     };
     fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify(normalizedSeed, null, 2));
   }
@@ -200,6 +202,51 @@ test('editable search field opens localized custom styled context menu on right-
     expect(menuText).toContain('Copiar');
     expect(menuText).toContain('Pegar');
     expect(menuText).toContain('Seleccionar todo');
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('recent folder from the menu opens its first image', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'recent-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'recent.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'en',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const folder = path.join(dataDir, 'recent-folder');
+
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#main-menu')).toHaveClass(/\bopen\b/);
+
+    const fileCategory = page.locator('#main-menu .menu-cat[data-sub]')
+      .filter({ has: page.locator('[data-action="open-image"]') });
+    await fileCategory.hover();
+    await page.locator('#menu-recent-folders-cat').hover();
+
+    const recentItem = page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first();
+    await expect(recentItem).toBeVisible();
+    await expect(recentItem).toHaveAttribute('title', folder);
+    await recentItem.click();
+
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
+    const activePath = await page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.path);
+    expect(activePath).toBe(path.join(folder, 'recent.png'));
 
     expect(pageErrors).toEqual([]);
   } finally {
