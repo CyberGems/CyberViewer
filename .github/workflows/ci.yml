@@ -126,18 +126,3 @@ jobs:
       # audio, video speed and the three waveform suites; each runs in its own
       # isolated profile.
       - run: npm run test:smoke
-  youtube:
-    name: YouTube Live (advisory)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    # Live integration against YouTube: an external player change must be
-    # visible in the run without blocking a merge or a release.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run test:youtube

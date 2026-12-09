@@ -1,0 +1,30 @@
+name: YouTube Live
+
+# The live YouTube integration depends on YouTube's own player and network.
+# On pushes and pull requests it is advisory so an external change never
+# blocks a merge; the nightly run (UTC) fails visibly instead.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  youtube:
+    name: YouTube Live
+    runs-on: windows-latest
+    timeout-minutes: 30
+    continue-on-error: ${{ github.event_name != 'schedule' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:youtube
