@@ -468,7 +468,14 @@ app.whenReady().then(async () => {
       }
       const audible = await evaluate('return window.__visualEnergy();');
       await evaluate('window.__silenceVisualizer=true;');
-      await delay(mode === 'envelope' ? 2900 : 1700);
+      // The decay runs per frame, so its duration depends on the machine:
+      // wait for the energy to stop changing instead of sleeping a fixed time.
+      await waitFor(async () => {
+        const first = await evaluate('return window.__visualEnergy();');
+        await delay(200);
+        const second = await evaluate('return window.__visualEnergy();');
+        return Math.abs(first.mean - second.mean) < 0.05 && Math.abs(first.variance - second.variance) < 1;
+      }, mode + ' visualizer settles after silencing');
       const silent = await evaluate('return window.__visualEnergy();');
       await evaluate('window.__silenceVisualizer=false;');
       await delay(250);
@@ -1057,8 +1064,13 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(dataDir, 'Video.webm'), Buffer.from(videoBytes));
     await open('Video.webm'); await ready();
     const videoPath = path.join(dataDir, 'Video.webm');
-    assert.ok(await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(videoPath) + ', { priority: true });'),
-      'Generated video frame thumbnail exists');
+    // The hidden frame window waits on a presented video frame, which a loaded
+    // machine can miss; each miss returns null without caching, so retry.
+    let videoThumb = null;
+    for (let attempt = 1; attempt <= 3 && !videoThumb; attempt++) {
+      videoThumb = await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(videoPath) + ', { priority: true });');
+    }
+    assert.ok(videoThumb, 'Generated video frame thumbnail exists');
     await evaluate('openPropertiesForCurrent();');
     await waitFor(() => evaluate(`const stageElement=$('props-preview-stage'), stage=stageElement.getBoundingClientRect();
       const image=$('props-preview'), rect=image.getBoundingClientRect();
