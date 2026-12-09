@@ -46,6 +46,10 @@ jobs:
       - name: Unit Tests
         run: npm test
 
+      # A tag must not publish with a broken standalone suite.
+      - name: Standalone Smoke Suites
+        run: npm run test:smoke
+
       # Build only — never let electron-builder publish on tag (avoids double-upload + API flakes).
       - name: Compile and Package Electron App
         run: npm run build
