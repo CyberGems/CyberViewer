@@ -266,36 +266,42 @@ app.whenReady().then(async () => {
     const officialFrame = child().mainFrame.frames.find(f => f.url.startsWith('https://www.youtube-nocookie.com/'));
     await officialFrame.executeJavaScript("document.querySelector('.ytmA11yStylesHiddenButton')?.click()", true);
     const fullscreen = '.ytp-fullscreen-button, button.fullscreen-icon, button[aria-label*="pantalla completa" i], button[aria-label*="full screen" i], button[aria-label*="fullscreen" i]';
-    const clickOfficialFullscreen = async () => {
-      await waitFor(() => officialFrame.executeJavaScript('!!document.querySelector(' + JSON.stringify(fullscreen) + ')'), 'official fullscreen button ready');
-      await officialFrame.executeJavaScript('document.querySelector(' + JSON.stringify(fullscreen) + ').click()', true);
+    const playerFullscreen = () => officialFrame.executeJavaScript('!!document.fullscreenElement');
+    // YouTube's own fullscreen control goes through a user-activation race
+    // with synthetic clicks, so one click is not always enough: retry while
+    // the expected state has not settled instead of failing on the first try.
+    const clickOfficialFullscreen = async (expected, description) => {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        await waitFor(() => officialFrame.executeJavaScript('!!document.querySelector(' + JSON.stringify(fullscreen) + ')'), 'official fullscreen button ready');
+        await officialFrame.executeJavaScript('document.querySelector(' + JSON.stringify(fullscreen) + ').click()', true);
+        try {
+          await waitFor(expected, description, 8000);
+          return;
+        } catch (error) {
+          if (attempt === 3) throw error;
+          console.log(`RETRY official fullscreen click (${description}, attempt ${attempt})`);
+          await delay(500);
+        }
+      }
     };
     const escapePlayer = async () => {
       win.show(); win.focus(); child().focus();
       child().sendInputEvent({ type: 'keyDown', keyCode: 'ESC' });
       child().sendInputEvent({ type: 'keyUp', keyCode: 'ESC' });
     };
-    await clickOfficialFullscreen();
-    await waitFor(() => win.isFullScreen(), 'official YouTube fullscreen control');
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube document owns fullscreen');
+    await clickOfficialFullscreen(async () => win.isFullScreen() && await playerFullscreen(), 'official YouTube fullscreen control');
     await waitFor(() => evaluate("return state.isGhost && getComputedStyle($('youtube-footer')).display==='none';"), 'fullscreen without CyberViewer overlays');
-    await clickOfficialFullscreen();
-    await waitFor(() => !win.isFullScreen(), 'official YouTube button exits fullscreen');
-    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'button clears HTML fullscreen');
+    await clickOfficialFullscreen(async () => !win.isFullScreen() && !(await playerFullscreen()), 'official YouTube button exits fullscreen');
     await evaluate("$('youtube-fullscreen').click();");
     await waitFor(() => win.isFullScreen(), 'CyberViewer fullscreen');
-    assert.equal(await officialFrame.executeJavaScript('!!document.fullscreenElement'), false, 'app fullscreen does not modify the embed');
-    await clickOfficialFullscreen();
-    await waitFor(() => officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube can enter its native fullscreen inside app fullscreen');
-    await clickOfficialFullscreen();
-    await waitFor(() => !win.isFullScreen(), 'leaving YouTube fullscreen also leaves app fullscreen');
-    await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'native fullscreen state clears');
+    assert.equal(await playerFullscreen(), false, 'app fullscreen does not modify the embed');
+    await clickOfficialFullscreen(playerFullscreen, 'YouTube can enter its native fullscreen inside app fullscreen');
+    await clickOfficialFullscreen(async () => !win.isFullScreen() && !(await playerFullscreen()), 'leaving YouTube fullscreen also leaves app fullscreen');
     await evaluate("$('youtube-fullscreen').click();");
     await waitFor(() => win.isFullScreen(), 'CyberViewer fullscreen before Escape');
     await escapePlayer();
     await waitFor(() => !win.isFullScreen(), 'Escape exits app fullscreen');
-    await clickOfficialFullscreen();
-    await waitFor(() => win.isFullScreen() && officialFrame.executeJavaScript('!!document.fullscreenElement'), 'YouTube fullscreen before Escape');
+    await clickOfficialFullscreen(async () => win.isFullScreen() && await playerFullscreen(), 'YouTube fullscreen before Escape');
     await escapePlayer();
     await waitFor(() => !win.isFullScreen(), 'Escape reaches native YouTube fullscreen');
     await waitFor(() => officialFrame.executeJavaScript('!document.fullscreenElement'), 'YouTube handles its own Escape exit');
