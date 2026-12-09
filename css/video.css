@@ -9,7 +9,7 @@
 }
 #main-video.loaded { visibility: visible; }
 #main-video[hidden], #main-img[hidden], #video-controls[hidden], #video-menu[hidden],
-#video-speed-panel[hidden], #audio-equalizer-panel[hidden] { display: none !important; }
+#video-speed-panel[hidden], #audio-equalizer-panel[hidden] { display: none; }
 body.video-active #kbd-hint, body.video-active #toolbar-handle,
 body.video-active #statusbar, body.video-active #viewer-filename,
 body.video-active #mode-hud { display: none !important; }
@@ -611,7 +611,7 @@ body.audio-active #video-seek-preview { bottom: calc(100% + 4px); }
   object-fit: cover;
   transition: opacity .08s ease;
 }
-#video-preview[hidden], #video-preview-frame[hidden] { display: none !important; }
+#video-preview[hidden], #video-preview-frame[hidden] { display: none; }
 /* Audio has no frame to preview: the hover chip carries the timestamp alone,
    instead of an empty black box where a video frame would go. */
 #video-seek-preview.preview-pending #video-preview,

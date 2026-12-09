@@ -7,7 +7,7 @@
   background: #020202;
   pointer-events: none;
 }
-#audio-stage[hidden], #audio-canvas[hidden], #audio-visualizer-row[hidden] { display: none !important; }
+#audio-stage[hidden], #audio-canvas[hidden], #audio-visualizer-row[hidden] { display: none; }
 #props-duration-row[hidden] { display: none; }
 #audio-canvas { display: block; width: 100%; height: 100%; }
 /* Style-name flash shown after stepping the visualizations. It sits above the

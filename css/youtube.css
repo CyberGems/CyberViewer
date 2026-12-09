@@ -1,4 +1,4 @@
-#youtube-panel[hidden], #youtube-retry[hidden], #youtube-url-error[hidden], #youtube-poster[hidden] { display: none !important; }
+#youtube-panel[hidden], #youtube-retry[hidden], #youtube-url-error[hidden], #youtube-poster[hidden] { display: none; }
 #youtube-panel { position: absolute; inset: 0; display: flex; flex-direction: column; background: #000; z-index: 15; }
 #youtube-slot { position: relative; flex: 1; min-height: 200px; overflow: hidden; background: #000; }
 #youtube-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -69,7 +69,7 @@ body.youtube-error #statusbar { display: none !important; }
   border-color: rgba(var(--cyber-accent-rgb), .55);
   box-shadow: 0 0 0 1px rgba(var(--cyber-accent-rgb), .18), 0 0 14px rgba(var(--cyber-accent-rgb), .12);
 }
-#youtube-url-error { margin-top: 8px !important; color: var(--cyber-danger-ink) !important; }
+#youtube-url-error { margin-top: 8px; color: var(--cyber-danger-ink); }
 .youtube-dialog-body .youtube-loop { margin-top: 16px; padding: 0; color: var(--cyber-text); }
 .youtube-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--cyber-border); }
 .youtube-dialog-actions .top-btn { min-height: 32px; }

@@ -222,26 +222,26 @@
   #topbar button, #topbar input { -webkit-app-region: no-drag; }
 
   #main {
-    position: absolute !important;
-    top: 48px !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    display: flex !important;
+    position: absolute;
+    top: 48px;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
     overflow: hidden !important;
     background: var(--cyber-black) !important;
   }
 
   #statusbar {
-    position: fixed !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
     height: 36px !important;
-    z-index: var(--z-chrome) !important;
+    z-index: var(--z-chrome);
     display: flex;
     align-items: center;
-    justify-content: center !important;
+    justify-content: center;
     gap: 30px !important;
     background: var(--cyber-panel) !important;
     border-top: 1px solid var(--cyber-border);
@@ -389,8 +389,8 @@
   }
   
   #footer-radar, #footer-size, #footer-weight, #footer-zoom {
-    font-family: var(--font-ui) !important;
-    font-size: 13px !important;
+    font-family: var(--font-ui);
+    font-size: 13px;
     letter-spacing: 1px;
   }
   
@@ -848,12 +848,12 @@
     will-change: opacity, transform;
   }
   #viewer-filename.hud-hidden-fade {
-    opacity: 0 !important;
-    transform: translateX(-50%) translateY(-10px) !important;
+    opacity: 0;
+    transform: translateX(-50%) translateY(-10px);
   }
   /* In a window the permanent titlebar label owns the filename. The floating
      banner is reserved for immersive fullscreen, where the titlebar is gone. */
-  body:not(.ghost-mode) #viewer-filename { display: none !important; }
+  body:not(.ghost-mode) #viewer-filename { display: none; }
 
   /* While a notice/toast is showing it lands directly under this banner's
      top-center spot — fade the filename banner out for the toast's lifetime
@@ -867,7 +867,7 @@
     display: block !important;
   }
   #viewer-filename:empty {
-    display: none !important;
+    display: none;
   }
 
   #img-counter {
@@ -1109,8 +1109,8 @@
   }
 
   .context-menu-panel {
-    position: fixed !important;
-    right: auto !important;
+    position: fixed;
+    right: auto;
     max-width: 320px;
     display: none;
     animation: none;
@@ -1486,7 +1486,7 @@
   }
   .hud-hidden-top { transform: translateY(-100%) !important; opacity: 0 !important; pointer-events: none; }
   .hud-hidden-bottom { transform: translateY(100%) !important; opacity: 0 !important; pointer-events: none; }
-  .hud-hidden-fade { opacity: 0 !important; pointer-events: none; }
+  .hud-hidden-fade { opacity: 0; pointer-events: none; }
   
   .no-hud-transition,
   .no-hud-transition * {
@@ -2756,7 +2756,7 @@
     pointer-events: none;
   }
   .drop-formats[hidden] {
-    display: none !important;
+    display: none;
   }
   .drop-formats-rows {
     display: flex;
@@ -3056,13 +3056,13 @@
   }
 
   #nav-container.hud-hidden-fade {
-    opacity: 0 !important;
-    transform: translateY(-50%) translateX(20px) !important;
-    pointer-events: none !important;
+    opacity: 0;
+    transform: translateY(-50%) translateX(20px);
+    pointer-events: none;
   }
 
   #nav-container.nav-useless {
-    display: none !important;
+    display: none;
   }
 
   .nav-btn {
@@ -3207,7 +3207,7 @@
   }
   /* Mouse-idle hide (same pattern as other floating chrome) */
   #slideshow-hud.hud-hidden-fade {
-    opacity: 0 !important;
+    opacity: 0;
     pointer-events: none;
     transform: translateX(-50%) translateY(8px);
   }
@@ -3499,7 +3499,7 @@
   /* Open / Show: icon-only (tooltips keep labels) — frees dock width in restored windows */
   #kbd-hint #btn-open-hud > span[data-i18n],
   #kbd-hint #btn-show-folder > span[data-i18n] {
-    display: none !important;
+    display: none;
   }
   #kbd-hint #btn-open-hud .kbd-ico,
   #kbd-hint #btn-show-folder .kbd-ico {
@@ -3579,7 +3579,7 @@
 
   /* Empty: hide docked strip; drop-zone owns the CTA */
   body.empty-state:not(.ghost-mode) #kbd-hint {
-    display: none !important;
+    display: none;
   }
   /* Empty + fullscreen: only Abrir remains */
   body.empty-state.ghost-mode #kbd-hint .needs-image {
@@ -3751,12 +3751,12 @@
     display: none !important;
   }
   body.empty-state #nav-container {
-    display: none !important;
+    display: none;
   }
   /* Welcome screen has no files to list, so the sidebar toggle is useless
      chrome; hide it (the menu item stays, but nothing to browse yet). */
   body.empty-state #sidebar-handle {
-    display: none !important;
+    display: none;
   }
   /* Same for a tab whose image was pasted: no folder to scan or list.
      Favorites stay reachable from the menu. */
@@ -3899,9 +3899,9 @@
     justify-content: space-between;
   }
   #crop-actions .top-btn {
-    font-size: 14px !important;
+    font-size: 14px;
     padding: 8px 12px !important;
-    height: auto !important;
+    height: auto;
     min-width: 132px;
     flex: 1 1 0;
     display: inline-flex;
@@ -4117,7 +4117,7 @@
     transform: translateX(-50%) translateY(0);
     transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s;
   }
-  body.empty-state .pending-actions { display: none !important; }
+  body.empty-state .pending-actions { display: none; }
   .pending-copy-row {
     height: 40px;
     display: flex;
@@ -4988,7 +4988,7 @@
 
   /* ── PROPERTIES PANEL (Resize/Adjust family: data left, preview right) ── */
   .props-modal-box {
-    max-width: 780px !important;
+    max-width: 780px;
     border: 1px solid var(--cyber-border);
     box-shadow: 0 0 30px rgba(0,0,0,0.6), 0 0 2px rgba(var(--cyber-accent-rgb), 0.3);
     overflow: visible;
@@ -5089,8 +5089,8 @@
     overflow: visible;
   }
   .props-path-val {
-    text-align: left !important;
-    color: var(--cyber-accent-ink) !important;
+    text-align: left;
+    color: var(--cyber-accent-ink);
     font-size: 12px;
     width: 100%;
     line-height: 1.35;
@@ -5227,7 +5227,7 @@
     min-height: 1.35em;
   }
   .props-footer {
-    justify-content: space-between !important;
+    justify-content: space-between;
     flex-wrap: wrap;
     gap: 10px;
   }
@@ -5514,7 +5514,7 @@
     background: rgba(var(--cyber-tint-rgb), 0.03);
   }
   .tag-lyrics-textarea {
-    min-height: 290px !important;
+    min-height: 290px;
     resize: vertical;
     line-height: 1.5;
   }
@@ -7171,7 +7171,7 @@
     cursor: default;
     padding: 5px 8px;
     border-radius: 4px;
-    -webkit-app-region: drag !important;
+    -webkit-app-region: drag;
     user-select: none;
   }
   .titlebar-filename > span { pointer-events: none; }
@@ -7356,7 +7356,7 @@
   
   /* Grid layout for the split two-column resize modal */
   #modal-resize .modal-box {
-    max-width: 760px !important;
+    max-width: 760px;
   }
   .resize-grid-layout {
     display: grid;
@@ -7499,7 +7499,7 @@
   #modal-adjust .adjust-compare-btn {
     min-width: 46px;
     padding: 5px 9px !important;
-    font-size: 11px !important;
+    font-size: 11px;
     letter-spacing: 1px;
     text-transform: uppercase;
   }
@@ -7524,7 +7524,7 @@
   #modal-adjust .adjust-reset-btn {
     flex-shrink: 0;
     padding: 4px 10px !important;
-    font-size: 11px !important;
+    font-size: 11px;
     letter-spacing: 1px;
     text-transform: uppercase;
   }
@@ -7676,18 +7676,18 @@
     gap: 10px;
   }
   .hud-input-digit {
-    font-family: var(--font-digits) !important;
-    font-size: 28px !important;
-    font-weight: 700 !important;
-    text-align: center !important;
-    letter-spacing: 1px !important;
+    font-family: var(--font-digits);
+    font-size: 28px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 1px;
     background: var(--cyber-void) !important;
-    color: var(--cyber-accent-ink) !important;
+    color: var(--cyber-accent-ink);
     border: 1px solid rgba(var(--cyber-accent-rgb), 0.3) !important;
     border-radius: 4px !important;
     padding: 8px 4px !important;
-    width: 120px !important;
-    box-shadow: 0 0 10px rgba(var(--cyber-accent-rgb), 0.05) !important;
+    width: 120px;
+    box-shadow: 0 0 10px rgba(var(--cyber-accent-rgb), 0.05);
     transition: all var(--transition) !important;
   }
   .hud-input-digit::-webkit-outer-spin-button,
@@ -7760,7 +7760,7 @@
   .preset-btn {
     justify-content: center;
     font-family: var(--font-ui);
-    font-size: 13px !important;
+    font-size: 13px;
     padding: 10px 8px !important;
     border-color: var(--cyber-border);
     color: var(--cyber-text);
@@ -8860,7 +8860,7 @@ body:not(:has(#about-overlay.active)):has(.modal-overlay.active) #update-popup {
   }
   .pe-chip {
     padding: 7px 12px !important;
-    height: auto !important;
+    height: auto;
     min-width: 0;
   }
   .pe-margin-row {
@@ -8886,7 +8886,7 @@ body:not(:has(#about-overlay.active)):has(.modal-overlay.active) #update-popup {
     font-size: 16px !important;
     padding: 6px 4px !important;
     width: 100% !important;
-    height: auto !important;
+    height: auto;
   }
   .pe-hint {
     margin: 8px 0 0;
