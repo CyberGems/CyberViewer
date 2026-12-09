@@ -512,7 +512,7 @@
     "about_portable_hint": "Abra o executável baixado para usar a nova versão.",
     "about_dev_hint": "Versões de desenvolvimento não podem buscar atualizações; use as releases do GitHub.",
     "update_check_available": "Uma atualização está disponível.",
-    "update_show_notice": "Abrir o aviso de atualização da v{version}",
+    "update_show_notice": "Atualização disponível: v{version}",
     "update_installed_version": "Versão instalada {version}",
     "update_available_version": "Versão disponível {version}",
     "update_view_github": "Ver no GitHub",
