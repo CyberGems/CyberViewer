@@ -611,7 +611,7 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return !restorePointerPending && Date.now() >= ttRestoreSuppressUntil;'),
       'restore pointer guard and tooltip suppression finished');
     assert.equal(await evaluate('return !!titlebarTooltipPoll;'), true);
-    await evaluate('clearInterval(titlebarTooltipPoll); titlebarTooltipPoll = null;');
+    await evaluate('stopTitlebarTooltipMonitor();');
     await waitFor(() => evaluate('return !titlebarTooltipPending;'), 'title tooltip pointer probe settled');
     await waitFor(() => evaluate(`updateTitlebarTooltipFromPointer(${JSON.stringify({
       x: clippedTitle.title.x + clippedTitle.title.width / 2,

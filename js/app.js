@@ -872,9 +872,14 @@ function updateLanguage(lang = CVI18n.language()) {
 
 // Native drag regions do not reliably deliver mouse events to the renderer.
 let titlebarTooltipPoll = null;
+let titlebarTooltipPolling = false;
 let titlebarTooltipHoverSince = 0;
 let titlebarTooltipPending = false;
 let titlebarTooltipLastProbe = 0;
+// Poll slowly while the pointer is elsewhere and quickly once it is over the
+// title bar, so the steady state costs a third of the IPC round-trips.
+const TITLEBAR_POLL_HOVER_MS = 100;
+const TITLEBAR_POLL_IDLE_MS = 300;
 
 function updateTitlebarTooltipFromPointer(pointer) {
   const title = $('titlebar-filename');
@@ -890,17 +895,47 @@ function updateTitlebarTooltipFromPointer(pointer) {
   if (!inside) {
     titlebarTooltipHoverSince = 0;
     if (ttAnchor === title) ttHide();
-    return;
+    return false;
   }
   if (!titlebarTooltipHoverSince) titlebarTooltipHoverSince = Date.now();
   if (Date.now() - titlebarTooltipHoverSince >= TT_SHOW_DELAY_MS && ttAnchor !== title) ttShow(title);
+  return true;
 }
 
 function stopTitlebarTooltipMonitor() {
-  if (titlebarTooltipPoll) clearInterval(titlebarTooltipPoll);
+  titlebarTooltipPolling = false;
+  if (titlebarTooltipPoll) clearTimeout(titlebarTooltipPoll);
   titlebarTooltipPoll = null;
   titlebarTooltipHoverSince = 0;
   if (ttAnchor === $('titlebar-filename')) ttHide();
+}
+
+async function probeTitlebarTooltip() {
+  titlebarTooltipPoll = null;
+  if (!titlebarTooltipPolling) return;
+  // A pending probe skips this tick, but a probe that never settles (a
+  // dropped IPC reply) must not retire the poll for good: after a grace
+  // period the next tick runs anyway.
+  if (titlebarTooltipPending && Date.now() - titlebarTooltipLastProbe < 1000) {
+    titlebarTooltipPoll = setTimeout(probeTitlebarTooltip, TITLEBAR_POLL_HOVER_MS);
+    return;
+  }
+  titlebarTooltipPending = true;
+  titlebarTooltipLastProbe = Date.now();
+  let inside = false;
+  try {
+    const pointer = document.hidden ? null : await window.electronAPI.getPointerInWindow();
+    inside = updateTitlebarTooltipFromPointer(pointer);
+  } catch (error) {
+    stopTitlebarTooltipMonitor();
+    console.error('Title tooltip pointer check failed:', error);
+    return;
+  } finally {
+    titlebarTooltipPending = false;
+  }
+  if (titlebarTooltipPolling) {
+    titlebarTooltipPoll = setTimeout(probeTitlebarTooltip, inside ? TITLEBAR_POLL_HOVER_MS : TITLEBAR_POLL_IDLE_MS);
+  }
 }
 
 // The title bar is a native drag region, so hover events never reach the
@@ -922,24 +957,9 @@ function syncTitlebarFilenameTooltip() {
     if (ttAnchor === title) ttHide();
   }
   setCyberTooltip(title, label);
-  if (!titlebarTooltipPoll && isElectron && window.electronAPI.getPointerInWindow) {
-    titlebarTooltipPoll = setInterval(async () => {
-      // A pending probe skips this tick, but a probe that never settles (a
-      // dropped IPC reply) must not retire the poll for good: after a grace
-      // period the next tick runs anyway.
-      if (titlebarTooltipPending && Date.now() - titlebarTooltipLastProbe < 1000) return;
-      titlebarTooltipPending = true;
-      titlebarTooltipLastProbe = Date.now();
-      try {
-        const pointer = document.hidden ? null : await window.electronAPI.getPointerInWindow();
-        updateTitlebarTooltipFromPointer(pointer);
-      } catch (error) {
-        stopTitlebarTooltipMonitor();
-        console.error('Title tooltip pointer check failed:', error);
-      } finally {
-        titlebarTooltipPending = false;
-      }
-    }, 100);
+  if (!titlebarTooltipPolling && isElectron && window.electronAPI.getPointerInWindow) {
+    titlebarTooltipPolling = true;
+    titlebarTooltipPoll = setTimeout(probeTitlebarTooltip, TITLEBAR_POLL_IDLE_MS);
   }
 }
 
@@ -5927,9 +5947,27 @@ function fitToWindow(w, h) {
   applyTransform(false);
 }
 
-function applyTransform(animate, opts = {}) {
+// capture() walks every open image and changed() resets the session timer, so
+// running both on every pointer event of a pan or wheel zoom is wasted work.
+// Continuous gestures coalesce them and commit once the gesture settles.
+let transformCaptureTimer = null;
+
+function commitTransformCapture() {
+  if (transformCaptureTimer) {
+    clearTimeout(transformCaptureTimer);
+    transformCaptureTimer = null;
+  }
   window.CVWorkspace.capture();
   window.CVWorkspace.changed();
+}
+
+function applyTransform(animate, opts = {}) {
+  if (opts.coalesceCapture) {
+    if (transformCaptureTimer) clearTimeout(transformCaptureTimer);
+    transformCaptureTimer = setTimeout(commitTransformCapture, 150);
+  } else {
+    commitTransformCapture();
+  }
   const t = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
   canvasL.style.transition = animate ? 'transform 200ms cubic-bezier(.25,.46,.45,.94)' : 'none';
   canvasL.style.transform = t;
@@ -6138,7 +6176,7 @@ function zoomAt(delta, cx, cy) {
   state.panX = ox + (state.panX - ox) * ratio;
   state.panY = oy + (state.panY - oy) * ratio;
   state.zoom = newZoom;
-  applyTransform(false, { userZoom: true });
+  applyTransform(false, { userZoom: true, coalesceCapture: true });
 }
 
 // ── NAVIGATION ──
@@ -6703,12 +6741,13 @@ window.addEventListener('mousemove', e => {
   registerCanvasInteraction();
   state.panX = state.panStartX + (e.clientX - state.dragStartX);
   state.panY = state.panStartY + (e.clientY - state.dragStartY);
-  applyTransform(false);
+  applyTransform(false, { coalesceCapture: true });
 });
 
 window.addEventListener('mouseup', () => {
   state.dragging = false;
   viewerWrap.classList.remove('dragging');
+  if (transformCaptureTimer) commitTransformCapture();
 });
 
 // Double click action (configurable: fullscreen / toggle zoom (fit<->1:1) / fit / original / none)
@@ -6817,19 +6856,20 @@ viewerWrap.addEventListener('touchmove', e => {
       state.panX = ox + (state.panX - ox) * r;
       state.panY = oy + (state.panY - oy) * r;
       state.zoom = newZoom;
-      applyTransform(false);
+      applyTransform(false, { coalesceCapture: true });
     }
     lastPinchDist = dist;
   } else if (e.touches.length === 1 && state.dragging) {
     state.panX = state.panStartX + (e.touches[0].clientX - state.dragStartX);
     state.panY = state.panStartY + (e.touches[0].clientY - state.dragStartY);
-    applyTransform(false);
+    applyTransform(false, { coalesceCapture: true });
   }
 }, { passive: false });
 
 viewerWrap.addEventListener('touchend', e => {
   if (e.touches.length < 2) lastPinchDist = 0;
   if (e.touches.length === 0) state.dragging = false;
+  if (transformCaptureTimer) commitTransformCapture();
 });
 
 // ── KEYBOARD ──
