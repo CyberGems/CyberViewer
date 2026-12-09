@@ -30,6 +30,7 @@ const SUITES = [
   { file: 'test/waveform-settings-smoke.cjs' },
   { file: 'test/waveform-full-smoke.cjs' },
   { file: 'test/video-speed-smoke.cjs', timeout: 120000 },
+  { file: 'test/audio-pause-release-smoke.cjs' },
   { file: 'test/audio-smoke.cjs', timeout: 600000, advisory: true }
 ];
 
