@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Images, video and audio share one window with folder browsing, zoom, quick edits, local media playback with a ten-band equalizer, optional YouTube playback, tabs, favorites, session restore and scheduled backups.
+Six interface languages and a six-language installer, an MP3 tag editor with cover art, streamed audio waveforms, configurable cache limits with oldest-first pruning, a first-run onboarding wizard and hardened local security round out this release.
 <!-- changelog-summary:end -->
 
 > **New to CyberViewer?** A fast Windows media viewer for images, video and audio, with on-the-spot edits, tabs, favorites, slideshows, and a session that reopens where you left it.
@@ -18,19 +18,19 @@ Images, video and audio share one window with folder browsing, zoom, quick edits
 
 ### ✨ Key Features & Highlights
 
-- **Shared viewer**: Images, local video and audio open in tabs with folder thumbnails, zoom, pan and optional session restore.
-- **Editing**: Rotate with preview or autosave, crop, resize, flip and adjust color with copy mode and bounded per-tab Undo/Redo.
-- **Media tools**: A ten-band equalizer, background waveforms, reactive visualizations, speed control and playback state between tabs.
-- **YouTube**: The official embedded player adds playlist controls, retry and a sandboxed view, without its own download logic.
-- **Six languages**: The interface, installer and language picker ship English, Spanish, German, French, Italian and Portuguese (Brazil).
-- **Windows integration**: Tray menu, global hotkey, Explorer context menu, file associations, scheduled backups and a portable build.
+- **Six languages, everywhere**: The interface, the language picker (with an Automatic option) and the NSIS installer ship English, Spanish, German, French, Italian and Portuguese (Brazil).
+- **MP3 tag editor**: Edit tags and cover art from Properties, with drag-and-drop, paste, export, and safer saves that preserve ID3v1 and resume playback.
+- **Audio and waveforms**: Stream large MP3s, recover damaged audio, keep waveforms across restarts, and set cache limits with oldest-first pruning.
+- **First-run onboarding**: A guided wizard introduces the app and its main flows, and the tray pin reminder gains an animated guide.
+- **Interface polish**: Keyboard-accessible context menus, a roomier shortcuts popover, hover auto-reveal for clipped tabs, and a CyberClock-style sidebar grip.
+- **Security**: Stricter local CSPs, an external-link allowlist, blocked in-window navigation and tighter IPC file handling.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Imágenes, video y audio comparten una ventana con exploración de carpetas, zoom, retoques rápidos, reproducción local con ecualizador de diez bandas, YouTube opcional, pestañas, favoritos, restauración de sesión y copias programadas.
+Seis idiomas de interfaz y un instalador en seis idiomas, un editor de etiquetas MP3 con carátulas, formas de onda de audio en streaming, límites de caché configurables con depuración de lo más antiguo, un asistente de primer inicio y seguridad local reforzada completan esta versión.
 
 > **¿Nuevo en CyberViewer?** Un visor de medios rápido para Windows (imágenes, vídeo y audio), con edición al instante, pestañas, favoritos, pases de diapositivas y una sesión que reabre donde la dejaste.
 
@@ -38,12 +38,12 @@ Imágenes, video y audio comparten una ventana con exploración de carpetas, zoo
 
 ### ✨ Novedades destacadas
 
-- **Visor compartido**: Imágenes, video local y audio se abren en pestañas con miniaturas de carpeta, zoom, desplazamiento y restauración opcional de sesión.
-- **Edición**: Rota con vista previa o autoguardado, recorta, redimensiona, voltea y ajusta el color con modo copia y Deshacer/Rehacer acotado por pestaña.
-- **Herramientas multimedia**: Ecualizador de diez bandas, formas de onda en segundo plano, visualizaciones reactivas, control de velocidad y estado de reproducción entre pestañas.
-- **YouTube**: El reproductor oficial incrustado añade controles de playlist, reintento y una vista aislada, sin lógica de descarga propia.
-- **Seis idiomas**: La interfaz, el instalador y el selector incluyen inglés, español, alemán, francés, italiano y portugués (Brasil).
-- **Integración con Windows**: Menú de bandeja, atajo global, menú contextual del Explorador, asociaciones de archivos, copias programadas y build portable.
+- **Seis idiomas en todas partes**: La interfaz, el selector de idioma (con opción Automático) y el instalador NSIS incluyen inglés, español, alemán, francés, italiano y portugués (Brasil).
+- **Editor de etiquetas MP3**: Edita etiquetas y carátulas desde Propiedades, con arrastrar y soltar, pegar, exportar y guardados más seguros que conservan ID3v1 y reanudan la reproducción.
+- **Audio y formas de onda**: Reproduce MP3 grandes en streaming, recupera audio dañado, conserva las formas de onda entre reinicios y ajusta límites de caché depurando lo más antiguo.
+- **Primer inicio**: Un asistente guiado presenta la app y sus flujos principales, y el recordatorio de anclaje a la bandeja gana una guía animada.
+- **Pulido de interfaz**: Menús contextuales accesibles por teclado, un panel de atajos más amplio, revelado automático de pestañas recortadas y un asa lateral al estilo CyberClock.
+- **Seguridad**: CSP locales más estrictas, lista permitida de enlaces externos, navegación bloqueada dentro de la ventana y manejo de archivos por IPC más cerrado.
 
 ### ℹ️ Antes de instalar
 

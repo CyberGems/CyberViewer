@@ -2,25 +2,51 @@
 
 All notable changes to CyberViewer are documented here.
 
-## [Unreleased]
+## [1.27.0] - 2026-12-09
 
 ### 🇺🇸 English
 
-- The interface now ships English, Spanish, German, French, Italian and Portuguese (Brazil). Each language lives in its own catalog under `i18n/locales/`, and a single registry defines the shipped codes, their native names and the locale used for dates and numbers.
+- The interface now ships English, Spanish, German, French, Italian and Portuguese (Brazil). Each language lives in its own catalog under `i18n/locales/`, and a single registry defines the shipped codes, their native names and the locale used for dates and numbers. Accessible names, status messages, confirmation dialogs and the Explorer context-menu entry follow the selected language.
 - The language picker gains an Automatic (system) option, which follows the Windows language and falls back to English when the system language is not shipped. Switching still applies instantly, without a reload.
-- Strings that used to be written inline in the code now come from the catalog, so the whole interface follows the selected language, including status messages, confirmation dialogs and the Explorer context-menu entry.
-- `npm run i18n:check` guards translations: it fails on a missing key, an orphaned key, an empty value, a mismatched placeholder or a stale generated file.
-- The NSIS installer now ships the same six languages as the app. Its built-in pages and the custom Default apps page follow the Windows display language, and every custom message has a translation for each shipped locale.
-- `npm run installer:check` keeps the installer in sync: it fails when a custom installer message lacks a translation for a loaded language, when it is translated for a language the installer does not load, or when `installerLanguages` names a code the app does not ship.
+- The NSIS installer now ships the same six languages as the app and offers a language selection dialog. Its built-in pages follow the Windows display language, and every custom message, including the Default apps page, has a translation for each shipped locale.
+- `npm run i18n:check` and `npm run installer:check` guard both sides: a missing, orphaned or empty catalog key, a mismatched placeholder, a stale generated file, or an installer message translated for a language the installer does not load all fail the build.
+- Properties gains an AIMP-style MP3 tag editor for tags and cover art, with drag-and-drop, paste, export, a copy-name button and the path placed under the name. Saves are serialized and preserve ID3v1 on partial edits, files whose audio cannot be located are never rewritten, and the Windows EPERM failures are gone. Playback resumes cleanly after saving, and the close controls stay disabled while a save runs.
+- Large MP3s stream through cancellable sliding windows and startup is bounded, so navigation stays available while a load stalls. Damaged MP3s recover their readable audio with specific error reports, damage markers aligned to decoder boundaries and hover help.
+- MP3 waveforms are built progressively, persist across restarts together with skipped damage, and decode whole tracks up to 160 MiB within a decoded-duration budget. Waveform and thumbnail caches show their usage and can be cleared safely; both accept configurable space limits, prune oldest entries first and warn at 80% and 95%.
+- Settings are written atomically and recover from a damaged file, and unreferenced session drafts are pruned on save.
+- Video and audio add same-folder autoplay-next, keep the current playback state when navigating between files, and reset completed resume positions without losing paused playback. Loop moves to the transport controls, high-resolution seek previews decode offscreen, and the Matrix visualization gains responsive decibel envelopes and a usable treble range.
+- A first-run onboarding wizard introduces the app and its main flows, and the tray pin reminder gains an animated guide. The tray pin modal and submenus shed redundant frames and titles.
+- The sidebar toggle becomes a CyberClock-style edge grip with a tapered hover glow, fully visible at rest and anchored clear of the rail.
+- Partially clipped media tabs auto-reveal on hover, following the suite tab contract, and tab midpoints are cached while dragging.
+- The keyboard shortcuts popover is wider, scrolls like the menus, shows the active mode badge, portals above menus, lists the global show/hide hotkey and names Shift explicitly. The custom context menu is keyboard accessible, Escape closes one layer at a time, and a global z-index scale keeps overlays ordered.
+- Update notices keep the installed version badge and stay visible over YouTube, and the updater recovers when an install never starts.
+- Media error screens keep folder navigation available and use a consistent muted warning icon.
+- Local CSPs are stricter, external links are restricted to an allowlist, in-window navigation is blocked, and renderer-controlled gaps in IPC file handling are closed.
+- Pan and zoom and tooltip polling drop redundant work, accent tones are read from one table, and static CSS rules lose unneeded `!important`.
+- The Go menu is renamed Navigation, the donation table adds Dogecoin, and the bundled suite manifest follows the website.
+- Both READMEs document the six languages and the MP3 tag editor, and explain how to contribute translations.
 
 ### 🇪🇸 Español
 
-- La interfaz ahora incluye inglés, español, alemán, francés, italiano y portugués (Brasil). Cada idioma vive en su propio catálogo bajo `i18n/locales/`, y un registro único define los códigos disponibles, sus nombres nativos y el locale usado para fechas y números.
+- La interfaz ahora incluye inglés, español, alemán, francés, italiano y portugués (Brasil). Cada idioma vive en su propio catálogo bajo `i18n/locales/`, y un registro único define los códigos disponibles, sus nombres nativos y el locale usado para fechas y números. Los nombres accesibles, los mensajes de estado, los diálogos de confirmación y la entrada del menú contextual del Explorador siguen el idioma elegido.
 - El selector de idioma añade la opción Automático (sistema), que sigue el idioma de Windows y recurre al inglés cuando el idioma del sistema no está incluido. El cambio sigue aplicándose al instante, sin recargar.
-- Las cadenas que antes estaban escritas directamente en el código ahora vienen del catálogo, de modo que toda la interfaz sigue el idioma elegido, incluidos los mensajes de estado, los diálogos de confirmación y la entrada del menú contextual del Explorador.
-- `npm run i18n:check` protege las traducciones: falla ante una clave ausente, una clave huérfana, un valor vacío, un marcador desalineado o un archivo generado sin actualizar.
-- El instalador NSIS ahora incluye los mismos seis idiomas que la app. Sus pantallas integradas y la página personalizada de aplicaciones predeterminadas siguen el idioma de presentación de Windows, y cada mensaje propio tiene traducción en todos los locales incluidos.
-- `npm run installer:check` mantiene el instalador sincronizado: falla cuando un mensaje propio del instalador carece de traducción para un idioma cargado, cuando está traducido para un idioma que el instalador no carga, o cuando `installerLanguages` nombra un código que la app no incluye.
+- El instalador NSIS ahora incluye los mismos seis idiomas que la app y ofrece un diálogo de selección de idioma. Sus pantallas integradas siguen el idioma de presentación de Windows, y cada mensaje propio, incluida la página de aplicaciones predeterminadas, tiene traducción en todos los locales incluidos.
+- `npm run i18n:check` y `npm run installer:check` protegen ambos lados: una clave ausente, huérfana o vacía, un marcador desalineado, un archivo generado sin actualizar o un mensaje del instalador traducido para un idioma que el instalador no carga hacen fallar la compilación.
+- Propiedades añade un editor de etiquetas MP3 al estilo AIMP para etiquetas y carátulas, con arrastrar y soltar, pegar, exportar, un botón para copiar el nombre y la ruta colocada bajo el nombre. Los guardados se serializan y conservan ID3v1 en ediciones parciales, los archivos cuya pista de audio no se localiza nunca se reescriben y desaparecen los errores EPERM de Windows. La reproducción se reanuda limpiamente tras guardar, y los controles de cierre quedan desactivados mientras se guarda.
+- Los MP3 grandes se reproducen en streaming mediante ventanas deslizantes cancelables y el arranque está acotado, de modo que la navegación sigue disponible mientras una carga se atasca. Los MP3 dañados recuperan el audio legible con errores específicos, marcas de daño alineadas con los límites del decodificador y ayuda al pasar el cursor.
+- Las formas de onda MP3 se construyen de forma progresiva, persisten entre reinicios junto con el daño omitido y decodifican pistas completas de hasta 160 MiB dentro de un presupuesto de duración decodificada. Las cachés de formas de onda y miniaturas muestran su uso y se pueden vaciar de forma segura; ambas aceptan límites de espacio configurables, eliminan primero las entradas más antiguas y avisan al 80% y al 95%.
+- La configuración se escribe de forma atómica y se recupera de un archivo dañado, y los borradores de sesión sin referencias se depuran al guardar.
+- Video y audio añaden reproducción automática del siguiente archivo de la misma carpeta, conservan el estado actual al navegar entre archivos y reinician las posiciones de reanudación completadas sin perder la reproducción en pausa. Bucle pasa a los controles de transporte, las vistas previas de búsqueda en alta resolución se decodifican fuera de pantalla y la visualización Matrix gana envolventes de decibelios sensibles y un rango de agudos utilizable.
+- Un asistente de primer inicio presenta la app y sus flujos principales, y el recordatorio de anclaje a la bandeja gana una guía animada. El modal de anclaje y los submenús de la bandeja pierden marcos y títulos redundantes.
+- El conmutador de la barra lateral pasa a ser un asa de borde al estilo CyberClock con un brillo cónico al pasar el cursor, totalmente visible en reposo y anclada lejos del borde.
+- Las pestañas de medios parcialmente recortadas se revelan al pasar el cursor, siguiendo el contrato de pestañas de la suite, y los puntos medios de las pestañas se memorizan al arrastrarlas.
+- El panel de atajos de teclado es más ancho, se desplaza como los menús, muestra la insignia del modo activo, se superpone por encima de los menús, incluye el atajo global de mostrar u ocultar y nombra Shift explícitamente. El menú contextual propio es accesible por teclado, Escape cierra una capa cada vez y una escala global de z-index mantiene ordenadas las superposiciones.
+- Los avisos de actualización conservan la insignia de la versión instalada y permanecen visibles sobre YouTube, y el actualizador se recupera cuando una instalación nunca arranca.
+- Las pantallas de error de medios mantienen disponible la navegación por carpetas y usan un icono de advertencia atenuado coherente.
+- Las CSP locales son más estrictas, los enlaces externos se limitan a una lista permitida, se bloquea la navegación dentro de la ventana y se cierran huecos controlados por el renderer en el manejo de archivos por IPC.
+- El desplazamiento, el zoom y el sondeo de tooltips eliminan trabajo redundante, los tonos de acento se leen de una sola tabla y las reglas CSS estáticas pierden `!important` innecesarios.
+- El menú Go pasa a llamarse Navigation, la tabla de donaciones añade Dogecoin y el manifiesto de la suite incluido sigue al sitio web.
+- Ambos README documentan los seis idiomas y el editor de etiquetas MP3, y explican cómo contribuir traducciones.
 
 ## [1.26.0] - 2026-11-29
 
