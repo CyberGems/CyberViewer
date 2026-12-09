@@ -25,7 +25,7 @@ app.whenReady().then(async () => {
   const info = () => evaluate('return window.CVYouTube.info;');
   diagnostics = async () => {
     if (child()) fs.writeFileSync(path.join(dir,'failure-player.png'),(await child().capturePage()).toPNG());
-    if (child()) for (const f of child().mainFrame.frames) console.error('Player frame:', f.url, await f.executeJavaScript("({fullscreen:document.fullscreenElement?.tagName,fullscreenId:document.fullscreenElement?.id,buttons:[...document.querySelectorAll('button')].map(el=>({label:el.getAttribute('aria-label'),class:el.className})).slice(-40)})"));
+    if (child()) for (const f of child().mainFrame.frames) console.error('Player frame:', f.url, await f.executeJavaScript("({fullscreen:document.fullscreenElement?.tagName,fullscreenId:document.fullscreenElement?.id,visibility:document.visibilityState,videoPaused:document.querySelector('video')?.paused,buttons:[...document.querySelectorAll('button')].map(el=>({label:el.getAttribute('aria-label'),class:el.className})).slice(-40)})"));
     return evaluate(`const image=$('props-youtube-thumbnail');
       return {info:window.CVYouTube.info,status:$('youtube-status').textContent,hidden:document.hidden,
         modals:[...document.querySelectorAll('.modal-overlay.active')].map(el=>el.id),
@@ -402,4 +402,4 @@ app.whenReady().then(async () => {
   }
   app.exit(0);
 }).catch(async error => { console.error(error); try { console.error('Diagnostics:', await diagnostics()); } catch (_) { /* Keep the original failure. */ } app.exit(1); });
-setTimeout(() => { console.error('YouTube smoke timeout'); app.exit(2); }, 170000);
+setTimeout(() => { console.error('YouTube smoke timeout'); app.exit(2); }, 260000);

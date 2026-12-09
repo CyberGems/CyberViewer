@@ -203,12 +203,15 @@ app.whenReady().then(async () => {
     const text = item.querySelector('.thumb-name-text');
     const read = () => new DOMMatrixReadOnly(getComputedStyle(text).transform).m41;
     // The keyframes hold at 0 for the first 12% of the cycle (1.2s of the 10s
-    // scroll), so the samples are taken once the movement has begun.
-    await new Promise(r => setTimeout(r, 2400));
-    const first = read();
-    await new Promise(r => setTimeout(r, 1000));
+    // scroll). Poll instead of sleeping a fixed time, so a busy machine
+    // delays the sample but never makes it read two identical positions.
+    const deadline = Date.now() + 8000;
+    let first = read();
+    while (!(first < 0) && Date.now() < deadline) { await new Promise(r => setTimeout(r, 100)); first = read(); }
+    let second = first;
+    while (!(second < first) && Date.now() < deadline) { await new Promise(r => setTimeout(r, 100)); second = read(); }
     return { hovering: item.matches(':hover'), animation: getComputedStyle(text).animationName,
-             state: getComputedStyle(text).animationPlayState, first, second: read(),
+             state: getComputedStyle(text).animationPlayState, first, second,
              tooltipText: $('titlebar-tooltip')?.querySelector('.tt-label')?.textContent,
              tooltipVisible: !!$('titlebar-tooltip') && !$('titlebar-tooltip').hidden };
   `);
@@ -222,7 +225,7 @@ app.whenReady().then(async () => {
   assert.ok(hover.second < hover.first, 'the hovered caption keeps moving: ' + hover.second);
   // Move away so the next checks see the resting state.
   win.webContents.sendInputEvent({ type: 'mouseMove', x: cardPoint.x, y: 700 });
-  await delay(200);
+  await waitFor(() => evaluate(`return getComputedStyle(document.querySelector('#sidebar .thumb-item .thumb-name-text')).animationName === 'none';`), 'marquee stops after leaving the card');
   const afterLeave = await evaluate(`
     const text = document.querySelector('#sidebar .thumb-item .thumb-name-text');
     return { animation: getComputedStyle(text).animationName,
@@ -366,7 +369,9 @@ app.whenReady().then(async () => {
   assert.equal(headerPoint.cursor, 'default', 'the header keeps the default cursor');
   win.webContents.sendInputEvent({ type: 'mouseMove', x: headerPoint.x, y: headerPoint.y });
   win.webContents.sendInputEvent({ type: 'mouseMove', x: headerPoint.x + 4, y: headerPoint.y + 4 });
-  await delay(400);
+  // The tooltip has a hover delay: poll for it instead of racing a fixed wait.
+  await waitFor(() => evaluate(`const card = $('titlebar-tooltip');
+    return !!card && !card.hidden && card.classList.contains('is-visible');`), 'header tooltip opens');
   const headerHover = await evaluate(`
     const sub = document.querySelector('#custom-ctx-menu .menu-header-sub');
     const card = $('titlebar-tooltip');
@@ -467,6 +472,8 @@ app.whenReady().then(async () => {
         await new Promise(r => setTimeout(r, 30));
       }
       await new Promise(r => requestAnimationFrame(r));
+      // Let the themed layout settle before measuring the arrow against the anchor.
+      await new Promise(r => setTimeout(r, 50));
       const menuRect = $('custom-ctx-menu').getBoundingClientRect();
       const tipRect = card.getBoundingClientRect();
       const style = getComputedStyle(card);

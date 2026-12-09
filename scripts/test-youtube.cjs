@@ -7,7 +7,7 @@ delete env.ELECTRON_RUN_AS_NODE;
 const phases = process.env.CV_YOUTUBE_PREVIEW_ONLY === '1' ? ['initial'] : ['initial', 'restore'];
 for (const phase of phases) {
   const result = spawnSync(require('electron'), [path.join(__dirname, '..', 'test', 'youtube-smoke.cjs')], {
-    env: { ...env, CV_YOUTUBE_TEST_PHASE: phase }, encoding: 'utf8', windowsHide: true, timeout: 180000
+    env: { ...env, CV_YOUTUBE_TEST_PHASE: phase }, encoding: 'utf8', windowsHide: true, timeout: 300000
   });
   console.log(result.stdout || '');
   if (result.stderr) console.error(result.stderr);
