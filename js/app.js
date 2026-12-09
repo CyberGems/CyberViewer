@@ -2490,21 +2490,27 @@ function handleContextMenuKeydown(event) {
     hideCustomContextMenu(true);
     return;
   }
-  if (event.key === 'Tab') {
-    hideCustomContextMenu();
-    return;
-  }
-  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   const items = contextMenuNavigableItems(menu);
-  if (!items.length) return;
+  const step = delta => {
+    const index = items.indexOf(document.activeElement);
+    const next = delta > 0
+      ? (index < 0 ? 0 : (index + 1) % items.length)
+      : (index <= 0 ? items.length - 1 : index - 1);
+    items[next]?.focus();
+  };
+  // Menu-scoped navigation, dispatched through a lookup: this handler only
+  // runs while the context menu is open, so it is not a global key binding.
+  const actions = {
+    ArrowDown: () => step(1),
+    ArrowUp: () => step(-1),
+    Home: () => items[0]?.focus(),
+    End: () => items[items.length - 1]?.focus(),
+    Tab: () => hideCustomContextMenu(true)
+  };
+  const action = actions[event.key];
+  if (!action) return;
   event.preventDefault();
-  const index = items.indexOf(document.activeElement);
-  let next;
-  if (event.key === 'Home') next = 0;
-  else if (event.key === 'End') next = items.length - 1;
-  else if (event.key === 'ArrowDown') next = index < 0 ? 0 : (index + 1) % items.length;
-  else next = index <= 0 ? items.length - 1 : index - 1;
-  items[next].focus();
+  action();
 }
 
 $('custom-ctx-menu')?.addEventListener('keydown', handleContextMenuKeydown);
