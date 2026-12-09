@@ -13,15 +13,15 @@ const THEME = 'cyberviewer';
 
 // Sample media names follow the capture's language, per the docs rules.
 const NAMES = {
-  en: { images: ['Orion-Horizon.png', 'Orion-Architecture.png', 'Orion-Spectrum.png', 'Orion-Orbital.png', 'Orion-Workspace.png'], audio: 'Orion-Horizon-Mix.wav', video: 'Orion-Showcase.mp4', caption: 'ORION HORIZON · CONCEPT 01' },
-  es: { images: ['Orion-Horizonte.png', 'Orion-Arquitectura.png', 'Orion-Espectro.png', 'Orion-Orbital.png', 'Orion-Estudio.png'], audio: 'Orion-Horizonte-Mezcla.wav', video: 'Orion-Demostracion.mp4', caption: 'ORION HORIZONTE · CONCEPTO 01' },
-  de: { images: ['Orion-Horizont.png', 'Orion-Architektur.png', 'Orion-Spektrum.png', 'Orion-Orbital.png', 'Orion-Studio.png'], audio: 'Orion-Horizont-Mix.wav', video: 'Orion-Vorfuehrung.mp4', caption: 'ORION HORIZONT · KONZEPT 01' },
-  fr: { images: ['Orion-Horizon.png', 'Orion-Architecture.png', 'Orion-Spectre.png', 'Orion-Orbital.png', 'Orion-Atelier.png'], audio: 'Orion-Horizon-Mix.wav', video: 'Orion-Demonstration.mp4', caption: 'ORION HORIZON · CONCEPT 01' },
-  it: { images: ['Orion-Orizzonte.png', 'Orion-Architettura.png', 'Orion-Spettro.png', 'Orion-Orbitale.png', 'Orion-Studio.png'], audio: 'Orion-Orizzonte-Mix.wav', video: 'Orion-Dimostrazione.mp4', caption: 'ORION ORIZZONTE · CONCETTO 01' },
-  pt: { images: ['Orion-Horizonte.png', 'Orion-Arquitetura.png', 'Orion-Espectro.png', 'Orion-Orbital.png', 'Orion-Estudio.png'], audio: 'Orion-Horizonte-Mix.wav', video: 'Orion-Demonstracao.mp4', caption: 'ORION HORIZONTE · CONCEITO 01' },
+  en: { images: ['CyberGems-Horizon.png', 'CyberGems-Architecture.png', 'CyberGems-Spectrum.png', 'CyberGems-Orbital.png', 'CyberGems-Workspace.png'], audio: 'CyberGems-Horizon-Mix.wav', video: 'CyberGems-Showcase.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
+  es: { images: ['CyberGems-Horizonte.png', 'CyberGems-Arquitectura.png', 'CyberGems-Espectro.png', 'CyberGems-Orbital.png', 'CyberGems-Estudio.png'], audio: 'CyberGems-Horizonte-Mezcla.wav', video: 'CyberGems-Demostracion.mp4', caption: 'CYBERGEMS · CONCEPTO 01' },
+  de: { images: ['CyberGems-Horizont.png', 'CyberGems-Architektur.png', 'CyberGems-Spektrum.png', 'CyberGems-Orbital.png', 'CyberGems-Studio.png'], audio: 'CyberGems-Horizont-Mix.wav', video: 'CyberGems-Vorfuehrung.mp4', caption: 'CYBERGEMS · KONZEPT 01' },
+  fr: { images: ['CyberGems-Horizon.png', 'CyberGems-Architecture.png', 'CyberGems-Spectre.png', 'CyberGems-Orbital.png', 'CyberGems-Atelier.png'], audio: 'CyberGems-Horizon-Mix.wav', video: 'CyberGems-Demonstration.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
+  it: { images: ['CyberGems-Orizzonte.png', 'CyberGems-Architettura.png', 'CyberGems-Spettro.png', 'CyberGems-Orbitale.png', 'CyberGems-Studio.png'], audio: 'CyberGems-Orizzonte-Mix.wav', video: 'CyberGems-Dimostrazione.mp4', caption: 'CYBERGEMS · CONCETTO 01' },
+  pt: { images: ['CyberGems-Horizonte.png', 'CyberGems-Arquitetura.png', 'CyberGems-Espectro.png', 'CyberGems-Orbital.png', 'CyberGems-Estudio.png'], audio: 'CyberGems-Horizonte-Mix.wav', video: 'CyberGems-Demonstracao.mp4', caption: 'CYBERGEMS · CONCEITO 01' },
 };
 
-const FOLDERS = { en: 'Gallery', es: 'Galería', de: 'Galerie', fr: 'Galerie', it: 'Galleria', pt: 'Galeria' };
+const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
 
 function parseArgs(argv) {
   const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'] };
