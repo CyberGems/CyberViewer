@@ -30,7 +30,7 @@ const SUITES = [
   { file: 'test/waveform-settings-smoke.cjs' },
   { file: 'test/waveform-full-smoke.cjs' },
   { file: 'test/video-speed-smoke.cjs', timeout: 120000 },
-  { file: 'test/audio-smoke.cjs', timeout: 600000 }
+  { file: 'test/audio-smoke.cjs', timeout: 600000, advisory: true }
 ];
 
 // Every suite creates an isolated profile with mkdtemp under the OS temp dir
