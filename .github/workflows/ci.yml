@@ -129,6 +129,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The runner image disables Windows animations, which the app honors as
+      # prefers-reduced-motion; the motion assertions need them back.
+      - name: Enable Windows animations
+        shell: pwsh
+        run: .github/scripts/enable-animations.ps1
       # Media startup/recovery, MP3 window, sidebar captions, tray menu load,
       # audio, video speed and the three waveform suites; each runs in its own
       # isolated profile.
