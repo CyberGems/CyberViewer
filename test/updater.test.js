@@ -1,6 +1,6 @@
 'use strict';
 
-const { describe, it } = require('node:test');
+const { describe, it, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('module');
 const { EventEmitter } = require('node:events');
@@ -229,6 +229,30 @@ describe('updater helpers', () => {
       assert.equal(ipcHandlers['update:install'](null, '2.0.0').ok, true);
       assert.equal(ipcHandlers['update:install'](null, '2.0.0').ok, false);
       assert.deepEqual(calls, [[true, true]]);
+    } finally {
+      restore();
+    }
+  });
+
+  it('restores the downloaded state when an install never starts', async () => {
+    const { mod, autoUpdater, ipcHandlers, restore } = loadUpdaterWithStubs({ PACKAGED: '1' });
+    try {
+      mod.initUpdater({ checkUpdatesOnStartup: false });
+      autoUpdater.quitAndInstall = () => {};
+      provideRelease(autoUpdater, { version: '2.0.0' });
+      await ipcHandlers['update:check']();
+      await ipcHandlers['update:download'](null, '2.0.0');
+      mock.timers.enable({ apis: ['setTimeout'] });
+      try {
+        assert.equal(ipcHandlers['update:install'](null, '2.0.0').ok, true);
+        assert.equal(mod.getLastUpdateStatus().state, 'installing');
+        mock.timers.tick(30000);
+        const status = mod.getLastUpdateStatus();
+        assert.equal(status.state, 'downloaded');
+        assert.equal(status.installFailed, true);
+      } finally {
+        mock.timers.reset();
+      }
     } finally {
       restore();
     }
