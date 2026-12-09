@@ -104,6 +104,21 @@ describe('workspace session persistence', () => {
     store.write({ version: 1, activeId: 'tab-1', tabs: [{ id: 'tab-1', draftId: id, name: 'Clipboard.png' }] });
     assert.equal(store.read().session.tabs[0].draftId, id);
   });
+  it('prunes draft images the saved session no longer references', t => {
+    const { store } = fixture(t);
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', 'base64');
+    const kept = store.saveDraft(png.toString('base64'));
+    const stale = store.saveDraft(png.toString('base64'));
+    const fresh = store.saveDraft(png.toString('base64'));
+    const old = new Date(Date.now() - 60 * 60 * 1000);
+    fs.utimesSync(path.join(store.draftDir, stale), old, old);
+
+    store.write({ version: 1, activeId: 'tab-1', tabs: [{ id: 'tab-1', draftId: kept, name: 'Clipboard.png' }] });
+
+    assert.ok(fs.existsSync(path.join(store.draftDir, kept)), 'the referenced draft stays');
+    assert.equal(fs.existsSync(path.join(store.draftDir, stale)), false, 'an old unreferenced draft is removed');
+    assert.ok(fs.existsSync(path.join(store.draftDir, fresh)), 'a fresh unreferenced draft may still be pasted');
+  });
   it('clears only session-owned files when the option is disabled', t => {
     const { dir, store } = fixture(t);
     store.write(snapshot('C:/one.png'));
