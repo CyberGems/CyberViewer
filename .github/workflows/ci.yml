@@ -122,6 +122,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Media startup/recovery, MP3 window, sidebar captions, tray menu load
-      # and the three waveform suites; each runs in its own isolated profile.
+      # Media startup/recovery, MP3 window, sidebar captions, tray menu load,
+      # audio, video speed, YouTube and the three waveform suites; each runs
+      # in its own isolated profile.
       - run: npm run test:smoke

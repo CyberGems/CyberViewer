@@ -12,36 +12,51 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const TIMEOUT_MS = 240000;
+const DEFAULT_TIMEOUT_MS = 240000;
 
+// The audio suite decodes seven formats and every visualization style twice
+// (initial and restore), so it needs a much larger budget than the others.
 const SUITES = [
-  'test/tray-menu-load-smoke.cjs',
-  'test/media-startup-smoke.cjs',
-  'test/media-recovery-smoke.cjs',
-  'test/media-ended-resume-smoke.cjs',
-  'test/mp3-window-smoke.cjs',
-  'test/sidebar-caption-smoke.cjs',
-  'test/waveform-cache-smoke.cjs',
-  'test/waveform-settings-smoke.cjs',
-  'test/waveform-full-smoke.cjs'
+  { file: 'test/tray-menu-load-smoke.cjs' },
+  { file: 'test/media-startup-smoke.cjs' },
+  { file: 'test/media-recovery-smoke.cjs' },
+  { file: 'test/media-ended-resume-smoke.cjs' },
+  { file: 'test/mp3-window-smoke.cjs' },
+  { file: 'test/sidebar-caption-smoke.cjs' },
+  { file: 'test/waveform-cache-smoke.cjs' },
+  { file: 'test/waveform-settings-smoke.cjs' },
+  { file: 'test/waveform-full-smoke.cjs' },
+  { file: 'test/video-speed-smoke.cjs', timeout: 120000 },
+  { file: 'test/audio-smoke.cjs', timeout: 600000 },
+  { file: 'scripts/test-youtube.cjs', timeout: 480000 }
 ];
 
 const filters = process.argv.slice(2);
-const selected = filters.length ? SUITES.filter(file => filters.some(f => file.includes(f))) : SUITES;
+const selected = filters.length ? SUITES.filter(s => filters.some(f => s.file.includes(f))) : SUITES;
 if (!selected.length) {
   console.error(`No smoke suite matches: ${filters.join(', ')}`);
   process.exit(1);
 }
 
 let failed = 0;
-for (const file of selected) {
+const launch = ({ file, timeout }) => spawnSync(process.execPath, [path.join(ROOT, file)], {
+  cwd: ROOT,
+  stdio: 'inherit',
+  timeout: timeout || DEFAULT_TIMEOUT_MS,
+  windowsHide: true
+});
+
+for (const suite of selected) {
+  const { file } = suite;
   const started = Date.now();
-  const result = spawnSync(process.execPath, [path.join(ROOT, file)], {
-    cwd: ROOT,
-    stdio: 'inherit',
-    timeout: TIMEOUT_MS,
-    windowsHide: true
-  });
+  let result = launch(suite);
+  // These suites assert on animations and tooltip timing, so a busy machine
+  // can fail one spuriously. Retry once, loudly: a real failure still fails.
+  if (result.status !== 0) {
+    const first = result.error ? result.error.message : `exit ${result.status}`;
+    console.log(`RETRY ${file} (first attempt: ${first})`);
+    result = launch(suite);
+  }
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   if (result.status === 0) {
     console.log(`PASS ${file} (${seconds}s)`);

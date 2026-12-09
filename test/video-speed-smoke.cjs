@@ -102,7 +102,11 @@ app.whenReady().then(async () => {
   console.log('PASS all 0.05 speed steps, repeated +/- and upper bound');
 
   const rect = await evaluate("const r=$('video-speed-track').getBoundingClientRect(); return {left:r.left, top:r.top, width:r.width, height:r.height};");
-  const point = ratio => ({ x: Math.round(rect.left + rect.width * ratio), y: Math.round(rect.top + rect.height / 2) });
+  const viewport = await evaluate('return { width: innerWidth, height: innerHeight };');
+  // Synthetic input outside the window is dropped or remapped, so "beyond the
+  // edge" points are clamped to the client area: the track never reaches it.
+  const clamp = value => Math.max(1, Math.min(value, viewport.width - 2));
+  const point = ratio => ({ x: clamp(Math.round(rect.left + rect.width * ratio)), y: Math.round(rect.top + rect.height / 2) });
   assert.equal(await evaluate(`return document.elementFromPoint(${point(.4).x}, ${point(.4).y})?.closest('#video-speed-track')?.id;`), 'video-speed-track', 'The track receives pointer input');
   const input = (type, ratio, extra = {}) => win.webContents.sendInputEvent({ type, ...point(ratio), ...extra });
   input('mouseMove', .4);
@@ -125,6 +129,8 @@ app.whenReady().then(async () => {
   console.log('PASS real pointer hit testing, dragging, bounds and release');
 
   const pressStep = async id => {
+    // The popover can be dismissed by a stray outside event between holds.
+    await evaluate("if ($('video-speed-panel').hidden) $('video-speed').click();");
     const point = await evaluate(`const r=$('${id}').getBoundingClientRect(); return {x:Math.round(r.left+r.width/2), y:Math.round(r.top+r.height/2)};`);
     win.webContents.sendInputEvent({ type: 'mouseMove', ...point });
     win.webContents.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 });
@@ -197,7 +203,7 @@ app.whenReady().then(async () => {
   await waitFor(() => evaluate('return window.CVVideo.element.readyState >= 2;'), 'reloaded video');
   await expectRate(1.05);
   for (const language of ['en', 'es']) {
-    await evaluate(`state.settings.app.language='${language}'; updateLanguage('${language}');`);
+    await evaluate(`state.settings.app.language='${language}'; window.CVI18n.setLanguage('${language}'); updateLanguage('${language}');`);
     assert.equal(await evaluate("return $('video-speed-track').getAttribute('aria-label');"), language === 'en' ? 'Speed' : 'Velocidad');
   }
   console.log('PASS keyboard isolation, source reload, menu resync and bilingual accessible label');
