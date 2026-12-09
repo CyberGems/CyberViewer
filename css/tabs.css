@@ -9,7 +9,7 @@
   padding: 3px 8px 0;
   background: var(--cyber-panel);
   border-bottom: 1px solid var(--cyber-border);
-  z-index: 999998;
+  z-index: var(--z-tabbar);
   -webkit-app-region: no-drag;
 }
 #image-tabs[hidden], #tab-switcher[hidden] { display: none; }
@@ -172,7 +172,7 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
   border-radius: 8px;
   background: var(--cyber-panel);
   box-shadow: 0 14px 40px rgba(0,0,0,.6);
-  z-index: 1000000;
+  z-index: var(--z-floating);
   max-height: calc(100vh - 100px);
   display: flex;
   flex-direction: column;

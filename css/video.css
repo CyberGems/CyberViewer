@@ -440,7 +440,7 @@ html[data-theme='light'] #video-menu .video-menu-divider {
   color: #fff;
   font: 600 14px var(--font-ui);
   letter-spacing: .5px;
-  z-index: 999999;
+  z-index: var(--z-chrome);
   pointer-events: none;
   box-shadow: none;
   display: none;

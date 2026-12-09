@@ -9,6 +9,18 @@
   :root {
     --font-ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
     --font-digits: 'Orbitron', "Segoe UI", system-ui, sans-serif;
+    /* Global layering, lowest first: window chrome, floating overlays, the
+       tooltips that must clear them, and the resize edge on top of all.
+       Component-local z-index values stay local. */
+    --z-tabbar: 999998;
+    --z-chrome: 999999;
+    --z-floating: 1000000;
+    --z-floating-raised: 1000001;
+    --z-floating-top: 1000002;
+    --z-tooltip: 1000010;
+    --z-tooltip-raised: 1000020;
+    --z-tooltip-hover: 1010000;
+    --z-window-edge: 99999999;
     --cyber-black: #080a0e;
     --cyber-dark: #0d1117;
     --cyber-panel: #111620;
@@ -163,7 +175,7 @@
     left: 0;
     width: 100%;
     height: 48px;
-    z-index: 999999;
+    z-index: var(--z-chrome);
     display: flex;
     align-items: center;
     background: var(--cyber-panel);
@@ -200,7 +212,7 @@
     background: rgba(var(--cyber-accent-rgb), 0.22);
     box-shadow: 0 -1px 2px rgba(var(--cyber-accent-rgb), 0.15);
     pointer-events: none;
-    z-index: 99999999;
+    z-index: var(--z-window-edge);
   }
   /* Matching right hairline for floating windows, at the same subtle level. */
   body:not(.window-maximized) #main {
@@ -226,7 +238,7 @@
     left: 0 !important;
     width: 100% !important;
     height: 36px !important;
-    z-index: 999999 !important;
+    z-index: var(--z-chrome) !important;
     display: flex;
     align-items: center;
     justify-content: center !important;
@@ -430,7 +442,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-    z-index: 1000000;
+    z-index: var(--z-floating);
     letter-spacing: 0.5px;
     border: 1px solid var(--cyber-tip-edge);
     box-shadow: var(--cyber-tip-shadow);
@@ -449,7 +461,7 @@
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-    z-index: 1000000;
+    z-index: var(--z-floating);
   }
 
   .cyber-tooltip:hover::after,
@@ -460,7 +472,7 @@
   }
 
   .cyber-tooltip:hover {
-    z-index: 1010000 !important;
+    z-index: var(--z-tooltip-hover) !important;
   }
 
   /* Tooltip Bottom */
@@ -559,7 +571,7 @@
   /* ── TITLEBAR TOOLTIPS WITH HOTKEY BADGES (CyberNotes pattern) ── */
   #titlebar-tooltip {
     position: fixed;
-    z-index: 1000001;
+    z-index: var(--z-floating-raised);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1068,7 +1080,7 @@
     border-radius: 6px;
     box-shadow: 0 0 12px rgba(var(--cyber-accent-rgb), 0.12), 0 8px 24px rgba(0,0,0,0.55);
     padding: 6px;
-    z-index: 1000000;
+    z-index: var(--z-floating);
     display: none;
     font-family: var(--font-ui);
   }
@@ -1336,7 +1348,7 @@
     display: block;
     opacity: 0;
     pointer-events: none;
-    z-index: 1000001;
+    z-index: var(--z-floating-raised);
   }
   .menu-sub.submenu-portal.submenu-portal-open {
     pointer-events: auto;
@@ -1496,7 +1508,7 @@
     align-items: center;
     justify-content: center;
     font-size: 14px;
-    z-index: 999999;
+    z-index: var(--z-chrome);
     box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
     transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease, border-color 0.2s ease, color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
     will-change: transform, opacity;
@@ -3413,7 +3425,7 @@
     transform: translateX(-50%) translateY(4px) !important;
     white-space: nowrap;
     max-width: none;
-    z-index: 1000020 !important;
+    z-index: var(--z-tooltip-raised) !important;
   }
   #toolbar-handle.cyber-tooltip::before {
     bottom: calc(100% + 4px) !important;
@@ -3423,7 +3435,7 @@
     transform: translateX(-50%) translateY(4px) !important;
     border-width: 6px 6px 0 !important;
     border-color: var(--cyber-tip-edge) transparent transparent transparent !important;
-    z-index: 1000020 !important;
+    z-index: var(--z-tooltip-raised) !important;
   }
   #toolbar-handle.cyber-tooltip:hover::after,
   #toolbar-handle.cyber-tooltip:hover::before {
@@ -4222,7 +4234,7 @@
     background: rgba(var(--cyber-shell-deep-rgb), var(--cyber-modal-overlay-opacity));
     backdrop-filter: blur(8px);
     /* Above frameless topbar/statusbar (z-index 999999) so dimming + center are true */
-    z-index: 1000000;
+    z-index: var(--z-floating);
     display: none;
     align-items: center;
     justify-content: center;
@@ -4235,7 +4247,7 @@
     display: flex;
   }
   #modal-cyber-confirm {
-    z-index: 1000001;
+    z-index: var(--z-floating-raised);
   }
   /* In video mode keep the paused frame recognizable behind the dialog. */
   body.video-active #modal-cyber-confirm {
@@ -5890,7 +5902,7 @@
   /* Custom floating dropdown menu (Genre / Mood / Copy to / Case) */
   .tag-dropdown-menu {
     position: fixed;
-    z-index: 1000002;
+    z-index: var(--z-floating-top);
     display: flex;
     flex-direction: column;
     min-width: 170px;
@@ -6325,7 +6337,7 @@
     position: fixed;
     /* Above every host surface that uses it: the config modal, the player
        transport (12) and the player menu panel (999999). */
-    z-index: 1000001;
+    z-index: var(--z-floating-raised);
     display: flex;
     flex-direction: column;
     width: max-content;
@@ -7200,14 +7212,14 @@
   /* Shortcuts-guide tooltip suppression while open is handled in ttSuppressedWhileOpen() */
   #btn-shortcuts.open:hover,
   #btn-shortcuts[aria-expanded="true"]:hover {
-    z-index: 1000000 !important;
+    z-index: var(--z-floating) !important;
   }
 
   .shortcuts-popover {
     position: fixed;
     top: 50px;
     right: clamp(12px, calc(100vw - 672px), 138px);
-    z-index: 1000001;
+    z-index: var(--z-floating-raised);
     width: min(660px, calc(100vw - 24px));
     max-height: calc(100vh - 66px);
     overflow-y: auto;
@@ -7976,7 +7988,7 @@
     left: 50% !important;
     right: auto !important;
     transform: translateX(-50%) translateY(4px) !important;
-    z-index: 1000010 !important;
+    z-index: var(--z-tooltip) !important;
     max-width: min(280px, 70vw);
     white-space: normal;
     text-align: center;
@@ -7990,7 +8002,7 @@
     transform: translateX(-50%) translateY(4px) !important;
     border-width: 6px 6px 0 !important;
     border-color: var(--cyber-tip-edge) transparent transparent transparent !important;
-    z-index: 1000010 !important;
+    z-index: var(--z-tooltip) !important;
   }
   .modal-box .cyber-tooltip:hover::after,
   .modal-box .cyber-tooltip:hover::before {
@@ -7998,7 +8010,7 @@
     opacity: 1 !important;
   }
   .modal-box .cyber-tooltip:hover {
-    z-index: 1000020 !important;
+    z-index: var(--z-tooltip-raised) !important;
   }
 
   /* Tooltip box alignment overrides to prevent edge overflow */
@@ -8559,7 +8571,7 @@
   position: fixed;
   right: 14px;
   bottom: 48px;
-  z-index: 1000000;
+  z-index: var(--z-floating);
   box-sizing: border-box;
   width: 440px;
   max-width: calc(100vw - 28px);
