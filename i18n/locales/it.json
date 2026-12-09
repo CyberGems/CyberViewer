@@ -196,6 +196,7 @@
     "cfg_backup_import_confirm_detail": "I file e le cartelle recenti vengono conservati. L’operazione non è reversibile se non importando un altro backup.",
     "toast_backup_exported": "IMPOSTAZIONI ESPORTATE",
     "toast_backup_imported": "IMPOSTAZIONI IMPORTATE",
+    "toast_error_detail": "ERRORE: {message}",
     "toast_backup_export_error": "IMPOSSIBILE ESPORTARE LE IMPOSTAZIONI",
     "toast_backup_import_error": "IMPOSSIBILE IMPORTARE LE IMPOSTAZIONI",
     "toast_backup_import_invalid": "FILE DELLE IMPOSTAZIONI NON VALIDO",

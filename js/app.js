@@ -3523,7 +3523,7 @@ async function saveAsPath(targetPath) {
       }
     } catch (e) {
       console.error('Error in saveAsPath:', e);
-      showToast('ERROR: ' + (e.message || 'Unknown'), 'error');
+      showToast(CVI18n.t('toast_error_detail', { message: e.message || 'Unknown' }), 'error');
     }
   });
 }
@@ -5037,7 +5037,7 @@ $('btn-crop-confirm').onclick = async () => {
         mainImg.src = mediaUrl(savedPath, Date.now());
       }
     } else {
-      showToast('ERROR: ' + result.error, 'error');
+      showToast(CVI18n.t('toast_error_detail', { message: result.error }), 'error');
     }
   });
 };
@@ -5148,7 +5148,7 @@ async function saveCurrent() {
       }
     } catch (e) {
       console.error('Error en saveCurrent:', e);
-      showToast('ERROR: ' + (e.message || 'Unknown'), 'error');
+      showToast(CVI18n.t('toast_error_detail', { message: e.message || 'Unknown' }), 'error');
     }
   });
 }
@@ -5202,7 +5202,7 @@ function openResizeModal() {
     openModal('modal-resize');
   } catch (e) {
     console.error('Error opening resize modal:', e);
-    showToast('ERROR: ' + e.message, 'error');
+    showToast(CVI18n.t('toast_error_detail', { message: e.message }), 'error');
   }
 }
 
@@ -5645,7 +5645,7 @@ function openAdjustModal() {
     applyAdjustPreview();
   } catch (e) {
     console.error('Error opening adjust modal:', e);
-    showToast('ERROR: ' + e.message, 'error');
+    showToast(CVI18n.t('toast_error_detail', { message: e.message }), 'error');
   }
 }
 
@@ -5818,7 +5818,7 @@ if ($('btn-confirm-adjust')) {
         }
       } catch (e) {
         console.error('Error confirming adjust:', e);
-        showToast('ERROR: ' + e.message, 'error');
+        showToast(CVI18n.t('toast_error_detail', { message: e.message }), 'error');
       }
     });
   });
@@ -5904,11 +5904,11 @@ $('btn-confirm-resize').addEventListener('click', async () => {
           }
         }
       } else {
-        showToast('ERROR: ' + result.error, 'error');
+        showToast(CVI18n.t('toast_error_detail', { message: result.error }), 'error');
       }
     } catch (e) {
       console.error('Error confirming resize:', e);
-      showToast('ERROR: ' + e.message, 'error');
+      showToast(CVI18n.t('toast_error_detail', { message: e.message }), 'error');
     }
   });
 });

@@ -196,6 +196,7 @@
     "cfg_backup_import_confirm_detail": "Arquivos e pastas recentes são mantidos. Isso não pode ser desfeito, exceto importando outro backup.",
     "toast_backup_exported": "CONFIGURAÇÕES EXPORTADAS",
     "toast_backup_imported": "CONFIGURAÇÕES IMPORTADAS",
+    "toast_error_detail": "ERRO: {message}",
     "toast_backup_export_error": "NÃO FOI POSSÍVEL EXPORTAR AS CONFIGURAÇÕES",
     "toast_backup_import_error": "NÃO FOI POSSÍVEL IMPORTAR AS CONFIGURAÇÕES",
     "toast_backup_import_invalid": "ARQUIVO DE CONFIGURAÇÕES INVÁLIDO",

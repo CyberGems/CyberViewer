@@ -196,6 +196,7 @@
     "cfg_backup_import_confirm_detail": "Se conservan archivos y carpetas recientes. No se puede deshacer salvo importando otra copia.",
     "toast_backup_exported": "AJUSTES EXPORTADOS",
     "toast_backup_imported": "AJUSTES IMPORTADOS",
+    "toast_error_detail": "ERROR: {message}",
     "toast_backup_export_error": "NO SE PUDIERON EXPORTAR LOS AJUSTES",
     "toast_backup_import_error": "NO SE PUDIERON IMPORTAR LOS AJUSTES",
     "toast_backup_import_invalid": "ARCHIVO DE AJUSTES NO VÁLIDO",

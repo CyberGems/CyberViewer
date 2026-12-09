@@ -196,6 +196,7 @@
     "cfg_backup_import_confirm_detail": "Zuletzt verwendete Dateien und Ordner bleiben erhalten. Dies lässt sich nur durch Import einer anderen Sicherung rückgängig machen.",
     "toast_backup_exported": "EINSTELLUNGEN EXPORTIERT",
     "toast_backup_imported": "EINSTELLUNGEN IMPORTIERT",
+    "toast_error_detail": "FEHLER: {message}",
     "toast_backup_export_error": "EINSTELLUNGEN KONNTEN NICHT EXPORTIERT WERDEN",
     "toast_backup_import_error": "EINSTELLUNGEN KONNTEN NICHT IMPORTIERT WERDEN",
     "toast_backup_import_invalid": "UNGÜLTIGE EINSTELLUNGSDATEI",

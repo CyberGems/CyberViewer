@@ -196,6 +196,7 @@
     "cfg_backup_import_confirm_detail": "Recent files and folders are kept. This cannot be undone except by importing another backup.",
     "toast_backup_exported": "SETTINGS EXPORTED",
     "toast_backup_imported": "SETTINGS IMPORTED",
+    "toast_error_detail": "ERROR: {message}",
     "toast_backup_export_error": "COULD NOT EXPORT SETTINGS",
     "toast_backup_import_error": "COULD NOT IMPORT SETTINGS",
     "toast_backup_import_invalid": "INVALID SETTINGS FILE",
