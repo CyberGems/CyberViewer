@@ -116,6 +116,18 @@ app.whenReady().then(async () => {
   // activation, so a script without a gesture would never create the analyser
   // and every animation assertion would fail for the wrong reason.
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
+  // CI runners disable system animations, which the app honors as reduced
+  // motion: the visualizer then stays off by design. The suite attaches the
+  // debugger later, so override the media query at the DOM level for the
+  // animation checks and restore it before the suite's own reduced-motion test.
+  await evaluate(`{
+    const descriptor = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
+    Object.defineProperty(MediaQueryList.prototype, 'matches', {
+      configurable: true,
+      get() { return ${process.env.CV_TEST_REDUCED_MOTION === 'reduce'}; }
+    });
+    window.__restoreMqlMatches = () => Object.defineProperty(MediaQueryList.prototype, 'matches', descriptor);
+  }`);
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace');
   await evaluate(`const connect=AudioContext.prototype.createMediaElementSource;
     window.__sourceCount=0;
@@ -685,6 +697,7 @@ app.whenReady().then(async () => {
     assert.notEqual(await evaluate("return $('audio-track-waveform').toDataURL();"), waveBefore,
       'track waveform repaints its played portion');
     console.log('PASS full-track waveform is decoded from the file and drawn across the seek bar');
+    await evaluate('window.__restoreMqlMatches?.();');
     win.webContents.debugger.attach('1.3');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await waitFor(() => evaluate('return matchMedia("(prefers-reduced-motion: reduce)").matches;'), 'reduced motion');

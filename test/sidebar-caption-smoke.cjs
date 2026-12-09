@@ -92,6 +92,17 @@ app.whenReady().then(async () => {
   let win;
   await waitFor(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
+  // CI runners disable system animations, which the app honors as reduced
+  // motion: the marquee is then intentionally never applied. Emulate the
+  // normal preference so the motion assertions test the real behavior.
+  try {
+    win.webContents.debugger.attach('1.3');
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: process.env.CV_TEST_REDUCED_MOTION || 'no-preference' }]
+    });
+  } catch (error) {
+    console.warn('Reduced-motion emulation unavailable:', error.message);
+  }
   await waitFor(() => evaluate('return !!(window.CVWorkspace && window.CVWorkspace.ready);'), 'workspace');
 
   const errors = [];

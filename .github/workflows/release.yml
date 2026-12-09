@@ -47,10 +47,6 @@ jobs:
         run: npm test
 
       # A tag must not publish with a broken standalone suite.
-      - name: Enable Windows animations
-        shell: pwsh
-        run: .github/scripts/enable-animations.ps1
-
       - name: Standalone Smoke Suites
         run: npm run test:smoke
 
