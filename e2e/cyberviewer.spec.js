@@ -214,6 +214,13 @@ test('editable search field opens localized custom styled context menu on right-
     await page.keyboard.press('ArrowUp');
     await expect(enabledItems.first()).toBeFocused();
 
+    // Escape closes the topmost layer only: the menu first, the switcher next.
+    await page.keyboard.press('Escape');
+    await expect(customMenu).toBeHidden();
+    await expect(page.locator('#tab-switcher')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#tab-switcher')).toBeHidden();
+
     expect(pageErrors).toEqual([]);
   } finally {
     await ctx.close();

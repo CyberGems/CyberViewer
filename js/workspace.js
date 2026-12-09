@@ -1390,6 +1390,8 @@ window.CVWorkspace = (() => {
     });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !$('tab-switcher').hidden) {
+        // The context menu is the topmost layer: let it consume this Escape.
+        if (document.querySelector('#custom-ctx-menu.open')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         if (!$('tab-switcher-close-confirm').hidden) setCloseAllConfirmation(false, true);
         else { $('tab-switcher').hidden = true; $('image-tabs-list-btn').focus(); }

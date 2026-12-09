@@ -6839,6 +6839,13 @@ document.addEventListener('keydown', e => {
   if (window.CVWorkspace.busy && e.key !== 'F4') { e.preventDefault(); return; }
   // Escape always closes overlays, even when an input has focus
   if (e.key === 'Escape' || e.key === 'Esc') {
+    // The context menu is the topmost layer: close it before anything else,
+    // whichever handler the key event reaches first.
+    if ($('custom-ctx-menu')?.classList.contains('open')) {
+      e.preventDefault();
+      hideCustomContextMenu(true);
+      return;
+    }
     if (window.CVVideo.closeMenu(true)) { e.preventDefault(); return; }
     if (closeShortcutsPopover()) {
       e.preventDefault();
