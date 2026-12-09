@@ -5,8 +5,9 @@
 // with its own isolated profile directory, so this runner only has to launch
 // them one at a time and aggregate the exit codes.
 //
-// Usage: node scripts/run-smoke-suites.cjs [filter...]
-// A filter runs only the suites whose path contains it.
+// Usage: node scripts/run-smoke-suites.cjs [--clean-temp] [filter...]
+// A filter runs only the suites whose path contains it. --clean-temp removes
+// the isolated profiles left by earlier runs (it stops there without filters).
 
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -33,13 +34,6 @@ const SUITES = [
   { file: 'scripts/test-youtube.cjs', timeout: 660000 }
 ];
 
-const filters = process.argv.slice(2);
-const selected = filters.length ? SUITES.filter(s => filters.some(f => s.file.includes(f))) : SUITES;
-if (!selected.length) {
-  console.error(`No smoke suite matches: ${filters.join(', ')}`);
-  process.exit(1);
-}
-
 // Every suite creates an isolated profile with mkdtemp under the OS temp dir
 // and, until now, left it behind. A passing suite's profile (and screenshots)
 // is throwaway; a failing one is kept for debugging.
@@ -61,6 +55,23 @@ function removeTempProfiles(names) {
       console.warn(`Could not remove ${name}: ${error.message}`);
     }
   }
+}
+
+const args = process.argv.slice(2);
+const cleanTemp = args.includes('--clean-temp');
+const filters = args.filter(arg => arg !== '--clean-temp');
+if (cleanTemp) {
+  // One-off sweep of the profiles earlier runs left behind. Anything still in
+  // use is skipped with a warning by removeTempProfiles.
+  const stale = [...tempProfiles()];
+  removeTempProfiles(stale);
+  console.log(`Removed ${stale.length} stale smoke profile(s) from ${os.tmpdir()}`);
+  if (!filters.length) process.exit(0);
+}
+const selected = filters.length ? SUITES.filter(s => filters.some(f => s.file.includes(f))) : SUITES;
+if (!selected.length) {
+  console.error(`No smoke suite matches: ${filters.join(', ')}`);
+  process.exit(1);
 }
 
 let failed = 0;
