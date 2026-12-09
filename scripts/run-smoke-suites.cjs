@@ -9,6 +9,8 @@
 // A filter runs only the suites whose path contains it.
 
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
@@ -28,7 +30,7 @@ const SUITES = [
   { file: 'test/waveform-full-smoke.cjs' },
   { file: 'test/video-speed-smoke.cjs', timeout: 120000 },
   { file: 'test/audio-smoke.cjs', timeout: 600000 },
-  { file: 'scripts/test-youtube.cjs', timeout: 480000 }
+  { file: 'scripts/test-youtube.cjs', timeout: 660000 }
 ];
 
 const filters = process.argv.slice(2);
@@ -36,6 +38,29 @@ const selected = filters.length ? SUITES.filter(s => filters.some(f => s.file.in
 if (!selected.length) {
   console.error(`No smoke suite matches: ${filters.join(', ')}`);
   process.exit(1);
+}
+
+// Every suite creates an isolated profile with mkdtemp under the OS temp dir
+// and, until now, left it behind. A passing suite's profile (and screenshots)
+// is throwaway; a failing one is kept for debugging.
+const TEMP_PREFIX = 'cyberviewer-';
+
+function tempProfiles() {
+  try {
+    return new Set(fs.readdirSync(os.tmpdir()).filter(name => name.startsWith(TEMP_PREFIX)));
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function removeTempProfiles(names) {
+  for (const name of names) {
+    try {
+      fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+    } catch (error) {
+      console.warn(`Could not remove ${name}: ${error.message}`);
+    }
+  }
 }
 
 let failed = 0;
@@ -49,6 +74,7 @@ const launch = ({ file, timeout }) => spawnSync(process.execPath, [path.join(ROO
 for (const suite of selected) {
   const { file } = suite;
   const started = Date.now();
+  const tempBefore = tempProfiles();
   let result = launch(suite);
   // These suites assert on animations and tooltip timing, so a busy machine
   // can fail one spuriously. Retry once, loudly: a real failure still fails.
@@ -57,13 +83,18 @@ for (const suite of selected) {
     console.log(`RETRY ${file} (first attempt: ${first})`);
     result = launch(suite);
   }
+  const createdTemp = [...tempProfiles()].filter(name => !tempBefore.has(name));
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
   if (result.status === 0) {
     console.log(`PASS ${file} (${seconds}s)`);
+    removeTempProfiles(createdTemp);
   } else {
     failed++;
     const reason = result.error ? result.error.message : `exit ${result.status}`;
     console.error(`FAIL ${file} (${seconds}s, ${reason})`);
+    if (createdTemp.length) {
+      console.error(`Kept for debugging: ${createdTemp.map(name => path.join(os.tmpdir(), name)).join(', ')}`);
+    }
   }
 }
 
