@@ -170,7 +170,7 @@ describe('localized release notes', () => {
   });
 
   it('is wired into the floating notice with the interface language', () => {
-    assert.match(appJs, /window\.CVReleaseNotes\.parseChangelogPeek\(rawNotes, lang, 4\)/);
+    assert.match(appJs, /window\.CVReleaseNotes\.parseChangelogHighlights\(rawNotes, lang\)/);
     // The interface language is the runtime's resolved code, so 'auto' and
     // regional tags follow the same rule as the rest of the UI.
     assert.match(appJs, /const lang = CVI18n\.language\(\);/);
@@ -181,7 +181,7 @@ describe('localized release notes', () => {
   });
 });
 
-describe('changelog peek for the update popup', () => {
+describe('changelog highlights for the update popup', () => {
   const PEEK_BODY = [
     '### Highlights',
     '- ✨ New transparency background picker',
@@ -194,7 +194,7 @@ describe('changelog peek for the update popup', () => {
   ].join('\n');
 
   it('extracts the highlights bullets for English users', () => {
-    const items = releaseNotes.parseChangelogPeek(PEEK_BODY, 'en');
+    const items = releaseNotes.parseChangelogHighlights(PEEK_BODY, 'en');
     assert.equal(items.length, 4);
     assert.match(items[0].text, /transparency background picker/);
     assert.equal(items[3].text, 'Fixed a crash on rotation');
@@ -202,7 +202,7 @@ describe('changelog peek for the update popup', () => {
   });
 
   it('flags indented bullets as sub-items', () => {
-    const items = releaseNotes.parseChangelogPeek(PEEK_BODY, 'en');
+    const items = releaseNotes.parseChangelogHighlights(PEEK_BODY, 'en');
     assert.equal(items[2].isSubItem, true);
     assert.equal(items[2].text, 'Applies to folders above 500 files');
     assert.equal(items[0].isSubItem, false);
@@ -222,31 +222,33 @@ describe('changelog peek for the update popup', () => {
       '',
       '</details>'
     ].join('\n');
-    const items = releaseNotes.parseChangelogPeek(body, 'es');
+    const items = releaseNotes.parseChangelogHighlights(body, 'es');
     assert.equal(items.length, 2);
     assert.match(items[0].text, /Fondo de transparencia automático/);
-    const en = releaseNotes.parseChangelogPeek(body, 'en');
+    const en = releaseNotes.parseChangelogHighlights(body, 'en');
     assert.equal(en.length, 1);
     assert.match(en[0].text, /English bullet only/);
   });
 
   it('falls back to top-level bullets without a highlights section', () => {
     const body = '- First change\n- Second change\n\n### Downloads\n- Setup (recommended installer)';
-    const items = releaseNotes.parseChangelogPeek(body, 'en');
+    const items = releaseNotes.parseChangelogHighlights(body, 'en');
     assert.equal(items.length, 2);
     assert.equal(items[0].text, 'First change');
   });
 
   it('falls back to descriptive sentences when there are no bullets', () => {
     const body = 'CyberViewer 1.19 brings a redesigned update popup with changelog peek.\n\n### Downloads\n- Setup.exe';
-    const items = releaseNotes.parseChangelogPeek(body, 'en');
+    const items = releaseNotes.parseChangelogHighlights(body, 'en');
     assert.equal(items.length, 1);
     assert.match(items[0].text, /redesigned update popup/);
   });
 
-  it('respects the item limit and empty input', () => {
+  it('keeps every highlight instead of cutting the list and handles empty input', () => {
     const body = '### Highlights\n- A\n- B\n- C\n- D\n- E';
-    assert.equal(releaseNotes.parseChangelogPeek(body, 'en', 2).length, 2);
-    assert.deepEqual(releaseNotes.parseChangelogPeek('', 'en'), []);
+    const items = releaseNotes.parseChangelogHighlights(body, 'en');
+    assert.equal(items.length, 5);
+    assert.equal(items.at(-1).text, 'E');
+    assert.deepEqual(releaseNotes.parseChangelogHighlights('', 'en'), []);
   });
 });

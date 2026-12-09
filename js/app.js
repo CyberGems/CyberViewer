@@ -11096,7 +11096,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       downloaded: t.about_downloaded,
       installing: t.update_installing
     }[phase];
-    const items = window.CVReleaseNotes.parseChangelogPeek(rawNotes, lang, 4);
+    const items = window.CVReleaseNotes.parseChangelogHighlights(rawNotes, lang);
     const noteList = items.length ? `<div class="update-popup-changelog-list">${items.map(item => `
       <div class="update-popup-changelog-item${item.isSubItem ? ' is-sub' : ''}">
         <span class="update-popup-changelog-bullet" aria-hidden="true">&#8226;</span>
