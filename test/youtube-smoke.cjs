@@ -1,7 +1,7 @@
 'use strict';
 // Live integration test: requires internet and public, embeddable YouTube items.
-// Use the video from the official IFrame API example rather than a third-party
-// film whose embed availability differs between the desktop and CI network.
+// Use the documented IFrame API example as a stable playback fixture.
+// Hosted CI may still require an authorized runner when YouTube asks for sign-in.
 // https://developers.google.com/youtube/iframe_api_reference
 const { app, BrowserWindow, webContents, nativeImage, session, Menu, dialog, shell } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
