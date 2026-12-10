@@ -420,6 +420,21 @@
     display: none !important;
   }
 
+  /* Shared glass-card finish, matching CyberFeeds across both tooltip renderers.
+     Surface, ink and edge follow CyberViewer's active theme. */
+  .cyber-tooltip,
+  #titlebar-tooltip {
+    --cyber-tip-edge: var(--cyber-border);
+    --cyber-tip-shadow: 0 4px 16px rgba(var(--cyber-scrim-rgb), 0.4),
+      0 0 4px rgba(var(--cyber-accent-rgb), 0.4);
+  }
+
+  html[data-theme='light'] .cyber-tooltip,
+  html[data-theme='light'] #titlebar-tooltip {
+    --cyber-tip-shadow: 0 4px 16px rgba(var(--cyber-scrim-rgb), 0.14),
+      0 0 4px rgba(var(--cyber-accent-rgb), 0.15);
+  }
+
   /* ── CYBER STATUSBAR TOOLTIPS ── */
   .cyber-tooltip {
     position: relative;
@@ -431,19 +446,20 @@
     bottom: 64px;
     left: 50%;
     transform: translateX(-50%) translateY(8px);
-    background: rgba(var(--cyber-shell-rgb), 0.96);
-    color: var(--cyber-text-on-panel);
+    background: rgba(var(--cyber-shell-rgb), 0.97);
+    backdrop-filter: blur(10px);
+    color: var(--cyber-text-bright);
     font-family: var(--font-ui);
     font-size: 11px;
-    font-weight: normal;
-    padding: 5px 10px;
-    border-radius: 3px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.14s cubic-bezier(0.4, 0, 0.2, 1), transform 0.14s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: var(--z-floating);
-    letter-spacing: 0.5px;
+    letter-spacing: normal;
     border: 1px solid var(--cyber-tip-edge);
     box-shadow: var(--cyber-tip-shadow);
     text-transform: none;
@@ -460,7 +476,7 @@
     border-color: var(--cyber-tip-edge) transparent transparent transparent;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.14s cubic-bezier(0.4, 0, 0.2, 1), transform 0.14s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: var(--z-floating);
   }
 
@@ -539,7 +555,7 @@
     top: 50%;
     transform: translateY(-50%) translateX(8px) !important;
     border-width: 6px 0 6px 6px;
-    border-color: transparent transparent transparent var(--cyber-accent);
+    border-color: transparent transparent transparent var(--cyber-tip-edge);
   }
   .cyber-tooltip.tooltip-left:hover::after,
   .cyber-tooltip.tooltip-left:hover::before {
@@ -561,7 +577,7 @@
     top: 50%;
     transform: translateY(-50%) translateX(-8px) !important;
     border-width: 6px 6px 6px 0;
-    border-color: transparent var(--cyber-accent) transparent transparent;
+    border-color: transparent var(--cyber-tip-edge) transparent transparent;
   }
   .cyber-tooltip.tooltip-right:hover::after,
   .cyber-tooltip.tooltip-right:hover::before {
@@ -577,24 +593,23 @@
     gap: 6px;
     max-width: min(420px, calc(100vw - 16px));
     padding: 6px 10px;
-    border-radius: 6px;
-    background: rgba(var(--cyber-shell-rgb), 0.96);
-    /* Neon cyan nearly vanishes on a pale card, so light theme swaps the edge
-       for the accent ink that already backs accent text on white. */
+    border-radius: 8px;
+    background: rgba(var(--cyber-shell-rgb), 0.97);
+    backdrop-filter: blur(10px);
     --tt-border: var(--cyber-tip-edge);
     border: 1px solid var(--tt-border);
     box-shadow: var(--cyber-tip-shadow);
-    color: var(--cyber-text-on-panel);
+    color: var(--cyber-text-bright);
     font-family: var(--font-ui);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.5px;
+    letter-spacing: normal;
     line-height: 1.45;
     white-space: pre-line;
     pointer-events: none;
     opacity: 0;
     transform: translateY(-4px);
-    transition: opacity 0.18s cubic-bezier(0.4, 0, 0.2, 1), transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.14s cubic-bezier(0.4, 0, 0.2, 1), transform 0.14s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   #titlebar-tooltip[hidden] { display: none; }
@@ -652,12 +667,12 @@
   }
   #titlebar-tooltip.is-side-right::after {
     left: -6px;
-    border-right: 7px solid rgba(var(--cyber-shell-rgb), 0.96);
+    border-right: 7px solid rgba(var(--cyber-shell-rgb), 0.97);
   }
   #titlebar-tooltip.is-side-left::after {
     left: auto;
     right: -6px;
-    border-left: 7px solid rgba(var(--cyber-shell-rgb), 0.96);
+    border-left: 7px solid rgba(var(--cyber-shell-rgb), 0.97);
   }
 
   /* Portaled cards must not also paint the legacy CSS bubble on their anchor. */
@@ -674,7 +689,7 @@
     left: var(--tt-arrow-x, 50%);
     width: 8px;
     height: 8px;
-    background: rgba(var(--cyber-shell-rgb), 0.96);
+    background: rgba(var(--cyber-shell-rgb), 0.97);
     border-left: 1px solid var(--tt-border);
     border-top: 1px solid var(--tt-border);
     transform: translateX(-50%) rotate(45deg);
