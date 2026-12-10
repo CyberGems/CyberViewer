@@ -17,7 +17,9 @@ permissions:
 jobs:
   youtube:
     name: YouTube Live
-    runs-on: windows-latest
+    # A maintainer can provision a one-job runner for networks where YouTube
+    # challenges hosted runner IPs. Never route a fork PR to a local runner.
+    runs-on: ${{ vars.YOUTUBE_LIVE_RUNNER_LABEL != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(format('["self-hosted", "Windows", "X64", "{0}"]', vars.YOUTUBE_LIVE_RUNNER_LABEL)) || 'windows-latest' }}
     timeout-minutes: 30
     continue-on-error: ${{ github.event_name != 'schedule' }}
     steps:
