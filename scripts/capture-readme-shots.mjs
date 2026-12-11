@@ -8,8 +8,13 @@ import { execFileSync } from 'node:child_process';
 import { _electron as electron } from '@playwright/test';
 
 const SUPPORTED_LANGS = ['en', 'es', 'de', 'fr', 'it', 'pt'];
-const WINDOW = { width: 1520, height: 900 };
+// The site pairs publish at 1280x710, so capture at that DIP size: the WebP
+// export is then a no-op on 100% machines and a clean downscale on scaled
+// ones, keeping the published aspect stable everywhere.
+const WINDOW = { width: 1280, height: 710 };
+const WEBSITE_PUBLISH = WINDOW;
 const THEME = 'cyberviewer';
+const LIGHT_THEME = 'light';
 
 // Sample media names follow the capture's language, per the docs rules.
 const NAMES = {
@@ -24,10 +29,11 @@ const NAMES = {
 const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
 
 function parseArgs(argv) {
-  const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'] };
+  const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--out' && argv[i + 1]) opts.out = argv[++i];
+    else if (arg === '--webp' && argv[i + 1]) opts.webp = argv[++i];
     else if (arg === '--langs' && argv[i + 1]) {
       opts.langs = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => SUPPORTED_LANGS.includes(s));
     }
@@ -53,6 +59,22 @@ async function waitForMainPage(app) {
     await new Promise((r) => setTimeout(r, 100));
   }
   return await app.firstWindow();
+}
+
+/** Publishes one lossless WebP at the site dimensions; sharp is a devDependency. */
+async function exportWebsiteWebp(outDir, webpOut, view, lang) {
+  const sharp = (await import('sharp')).default;
+  fs.mkdirSync(webpOut, { recursive: true });
+  const inPath = path.join(outDir, `${view}-${lang}.png`);
+  const outPath = path.join(webpOut, `${view}-${lang}.webp`);
+  let image = sharp(inPath);
+  const meta = await image.metadata();
+  if (meta.width !== WEBSITE_PUBLISH.width || meta.height !== WEBSITE_PUBLISH.height) {
+    image = image.resize(WEBSITE_PUBLISH.width, WEBSITE_PUBLISH.height, { kernel: 'lanczos3' });
+  }
+  await image.webp({ lossless: true, effort: 6 }).toFile(outPath);
+  const stat = fs.statSync(outPath);
+  console.log(`WebP ${path.basename(outPath)} (${WEBSITE_PUBLISH.width}x${WEBSITE_PUBLISH.height}, ${Math.round(stat.size / 1024)} KB)`);
 }
 
 async function capture(page, outDir, filename) {
@@ -257,7 +279,7 @@ async function assertScene(page, check, what) {
   if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
 }
 
-async function captureLanguage(app, outDir, lang) {
+async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null) {
   const ffmpeg = resolveFfmpeg();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-readme-'));
   // The sidebar header shows the folder name, so give the media folder the
@@ -269,7 +291,7 @@ async function captureLanguage(app, outDir, lang) {
     fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({
       window: { ...WINDOW, maximized: false },
       app: {
-        language: lang, appearanceTheme: THEME, onboardingDone: true, closeChoiceMade: true,
+        language: lang, appearanceTheme: theme, onboardingDone: true, closeChoiceMade: true,
         closeToTray: false, checkUpdatesOnStartup: false, toggleHotkey: 'disabled', contextMenuEnabled: false,
         autoBackup: { enabled: false },
       },
@@ -310,9 +332,14 @@ async function captureLanguage(app, outDir, lang) {
       if (tabs < 1) return { ok: false, why: 'no image tab is open' };
       return { ok: true };
     }, 'main viewer scene');
-    await capture(win, outDir, `main-${lang}.png`);
+    const mainView = theme === LIGHT_THEME ? 'main-light' : 'main';
+    await capture(win, outDir, `${mainView}-${lang}.png`);
+    if (webpOut) await exportWebsiteWebp(outDir, webpOut, mainView, lang);
     await win.evaluate(() => { if (state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === false);
+
+    // The light twin only replaces the main pair; the media views are dark.
+    if (theme !== THEME) return;
 
     // Adjustments panel with a live preview.
     await win.locator('#btn-adjust').click();
@@ -335,6 +362,7 @@ async function captureLanguage(app, outDir, lang) {
       return { ok: true };
     }, 'adjust scene');
     await capture(win, outDir, `adjust-${lang}.png`);
+    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'adjust', lang);
     await win.keyboard.press('Escape');
     await win.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
 
@@ -366,6 +394,7 @@ async function captureLanguage(app, outDir, lang) {
       return { ok: true };
     }, 'audio scene');
     await capture(win, outDir, `audio-${lang}.png`);
+    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'audio', lang);
     await win.locator('#audio-equalizer-close').click();
 
     // Video player.
@@ -385,6 +414,7 @@ async function captureLanguage(app, outDir, lang) {
       return { ok: true };
     }, 'video scene');
     await capture(win, outDir, `video-${lang}.png`);
+    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'video', lang);
   } finally {
     if (app) await app.close().catch(() => {});
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -398,9 +428,12 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const outDir = path.resolve(process.cwd(), opts.out);
   fs.mkdirSync(outDir, { recursive: true });
+  const webpOut = opts.webp ? path.resolve(process.cwd(), opts.webp) : null;
   for (const lang of opts.langs) {
     console.log(`Capturing ${lang}...`);
-    await captureLanguage(null, outDir, lang);
+    for (const theme of [THEME, LIGHT_THEME]) {
+      await captureLanguage(null, outDir, lang, theme, webpOut);
+    }
   }
   console.log(`Captured ${opts.langs.length} language(s) -> ${outDir}`);
 }

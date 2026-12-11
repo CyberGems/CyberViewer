@@ -40,7 +40,8 @@
     "@playwright/test": "^1.65.2",
     "electron": "^45.3.0",
     "electron-builder": "^26.18.0",
-    "eslint": "^9.0.0"
+    "eslint": "^9.0.0",
+    "sharp": "^0.35.6"
   },
   "build": {
     "appId": "com.cybergems.cyberviewer",
