@@ -247,6 +247,16 @@ async function waitIdle(page) {
   await page.waitForFunction(() => window.CVWorkspace?.ready && !window.CVWorkspace.busy, null, { timeout: 30000 });
 }
 
+/**
+ * Refuses to publish pixels whose content does not match the running app
+ * (SUITE-CAPTURES "Verify before saving"). `check` runs in the renderer and
+ * returns { ok, why }.
+ */
+async function assertScene(page, check, what) {
+  const result = await page.evaluate(check);
+  if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
+}
+
 async function captureLanguage(app, outDir, lang) {
   const ffmpeg = resolveFfmpeg();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-readme-'));
@@ -292,6 +302,14 @@ async function captureLanguage(app, outDir, lang) {
     await win.evaluate(() => { if (!state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === true);
     await win.waitForTimeout(700);
+    await assertScene(win, () => {
+      const img = document.getElementById('main-img');
+      const tabs = document.querySelectorAll('.image-tab-shell').length;
+      if (!document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
+      if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the featured image did not load' };
+      if (tabs < 1) return { ok: false, why: 'no image tab is open' };
+      return { ok: true };
+    }, 'main viewer scene');
     await capture(win, outDir, `main-${lang}.png`);
     await win.evaluate(() => { if (state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === false);
@@ -310,6 +328,12 @@ async function captureLanguage(app, outDir, lang) {
       set('adj-saturation', 18);
     });
     await win.waitForTimeout(500);
+    await assertScene(win, () => {
+      const img = document.getElementById('main-img');
+      if (!document.getElementById('modal-adjust')?.classList.contains('active')) return { ok: false, why: 'the adjust modal is not open' };
+      if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the adjust preview image did not load' };
+      return { ok: true };
+    }, 'adjust scene');
     await capture(win, outDir, `adjust-${lang}.png`);
     await win.keyboard.press('Escape');
     await win.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
@@ -335,6 +359,12 @@ async function captureLanguage(app, outDir, lang) {
       preset.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await win.waitForTimeout(1200);
+    await assertScene(win, () => {
+      if (document.getElementById('audio-stage')?.hidden) return { ok: false, why: 'the audio stage is hidden' };
+      if (!document.body.classList.contains('waveform-ready')) return { ok: false, why: 'the waveform never became ready' };
+      if (document.getElementById('audio-equalizer-panel')?.hidden) return { ok: false, why: 'the equalizer panel is hidden' };
+      return { ok: true };
+    }, 'audio scene');
     await capture(win, outDir, `audio-${lang}.png`);
     await win.locator('#audio-equalizer-close').click();
 
@@ -349,6 +379,11 @@ async function captureLanguage(app, outDir, lang) {
     // Hover inside the real viewport so the transport controls stay visible.
     const viewport = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     await win.mouse.move(viewport.width / 2, viewport.height - 100);
+    await assertScene(win, () => {
+      if ((window.CVVideo?.element?.readyState ?? 0) < 2) return { ok: false, why: 'the video never became ready' };
+      if (window.CVVideo?.element?.paused) return { ok: false, why: 'the video is paused in the capture' };
+      return { ok: true };
+    }, 'video scene');
     await capture(win, outDir, `video-${lang}.png`);
   } finally {
     if (app) await app.close().catch(() => {});
