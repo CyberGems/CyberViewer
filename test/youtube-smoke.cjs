@@ -73,6 +73,12 @@ app.whenReady().then(async () => {
     return;
   }
   if (phase === 'restore') {
+    // The interact phase skips on a YouTube sign-in/bot wall; without playback
+    // there is no restored session to assert, so skip the whole phase.
+    if (fs.existsSync(path.join(dir, 'skip-wall.marker'))) {
+      console.warn('SKIP: interact phase skipped on a YouTube wall; restore phase not applicable.');
+      process.exit(0);
+    }
     await loaded();
     await waitFor(async () => Math.abs((await info()).time - 12) < 1, 'restored YouTube playback time');
     assert.equal(await evaluate('return state.settings.app.videoAutoplay;'), true, 'The autoplay preference stays enabled');
@@ -172,12 +178,14 @@ app.whenReady().then(async () => {
       const hostStatus = await evaluate("return $('youtube-status').textContent;").catch(() => '');
       if (wall.test(hostStatus)) {
         console.warn('SKIP: YouTube embed restriction on runner; app fallback engaged.');
+        fs.writeFileSync(path.join(dir, 'skip-wall.marker'), 'youtube wall');
         process.exit(0);
       }
       for (const f of child().mainFrame.frames) {
         const text = await f.executeJavaScript('document.body ? document.body.innerText : ""').catch(() => '');
         if (wall.test(text)) {
           console.warn('SKIP: YouTube sign-in/bot wall on runner; app fallback engaged.');
+          fs.writeFileSync(path.join(dir, 'skip-wall.marker'), 'youtube wall');
           process.exit(0);
         }
       }
