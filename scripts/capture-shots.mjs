@@ -105,6 +105,16 @@ async function capture(page, outDir, filename, meta, manifest) {
   console.log(`shot: ${filename} (${Math.round(bytes / 1024)} KB)`);
 }
 
+/**
+ * Refuses to publish pixels whose content does not match the running app
+ * (SUITE-CAPTURES "Verify before saving"). `check` runs in the renderer and
+ * returns { ok, why }.
+ */
+async function assertScene(page, check, what) {
+  const result = await page.evaluate(check);
+  if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const outDir = path.resolve(process.cwd(), opts.out);
@@ -191,6 +201,35 @@ async function main() {
         await capture(page, outDir, `03-settings-${lang}-${theme}.png`, { view: 'settings', lang, theme }, manifest);
 
         await page.keyboard.press('Escape');
+        // The featured promise keeps the thumbnail sidebar open in every
+        // theme; the settings round trip can close it, so ensure per capture.
+        const sidebarOpen = await page.evaluate(() => document.body.classList.contains('sidebar-open'));
+        if (!sidebarOpen) {
+          await page.locator('#sidebar-handle').click();
+          await page.waitForFunction(() => document.body.classList.contains('sidebar-open'));
+        }
+        // The viewer shot must show the seeded sample in an active tab with
+        // the sidebar open and populated, never an empty placeholder state.
+        await assertScene(
+          page,
+          () => {
+            const model = window.CVWorkspace?.model;
+            const tabs = document.querySelectorAll('.image-tab-shell').length;
+            const active = document.querySelector('.image-tab-shell.active .image-tab[aria-selected="true"]');
+            const img = document.getElementById('main-img');
+            const thumbs = document.querySelectorAll('#sidebar-inner .thumb-item').length;
+            if (tabs < 1) return { ok: false, why: 'no image tab is open' };
+            if (!active) return { ok: false, why: 'no tab is marked active' };
+            if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the main image did not load' };
+            if (!document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
+            if (thumbs < 1) return { ok: false, why: 'the sidebar shows no thumbnails' };
+            const activeTab = model?.tabs?.find((t) => t.id === model.activeId);
+            const name = activeTab?.image?.file?.name || '';
+            if (!name.includes('demo-horizon')) return { ok: false, why: 'the active tab is not the seeded sample file' };
+            return { ok: true };
+          },
+          'viewer scene',
+        );
         await capture(page, outDir, `02-viewer-${lang}-${theme}.png`, { view: 'viewer', lang, theme }, manifest);
       }
     }
