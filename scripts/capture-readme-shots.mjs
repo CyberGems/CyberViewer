@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 // Captures the README screenshot pairs (main, adjust, audio, video) from the
 // real Electron app, in every requested language and the default theme.
 // Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es]
@@ -12,7 +13,7 @@ const SUPPORTED_LANGS = ['en', 'es', 'de', 'fr', 'it', 'pt'];
 // export is then a no-op on 100% machines and a clean downscale on scaled
 // ones, keeping the published aspect stable everywhere.
 const WINDOW = { width: 1280, height: 710 };
-const WEBSITE_PUBLISH = WINDOW;
+export const WEBSITE_PUBLISH = WINDOW;
 const THEME = 'cyberviewer';
 const LIGHT_THEME = 'light';
 
@@ -438,7 +439,10 @@ async function main() {
   console.log(`Captured ${opts.langs.length} language(s) -> ${outDir}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
