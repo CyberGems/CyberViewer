@@ -356,10 +356,12 @@
     appearance: none;
     width: 80px;
     height: 10px;
+    /* The ink tone (not the vivid accent) keeps the track and thumb readable
+       on the pale light-theme surface. */
     background:
       linear-gradient(
-        rgba(var(--cyber-accent-rgb), 0.25),
-        rgba(var(--cyber-accent-rgb), 0.25)
+        color-mix(in srgb, var(--cyber-accent-ink) 35%, transparent),
+        color-mix(in srgb, var(--cyber-accent-ink) 35%, transparent)
       ) center / 100% 2px no-repeat;
     border-radius: 1px;
     outline: none;
@@ -376,8 +378,8 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--cyber-accent);
-    box-shadow: 0 0 6px rgba(var(--cyber-accent-rgb), 0.6);
+    background: var(--cyber-accent-ink);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--cyber-accent-ink) 60%, transparent);
     cursor: pointer;
     border: none;
   }
@@ -385,13 +387,13 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--cyber-accent);
-    box-shadow: 0 0 6px rgba(var(--cyber-accent-rgb), 0.6);
+    background: var(--cyber-accent-ink);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--cyber-accent-ink) 60%, transparent);
     cursor: pointer;
     border: none;
   }
   #zoom-slider::-moz-range-track {
-    background: rgba(var(--cyber-accent-rgb), 0.25);
+    background: color-mix(in srgb, var(--cyber-accent-ink) 35%, transparent);
     height: 2px;
     border: none;
   }
