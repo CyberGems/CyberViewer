@@ -1812,101 +1812,187 @@ function updateCenterBtnVisibility() {
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
 }
 
-function createThumbItem(im, i) {
-    const item = document.createElement('div');
-    item.className = 'thumb-item' + (i === state.currentIdx ? ' active' : '');
-    item.dataset.index = i;
-    setCyberTooltip(item, im.file.path || im.file.name);
-    item.classList.add('tt-portaled');
-    ttBind(item);
+/** One reusable sidebar card. Its listeners read the index from the dataset,
+ *  so the same node can serve another entry after being recycled. */
+function createThumbItem() {
+  const item = document.createElement('div');
+  item.className = 'thumb-item';
+  item.classList.add('tt-portaled');
 
-    const img = document.createElement('img');
-    img.className = 'thumb-static';
-    img.alt = '';
-    img.style.opacity = '0';
-    img.style.transition = 'opacity 200ms ease';
-    img.draggable = false; // Bloquear drag nativo
+  const img = document.createElement('img');
+  img.className = 'thumb-static';
+  img.alt = '';
+  img.style.opacity = '0';
+  img.style.transition = 'opacity 200ms ease';
+  img.draggable = false; // Bloquear drag nativo
 
-    let animatedImg = null;
-    let gifBadge = null;
-    if (isGifImage(im)) {
-      animatedImg = document.createElement('img');
-      animatedImg.className = 'thumb-animated';
-      animatedImg.alt = '';
-      animatedImg.draggable = false;
-      gifBadge = document.createElement('span');
-      gifBadge.className = 'thumb-gif-badge';
-      gifBadge.textContent = 'GIF';
+  const animatedImg = document.createElement('img');
+  animatedImg.className = 'thumb-animated';
+  animatedImg.alt = '';
+  animatedImg.draggable = false;
+
+  const gifBadge = document.createElement('span');
+  gifBadge.className = 'thumb-gif-badge';
+  gifBadge.hidden = true;
+
+  // Every card carries its file name: audio artwork is otherwise identical
+  // from track to track, and images with similar previews are hard to tell
+  // apart. The extension is dropped, since the icon and badge already say it.
+  // The text lives in its own span so a long name can scroll inside the
+  // caption without moving the strip itself.
+  const name = document.createElement('span');
+  name.className = 'thumb-name';
+  const nameText = document.createElement('span');
+  nameText.className = 'thumb-name-text';
+  name.appendChild(nameText);
+
+  const idx = document.createElement('span');
+  idx.className = 'thumb-idx';
+
+  item.append(img, animatedImg, gifBadge, name, idx);
+  ttBind(item);
+
+  const indexNow = () => parseInt(item.dataset.index, 10);
+  item.addEventListener('contextmenu', (e) => {
+    const i = indexNow();
+    const im = state.images[i];
+    if (!im) return;
+    showCustomContextMenu(e, 'thumb', { path: im.file.path, index: i });
+  });
+  item.addEventListener('click', () => {
+    const i = indexNow();
+    if (state.transitioning) return;
+    showImage(i, i > state.currentIdx ? 'left' : 'right');
+  });
+  item.addEventListener('auxclick', event => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    const im = state.images[indexNow()];
+    if (im?.file?.path) openImagePath(im.file.path);
+  });
+  item.addEventListener('mouseenter', () => {
+    refreshSidebarGifAnimation(indexNow());
+    // Compact mode hides the caption; the strip only has a width once it is
+    // shown, so its scroll distance is measured on the first reveal.
+    if (document.body.classList.contains('compact-thumbs')) {
+      requestAnimationFrame(() => measureMarqueeNames(item));
     }
-    if (window.CVFormats.isPlayable(im)) {
-      gifBadge = document.createElement('span');
-      gifBadge.className = 'thumb-gif-badge';
-      gifBadge.textContent = '▶ ' + (im.file.name.split('.').pop() || '').toUpperCase();
-    }
-
-    const idx = document.createElement('span');
-    idx.className = 'thumb-idx';
-    idx.textContent = i + 1;
-
-    item.appendChild(img);
-    if (animatedImg) item.appendChild(animatedImg);
-    if (gifBadge) item.appendChild(gifBadge);
-    // Every card carries its file name: audio artwork is otherwise identical
-    // from track to track, and images with similar previews are hard to tell
-    // apart. The extension is dropped, since the icon and badge already say it.
-    // The text lives in its own span so a long name can scroll inside the
-    // caption without moving the strip itself.
-    const name = document.createElement('span');
-    name.className = 'thumb-name';
-    const nameText = document.createElement('span');
-    nameText.className = 'thumb-name-text';
-    nameText.textContent = im.file.name.replace(/\.[^.]+$/, '');
-    name.appendChild(nameText);
-    item.appendChild(name);
-    item.appendChild(idx);
-
-    thumbObserver.observe(item);
-
-    item.addEventListener('contextmenu', (e) => {
-      showCustomContextMenu(e, 'thumb', { 
-        path: im.file.path,
-        index: i
-      });
-    });
-
-    item.addEventListener('click', () => {
-      if (state.transitioning) return;
-      const dir = i > state.currentIdx ? 'left' : 'right';
-      showImage(i, dir);
-    });
-    item.addEventListener('auxclick', event => {
-      if (event.button === 1) { event.preventDefault(); openImagePath(im.file.path); }
-    });
-
-    item.addEventListener('mouseenter', () => {
-      refreshSidebarGifAnimation(i);
-      // Compact mode hides the caption; the strip only has a width once it is
-      // shown, so its scroll distance is measured on the first reveal. Only
-      // this card is measured: the rest are still hidden and have no width.
-      if (document.body.classList.contains('compact-thumbs')) {
-        requestAnimationFrame(() => measureMarqueeNames(item));
-      }
-    });
-    item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(i));
-
-    return item;
+  });
+  item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(indexNow()));
+  return item;
 }
 
-// Cards created per frame. Building a whole large folder in one pass blocked
-// the renderer for seconds, so the rest is appended across frames and the
-// build stops as soon as another one starts.
-const SIDEBAR_BUILD_CHUNK = 80;
-let sidebarBuildToken = 0;
+/** Point an existing card at one entry, reusing its nodes. */
+function renderThumbItem(item, im, i) {
+  item.dataset.index = i;
+  setCyberTooltip(item, im.file.path || im.file.name);
+  item.classList.toggle('active', i === state.currentIdx);
+
+  const img = item.querySelector('.thumb-static');
+  img.style.opacity = '0';
+  img.removeAttribute('src');
+  const animatedImg = item.querySelector('.thumb-animated');
+  animatedImg.classList.remove('is-visible');
+  animatedImg.removeAttribute('src');
+
+  const gifBadge = item.querySelector('.thumb-gif-badge');
+  const isGif = isGifImage(im);
+  const playable = window.CVFormats.isPlayable(im);
+  gifBadge.hidden = !(isGif || playable);
+  if (isGif) gifBadge.textContent = 'GIF';
+  else if (playable) gifBadge.textContent = '▶ ' + (im.file.name.split('.').pop() || '').toUpperCase();
+
+  const name = item.querySelector('.thumb-name');
+  name.classList.remove('is-marquee');
+  const nameText = item.querySelector('.thumb-name-text');
+  nameText.textContent = im.file.name.replace(/\.[^.]+$/, '');
+  nameText.style.removeProperty('--marquee-distance');
+  nameText.style.removeProperty('--marquee-duration');
+  item.querySelector('.thumb-idx').textContent = i + 1;
+}
+
+// The sidebar can hold thousands of entries, so only the cards around the
+// viewport stay in the DOM. Cards that scroll out go to a pool and are
+// re-rendered for the entries that scroll in, which keeps node count, memory
+// and per-navigation work bounded. Spacers keep the scrollbar honest.
+const SIDEBAR_OVERSCAN = 8;
+
+const sidebarVirtual = {
+  entries: [],      // [image, index] in display order
+  position: new Map(),
+  nodes: new Map(), // window position -> card
+  pool: [],
+  list: null,
+  topSpacer: null,
+  bottomSpacer: null,
+  start: -1,
+  end: -1,
+  cardH: 96,
+  frame: 0
+};
+
+function sidebarCardHeight(card) {
+  if (!card) return document.body.classList.contains('compact-thumbs') ? 62 : 96;
+  return card.getBoundingClientRect().height + (parseFloat(getComputedStyle(card).marginBottom) || 0);
+}
+
+function renderSidebarWindow() {
+  const v = sidebarVirtual;
+  const scroller = $('sidebar-scroll');
+  if (!v.list || !scroller) return;
+  const count = v.entries.length;
+  if (!count) {
+    v.nodes.forEach(node => node.remove());
+    v.nodes.clear();
+    v.start = -1;
+    v.end = -1;
+    return;
+  }
+  const cardH = v.cardH || 96;
+  const viewport = scroller.clientHeight || 600;
+  const scrollTop = scroller.scrollTop;
+  const start = Math.max(0, Math.floor(scrollTop / cardH) - SIDEBAR_OVERSCAN);
+  const end = Math.min(count, Math.ceil((scrollTop + viewport) / cardH) + SIDEBAR_OVERSCAN);
+  if (start === v.start && end === v.end) return;
+  v.start = start;
+  v.end = end;
+
+  // Touch only what changed: moving every card on each scroll would restart
+  // the animations of the visible ones.
+  for (let pos = start; pos < end; pos++) {
+    if (v.nodes.has(pos)) continue;
+    const node = v.pool.pop() || createThumbItem();
+    v.nodes.set(pos, node);
+    const [im, i] = v.entries[pos];
+    renderThumbItem(node, im, i);
+    if (thumbObserver) thumbObserver.observe(node);
+    v.list.insertBefore(node, v.nodes.get(pos + 1) || null);
+  }
+  for (const [pos, node] of [...v.nodes]) {
+    if (pos >= start && pos < end) continue;
+    v.nodes.delete(pos);
+    if (thumbObserver) thumbObserver.unobserve(node);
+    node.remove();
+    v.pool.push(node);
+  }
+  v.topSpacer.style.height = `${start * cardH}px`;
+  v.bottomSpacer.style.height = `${(count - end) * cardH}px`;
+}
+
+function scheduleSidebarWindow() {
+  const v = sidebarVirtual;
+  if (v.frame) return;
+  v.frame = requestAnimationFrame(() => {
+    v.frame = 0;
+    renderSidebarWindow();
+  });
+}
+
+let sidebarScrollBound = false;
 
 function buildSidebar() {
   const container = $('sidebar-inner');
   if (!container) return;
-  const token = ++sidebarBuildToken;
   container.innerHTML = '';
 
   if (thumbObserver) thumbObserver.disconnect();
@@ -1931,8 +2017,16 @@ function buildSidebar() {
     if (strips.length) scheduleMarqueeMeasure(strips);
   }, { root: $('sidebar-scroll'), rootMargin: '400px' });
 
+  const v = sidebarVirtual;
+  v.nodes.clear();
+  v.pool.length = 0;
+  v.start = -1;
+  v.end = -1;
+
   const entries = [];
   state.images.forEach((im, i) => { if (!im.hidden) entries.push([im, i]); });
+  v.entries = entries;
+  v.position = new Map(entries.map(([, i], pos) => [i, pos]));
   const hasImages = entries.length > 0;
 
   if (hasImages) {
@@ -1942,31 +2036,54 @@ function buildSidebar() {
     container.appendChild(startIndicator);
   }
 
-  let pos = 0;
-  const appendChunk = () => {
-    if (token !== sidebarBuildToken) return;
-    const fragment = document.createDocumentFragment();
-    const end = Math.min(pos + SIDEBAR_BUILD_CHUNK, entries.length);
-    for (; pos < end; pos++) fragment.appendChild(createThumbItem(entries[pos][0], entries[pos][1]));
-    container.appendChild(fragment);
-    if (pos < entries.length) {
-      requestAnimationFrame(appendChunk);
-      return;
+  const topSpacer = document.createElement('div');
+  topSpacer.className = 'sidebar-virtual-spacer';
+  const list = document.createElement('div');
+  list.className = 'sidebar-virtual-list';
+  const bottomSpacer = document.createElement('div');
+  bottomSpacer.className = 'sidebar-virtual-spacer';
+  container.append(topSpacer, list, bottomSpacer);
+  v.topSpacer = topSpacer;
+  v.list = list;
+  v.bottomSpacer = bottomSpacer;
+
+  if (hasImages) {
+    const endIndicator = document.createElement('div');
+    endIndicator.className = 'sidebar-boundary-label end';
+    endIndicator.textContent = CVI18n.t('hud_end');
+    container.appendChild(endIndicator);
+  }
+
+  if (!sidebarScrollBound) {
+    sidebarScrollBound = true;
+    $('sidebar-scroll')?.addEventListener('scroll', scheduleSidebarWindow, { passive: true });
+    window.addEventListener('resize', scheduleSidebarWindow);
+  }
+
+  if (hasImages) {
+    // One probe card gives the row height, margin included.
+    const probe = createThumbItem();
+    renderThumbItem(probe, entries[0][0], entries[0][1]);
+    list.appendChild(probe);
+    v.cardH = sidebarCardHeight(probe);
+    probe.remove();
+    v.pool.push(probe);
+
+    // Open the window around the active card, not at the top of the folder.
+    const scroller = $('sidebar-scroll');
+    const activePos = v.position.get(state.currentIdx);
+    if (scroller && activePos !== undefined) {
+      const target = activePos * v.cardH;
+      if (target < scroller.scrollTop || target > scroller.scrollTop + scroller.clientHeight - v.cardH) {
+        scroller.scrollTop = Math.max(0, target - scroller.clientHeight / 2);
+      }
     }
-    if (hasImages) {
-      const endIndicator = document.createElement('div');
-      endIndicator.className = 'sidebar-boundary-label end';
-      endIndicator.textContent = CVI18n.t('hud_end');
-      container.appendChild(endIndicator);
-    }
-    const active = container.querySelector('.thumb-item.active');
-    if (active) active.scrollIntoView({ block: 'nearest' });
-    refreshSidebarGifAnimation(state.current);
-    updateNavVisibility();
-    updateSidebarFolderHeader();
-    updateCenterBtnVisibility();
-  };
-  appendChunk();
+  }
+
+  renderSidebarWindow();
+  updateNavVisibility();
+  updateSidebarFolderHeader();
+  updateCenterBtnVisibility();
 }
 
 // Long captions scroll instead of staying cut with an ellipsis. Measuring costs
@@ -2029,6 +2146,14 @@ function applyCompactThumbs(enabled) {
   document.body.classList.toggle('compact-thumbs', active);
   // Captions are hidden in compact mode, so marquee state is stale either way.
   scheduleMarqueeMeasure();
+  // The row height changes too: re-window with the new card size.
+  const v = sidebarVirtual;
+  if (v.list) {
+    const card = v.nodes.values().next().value;
+    if (card) v.cardH = sidebarCardHeight(card);
+    v.start = -1;
+    scheduleSidebarWindow();
+  }
 }
 
 /** Toggle compact cards from the context menu, keeping Settings in sync. */
@@ -3879,6 +4004,17 @@ function getUrl(i) {
 }
 
 function updateSidebarActive() {
+  const v = sidebarVirtual;
+  const activePos = v.position.get(state.current);
+  // The active card may sit outside the rendered window: scroll there first
+  // so the loop below always finds it.
+  if (activePos !== undefined && (activePos < v.start || activePos >= v.end)) {
+    const scroller = $('sidebar-scroll');
+    if (scroller) {
+      scroller.scrollTop = Math.max(0, activePos * v.cardH - scroller.clientHeight / 2);
+      renderSidebarWindow();
+    }
+  }
   const nextIndex = state.current;
   sidebar.querySelectorAll('.thumb-item').forEach((el) => {
     const idx = parseInt(el.dataset.index, 10);

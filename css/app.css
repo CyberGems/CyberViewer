@@ -1968,6 +1968,16 @@
     flex-direction: column;
     padding: 10px 8px;
   }
+  /* Virtualized card window: spacers stand in for off-screen rows so the
+     scrollbar keeps the real folder length. */
+  .sidebar-virtual-spacer,
+  .sidebar-virtual-list {
+    flex: none;
+  }
+  .sidebar-virtual-list {
+    display: flex;
+    flex-direction: column;
+  }
 
   .sidebar-boundary-label {
     display: flex;
