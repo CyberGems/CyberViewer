@@ -156,6 +156,52 @@ test('legacy profile skips auto-onboarding, allows replay and live theme switchi
   }
 });
 
+test('settings keeps keyboard focus inside the dialog and returns it on close', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      appearanceTheme: 'cyberviewer',
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    // Wait for openModal's deferred focus before tabbing.
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#modal-config'))).toBe(true);
+
+    const insideDialog = () => page.evaluate(() => {
+      const active = document.activeElement;
+      const dialog = document.getElementById('modal-config');
+      return { id: active?.id || active?.tagName, inside: !!active && dialog.contains(active) };
+    });
+    // Enough presses to walk past the dialog's own controls and wrap around.
+    for (let press = 0; press < 40; press++) {
+      await page.keyboard.press('Tab');
+      const state = await insideDialog();
+      expect(state.inside, `Tab ${press + 1} left the dialog at ${state.id}`).toBe(true);
+    }
+    // Backwards from the first control wraps to the last, never to the page.
+    for (let press = 0; press < 6; press++) {
+      await page.keyboard.press('Shift+Tab');
+      const state = await insideDialog();
+      expect(state.inside, `Shift+Tab ${press + 1} left the dialog at ${state.id}`).toBe(true);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-config')).not.toHaveClass(/\bactive\b/);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('btn-config');
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('editable search field opens localized custom styled context menu on right-click', async () => {
   const ctx = await launchCyberViewer({
     app: {
