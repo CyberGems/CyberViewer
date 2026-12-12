@@ -1926,18 +1926,28 @@ function scheduleMarqueeMeasure() {
 
 function measureMarqueeNames(scope) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const strip of (scope || document).querySelectorAll('.thumb-name')) {
+  const strips = Array.from((scope || document).querySelectorAll('.thumb-name'));
+  // Three passes keep every write out of the read loop: interleaving them
+  // forced one synchronous layout per card, which stalled large folders.
+  const pairs = [];
+  for (const strip of strips) {
     const text = strip.querySelector('.thumb-name-text');
     if (!text) continue;
     // Reset before measuring: a running transform would skew scrollWidth.
     strip.classList.remove('is-marquee');
     text.style.removeProperty('--marquee-distance');
     text.style.removeProperty('--marquee-duration');
+    pairs.push([strip, text]);
+  }
+  const overflowing = [];
+  for (const [strip, text] of pairs) {
     if (reduced) continue;
     // A hidden caption (compact cards) has no width: nothing to scroll.
     if (!strip.clientWidth) continue;
     const overflow = text.scrollWidth - text.clientWidth;
-    if (overflow <= 0) continue;
+    if (overflow > 0) overflowing.push([strip, text, overflow]);
+  }
+  for (const [strip, text, overflow] of overflowing) {
     // Scroll exactly the hidden amount at a steady reading pace (~26 px/s). The
     // dwell at each end is short and fixed, so a caption that barely overflows
     // gets a brief nudge instead of the long, near-static crawl a proportional
@@ -3809,12 +3819,19 @@ function getUrl(i) {
 }
 
 function updateSidebarActive() {
-  const items = sidebar.querySelectorAll('.thumb-item');
-  items.forEach((el) => {
+  const nextIndex = state.current;
+  sidebar.querySelectorAll('.thumb-item').forEach((el) => {
     const idx = parseInt(el.dataset.index, 10);
-    el.classList.toggle('active', idx === state.current);
+    const active = idx === nextIndex;
+    // Only the card that lost the state and the one that gained it need work.
+    // Touching every card re-reads thumbnails and runs a query per card.
+    if (!active && !el.classList.contains('active')) return;
+    el.classList.toggle('active', active);
+    const im = state.images[idx];
     const img = el.querySelector('.thumb-static');
-    if (img) setSidebarThumbSrc(idx, img);
+    // Reuse an existing thumbnail only: assigning the full-size URL would
+    // bypass the lazy loader, which owns when each card may load.
+    if (img && im && im.thumbUrl) setSidebarThumbSrc(idx, img);
     refreshSidebarGifAnimation(idx);
   });
   // Scroll into view
@@ -4010,6 +4027,9 @@ function showImage(idx, direction, isInitial = false) {
   }
 }
 
+// Bumped per slide transition so a late timer cannot settle a newer one.
+let imageTransitionToken = 0;
+
 function displayImage(url, w, h, direction) {
   const target = window.CVVideo.active() ? window.CVVideo.element : mainImg;
   const restoredView = window.CVWorkspace.restoreView(w, h);
@@ -4064,10 +4084,17 @@ function displayImage(url, w, h, direction) {
     const inClass = direction === 'left' ? 'slide-in-left' : 'slide-in-right';
     mainImg.style.opacity = ''; // Limpiar opacidad inline para dejar que el CSS actúe
     mainImg.classList.add('loaded', inClass);
-    mainImg.addEventListener('animationend', () => {
+    // A window that does not paint (hidden, throttled, reduced motion) never
+    // fires animationend, which used to leave navigation blocked forever.
+    // Settle from a timer as well, ignoring stale transitions.
+    const token = ++imageTransitionToken;
+    const settle = () => {
+      if (token !== imageTransitionToken) return;
       mainImg.classList.remove('slide-in-left', 'slide-in-right');
       state.transitioning = false;
-    }, { once: true });
+    };
+    mainImg.addEventListener('animationend', settle, { once: true });
+    setTimeout(settle, 400);
   } else {
     target.style.opacity = ''; // Limpiar opacidad inline
     target.classList.add('loaded');

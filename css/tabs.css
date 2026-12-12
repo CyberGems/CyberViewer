@@ -46,12 +46,12 @@ body.ghost-mode #image-tabs, body.ghost-mode #tab-switcher { display: none; }
   display: flex;
   align-items: center;
   position: relative;
-  border: 1px solid transparent;
+  border: 1px solid var(--cyber-border);
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
-  background: rgba(var(--cyber-tint-rgb), .025);
+  background: var(--cyber-panel-dark);
 }
-.image-tab-shell:hover { background: rgba(var(--cyber-tint-rgb), .055); }
+.image-tab-shell:hover { background: rgba(var(--cyber-tint-rgb), .06); }
 .image-tab-shell.active {
   background: rgba(var(--cyber-accent-rgb), .085);
   border-color: rgba(var(--cyber-accent-rgb), .25);
