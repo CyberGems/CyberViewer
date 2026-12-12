@@ -1249,6 +1249,20 @@ function trayMenuGeometry(iconBounds, _windowW, windowH) {
   return { x: Math.round(windowX), y: Math.round(windowY), width: Math.round(TRAY_MENU_WINDOW_WIDTH), height: Math.round(windowH) };
 }
 
+// The tray popup is its own document, so it needs the same appearance inputs
+// the main window gets: theme and accent, resolved once here.
+function appearanceThemeName() {
+  const settings = loadSettings();
+  const theme = settings.app && settings.app.appearanceTheme;
+  return ['cyberviewer', 'gray', 'light'].includes(theme) ? theme : 'cyberviewer';
+}
+
+function appearanceAccent() {
+  const settings = loadSettings();
+  const accent = settings.app && settings.app.accentColor;
+  return /^#[0-9a-fA-F]{6}$/.test(accent || '') ? accent : '#00d4ff';
+}
+
 function ensureTrayMenuWin() {
   if (trayMenuWin && !trayMenuWin.isDestroyed()) return trayMenuWin;
 
@@ -1284,7 +1298,7 @@ function ensureTrayMenuWin() {
   lockWindowNavigation(menuWin);
   const loading = loadTrayMenuDocument(menuWin, path.join(__dirname, 'tray-menu.html'), error => {
     console.error('[TRAY] the tray menu failed to load:', error);
-  });
+  }, { theme: appearanceThemeName(), accent: appearanceAccent() });
   trayMenuLoad = loading;
   void loading.done.then(() => { if (trayMenuLoad === loading) trayMenuLoad = null; });
 
@@ -3797,6 +3811,14 @@ ipcMain.on('save-settings', (event, newSettings) => {
   const currentSettings = loadSettings();
   saveSettings({ app: newSettings });
   void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));
+
+  // The tray popup is a separate document with its own palette: drop the
+  // cached one when the appearance changes so the next opening rebuilds it
+  // with the new theme and accent.
+  const prevAppearance = { theme: currentSettings.app.appearanceTheme, accent: currentSettings.app.accentColor };
+  if (newSettings.appearanceTheme !== prevAppearance.theme || newSettings.accentColor !== prevAppearance.accent) {
+    if (trayMenuWin && !trayMenuWin.isDestroyed()) trayMenuWin.destroy();
+  }
 
   const prevAuto = autoBackup.pickAutoBackupSettings(currentSettings.app.autoBackup);
   const nextAuto = autoBackup.pickAutoBackupSettings(newSettings.autoBackup);

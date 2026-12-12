@@ -5438,6 +5438,9 @@ const SVG_UNLOCKED = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none
 
 function updateAspectLockButton() {
   const btn = $('btn-aspect-lock');
+  // The button is icon-only, so its pressed state must be exposed, not just
+  // painted through the active class.
+  btn.setAttribute('aria-pressed', String(!!resizeState.lockAspect));
   if (resizeState.lockAspect) {
     btn.classList.add('active');
     $('aspect-lock-icon').innerHTML = SVG_LOCKED;
