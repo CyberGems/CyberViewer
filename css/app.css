@@ -2222,6 +2222,10 @@
     flex-shrink: 0;
     opacity: 0.88;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    /* Off-screen cards skip layout and paint; the auto size remembers the
+       measured height after the first render so the scrollbar stays stable. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
   }
 
   /* The preview fills the card above a fixed name strip, so the caption never

@@ -181,7 +181,10 @@ window.CVWorkspace = (() => {
       const entry = folderScanCache.get(dir);
       if (entry) { entry.files = neighbors; entry.scannedAt = Date.now(); }
       restoreSidebar(tab, { alreadyBuilt: true });
-    } catch (error) { console.error('Unable to scan tab folder:', error); }
+    } catch (error) {
+      console.error('Unable to scan tab folder:', error);
+      window.showToast?.(text('toast_scan_error'), 'error');
+    }
   }
   function restoreSidebar(tab, { alreadyBuilt = false } = {}) {
     const hidden = new Set(tab.hiddenPaths.map(pathKey));
@@ -307,8 +310,12 @@ window.CVWorkspace = (() => {
     return !!target;
   }
   function dropFiles(files, { insertAt = null, replace = false } = {}) {
+    if (!canSwitch()) return false;
     const accepted = Array.from(files).filter(window.CVFormats.isSupportedFile);
-    if (!accepted.length || !canSwitch()) return false;
+    if (!accepted.length) {
+      window.showToast?.(text('toast_unsupported'), 'warning');
+      return false;
+    }
     if (!replace || !model.active) return openFiles(accepted, 0, { insertAt });
     const previous = model.active;
     const position = model.tabs.indexOf(previous);
@@ -867,6 +874,9 @@ window.CVWorkspace = (() => {
     } else if (focus) button.focus();
   }
   function renderSwitcher() {
+    // The last tab may close (Ctrl+W) while the switcher is open: hide it
+    // instead of leaving an empty panel with focus on a hidden button.
+    if (!model.tabs.length && !$('tab-switcher').hidden) closeSwitcher();
     const query = $('tab-search').value.toLowerCase();
     $('tab-search').placeholder = text('tabs_search');
     $('tab-search').setAttribute('aria-label', text('tabs_search'));
@@ -904,7 +914,9 @@ window.CVWorkspace = (() => {
       fragment.append(row);
     }
     if (!fragment.childNodes.length) {
-      const empty = document.createElement('p'); empty.className = 'tab-switcher-empty'; empty.textContent = text('tabs_search_empty'); fragment.append(empty);
+      const empty = document.createElement('p'); empty.className = 'tab-switcher-empty';
+      empty.textContent = query ? text('tabs_search_empty') : text('tabs_none_open');
+      fragment.append(empty);
     }
     list.append(fragment);
   }
@@ -1167,7 +1179,11 @@ window.CVWorkspace = (() => {
     const tab = model.tabs.find(item => item.id === id);
     if (!tab) return;
     const result = await window.electronAPI.registerPaths([filePath]);
-    if (!result.registered?.length || !model.tabs.includes(tab)) return;
+    if (!model.tabs.includes(tab)) return;
+    if (!result.registered?.length) {
+      window.showToast?.(text('toast_relocate_error'), 'error');
+      return;
+    }
     const existing = model.findPath(result.registered[0]);
     if (existing && existing !== tab) { await activate(existing.id); return; }
     clearHistory(tab);

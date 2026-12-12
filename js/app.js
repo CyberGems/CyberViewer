@@ -1122,7 +1122,9 @@ function loadFiles(files, initialIdx = 0, internal = false) {
       const filePath = file.path || (isElectron && window.electronAPI.pathForFile ? window.electronAPI.pathForFile(file) : '');
       return filePath ? { name: file.name, path: filePath, size: file.size, type: file.type } : file;
     });
-    return window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    const opened = window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    if (opened === false) showToast(CVI18n.t('toast_unsupported'), 'warning');
+    return opened;
   }
   const loadSeq = state.openSeq;
   // Cancelar cualquier scan previo antes de reemplazar datos
@@ -1341,14 +1343,26 @@ function fileNameFromPath(filePath) {
   return parts[parts.length - 1] || filePath;
 }
 
+/** Copy text and report the real outcome. Awaiting the clipboard promise is
+ *  the point: a rejected write must not look like a success. */
+async function copyText(value, successKey = 'toast_path_copied', errorKey = 'toast_copy_error') {
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(CVI18n.t(successKey), 'success');
+    return true;
+  } catch (error) {
+    console.error('Unable to copy:', error);
+    showToast(CVI18n.t(errorKey), 'error');
+    return false;
+  }
+}
+
 /** Copy just the name (with extension) and confirm it through the same toast
  *  the path action uses, so both copy entries behave alike. */
 function copyFileName(filePath) {
   const name = fileNameFromPath(filePath);
   if (!name) return;
-  navigator.clipboard.writeText(name).then(() => {
-    showToast(CVI18n.t('toast_name_copied'), 'success');
-  }).catch(error => console.error('Unable to copy file name:', error));
+  void copyText(name, 'toast_name_copied', 'toast_copy_name_error');
 }
 
 function ensureAppSettings() {
@@ -1457,10 +1471,21 @@ async function openImageDialog() {
     if (fileInput) fileInput.click();
     return;
   }
-  const result = await window.electronAPI.openFile();
+  let result;
+  try {
+    result = await window.electronAPI.openFile();
+  } catch (error) {
+    console.error('Unable to open the file dialog:', error);
+    showToast(CVI18n.t('toast_open_error'), 'error');
+    return;
+  }
   const paths = Array.isArray(result) ? result : result ? [result] : [];
-  for (const filePath of paths) pushRecentFile(filePath);
-  if (paths.length) await window.CVWorkspace.openFiles(paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })), 0, { repositionReused: true });
+  if (!paths.length) return;
+  const opened = await window.CVWorkspace.openFiles(
+    paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })),
+    0, { repositionReused: true });
+  // Only remember what actually opened: unsupported picks must not pile up.
+  if (opened !== false) for (const filePath of paths) pushRecentFile(filePath);
 }
 
 async function openFolderDialog() {
@@ -1469,7 +1494,14 @@ async function openFolderDialog() {
     showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
     return;
   }
-  const res = await window.electronAPI.openFolder();
+  let res;
+  try {
+    res = await window.electronAPI.openFolder();
+  } catch (error) {
+    console.error('Unable to open the folder dialog:', error);
+    showToast(t.toast_open_error, 'error');
+    return;
+  }
   if (!res || res.canceled) return;
   if (!res.ok) {
     if (res.empty) {
@@ -1780,39 +1812,7 @@ function updateCenterBtnVisibility() {
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
 }
 
-function buildSidebar() {
-  const container = $('sidebar-inner');
-  if (!container) return;
-  container.innerHTML = '';
-
-  if (thumbObserver) thumbObserver.disconnect();
-  thumbObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const idx = parseInt(entry.target.dataset.index, 10);
-        const img = entry.target.querySelector('.thumb-static');
-        if (img && img.style.opacity === '0') {
-          const isCurrent = idx === state.currentIdx || idx === state.current;
-          // Current thumb: priority. Others wait until main image is ready.
-          loadThumb(idx, img, { priority: isCurrent });
-        }
-      }
-    });
-  }, { root: $('sidebar-scroll'), rootMargin: '400px' });
-
-  const hasImages = state.images.some(im => !im.hidden);
-  const fragment = document.createDocumentFragment();
-
-  if (hasImages) {
-    const startIndicator = document.createElement('div');
-    startIndicator.className = 'sidebar-boundary-label start';
-    startIndicator.textContent = CVI18n.t('hud_start');
-    fragment.appendChild(startIndicator);
-  }
-
-  state.images.forEach((im, i) => {
-    if (im.hidden) return; // No renderizar si está oculto
-
+function createThumbItem(im, i) {
     const item = document.createElement('div');
     item.className = 'thumb-item' + (i === state.currentIdx ? ' active' : '');
     item.dataset.index = i;
@@ -1894,39 +1894,101 @@ function buildSidebar() {
     });
     item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(i));
 
-    fragment.appendChild(item);
-  });
+    return item;
+}
+
+// Cards created per frame. Building a whole large folder in one pass blocked
+// the renderer for seconds, so the rest is appended across frames and the
+// build stops as soon as another one starts.
+const SIDEBAR_BUILD_CHUNK = 80;
+let sidebarBuildToken = 0;
+
+function buildSidebar() {
+  const container = $('sidebar-inner');
+  if (!container) return;
+  const token = ++sidebarBuildToken;
+  container.innerHTML = '';
+
+  if (thumbObserver) thumbObserver.disconnect();
+  thumbObserver = new IntersectionObserver(entries => {
+    const strips = [];
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const idx = parseInt(entry.target.dataset.index, 10);
+      const img = entry.target.querySelector('.thumb-static');
+      if (img && img.style.opacity === '0') {
+        const isCurrent = idx === state.currentIdx || idx === state.current;
+        // Current thumb: priority. Others wait until main image is ready.
+        loadThumb(idx, img, { priority: isCurrent });
+      }
+      // Measure captions once the card is on screen: cards skipped by
+      // content-visibility have no width to measure. While the panel is
+      // closed its width is still sliding, so opening it re-measures instead.
+      if (!state.sidebarOpen) return;
+      const strip = entry.target.querySelector('.thumb-name');
+      if (strip) strips.push(strip);
+    });
+    if (strips.length) scheduleMarqueeMeasure(strips);
+  }, { root: $('sidebar-scroll'), rootMargin: '400px' });
+
+  const entries = [];
+  state.images.forEach((im, i) => { if (!im.hidden) entries.push([im, i]); });
+  const hasImages = entries.length > 0;
 
   if (hasImages) {
-    const endIndicator = document.createElement('div');
-    endIndicator.className = 'sidebar-boundary-label end';
-    endIndicator.textContent = CVI18n.t('hud_end');
-    fragment.appendChild(endIndicator);
+    const startIndicator = document.createElement('div');
+    startIndicator.className = 'sidebar-boundary-label start';
+    startIndicator.textContent = CVI18n.t('hud_start');
+    container.appendChild(startIndicator);
   }
 
-  container.appendChild(fragment);
-  // Names are measured after insertion, when the strip has its final width.
-  scheduleMarqueeMeasure();
-  updateNavVisibility();
-  updateSidebarFolderHeader();
-  updateCenterBtnVisibility();
+  let pos = 0;
+  const appendChunk = () => {
+    if (token !== sidebarBuildToken) return;
+    const fragment = document.createDocumentFragment();
+    const end = Math.min(pos + SIDEBAR_BUILD_CHUNK, entries.length);
+    for (; pos < end; pos++) fragment.appendChild(createThumbItem(entries[pos][0], entries[pos][1]));
+    container.appendChild(fragment);
+    if (pos < entries.length) {
+      requestAnimationFrame(appendChunk);
+      return;
+    }
+    if (hasImages) {
+      const endIndicator = document.createElement('div');
+      endIndicator.className = 'sidebar-boundary-label end';
+      endIndicator.textContent = CVI18n.t('hud_end');
+      container.appendChild(endIndicator);
+    }
+    const active = container.querySelector('.thumb-item.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+    refreshSidebarGifAnimation(state.current);
+    updateNavVisibility();
+    updateSidebarFolderHeader();
+    updateCenterBtnVisibility();
+  };
+  appendChunk();
 }
 
 // Long captions scroll instead of staying cut with an ellipsis. Measuring costs
 // a layout pass per card, so it runs once per rebuild on the next frame, not on
 // every scroll or selection change.
 let marqueeFrame = 0;
-function scheduleMarqueeMeasure() {
+let marqueeQueue = null;
+/** Measure the given caption strips, or every one when called without a list. */
+function scheduleMarqueeMeasure(targets) {
+  if (targets) marqueeQueue = marqueeQueue ? marqueeQueue.concat(targets) : targets.slice();
   cancelAnimationFrame(marqueeFrame);
   marqueeFrame = requestAnimationFrame(() => {
     marqueeFrame = 0;
-    measureMarqueeNames();
+    const queued = marqueeQueue;
+    marqueeQueue = null;
+    measureMarqueeNames(queued || undefined);
   });
 }
 
 function measureMarqueeNames(scope) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const strips = Array.from((scope || document).querySelectorAll('.thumb-name'));
+  const strips = Array.isArray(scope) ? scope : Array.from((scope || document).querySelectorAll('.thumb-name'));
   // Three passes keep every write out of the read loop: interleaving them
   // forced one synchronous layout per card, which stalled large folders.
   const pairs = [];
@@ -1944,7 +2006,9 @@ function measureMarqueeNames(scope) {
     if (reduced) continue;
     // A hidden caption (compact cards) has no width: nothing to scroll.
     if (!strip.clientWidth) continue;
-    const overflow = text.scrollWidth - text.clientWidth;
+    // Measure against the caption box: the text span is inline, so its own
+    // clientWidth is always 0 and every name would look like it overflows.
+    const overflow = text.scrollWidth - strip.clientWidth;
     if (overflow > 0) overflowing.push([strip, text, overflow]);
   }
   for (const [strip, text, overflow] of overflowing) {
@@ -2544,7 +2608,7 @@ function buildMenuTemplate(type, data) {
       { label: getTxt('tabs_open_new'), action: () => openImagePath(filePath) },
       { label: getTxt('menu_show'), action: () => window.electronAPI.showItemInFolder(filePath) },
       // Media cards copy the file path, not an image path.
-      { label: getTxt('menu_copy_file_path'), action: () => navigator.clipboard.writeText(filePath) },
+      { label: getTxt('menu_copy_file_path'), action: () => { if (filePath) void copyText(filePath); } },
       { label: getTxt('menu_copy_file_name'), action: () => copyFileName(filePath) },
       { label: getTxt('menu_props'), action: async () => { await openImagePath(filePath); await state.mainImageReady; showPropertiesPanel(filePath); } },
       { label: getTxt((state.settings.app.favorites || []).includes(filePath) ? 'favorite_remove' : 'favorite_add'), action: () => toggleFavoritePath(filePath) },
@@ -2599,13 +2663,7 @@ function buildMenuTemplate(type, data) {
             label: getTxt('menu_copy_path'),
             enabled: !!data.path,
             visible: !!data.path,
-            action: () => {
-              if (data.path) {
-                navigator.clipboard.writeText(data.path);
-                const _lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-                showToast(CVI18n.t('toast_path_copied'), 'success');
-              }
-            }
+            action: () => { if (data.path) void copyText(data.path); }
           },
           {
             label: getTxt('menu_copy_file_name'),
@@ -2826,12 +2884,7 @@ function buildMenuTemplate(type, data) {
         label: getTxt('menu_copy_path'),
         enabled: !!data.path,
         visible: !!data.path,
-        action: () => {
-          if (data.path) {
-            navigator.clipboard.writeText(data.path);
-            showToast(CVI18n.t('toast_path_copied'), 'success');
-          }
-        }
+        action: () => { if (data.path) void copyText(data.path); }
       },
       {
         label: getTxt('menu_copy_file_name'),
@@ -3344,9 +3397,13 @@ function executeAction(data) {
               const result = await window.electronAPI.moveToTrash(data.path);
               if (result && result.success) {
                 handleFileDeleted(image);
+              } else {
+                console.error('Could not move to trash:', result && result.error);
+                showToast(CVI18n.t('toast_trash_error'), 'error');
               }
             } catch (err) {
-              console.error('Error al mover a la papelera:', err);
+              console.error('Could not move to trash:', err);
+              showToast(CVI18n.t('toast_trash_error'), 'error');
             }
           }
         });
@@ -7315,9 +7372,13 @@ async function trashCurrentImage() {
           const result = await window.electronAPI.moveToTrash(im.file.path);
           if (result && result.success) {
             handleFileDeleted(im);
+          } else {
+            console.error('Could not move to trash:', result && result.error);
+            showToast(CVI18n.t('toast_trash_error'), 'error');
           }
         } catch (err) {
-          console.error('Error al mover a la papelera:', err);
+          console.error('Could not move to trash:', err);
+          showToast(CVI18n.t('toast_trash_error'), 'error');
         }
       } else {
         handleFileDeleted(im);
@@ -7472,7 +7533,13 @@ async function pasteYouTubeFromClipboard() {
   } catch (_) { return false; }
 }
 
+let pasting = false;
+
 async function pasteFromClipboard() {
+  // The clipboard read is async: a double click or key repeat would otherwise
+  // paste the same image twice as two pathless tabs.
+  if (pasting) return;
+  pasting = true;
   const t = CVI18n.pack();
 
   try {
@@ -7510,6 +7577,8 @@ async function pasteFromClipboard() {
   } catch (err) {
     console.error('Error pegando desde clipboard:', err);
     showToast(t.toast_paste_error || 'COULD NOT PASTE IMAGE', 'error');
+  } finally {
+    pasting = false;
   }
 }
 
@@ -7707,7 +7776,12 @@ if (btnDropYoutube) {
   tile.addEventListener('focus', show);
   tile.addEventListener('blur', hide);
 })();
-fileInput.addEventListener('change', e => loadFiles(e.target.files));
+fileInput.addEventListener('change', e => {
+  // Read the list synchronously (loadFiles snapshots it), then clear the
+  // input so picking the same file again still fires a change event.
+  loadFiles(e.target.files);
+  e.target.value = '';
+});
 
 $('btn-show-folder').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
@@ -7876,8 +7950,21 @@ function setSidebarOpen(open, opts = {}) {
   // width/opacity transition can actually run. CSS still removes it from the
   // layout once collapsed, via zero width.
   document.body.classList.toggle('sidebar-open', state.sidebarOpen);
-  // The strip width changes with the panel, so overflow must be re-measured.
-  scheduleMarqueeMeasure();
+  // The strip width changes with the panel, so overflow must be re-measured
+  // once the 220ms width transition has settled. Measuring mid-transition
+  // marks every caption as overflowing.
+  setTimeout(() => {
+    scheduleMarqueeMeasure();
+    // The observer already delivered while the panel was collapsed (the
+    // scrolling root keeps its size), so it will not fire again just because
+    // the panel opened. Re-observing asks for the visible thumbnails again.
+    if (state.sidebarOpen && thumbObserver && sidebar) {
+      sidebar.querySelectorAll('.thumb-item').forEach(el => {
+        thumbObserver.unobserve(el);
+        thumbObserver.observe(el);
+      });
+    }
+  }, 260);
 
   const handle = $('sidebar-handle');
   if (handle) {
@@ -8041,21 +8128,26 @@ function applyImmersiveFullscreen(on, opts = {}) {
 
   // OS exclusive fullscreen (Electron) or Fullscreen API (browser fallback)
   if (!opts.skipOs) {
+    // The immersive chrome has already switched by now: if the OS refuses,
+    // undo it so the window keeps matching what actually happened, and say so.
+    const revertFullscreen = (err) => {
+      console.error('setFullScreen failed:', err);
+      applyImmersiveFullscreen(!want, { skipOs: true });
+      showToast(CVI18n.t('toast_fullscreen_error'), 'error');
+    };
     if (isElectron && window.electronAPI && typeof window.electronAPI.setFullScreen === 'function') {
-      window.electronAPI.setFullScreen(want).catch((err) => {
-        console.error('setFullScreen failed:', err);
-      });
+      window.electronAPI.setFullScreen(want).catch(revertFullscreen);
     } else if (typeof document !== 'undefined') {
       try {
         if (want) {
           const el = document.documentElement;
           if (el && el.requestFullscreen && !document.fullscreenElement) {
-            el.requestFullscreen().catch(() => { /* ignore */ });
+            el.requestFullscreen().catch(revertFullscreen);
           }
         } else if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => { /* ignore */ });
+          document.exitFullscreen().catch(revertFullscreen);
         }
-      } catch (_) { /* ignore */ }
+      } catch (err) { revertFullscreen(err); }
     }
   }
 
