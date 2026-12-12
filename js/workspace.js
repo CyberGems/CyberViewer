@@ -766,6 +766,14 @@ window.CVWorkspace = (() => {
     }, true);
   }
 
+  // The media icon only depends on the type, so build each SVG once and clone
+  // it: a 1000-tab open paid for 1000 identical icon builds.
+  const mediaIconCache = new Map();
+  function cachedMediaIcon(type) {
+    if (!mediaIconCache.has(type)) mediaIconCache.set(type, iconSvg(type));
+    return mediaIconCache.get(type).cloneNode(true);
+  }
+
   function render() {
     const bar = $('image-tabs');
     const list = $('image-tab-list');
@@ -797,7 +805,7 @@ window.CVWorkspace = (() => {
         const mediaIcon = document.createElement('span'); mediaIcon.className = 'image-tab-media-icon'; mediaIcon.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span'); label.className = 'image-tab-name';
         const duplicateIcon = document.createElement('span'); duplicateIcon.className = 'image-tab-duplicate'; duplicateIcon.setAttribute('aria-hidden', 'true');
-        duplicateIcon.append(iconSvg('copy'));
+        duplicateIcon.append(cachedMediaIcon('copy'));
         // Per-tab sidebar state: a small dot marks tabs whose sidebar is open.
         const sidebarDot = document.createElement('span'); sidebarDot.className = 'image-tab-sidebar-open'; sidebarDot.setAttribute('aria-hidden', 'true');
         button.append(dot, mediaIcon, label, duplicateIcon, sidebarDot);
@@ -805,11 +813,17 @@ window.CVWorkspace = (() => {
         ttBind(button);
         button.addEventListener('click', () => void activate(tab.id));
         const close = document.createElement('button');
-        close.type = 'button'; close.className = 'image-tab-close'; close.append(iconSvg('x'));
+        close.type = 'button'; close.className = 'image-tab-close'; close.append(cachedMediaIcon('x'));
         close.addEventListener('click', () => closeTabs([tab.id]));
         shell.append(button, close);
         shell.addEventListener('auxclick', event => { if (event.button === 1) { event.preventDefault(); closeTabs([tab.id]); } });
         shell.addEventListener('contextmenu', event => showCustomContextMenu(event, 'tab', { id: tab.id }));
+        // Keep the parts the update pass needs: querying them per tab on every
+        // render was a measurable slice of a large open.
+        shell._tabButton = button;
+        shell._tabClose = close;
+        shell._mediaIcon = mediaIcon;
+        shell._tabName = label;
       }
       nodes.delete(tab.id);
       const active = tab.id === model.activeId;
@@ -819,23 +833,23 @@ window.CVWorkspace = (() => {
       shell.classList.toggle('duplicate', duplicate);
       const sidebarOpen = sidebarStatePerTab() && tab.sidebarOpen === true;
       shell.classList.toggle('sidebar-open', sidebarOpen);
-      const button = shell.querySelector('.image-tab');
+      const button = shell._tabButton;
       button.setAttribute('aria-selected', String(active));
       button.tabIndex = active ? 0 : -1;
       const name = tab.image.file.name;
       const mediaType = mediaTypeForTab(tab);
-      const mediaIcon = button.querySelector('.image-tab-media-icon');
+      const mediaIcon = shell._mediaIcon;
       if (mediaIcon.dataset.mediaType !== mediaType) {
-        mediaIcon.replaceChildren(iconSvg(mediaType));
+        mediaIcon.replaceChildren(cachedMediaIcon(mediaType));
         mediaIcon.dataset.mediaType = mediaType;
       }
       mediaIcon.hidden = state.settings.app.showTabMediaIcons === false;
       button.setAttribute('aria-label', name + (edited(tab) ? ` (${text('tabs_unsaved')})` : '') +
         (duplicate ? ` (${text('tabs_also_open')})` : '') +
         (sidebarOpen ? ` (${text('tabs_sidebar_open')})` : ''));
-      button.querySelector('.image-tab-name').textContent = name;
-      shell.querySelector('.image-tab-close').setAttribute('aria-label', text('tabs_close_named').replace('{name}', name));
-      shell.querySelector('.image-tab-close').tabIndex = active ? 0 : -1;
+      shell._tabName.textContent = name;
+      shell._tabClose.setAttribute('aria-label', text('tabs_close_named').replace('{name}', name));
+      shell._tabClose.tabIndex = active ? 0 : -1;
       if (list.children[position] !== shell) list.insertBefore(shell, list.children[position] || null);
       if (button === document.activeElement || button.matches(':hover')) prepareTooltip(button);
       position++;
