@@ -286,16 +286,42 @@ window.CVWorkspace = (() => {
     const anchor = model.tabs.indexOf(model.active);
     const base = anchor < 0 ? model.tabs.length : anchor + 1;
     let placed = 0;
+    // Moving a tab is an indexOf + splice on a growing array, so doing it per
+    // file made opening a folder quadratic. New tabs with no explicit
+    // position are the common case: collect them and reorder once below.
+    const pending = [];
+    let batchable = nextToCurrent && insertion === null;
     try {
       for (let index = 0; index < accepted.length; index++) {
         const file = accepted[index];
         const tab = model.open(imageForFile(file, { reusePath }), {
           activate: false, source: options.source, view: options.view, reusePath
         });
-        if (!known.has(tab) && sidebarStatePerTab()) tab.sidebarOpen = !!state.sidebarOpen;
+        const fresh = !known.has(tab);
+        if (fresh && sidebarStatePerTab()) tab.sidebarOpen = !!state.sidebarOpen;
         if (insertion !== null) model.moveTo(tab.id, insertion++);
-        else if (nextToCurrent && (!known.has(tab) || repositionReused)) model.moveTo(tab.id, base + placed++);
+        else if (nextToCurrent && (fresh || repositionReused)) {
+          if (batchable && fresh) {
+            pending.push(tab);
+          } else {
+            // Leave batching: apply what was collected, then move one by one.
+            const first = base + placed - pending.length;
+            pending.forEach((batched, k) => model.moveTo(batched.id, first + k));
+            pending.length = 0;
+            batchable = false;
+            model.moveTo(tab.id, base + placed);
+          }
+          placed++;
+        }
         if (index === initialIdx) target = tab;
+      }
+      if (pending.length) {
+        const moving = new Set(pending);
+        const rest = model.tabs.filter(tab => !moving.has(tab));
+        // All pending tabs are new and were appended at the end, so inserting
+        // them in order at the anchor reproduces the sequential moves.
+        rest.splice(base, 0, ...pending);
+        model.tabs = rest;
       }
     } catch (error) {
       showToast(text('tabs_limit'), 'warning');
