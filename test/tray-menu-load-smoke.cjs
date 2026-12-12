@@ -41,7 +41,7 @@ if (!process.versions.electron) {
     const themes = {};
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       const win = new BrowserWindow({
-        width: 336, height: 560, show: true, frame: false,
+        width: 636, height: 560, show: true, frame: false,
         webPreferences: {
           preload: path.join(__dirname, '..', 'tray-preload.js'),
           contextIsolation: true, nodeIntegration: false, backgroundThrottling: false
@@ -88,6 +88,55 @@ if (!process.versions.electron) {
     assert.ok(themes.light.cardBg.includes('255, 255, 255'), 'the light card is pale');
     assert.ok(!themes.cyberviewer.cardBg.includes('255, 255, 255'), 'the dark card is not pale');
     console.log(`PASS the tray popup renders in all three appearances (${path.join(dir, 'tray-*.png')})`);
+
+    // The flyouts and the empty recent list are separate render paths: capture
+    // them too, in the light appearance where a wrong palette is most visible.
+    const popupWin = new BrowserWindow({
+      width: 636, height: 560, show: true, frame: false,
+      webPreferences: {
+        preload: path.join(__dirname, '..', 'tray-preload.js'),
+        contextIsolation: true, nodeIntegration: false, backgroundThrottling: false
+      }
+    });
+    await loadTrayMenuDocument(popupWin, popup, error => { throw error; }, { theme: 'light', accent: '#00d4ff' }).done;
+    const settle = async () => { await new Promise(resolve => setTimeout(resolve, 400)); };
+    // capturePage can return the previous frame: discard one capture right
+    // after a state change and keep the next one.
+    const shoot = async (file) => {
+      await popupWin.webContents.capturePage();
+      await settle();
+      fs.writeFileSync(path.join(dir, file), (await popupWin.webContents.capturePage()).toPNG());
+    };
+    popupWin.webContents.send('tray-menu-state', { ...sample, recents: [] });
+    popupWin.webContents.send('tray-menu-show');
+    await settle();
+    const empty = await popupWin.webContents.executeJavaScript(`(() => ({
+      visible: !document.getElementById('stage').classList.contains('is-offscreen'),
+      recents: document.querySelectorAll('#flyoutRecents .item').length,
+      labels: [...document.querySelectorAll('.item-label')].map(el => el.textContent)
+    }))()`);
+    assert.ok(empty.visible, 'the popup with no recents is revealed');
+    assert.ok(!empty.labels.some(label => label === 'muestra uno.png'), 'the empty state drops the old recent entry');
+    await shoot('tray-empty.png');
+
+    for (const flyout of ['help', 'suite']) {
+      await popupWin.webContents.executeJavaScript(`document.querySelector('[data-flyout-trigger="${flyout}"]').click()`);
+      const read = () => popupWin.webContents.executeJavaScript(`(() => {
+        const el = document.getElementById('${flyout === 'help' ? 'flyoutHelp' : 'flyoutSuite'}');
+        return { hidden: el.getAttribute('aria-hidden'), items: el.querySelectorAll('.item').length };
+      })()`);
+      let opened = await read();
+      // The switch runs on a short timer: poll instead of trusting one read.
+      for (let attempt = 0; attempt < 20 && opened.hidden !== 'false'; attempt++) {
+        await settle();
+        opened = await read();
+      }
+      assert.equal(opened.hidden, 'false', `${flyout}: the flyout is announced as open`);
+      assert.ok(opened.items > 0, `${flyout}: the flyout has entries`);
+      await shoot(`tray-${flyout}.png`);
+    }
+    popupWin.destroy();
+    console.log(`PASS the tray popup renders its flyouts and empty state too (${path.join(dir, 'tray-*.png')})`);
     app.exit(0);
   }).catch(error => { console.error(error); app.exit(1); });
 }
