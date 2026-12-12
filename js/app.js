@@ -3360,7 +3360,9 @@ function renderMenuTemplate(container, template) {
       label.className = 'menu-label';
       label.textContent = item.label;
       btn.appendChild(label);
-      if (item.title) btn.title = item.title;
+      // A full path is useful only when the label is cut: the shared helper
+      // shows the app tooltip in that case and nothing otherwise.
+      if (item.title) setCyberTooltipWhenTruncated(btn, item.title, label);
 
       if (item.shortcut) {
         const shortcut = document.createElement('span');
@@ -12020,8 +12022,8 @@ $('btn-config').addEventListener('click', openConfig);
       btn.dataset.action = opts.action;
       btn.dataset.path = entryPath;
       const name = fileNameFromPath(entryPath);
-      btn.title = entryPath;
       btn.innerHTML = iconHtml(opts.isFolder ? 'folder' : 'image') + `<span class="menu-label">${escapeHtmlMenu(name)}</span><span class="menu-shortcut">${idx + 1}</span>`;
+      setCyberTooltipWhenTruncated(btn, entryPath, btn.querySelector('.menu-label'));
       listEl.appendChild(btn);
     });
     const div = document.createElement('div');
