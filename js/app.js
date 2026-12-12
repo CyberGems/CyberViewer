@@ -4027,6 +4027,9 @@ function showImage(idx, direction, isInitial = false) {
   }
 }
 
+// Bumped per slide transition so a late timer cannot settle a newer one.
+let imageTransitionToken = 0;
+
 function displayImage(url, w, h, direction) {
   const target = window.CVVideo.active() ? window.CVVideo.element : mainImg;
   const restoredView = window.CVWorkspace.restoreView(w, h);
@@ -4081,10 +4084,17 @@ function displayImage(url, w, h, direction) {
     const inClass = direction === 'left' ? 'slide-in-left' : 'slide-in-right';
     mainImg.style.opacity = ''; // Limpiar opacidad inline para dejar que el CSS actúe
     mainImg.classList.add('loaded', inClass);
-    mainImg.addEventListener('animationend', () => {
+    // A window that does not paint (hidden, throttled, reduced motion) never
+    // fires animationend, which used to leave navigation blocked forever.
+    // Settle from a timer as well, ignoring stale transitions.
+    const token = ++imageTransitionToken;
+    const settle = () => {
+      if (token !== imageTransitionToken) return;
       mainImg.classList.remove('slide-in-left', 'slide-in-right');
       state.transitioning = false;
-    }, { once: true });
+    };
+    mainImg.addEventListener('animationend', settle, { once: true });
+    setTimeout(settle, 400);
   } else {
     target.style.opacity = ''; // Limpiar opacidad inline
     target.classList.add('loaded');

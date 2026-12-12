@@ -9817,11 +9817,16 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
 @media (prefers-reduced-motion: reduce) {
   .menu-panel.open,
   .modal-box,
-  #modal-config .config-modal-box,
+  #modal-config .config-modal-box {
+    animation: none !important;
+  }
+  /* Keep the image slide's animation event flowing: navigation settles on
+     animationend, so suppressing it entirely would block the next slide. */
   #main-img.slide-in-left,
   #main-img.slide-in-right,
   #main-img.slide-out-left,
   #main-img.slide-out-right {
-    animation: none !important;
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
   }
 }
