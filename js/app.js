@@ -7821,7 +7821,11 @@ function sidebarHandleTooltipText(open) {
 function syncSidebarHandleTooltip() {
   const handle = $('sidebar-handle');
   if (!handle) return;
-  setCyberTooltip(handle, sidebarHandleTooltipText(state.sidebarOpen));
+  const text = sidebarHandleTooltipText(state.sidebarOpen);
+  setCyberTooltip(handle, text);
+  // The handle is glyph-only, so the tooltip text is also its accessible name.
+  handle.setAttribute('aria-label', text);
+  handle.setAttribute('aria-expanded', String(!!state.sidebarOpen));
   handle.classList.add('tooltip-right');
 }
 
@@ -8503,6 +8507,51 @@ new MutationObserver((mutations) => {
 }).observe(document.body, { childList: true, subtree: false });
 refreshModalOpenFlag();
 
+// Open dialogs, oldest first, with the element that opened each one so focus
+// can go back where it came from. Nested dialogs (a confirm over Settings) are
+// expected, so the top of the stack owns the keyboard.
+const modalStack = [];
+
+function modalFocusables(el) {
+  return Array.from(el.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
+    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(node => node.getClientRects().length > 0 && !node.closest('[hidden]'));
+}
+
+function topModal() {
+  for (let i = modalStack.length - 1; i >= 0; i--) {
+    const el = $(modalStack[i].id);
+    if (el && el.classList.contains('active')) return el;
+  }
+  return null;
+}
+
+// Keep Tab inside the topmost dialog. Without this, keyboard users tab into
+// the viewer behind the overlay and lose their place.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const el = topModal();
+  if (!el) return;
+  const items = modalFocusables(el);
+  if (!items.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const inside = el.contains(document.activeElement);
+  if (event.shiftKey) {
+    if (!inside || document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (!inside || document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}, true);
+
 function openModal(id) {
   // Dialogs never interrupt playback: media keeps running while any panel is
   // open, and the load/unload paths pause only when files actually change.
@@ -8513,6 +8562,14 @@ function openModal(id) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   refreshModalOpenFlag();
+  // The opener is still the active element here: focus moves in the timeout
+  // below. Nested dialogs are expected, so keep a stack instead of one slot.
+  if (!modalStack.some(entry => entry.id === id)) {
+    modalStack.push({
+      id,
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    });
+  }
   const focusable = el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
   if (focusable) {
     setTimeout(() => focusable.focus(), 0);
@@ -8529,6 +8586,15 @@ function closeModal(id) {
   el.classList.remove('active');
   el.removeAttribute('aria-modal');
   refreshModalOpenFlag();
+  const entryIndex = modalStack.findIndex(entry => entry.id === id);
+  if (entryIndex !== -1) {
+    const [{ opener }] = modalStack.splice(entryIndex, 1);
+    // Give the dialog back to the element that opened it, unless the user has
+    // already moved focus somewhere else in the meantime.
+    if (opener && opener.isConnected && !opener.disabled && el.contains(document.activeElement)) {
+      setTimeout(() => opener.focus({ preventScroll: true }), 0);
+    }
+  }
   if (id === 'modal-config') { window.CVConfigSelects.close(); clearConfigAccentPreview(); }
   if (id === 'modal-config') setTimeout(maybeShowPendingTrayPinReminder, 0);
   if (id === 'modal-properties') window.CVMp3TagEditor?.reset();
