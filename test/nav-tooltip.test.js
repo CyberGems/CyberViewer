@@ -215,8 +215,9 @@ describe('nav arrow badge tooltips', () => {
     assert.match(visuals, /coverBtn\.hidden = false/);
     assert.match(visuals, /coverBtn\.hidden = true/);
     const audioCss = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
-    assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent\); \}/);
-    assert.match(audioCss, /#audio-tags:hover \{ color: var\(--cyber-accent\); \}/);
+    // Accent ink, not the vivid accent: the caption also sits on the light theme.
+    assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent-ink\); \}/);
+    assert.match(audioCss, /#audio-tags:hover \{ color: var\(--cyber-accent-ink\); \}/);
     assert.match(audioCss, /\.audio-cover-btn\[hidden\] \{ display: none; \}/);
     const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
     for (const lang of ['en', 'es']) assert.ok(ui[lang].audio_props_hint.trim(), `${lang}.audio_props_hint`);

@@ -239,9 +239,21 @@ window.CVAudioWaveform = (() => {
     return `${w}x${h}`;
   }
 
+  // The accent ink, not the vivid accent: on the light theme's pale transport
+  // the neon tone all but disappears. In the dark themes both are the same.
   function accentRgb() {
     const css = getComputedStyle(document.documentElement);
+    const ink = css.getPropertyValue('--cyber-accent-ink').trim();
+    const hex = ink.match(/^#([0-9a-fA-F]{6})$/);
+    if (hex) {
+      const n = parseInt(hex[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
     return (css.getPropertyValue('--cyber-accent-rgb').match(/[\d.]+/g) || [0, 212, 255]).map(Number);
+  }
+  function accentInk() {
+    const [r, g, b] = accentRgb();
+    return `rgb(${r}, ${g}, ${b})`;
   }
 
   // Build one offscreen silhouette; each progress update then costs a couple of
@@ -328,7 +340,7 @@ window.CVAudioWaveform = (() => {
     if (damageShape) ctx.drawImage(damageShape, 0, 0);
     // A thin playhead replaces the hidden native thumb at the exact position.
     const width = Math.max(1, Math.round(w / Math.max(1, canvas.getBoundingClientRect().width)));
-    ctx.fillStyle = '#f5fbff';
+    ctx.fillStyle = accentInk();
     ctx.fillRect(Math.min(w - width, Math.max(0, at - width / 2)), 0, width, h);
   }
 
