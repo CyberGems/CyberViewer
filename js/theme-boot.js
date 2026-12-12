@@ -75,7 +75,7 @@
   // CyberViewer.html). Hues reuse the semantic colours already tuned in the
   // light theme block of app.css (accent2/3, danger, star, brand-accent).
   const LIGHT_ACCENT_INK = {
-    '#00d4ff': '#0284c7',
+    '#00d4ff': '#0e7490',
     '#ff2d78': '#c01a58',
     '#a8ff3e': '#467f00',
     '#ffae00': '#b45309',
