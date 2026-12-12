@@ -6036,6 +6036,11 @@
     flex-shrink: 0;
   }
   .switch input { opacity: 0; width: 0; height: 0; }
+  /* The checkbox is visually hidden, so the track carries its focus ring. */
+  .switch input:focus-visible + .slider {
+    outline: 2px solid var(--cyber-accent);
+    outline-offset: 2px;
+  }
   /* Suite switch pattern (CyberNotes/CyberClock): gray track with a dark thumb
      at rest, accent track with a white check thumb when on. */
   .slider {
@@ -7890,6 +7895,15 @@
     transform: scale(1.2);
     background: var(--cyber-text-on-panel) !important;
     box-shadow: 0 0 10px rgba(var(--cyber-accent-rgb), 0.9);
+  }
+  /* These ranges drop the native outline, so they need their own ring. */
+  #zoom-slider:focus-visible,
+  #resize-slider:focus-visible,
+  #resize-slider-w:focus-visible,
+  #resize-slider-h:focus-visible {
+    outline: 2px solid var(--cyber-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
   }
 
   /* Switch hover: an accent ring on the track, a stronger glow when on. */

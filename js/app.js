@@ -2205,6 +2205,9 @@ window.addEventListener('contextmenu', (e) => {
   if (e.target.closest('#video-controls')) return;
   if (e.target.closest('#topbar')) return;    // Evitar menú en barra de título
   if (e.target.closest('#sidebar')) return;   // Evitar menú en barra lateral
+  // Dialogs and panels own their surface: the viewer's canvas menu must not
+  // open over a modal, the tab switcher or an open menu.
+  if (e.target.closest('.modal-overlay, #tab-switcher, .menu-panel')) return;
 
   // During an active slideshow, show a presentation-only context menu.
   if (state.slideshowActive) {
@@ -6761,6 +6764,10 @@ function applyImageErrorToolbars(active) {
 
 function setImageError(im) {
   document.body.classList.add('image-error');
+  // The banner is shown through the body class, so its own attributes must
+  // follow: hidden + aria-hidden would keep its buttons out of the a11y tree.
+  const banner = $('error-banner');
+  if (banner) { banner.hidden = false; banner.setAttribute('aria-hidden', 'false'); }
   applyImageErrorToolbars(true);
 
   const t = CVI18n.pack();
@@ -9490,6 +9497,24 @@ function initializeConfigControlIcons() {
 }
 
 initializeConfigControlIcons();
+
+let configNameSeq = 0;
+// Switches and ranges in Config rows sit next to their text instead of inside
+// a label, so they carry no accessible name of their own. Derive one from the
+// row's name element, which is already localized, and keep it linked so a
+// language change updates the name too.
+function wireConfigControlLabels() {
+  document.querySelectorAll('#modal-config .config-row').forEach(row => {
+    const name = row.querySelector('.config-name');
+    if (!name) return;
+    if (!name.id) name.id = `cfg-name-${++configNameSeq}`;
+    row.querySelectorAll('input[type="checkbox"], input[type="radio"], input[type="range"]').forEach(input => {
+      if (input.hasAttribute('aria-label') || input.hasAttribute('aria-labelledby') || input.hasAttribute('data-i18n-aria')) return;
+      input.setAttribute('aria-labelledby', name.id);
+    });
+  });
+}
+wireConfigControlLabels();
 
 async function syncConfigBrandVersion() {
   const label = $('config-brand-version');
