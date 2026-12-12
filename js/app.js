@@ -2205,6 +2205,9 @@ window.addEventListener('contextmenu', (e) => {
   if (e.target.closest('#video-controls')) return;
   if (e.target.closest('#topbar')) return;    // Evitar menú en barra de título
   if (e.target.closest('#sidebar')) return;   // Evitar menú en barra lateral
+  // Dialogs and panels own their surface: the viewer's canvas menu must not
+  // open over a modal, the tab switcher or an open menu.
+  if (e.target.closest('.modal-overlay, #tab-switcher, .menu-panel')) return;
 
   // During an active slideshow, show a presentation-only context menu.
   if (state.slideshowActive) {
@@ -6761,6 +6764,10 @@ function applyImageErrorToolbars(active) {
 
 function setImageError(im) {
   document.body.classList.add('image-error');
+  // The banner is shown through the body class, so its own attributes must
+  // follow: hidden + aria-hidden would keep its buttons out of the a11y tree.
+  const banner = $('error-banner');
+  if (banner) { banner.hidden = false; banner.setAttribute('aria-hidden', 'false'); }
   applyImageErrorToolbars(true);
 
   const t = CVI18n.pack();
