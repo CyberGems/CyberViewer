@@ -9655,6 +9655,28 @@ function wireConfigControlLabels() {
 }
 wireConfigControlLabels();
 
+// A tablist or radiogroup is one tab stop: the arrows move between its options
+// and activate them, as the ARIA authoring practices describe.
+function bindRovingKeys(container, selector) {
+  if (!container) return;
+  container.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const items = Array.from(container.querySelectorAll(selector))
+      .filter(el => !el.disabled && !el.hidden && el.getClientRects().length);
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
+    const next = (index + delta + items.length) % items.length;
+    items[next].focus();
+    items[next].click();
+  });
+}
+bindRovingKeys($('modal-config')?.querySelector('.config-nav-items'), '.config-nav-btn');
+bindRovingKeys($('props-mp3-tabs'), '.props-mp3-tab');
+bindRovingKeys($('cfg-theme-group'), '.theme-card');
+bindRovingKeys($('onboarding-theme-grid'), '.theme-card');
+
 async function syncConfigBrandVersion() {
   const label = $('config-brand-version');
   if (!label || !isElectron || !window.electronAPI.getVersion) return;
@@ -11952,6 +11974,21 @@ $('btn-config').addEventListener('click', openConfig);
     cat.setAttribute('aria-haspopup', 'true');
     cat.setAttribute('aria-expanded', 'false');
   });
+  // The menu owns the keyboard: entries are menuitems with a roving tabindex,
+  // and Tab leaves the menu instead of walking every entry.
+  function syncMenuA11y(root = panel) {
+    if (!root) return;
+    root.querySelectorAll('.menu-cat[data-sub]').forEach((cat) => { cat.tabIndex = -1; });
+    root.querySelectorAll('.menu-item').forEach((item) => {
+      const checkbox = !!item.querySelector('.menu-check');
+      item.setAttribute('role', checkbox ? 'menuitemcheckbox' : 'menuitem');
+      item.tabIndex = -1;
+      if (checkbox) item.setAttribute('aria-checked', String(item.classList.contains('checked')));
+      if (item.classList.contains('disabled')) item.setAttribute('aria-disabled', 'true');
+      else item.removeAttribute('aria-disabled');
+    });
+  }
+  syncMenuA11y();
   decorateMenuIcons(panel);
   syncWindowCloseMenuItem();
 
@@ -12092,6 +12129,7 @@ $('btn-config').addEventListener('click', openConfig);
       el.style.display = trayOnlyVisible ? '' : 'none';
     });
     rebuildRecentMenu();
+    syncMenuA11y();
   }
   function openMenu() {
     if (typeof hideCustomContextMenu === 'function') hideCustomContextMenu();
@@ -12102,6 +12140,8 @@ $('btn-config').addEventListener('click', openConfig);
     positionMenu();
     btn.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
+    syncMenuA11y();
+    menuLevelItems(panel)[0]?.focus();
   }
 
   function positionMenu() {
@@ -12276,6 +12316,72 @@ $('btn-config').addEventListener('click', openConfig);
       closeMenu();
     }
   });
+  // ── KEYBOARD NAVIGATION (ARIA menu pattern) ──
+  function menuLevelItems(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(':scope > .menu-item, :scope > .menu-cat[data-sub]'))
+      .filter(el => el.getClientRects().length && !el.classList.contains('disabled') && !el.hidden);
+  }
+
+  // Submenus are portaled to the body, so the handler lives on the document and
+  // checks that focus is inside the menu or one of its flyouts.
+  document.addEventListener('keydown', (event) => {
+    if (!panel.classList.contains('open')) return;
+    const active = document.activeElement;
+    if (!active || !(panel.contains(active) || submenuPortal.contains(panel, active))) return;
+    const item = active.closest('.menu-item, .menu-cat[data-sub]');
+    if (!item) return;
+    const level = item.closest('.menu-sub') || panel;
+    const items = menuLevelItems(level);
+    if (!items.length) return;
+    const index = items.indexOf(item);
+    const focusAt = (next) => items[(next + items.length) % items.length]?.focus();
+    const isCategory = item.classList.contains('menu-cat') && item.hasAttribute('data-sub');
+    const openCategory = () => {
+      // The focusin listener in the submenu section opens the flyout; a
+      // synthetic one reuses that path without reaching into its scope.
+      item.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+      const sub = item._submenuPortalSubmenu || item.querySelector(':scope > .menu-sub');
+      syncMenuA11y(sub);
+      menuLevelItems(sub)[0]?.focus();
+    };
+
+    // Menu-scoped navigation, dispatched through a lookup: this handler only
+    // runs while the menu is open and focused, so it is not a global binding
+    // (same pattern as the context menu).
+    const actions = {
+      ArrowDown: () => focusAt(index + 1),
+      ArrowUp: () => focusAt(index - 1),
+      Home: () => focusAt(0),
+      End: () => focusAt(items.length - 1),
+      ArrowRight: () => { if (isCategory) openCategory(); },
+      ArrowLeft: () => {
+        const sub = item.closest('.menu-sub');
+        if (!sub) return;
+        const owner = sub._submenuPortalOwner;
+        submenuPortal.close(owner);
+        owner?.focus();
+      },
+      Enter: () => activateItem(),
+      ' ': () => activateItem(),
+      Escape: () => { closeMenu(); btn.focus(); },
+      Tab: () => closeMenu()
+    };
+    function activateItem() {
+      if (isCategory) {
+        openCategory();
+        return;
+      }
+      item.click();
+      // An activated entry usually closes the menu: hand focus back to the
+      // burger button instead of dropping it on the body.
+      if (!panel.classList.contains('open')) btn.focus();
+    }
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  }, true);
 })();
 
 // ── SUBMENU CLOSE DELAY ──
@@ -12346,6 +12452,7 @@ $('btn-config').addEventListener('click', openConfig);
       parent = submenuPortal.parentFor(parent);
     }
   });
+
 })();
 // ── HUD AUTO-HIDE (Sincronizado) ──
 // Docked toolbar (#kbd-hint) only auto-hides in fullscreen (ghost). In window mode it is chrome.
