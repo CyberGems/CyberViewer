@@ -456,7 +456,12 @@
     font-weight: 600;
     padding: 6px 10px;
     border-radius: 8px;
-    white-space: nowrap;
+    /* Long translations wrap instead of painting past the window edge;
+       pre-line keeps the intentional line breaks some tooltips carry. */
+    max-width: min(320px, calc(100vw - 16px));
+    white-space: pre-line;
+    text-align: center;
+    line-height: 1.35;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.14s cubic-bezier(0.4, 0, 0.2, 1), transform 0.14s cubic-bezier(0.4, 0, 0.2, 1);
@@ -859,6 +864,12 @@
     letter-spacing: 2px;
     text-transform: none;
     pointer-events: none;
+    /* Long names stay inside the window: the banner is the only filename
+       readout in fullscreen, so it truncates instead of overflowing. */
+    max-width: calc(100vw - 40px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     box-shadow: 0 0 10px rgba(var(--cyber-accent-rgb), 0.2);
     backdrop-filter: blur(4px);
     transition: opacity 0.4s cubic-bezier(0.4, 0, 0.2, 1), transform 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
@@ -1183,7 +1194,7 @@
     text-align: left;
     transition: background 120ms ease, color 120ms ease;
   }
-  .menu-cat .menu-label, .menu-item .menu-label { flex: 1; white-space: nowrap; color: var(--cyber-menu-text); }
+  .menu-cat .menu-label, .menu-item .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cyber-menu-text); }
   .menu-arrow { color: var(--cyber-muted); font-size: 17px; line-height: 1; }
   .menu-shortcut { color: var(--cyber-accent-ink); opacity: 0.72; font-size: 11px; letter-spacing: .5px; flex-shrink: 0; }
 
