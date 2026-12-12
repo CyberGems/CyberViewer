@@ -4,9 +4,11 @@
   inset: 0;
   z-index: 2;
   overflow: hidden;
+  /* Matches the visualizer field so the first paint never flashes dark. */
   background: #020202;
   pointer-events: none;
 }
+html[data-theme='light'] #audio-stage { background: #eef2f7; }
 #audio-stage[hidden], #audio-canvas[hidden], #audio-visualizer-row[hidden] { display: none !important; }
 #props-duration-row[hidden] { display: none; }
 #audio-canvas { display: block; width: 100%; height: 100%; }
@@ -22,6 +24,7 @@
   border-radius: var(--radius-md);
   background: rgba(0, 0, 0, .58);
   color: #f2f8ff;
+  border: 1px solid transparent;
   font: 600 14px var(--font-ui);
   letter-spacing: .2px;
   white-space: nowrap;
@@ -44,11 +47,18 @@
      hides it, so it never lingers. */
   #audio-visual-flash.is-visible { animation: none; opacity: .95; }
 }
+/* On the pale field the dark chip would read as a hole: use the themed
+   surface and text instead. */
+html[data-theme='light'] #audio-visual-flash {
+  background: rgba(255, 255, 255, .92);
+  border-color: var(--cyber-border);
+  color: var(--cyber-text);
+}
 .audio-caption {
   position: absolute;
   left: 6%; right: 6%; bottom: 112px;
   text-align: center;
-  color: #e5edf5;
+  color: var(--cyber-text);
   font-family: var(--font-ui);
 }
 /* Cover art sits beside the title block, not above it, so the caption keeps
@@ -104,7 +114,7 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.audio-name-btn:hover { color: var(--cyber-accent); }
+.audio-name-btn:hover { color: var(--cyber-accent-ink); }
 .audio-cover-btn:focus-visible,
 .audio-name-btn:focus-visible,
 #audio-tags:focus-visible {
@@ -116,7 +126,7 @@
   display: inline-block;
   font: 600 10px var(--font-mono, monospace);
   letter-spacing: 3px;
-  color: var(--cyber-accent);
+  color: var(--cyber-accent-ink);
 }
 #audio-name {
   margin: 0 0 6px;
@@ -135,14 +145,14 @@
   background: transparent;
   text-align: inherit;
   font: 500 12px var(--font-ui);
-  color: #a9b8c8;
+  color: var(--cyber-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
 }
-#audio-tags:hover { color: var(--cyber-accent); }
+#audio-tags:hover { color: var(--cyber-accent-ink); }
 #audio-tags[hidden] { display: none; }
 .audio-meta {
   display: flex;
@@ -151,8 +161,8 @@
   gap: 9px;
   margin: 0;
 }
-.audio-meta-sep { color: #5d6b7a; }
-#audio-visual-status { margin: 0; color: #8c9caf; font-size: 12px; }
+.audio-meta-sep { color: var(--cyber-muted); }
+#audio-visual-status { margin: 0; color: var(--cyber-muted); font-size: 12px; }
 body.audio-active #main-video, body.audio-active #video-fit,
 body.audio-active #video-heading, body.audio-active #video-preview { display: none !important; }
 body.audio-active #canvas-layer { pointer-events: none; }
@@ -230,6 +240,28 @@ body.audio-active.image-error #audio-stage { display: none; }
 /* The styled trigger takes the row width in the player menu. */
 #audio-visualizer-row .cfg-select-shell { display: block; flex: 1 1 auto; min-width: 0; }
 #audio-visualizer-row .cfg-select-trigger { width: 100%; padding-left: 9px; padding-right: 8px; }
+/* The transport is shared with video, whose backdrop is always black, so its
+   chrome is light-on-dark. Audio in the light theme sits on a pale field
+   instead: swap in a light glass bar and dark ink without touching video. */
+html[data-theme='light'] body.audio-active #video-controls { color: var(--cyber-text); }
+html[data-theme='light'] body.audio-active .video-transport {
+  background: linear-gradient(transparent, rgba(247, 249, 252, .55) 45%, rgba(247, 249, 252, .92));
+}
+html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--cyber-accent-ink) var(--video-progress), rgba(var(--cyber-text-3-rgb), .35) var(--video-progress));
+}
+html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-moz-range-track {
+  background: rgba(var(--cyber-text-3-rgb), .35);
+}
+html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-webkit-slider-thumb,
+html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-moz-range-thumb {
+  background: #ffffff;
+}
+html[data-theme='light'] body.audio-active #video-controls button:hover { background: rgba(var(--cyber-tint-rgb), .08); }
+/* Side arrows: same light-on-black default as video, same fix for audio. */
+html[data-theme='light'] body.audio-active .nav-btn { color: var(--cyber-text); }
+html[data-theme='light'] body.audio-active .nav-btn:hover { color: var(--cyber-text); background: rgba(var(--cyber-tint-rgb), .08); }
+
 @media (max-height: 450px) {
   .audio-caption { bottom: 90px; }
   #audio-name { margin: 0 0 4px; font-size: 14px; }
