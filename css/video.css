@@ -393,7 +393,11 @@ body.audio-active .shortcuts-sub.audio-visual-keys { display: block; }
   #audio-equalizer-preset-name { max-width: none; }
   .audio-equalizer-plot { padding-left: 12px; padding-right: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { #video-controls { transition: none; } #audio-equalizer-panel:not([hidden]) { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #video-controls { transition: none; }
+  #audio-equalizer-panel:not([hidden]) { animation: none; }
+  #video-overlay-flash.run, #video-overlay-flash.held { animation: none; }
+}
 
 /* Light theme: the menu panel gets the white frost, so the light text it
    inherits from #video-controls and the hardcoded dark surfaces swap to
@@ -480,7 +484,7 @@ body.video-active #speed-indicator:not([hidden]) { display: block; }
   transform: translateY(-50%);
   height: 4px;
   border-radius: 4px;
-  background: #ffffff50;
+  background: rgba(var(--cyber-tint-rgb), .3);
 }
 .video-speed-track:focus-visible::before { background: rgba(var(--cyber-accent-rgb), .25); }
 .video-speed-fill {
@@ -500,7 +504,7 @@ body.video-active #speed-indicator:not([hidden]) { display: block; }
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #f5fbff;
+  background: rgb(var(--cyber-text-2-rgb));
   border: 2px solid var(--cyber-accent);
   box-shadow: 0 1px 5px #0006;
   pointer-events: none;

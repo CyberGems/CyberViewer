@@ -49,9 +49,9 @@ body.ghost-mode #image-tabs, body.ghost-mode #tab-switcher { display: none; }
   border: 1px solid transparent;
   border-bottom: 0;
   border-radius: 6px 6px 0 0;
-  background: rgba(255, 255, 255, .025);
+  background: rgba(var(--cyber-tint-rgb), .025);
 }
-.image-tab-shell:hover { background: rgba(255, 255, 255, .055); }
+.image-tab-shell:hover { background: rgba(var(--cyber-tint-rgb), .055); }
 .image-tab-shell.active {
   background: rgba(var(--cyber-accent-rgb), .085);
   border-color: rgba(var(--cyber-accent-rgb), .25);
@@ -59,6 +59,7 @@ body.ghost-mode #image-tabs, body.ghost-mode #tab-switcher { display: none; }
 }
 /* Slot changes during a drag slide instead of snapping. */
 .image-tab-shell { transition: transform 130ms ease; }
+@media (prefers-reduced-motion: reduce) { .image-tab-shell { transition: none; } }
 /* The dragged tab is dimmed in place while its ghost follows the pointer. */
 .image-tab-shell.tab-drag-source { opacity: .4; }
 /* Kept after .active so the ghost stays fully readable while dragging the
@@ -262,7 +263,7 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
 .tab-switcher-item-close { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: 4px; flex-shrink: 0; opacity: 0; transition: opacity .12s ease; }
 .tab-switcher-item-close .menu-ico { display: block; width: 14px; height: 14px; }
 .tab-switcher-item:hover .tab-switcher-item-close, .tab-switcher-item-close:focus-visible { opacity: .6; }
-.tab-switcher-item-close:hover, .tab-switcher-item-close:focus-visible { color: var(--cyber-accent2); background: rgba(255,255,255,.08); opacity: 1; }
+.tab-switcher-item-close:hover, .tab-switcher-item-close:focus-visible { color: var(--cyber-win-close-ink); background: rgba(var(--cyber-win-close-tint-rgb), .12); opacity: 1; }
 .tab-switcher-item-title { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
 .tab-switcher-item-icon { display: inline-flex; flex: 0 0 15px; color: var(--cyber-muted); }
 .tab-switcher-item-icon[hidden] { display: none; }

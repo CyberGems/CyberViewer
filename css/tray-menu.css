@@ -344,6 +344,7 @@ html, body {
   color: #22c55e;
   animation: pulseGreen 2.2s infinite;
 }
+@media (prefers-reduced-motion: reduce) { .status-dot.active { animation: none; } }
 
 .status-dot.idle {
   background-color: #38bdf8;

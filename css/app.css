@@ -73,6 +73,8 @@
     --cyber-border-soft-rgb: 30, 42, 58;
     --cyber-text-2-rgb: 200, 216, 232;
     --cyber-text-3-rgb: 112, 139, 176;
+    /* Follows the per-theme triplet above: var() resolves at use time. */
+    --cyber-text-3: rgb(var(--cyber-text-3-rgb));
 
     --cyber-inset: #0c121a;
     --cyber-inset-2: #0a0c10;
@@ -7906,7 +7908,7 @@
   }
   .top-btn.active:hover {
     border-color: var(--cyber-accent2-bright) !important;
-    color: white !important;
+    color: var(--cyber-accent2-ink) !important;
     background: rgba(var(--cyber-accent2-rgb), 0.15) !important;
     box-shadow: 0 0 12px rgba(var(--cyber-accent2-rgb), 0.4) !important;
   }
@@ -9794,4 +9796,18 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Motion that is not tied to a button still respects the OS preference:
+   menus, dialogs and the image slide land in their final state directly. */
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel.open,
+  .modal-box,
+  #modal-config .config-modal-box,
+  #main-img.slide-in-left,
+  #main-img.slide-in-right,
+  #main-img.slide-out-left,
+  #main-img.slide-out-right {
+    animation: none !important;
+  }
 }
