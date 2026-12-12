@@ -240,25 +240,8 @@ body.audio-active.image-error #audio-stage { display: none; }
 /* The styled trigger takes the row width in the player menu. */
 #audio-visualizer-row .cfg-select-shell { display: block; flex: 1 1 auto; min-width: 0; }
 #audio-visualizer-row .cfg-select-trigger { width: 100%; padding-left: 9px; padding-right: 8px; }
-/* The transport is shared with video, whose backdrop is always black, so its
-   chrome is light-on-dark. Audio in the light theme sits on a pale field
-   instead: swap in a light glass bar and dark ink without touching video. */
-html[data-theme='light'] body.audio-active #video-controls { color: var(--cyber-text); }
-html[data-theme='light'] body.audio-active .video-transport {
-  background: linear-gradient(transparent, rgba(247, 249, 252, .55) 45%, rgba(247, 249, 252, .92));
-}
-html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, var(--cyber-accent-ink) var(--video-progress), rgba(var(--cyber-text-3-rgb), .35) var(--video-progress));
-}
-html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-moz-range-track {
-  background: rgba(var(--cyber-text-3-rgb), .35);
-}
-html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-webkit-slider-thumb,
-html[data-theme='light'] body.audio-active #video-controls input[type="range"]::-moz-range-thumb {
-  background: #ffffff;
-}
-html[data-theme='light'] body.audio-active #video-controls button:hover { background: rgba(var(--cyber-tint-rgb), .08); }
-/* Side arrows: same light-on-black default as video, same fix for audio. */
+/* Side arrows over the pale audio field: the shared light-on-black default
+   would disappear, so audio uses the theme text instead. */
 html[data-theme='light'] body.audio-active .nav-btn { color: var(--cyber-text); }
 html[data-theme='light'] body.audio-active .nav-btn:hover { color: var(--cyber-text); background: rgba(var(--cyber-tint-rgb), .08); }
 
