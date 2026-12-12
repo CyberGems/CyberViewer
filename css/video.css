@@ -93,7 +93,7 @@ body.audio-active #video-seek { position: relative; z-index: 1; }
    itself. The element stays visible, so its focus ring still works. */
 body.audio-active.waveform-ready #video-seek::-webkit-slider-runnable-track { background: transparent; }
 body.audio-active.waveform-ready #video-seek::-webkit-slider-thumb { opacity: 0; }
-body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-accent); outline-offset: 3px; border-radius: 4px; }
+body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-accent); outline-offset: 3px; border-radius: var(--radius-xs); }
 .video-actions { gap: 6px; min-height: 38px; }
 .video-sound { gap: 2px; margin-right: 12px; }
 .video-action-spacer { flex: 1; }
@@ -105,7 +105,7 @@ body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-acc
 #video-seek { flex: 1; min-width: 40px; --video-progress: 0%; }
 #video-volume { width: 76px; --video-progress: 100%; }
 #video-controls input[type="range"]::-webkit-slider-runnable-track {
-  height: 3px; border-radius: 4px;
+  height: 3px; border-radius: var(--radius-xs);
   background: linear-gradient(to right, var(--cyber-accent) var(--video-progress), #ffffff50 var(--video-progress));
 }
 #video-controls input[type="range"]::-webkit-slider-thumb {
@@ -116,11 +116,11 @@ body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-acc
 #video-controls button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   width: 34px; height: 34px; padding: 7px;
-  border: 0; border-radius: 6px; background: transparent; color: inherit;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit;
   font: inherit; cursor: pointer;
 }
 #video-controls button:hover { background: rgba(var(--cyber-tint-rgb), 0.12); }
-#video-controls button:disabled { cursor: default; background: transparent; }
+#video-controls button:disabled { cursor: default; background: transparent; opacity: var(--disabled-opacity); }
 /* No audio track or an undecodable one: the speaker alone reports the state,
    with no dead slider and no empty gap where it used to be. */
 .video-sound.audio-unavailable #video-volume { display: none; }
@@ -139,7 +139,7 @@ body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-ac
 #video-play svg { fill: currentColor !important; stroke: none !important; }
 #video-controls #video-auto-advance { width: 46px; padding: 7px 3px; }
 .video-auto-advance-track {
-  position: relative; display: block; width: 40px; height: 20px; border-radius: 10px;
+  position: relative; display: block; width: 40px; height: 20px; border-radius: var(--radius-lg);
   background: var(--cyber-media-switch-off); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25);
   transition: background .2s ease;
 }
@@ -156,7 +156,7 @@ body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-ac
 #video-auto-advance[aria-checked="true"] .video-auto-advance-track { background: var(--cyber-media-switch-on); }
 #video-auto-advance[aria-checked="true"] .video-auto-advance-track::before { transform: translate(20px, -50%); }
 #video-controls #video-auto-advance[aria-checked="true"] svg { transform: translateX(20px); }
-#video-auto-advance.is-disabled { opacity: .38; cursor: default; }
+#video-auto-advance.is-disabled { opacity: var(--disabled-opacity); cursor: default; }
 #video-auto-advance.is-disabled:hover { background: transparent; }
 #video-loop[aria-pressed="true"], #video-loop[aria-pressed="true"]:hover {
   background: rgba(var(--cyber-accent-rgb), 0.14); color: var(--cyber-accent-ink);
@@ -170,7 +170,7 @@ body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-ac
    tooltip is a pseudo-element of the button and would inherit a button
    level opacity (same reasoning as the muted audio group). */
 #video-fit:disabled, #video-fit:disabled:hover { background: transparent; }
-#video-fit:disabled svg { opacity: .38; }
+#video-fit:disabled svg { opacity: var(--disabled-opacity); }
 /* Fullscreen stays accented while native fullscreen is active. */
 body.video-active.ghost-mode #video-fullscreen,
 body.video-active.ghost-mode #video-fullscreen:hover { background: rgba(var(--cyber-accent-rgb), 0.12); color: var(--cyber-accent-ink); }
@@ -200,12 +200,12 @@ body.video-active.ghost-mode #video-fullscreen:hover { background: rgba(var(--cy
 #audio-equalizer-toggle.is-processing { background: rgba(var(--cyber-accent-rgb), 0.14); color: var(--cyber-accent-ink); }
 #audio-equalizer-toggle:disabled,
 #audio-equalizer-toggle:disabled:hover { background: transparent; color: inherit; }
-#audio-equalizer-toggle:disabled svg { opacity: .38; }
+#audio-equalizer-toggle:disabled svg { opacity: var(--disabled-opacity); }
 #audio-equalizer-panel {
   top: auto; right: auto; bottom: 91px; left: 50%; transform: translateX(-50%);
   width: min(820px, calc(100% - 32px)); min-width: 0; max-width: none;
   max-height: calc(100vh - 132px); padding: 0; overflow: auto;
-  color: var(--cyber-menu-text); border-radius: 12px;
+  color: var(--cyber-menu-text); border-radius: var(--radius-xl);
 }
 #audio-equalizer-panel:not([hidden]) { display: block; animation: audio-equalizer-in 150ms ease-out; }
 @keyframes audio-equalizer-in {
@@ -219,7 +219,7 @@ body.video-active.ghost-mode #video-fullscreen:hover { background: rgba(var(--cy
 .audio-equalizer-heading { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .audio-equalizer-mark {
   display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto;
-  border: 1px solid rgba(var(--cyber-accent-rgb), 0.28); border-radius: 9px;
+  border: 1px solid rgba(var(--cyber-accent-rgb), 0.28); border-radius: var(--radius-md);
   color: var(--cyber-accent-ink); background: rgba(var(--cyber-accent-rgb), 0.09);
 }
 .audio-equalizer-mark svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -257,7 +257,7 @@ html[data-theme='gray'] #audio-equalizer-power[aria-checked="true"] .video-menu-
 .audio-equalizer-save-preset { color: var(--cyber-accent-ink); }
 .audio-equalizer-rename-preset, .audio-equalizer-delete-preset { color: var(--cyber-muted); }
 .audio-equalizer-rename-preset:hover, .audio-equalizer-delete-preset:hover { color: var(--cyber-menu-text); }
-#audio-equalizer-panel button:disabled { opacity: .38; }
+#audio-equalizer-panel button:disabled { opacity: var(--disabled-opacity); }
 .audio-equalizer-preset-editor {
   display: flex; align-items: center; gap: 8px; padding: 10px 18px;
   border-bottom: 1px solid rgba(var(--cyber-accent-rgb), 0.12);
@@ -269,7 +269,7 @@ html[data-theme='gray'] #audio-equalizer-power[aria-checked="true"] .video-menu-
 #audio-equalizer-preset-name {
   flex: 1 1 180px; min-width: 100px; max-width: 280px; height: 32px; padding: 5px 8px;
   color: var(--cyber-menu-text); background: rgba(var(--cyber-tint-rgb), 0.08);
-  border: 1px solid rgba(var(--cyber-tint-rgb), 0.2); border-radius: 6px; outline: none;
+  border: 1px solid rgba(var(--cyber-tint-rgb), 0.2); border-radius: var(--radius-sm); outline: none;
   font: inherit;
 }
 #audio-equalizer-preset-name:focus { border-color: var(--cyber-accent); }
@@ -313,14 +313,14 @@ html[data-theme='gray'] #audio-equalizer-power[aria-checked="true"] .video-menu-
   width: 34px; height: 164px; margin: 4px 0; padding: 0; background: transparent; cursor: ns-resize;
 }
 #audio-equalizer-panel input.audio-equalizer-band-input::-webkit-slider-runnable-track {
-  width: 4px; height: 100%; border-radius: 4px;
+  width: 4px; height: 100%; border-radius: var(--radius-xs);
   background: linear-gradient(to top, var(--cyber-accent) 0 var(--eq-progress, 50%), rgba(var(--cyber-tint-rgb), 0.2) var(--eq-progress, 50%) 100%);
 }
 #audio-equalizer-panel input.audio-equalizer-band-input::-webkit-slider-thumb {
-  appearance: none; width: 26px; height: 12px; margin-left: -11px; border: 0; border-radius: 6px;
+  appearance: none; width: 26px; height: 12px; margin-left: -11px; border: 0; border-radius: var(--radius-sm);
   background: transparent; box-shadow: none;
 }
-.audio-equalizer-band-input:focus-visible { outline: 1px solid var(--cyber-accent); outline-offset: 2px; border-radius: 6px; }
+.audio-equalizer-band-input:focus-visible { outline: 1px solid var(--cyber-accent); outline-offset: 2px; border-radius: var(--radius-sm); }
 .audio-equalizer-frequency {
   position: absolute; top: 202px; left: 50%; transform: translateX(-50%);
   color: var(--cyber-muted); font-size: 10px; white-space: nowrap;
@@ -337,7 +337,7 @@ html[data-theme='light'] #audio-equalizer-power[aria-checked="false"] .video-men
 html[data-theme='light'] #audio-equalizer-line { filter: none; }
 html[data-theme='light'] #audio-equalizer-nodes circle { filter: none; }
 .video-menu-switch {
-  margin-left: auto; width: 40px; height: 20px; border-radius: 10px;
+  margin-left: auto; width: 40px; height: 20px; border-radius: var(--radius-lg);
   background: var(--cyber-switch-off); position: relative; flex-shrink: 0;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, .25);
   transition: background .2s ease; box-sizing: border-box;
@@ -425,7 +425,7 @@ html[data-theme='light'] #video-menu .video-menu-divider {
 /* ── YouTube-style refinements ── */
 #video-prev[hidden], #video-next[hidden], #video-auto-advance[hidden] { display: none; }
 /* Without a sibling video the arrows stay in the bar, dimmed and inert. */
-#video-prev.is-disabled, #video-next.is-disabled { opacity: .38; cursor: default; }
+#video-prev.is-disabled, #video-next.is-disabled { opacity: var(--disabled-opacity); cursor: default; }
 #video-prev.is-disabled:hover, #video-next.is-disabled:hover { background: transparent; }
 /* Persistent playback-rate chip in the top-left corner, matching the
    fullscreen close button's material (translucent black, white text, no
@@ -439,7 +439,7 @@ html[data-theme='light'] #video-menu .video-menu-divider {
   left: 20px;
   padding: 7px 11px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: #0004;
   color: #fff;
   font: 600 14px var(--font-ui);
@@ -483,7 +483,7 @@ body.video-active #speed-indicator:not([hidden]) { display: block; }
   top: 50%;
   transform: translateY(-50%);
   height: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(var(--cyber-tint-rgb), .3);
 }
 .video-speed-track:focus-visible::before { background: rgba(var(--cyber-accent-rgb), .25); }
@@ -493,7 +493,7 @@ body.video-active #speed-indicator:not([hidden]) { display: block; }
   top: 50%;
   transform: translateY(-50%);
   height: 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--cyber-accent);
   pointer-events: none;
 }
@@ -542,7 +542,7 @@ body.video-active #speed-indicator:not([hidden]) { display: block; }
   align-items: center;
   gap: 2px;
   padding: 6px 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   color: var(--cyber-text);
   font: 600 11px var(--font-ui);
@@ -609,7 +609,7 @@ body.audio-active #video-seek-preview { bottom: calc(100% + 4px); }
 #video-preview, #video-preview-frame {
   width: 160px;
   height: 90px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #000;
   border: 1px solid rgba(var(--cyber-accent-rgb), .35);
   object-fit: cover;
@@ -625,7 +625,7 @@ body.audio-active #video-seek-preview-time { margin-top: 0; }
 #video-seek-preview-time {
   margin-top: 4px;
   padding: 1px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(0, 0, 0, .7);
   color: #fff;
   font: 11px var(--font-mono, monospace);
@@ -635,7 +635,7 @@ body.audio-active #video-seek-preview-time { margin-top: 0; }
   margin-top: 4px;
   padding: 8px 12px;
   border: 1px solid var(--cyber-danger-ink);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--cyber-panel);
   color: var(--cyber-text);
   font: 12px/1.5 var(--font-main, sans-serif);

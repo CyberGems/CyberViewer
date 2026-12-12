@@ -38,7 +38,7 @@ describe('video fit-to-window button', () => {
     assert.match(appJs, /videoFit\.disabled = !zoomed;/);
     assert.doesNotMatch(appJs, /videoFit\.classList\.toggle\('active'/);
     assert.match(videoCss, /#video-fit:disabled, #video-fit:disabled:hover \{ background: transparent; \}/);
-    assert.match(videoCss, /#video-fit:disabled svg \{ opacity: \.38; \}/);
+    assert.match(videoCss, /#video-fit:disabled svg \{ opacity: var\(--disabled-opacity\); \}/);
     assert.doesNotMatch(videoCss, /#video-fit\.active/);
   });
 
