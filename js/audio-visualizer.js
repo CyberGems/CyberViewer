@@ -86,6 +86,13 @@ window.CVAudioVisuals = (() => {
   }
 
   function color(hue, alpha = 1, lightness = 64) {
+    if (palette && palette.light) {
+      // The alphas and near-white highlights were tuned against a black
+      // field. On the pale one they wash out, so the faint strokes get a
+      // nudge and the brightest tones come down to a readable ceiling.
+      lightness = Math.min(lightness, 52);
+      alpha = Math.min(1, alpha * 1.35);
+    }
     return `hsla(${hue}, ${palette.gray ? 0 : 88}%, ${lightness}%, ${alpha})`;
   }
 
