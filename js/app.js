@@ -1122,7 +1122,9 @@ function loadFiles(files, initialIdx = 0, internal = false) {
       const filePath = file.path || (isElectron && window.electronAPI.pathForFile ? window.electronAPI.pathForFile(file) : '');
       return filePath ? { name: file.name, path: filePath, size: file.size, type: file.type } : file;
     });
-    return window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    const opened = window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    if (opened === false) showToast(CVI18n.t('toast_unsupported'), 'warning');
+    return opened;
   }
   const loadSeq = state.openSeq;
   // Cancelar cualquier scan previo antes de reemplazar datos
@@ -1341,14 +1343,26 @@ function fileNameFromPath(filePath) {
   return parts[parts.length - 1] || filePath;
 }
 
+/** Copy text and report the real outcome. Awaiting the clipboard promise is
+ *  the point: a rejected write must not look like a success. */
+async function copyText(value, successKey = 'toast_path_copied', errorKey = 'toast_copy_error') {
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(CVI18n.t(successKey), 'success');
+    return true;
+  } catch (error) {
+    console.error('Unable to copy:', error);
+    showToast(CVI18n.t(errorKey), 'error');
+    return false;
+  }
+}
+
 /** Copy just the name (with extension) and confirm it through the same toast
  *  the path action uses, so both copy entries behave alike. */
 function copyFileName(filePath) {
   const name = fileNameFromPath(filePath);
   if (!name) return;
-  navigator.clipboard.writeText(name).then(() => {
-    showToast(CVI18n.t('toast_name_copied'), 'success');
-  }).catch(error => console.error('Unable to copy file name:', error));
+  void copyText(name, 'toast_name_copied', 'toast_copy_name_error');
 }
 
 function ensureAppSettings() {
@@ -1457,10 +1471,21 @@ async function openImageDialog() {
     if (fileInput) fileInput.click();
     return;
   }
-  const result = await window.electronAPI.openFile();
+  let result;
+  try {
+    result = await window.electronAPI.openFile();
+  } catch (error) {
+    console.error('Unable to open the file dialog:', error);
+    showToast(CVI18n.t('toast_open_error'), 'error');
+    return;
+  }
   const paths = Array.isArray(result) ? result : result ? [result] : [];
-  for (const filePath of paths) pushRecentFile(filePath);
-  if (paths.length) await window.CVWorkspace.openFiles(paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })), 0, { repositionReused: true });
+  if (!paths.length) return;
+  const opened = await window.CVWorkspace.openFiles(
+    paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })),
+    0, { repositionReused: true });
+  // Only remember what actually opened: unsupported picks must not pile up.
+  if (opened !== false) for (const filePath of paths) pushRecentFile(filePath);
 }
 
 async function openFolderDialog() {
@@ -1469,7 +1494,14 @@ async function openFolderDialog() {
     showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
     return;
   }
-  const res = await window.electronAPI.openFolder();
+  let res;
+  try {
+    res = await window.electronAPI.openFolder();
+  } catch (error) {
+    console.error('Unable to open the folder dialog:', error);
+    showToast(t.toast_open_error, 'error');
+    return;
+  }
   if (!res || res.canceled) return;
   if (!res.ok) {
     if (res.empty) {
@@ -2544,7 +2576,7 @@ function buildMenuTemplate(type, data) {
       { label: getTxt('tabs_open_new'), action: () => openImagePath(filePath) },
       { label: getTxt('menu_show'), action: () => window.electronAPI.showItemInFolder(filePath) },
       // Media cards copy the file path, not an image path.
-      { label: getTxt('menu_copy_file_path'), action: () => navigator.clipboard.writeText(filePath) },
+      { label: getTxt('menu_copy_file_path'), action: () => { if (filePath) void copyText(filePath); } },
       { label: getTxt('menu_copy_file_name'), action: () => copyFileName(filePath) },
       { label: getTxt('menu_props'), action: async () => { await openImagePath(filePath); await state.mainImageReady; showPropertiesPanel(filePath); } },
       { label: getTxt((state.settings.app.favorites || []).includes(filePath) ? 'favorite_remove' : 'favorite_add'), action: () => toggleFavoritePath(filePath) },
@@ -2599,13 +2631,7 @@ function buildMenuTemplate(type, data) {
             label: getTxt('menu_copy_path'),
             enabled: !!data.path,
             visible: !!data.path,
-            action: () => {
-              if (data.path) {
-                navigator.clipboard.writeText(data.path);
-                const _lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-                showToast(CVI18n.t('toast_path_copied'), 'success');
-              }
-            }
+            action: () => { if (data.path) void copyText(data.path); }
           },
           {
             label: getTxt('menu_copy_file_name'),
@@ -2826,12 +2852,7 @@ function buildMenuTemplate(type, data) {
         label: getTxt('menu_copy_path'),
         enabled: !!data.path,
         visible: !!data.path,
-        action: () => {
-          if (data.path) {
-            navigator.clipboard.writeText(data.path);
-            showToast(CVI18n.t('toast_path_copied'), 'success');
-          }
-        }
+        action: () => { if (data.path) void copyText(data.path); }
       },
       {
         label: getTxt('menu_copy_file_name'),
@@ -3344,9 +3365,13 @@ function executeAction(data) {
               const result = await window.electronAPI.moveToTrash(data.path);
               if (result && result.success) {
                 handleFileDeleted(image);
+              } else {
+                console.error('Could not move to trash:', result && result.error);
+                showToast(CVI18n.t('toast_trash_error'), 'error');
               }
             } catch (err) {
-              console.error('Error al mover a la papelera:', err);
+              console.error('Could not move to trash:', err);
+              showToast(CVI18n.t('toast_trash_error'), 'error');
             }
           }
         });
@@ -7315,9 +7340,13 @@ async function trashCurrentImage() {
           const result = await window.electronAPI.moveToTrash(im.file.path);
           if (result && result.success) {
             handleFileDeleted(im);
+          } else {
+            console.error('Could not move to trash:', result && result.error);
+            showToast(CVI18n.t('toast_trash_error'), 'error');
           }
         } catch (err) {
-          console.error('Error al mover a la papelera:', err);
+          console.error('Could not move to trash:', err);
+          showToast(CVI18n.t('toast_trash_error'), 'error');
         }
       } else {
         handleFileDeleted(im);
@@ -7472,7 +7501,13 @@ async function pasteYouTubeFromClipboard() {
   } catch (_) { return false; }
 }
 
+let pasting = false;
+
 async function pasteFromClipboard() {
+  // The clipboard read is async: a double click or key repeat would otherwise
+  // paste the same image twice as two pathless tabs.
+  if (pasting) return;
+  pasting = true;
   const t = CVI18n.pack();
 
   try {
@@ -7510,6 +7545,8 @@ async function pasteFromClipboard() {
   } catch (err) {
     console.error('Error pegando desde clipboard:', err);
     showToast(t.toast_paste_error || 'COULD NOT PASTE IMAGE', 'error');
+  } finally {
+    pasting = false;
   }
 }
 
@@ -7707,7 +7744,12 @@ if (btnDropYoutube) {
   tile.addEventListener('focus', show);
   tile.addEventListener('blur', hide);
 })();
-fileInput.addEventListener('change', e => loadFiles(e.target.files));
+fileInput.addEventListener('change', e => {
+  // Read the list synchronously (loadFiles snapshots it), then clear the
+  // input so picking the same file again still fires a change event.
+  loadFiles(e.target.files);
+  e.target.value = '';
+});
 
 $('btn-show-folder').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
@@ -8041,21 +8083,26 @@ function applyImmersiveFullscreen(on, opts = {}) {
 
   // OS exclusive fullscreen (Electron) or Fullscreen API (browser fallback)
   if (!opts.skipOs) {
+    // The immersive chrome has already switched by now: if the OS refuses,
+    // undo it so the window keeps matching what actually happened, and say so.
+    const revertFullscreen = (err) => {
+      console.error('setFullScreen failed:', err);
+      applyImmersiveFullscreen(!want, { skipOs: true });
+      showToast(CVI18n.t('toast_fullscreen_error'), 'error');
+    };
     if (isElectron && window.electronAPI && typeof window.electronAPI.setFullScreen === 'function') {
-      window.electronAPI.setFullScreen(want).catch((err) => {
-        console.error('setFullScreen failed:', err);
-      });
+      window.electronAPI.setFullScreen(want).catch(revertFullscreen);
     } else if (typeof document !== 'undefined') {
       try {
         if (want) {
           const el = document.documentElement;
           if (el && el.requestFullscreen && !document.fullscreenElement) {
-            el.requestFullscreen().catch(() => { /* ignore */ });
+            el.requestFullscreen().catch(revertFullscreen);
           }
         } else if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => { /* ignore */ });
+          document.exitFullscreen().catch(revertFullscreen);
         }
-      } catch (_) { /* ignore */ }
+      } catch (err) { revertFullscreen(err); }
     }
   }
 
