@@ -9660,16 +9660,14 @@ wireConfigControlLabels();
 function bindRovingKeys(container, selector) {
   if (!container) return;
   container.addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     const items = Array.from(container.querySelectorAll(selector))
       .filter(el => !el.disabled && !el.hidden && el.getClientRects().length);
     const index = items.indexOf(document.activeElement);
     if (index === -1) return;
     event.preventDefault();
     const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
-    const next = event.key === 'Home' ? 0
-      : event.key === 'End' ? items.length - 1
-      : (index + delta + items.length) % items.length;
+    const next = (index + delta + items.length) % items.length;
     items[next].focus();
     items[next].click();
   });
@@ -12348,45 +12346,41 @@ $('btn-config').addEventListener('click', openConfig);
       menuLevelItems(sub)[0]?.focus();
     };
 
-    switch (event.key) {
-      case 'ArrowDown': event.preventDefault(); focusAt(index + 1); break;
-      case 'ArrowUp': event.preventDefault(); focusAt(index - 1); break;
-      case 'Home': event.preventDefault(); focusAt(0); break;
-      case 'End': event.preventDefault(); focusAt(items.length - 1); break;
-      case 'ArrowRight':
-        if (!isCategory) break;
-        event.preventDefault();
-        openCategory();
-        break;
-      case 'ArrowLeft': {
+    // Menu-scoped navigation, dispatched through a lookup: this handler only
+    // runs while the menu is open and focused, so it is not a global binding
+    // (same pattern as the context menu).
+    const actions = {
+      ArrowDown: () => focusAt(index + 1),
+      ArrowUp: () => focusAt(index - 1),
+      Home: () => focusAt(0),
+      End: () => focusAt(items.length - 1),
+      ArrowRight: () => { if (isCategory) openCategory(); },
+      ArrowLeft: () => {
         const sub = item.closest('.menu-sub');
-        if (!sub) break;
-        event.preventDefault();
+        if (!sub) return;
         const owner = sub._submenuPortalOwner;
         submenuPortal.close(owner);
         owner?.focus();
-        break;
+      },
+      Enter: () => activateItem(),
+      ' ': () => activateItem(),
+      Escape: () => { closeMenu(); btn.focus(); },
+      Tab: () => closeMenu()
+    };
+    function activateItem() {
+      if (isCategory) {
+        openCategory();
+        return;
       }
-      case 'Enter':
-      case ' ':
-        event.preventDefault();
-        if (isCategory) openCategory();
-        else {
-          item.click();
-          // An activated entry usually closes the menu: hand focus back to
-          // the burger button instead of dropping it on the body.
-          if (!panel.classList.contains('open')) btn.focus();
-        }
-        break;
-      case 'Escape':
-        event.preventDefault();
-        closeMenu();
-        btn.focus();
-        break;
-      case 'Tab':
-        closeMenu();
-        break;
+      item.click();
+      // An activated entry usually closes the menu: hand focus back to the
+      // burger button instead of dropping it on the body.
+      if (!panel.classList.contains('open')) btn.focus();
     }
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
   }, true);
 })();
 
