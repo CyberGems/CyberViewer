@@ -457,7 +457,10 @@
     padding: 6px 10px;
     border-radius: 8px;
     /* Long translations wrap instead of painting past the window edge;
-       pre-line keeps the intentional line breaks some tooltips carry. */
+       pre-line keeps the intentional line breaks some tooltips carry.
+       max-content keeps short labels on one line: with an auto width the
+       bubble is squeezed to the anchor's remaining space and wraps early. */
+    width: max-content;
     max-width: min(320px, calc(100vw - 16px));
     white-space: pre-line;
     text-align: center;
