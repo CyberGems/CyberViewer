@@ -7953,7 +7953,18 @@ function setSidebarOpen(open, opts = {}) {
   // The strip width changes with the panel, so overflow must be re-measured
   // once the 220ms width transition has settled. Measuring mid-transition
   // marks every caption as overflowing.
-  setTimeout(scheduleMarqueeMeasure, 260);
+  setTimeout(() => {
+    scheduleMarqueeMeasure();
+    // The observer already delivered while the panel was collapsed (the
+    // scrolling root keeps its size), so it will not fire again just because
+    // the panel opened. Re-observing asks for the visible thumbnails again.
+    if (state.sidebarOpen && thumbObserver && sidebar) {
+      sidebar.querySelectorAll('.thumb-item').forEach(el => {
+        thumbObserver.unobserve(el);
+        thumbObserver.observe(el);
+      });
+    }
+  }, 260);
 
   const handle = $('sidebar-handle');
   if (handle) {
