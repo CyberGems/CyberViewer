@@ -25,7 +25,7 @@ describe('sidebar navigation controls', () => {
   });
 
   it('uses the quieter statusbar button treatment in the sidebar', () => {
-    assert.match(css, /#sidebar-controls \.kbd-btn\s*\{[\s\S]*?color:\s*color-mix\([\s\S]*?background:\s*rgba\(var\(--cyber-shell-deep-rgb\), 0\.42\);[\s\S]*?border:\s*1px solid var\(--cyber-border\);[\s\S]*?border-radius:\s*6px;/);
+    assert.match(css, /#sidebar-controls \.kbd-btn\s*\{[\s\S]*?color:\s*color-mix\([\s\S]*?background:\s*rgba\(var\(--cyber-shell-deep-rgb\), 0\.42\);[\s\S]*?border:\s*1px solid var\(--cyber-border\);[\s\S]*?border-radius:\s*var\(--radius-sm\);/);
     assert.match(css, /#sidebar-controls \.kbd-btn:hover:not\(:disabled\):not\(\.is-disabled\)\s*\{[\s\S]*?color:\s*var\(--cyber-accent-ink\);[\s\S]*?transform:\s*translateY\(-1px\);/);
     assert.match(css, /#sidebar-controls #btn-go-start\.cyber-tooltip::after/);
     assert.match(css, /#sidebar-controls #btn-center\.cyber-tooltip::after/);

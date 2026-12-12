@@ -258,7 +258,7 @@ html, body {
   border: 1px solid rgba(var(--accent-rgb), 0.25);
   background: rgba(var(--accent-rgb), 0.08);
   color: var(--accent);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 4px 10px 4px 7px;
   font-size: 11.5px;
   font-weight: 600;
@@ -297,7 +297,7 @@ html, body {
   border: none;
   cursor: pointer;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .suite-brand-mark:hover .suite-brand-name {
@@ -397,7 +397,7 @@ html, body {
   gap: 9px;
   padding: 7px 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-main);
   font-size: 12px;
@@ -494,7 +494,7 @@ html, body {
 .item-img {
   width: 16px;
   height: 16px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   object-fit: contain;
   flex-shrink: 0;
   /* Checkerboard plate so dark or transparent thumbnails stay readable on the
@@ -523,7 +523,7 @@ html, body {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   padding: 1.5px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
@@ -560,7 +560,7 @@ html, body {
 .item-suite-img {
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   object-fit: contain;
 }
@@ -613,7 +613,7 @@ html, body {
   transform: translateX(-50%);
   max-width: 250px;
   padding: 5px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: rgba(2, 6, 17, 0.96);
   border: 1px solid var(--border);
   color: var(--text-main);

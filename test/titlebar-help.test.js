@@ -299,7 +299,7 @@ describe('title bar Help menu', () => {
     assert.doesNotMatch(updateBtn[0], /titlebar-update-label|titlebar-update-icon/);
 
     // Square update button keeps its accent fill without a border or glow.
-    assert.match(css, /\.titlebar-update-btn\s*\{[\s\S]*?height:\s*32px;[\s\S]*?width:\s*32px;[\s\S]*?border-radius:\s*8px;/);
+    assert.match(css, /\.titlebar-update-btn\s*\{[\s\S]*?height:\s*32px;[\s\S]*?width:\s*32px;[\s\S]*?border-radius:\s*var\(--radius-md\);/);
     const updateButtonStyle = css.match(/\.titlebar-update-btn\s*\{([^}]*)\}/)[1];
     const updateHoverStyle = css.match(/\.titlebar-update-btn:hover,\s*\.titlebar-update-btn:focus-visible\s*\{([^}]*)\}/)[1];
     assert.match(updateButtonStyle, /border:\s*0;/);

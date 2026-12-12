@@ -155,11 +155,11 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.match(css, /\.about-version-label\s*\{[\s\S]*?text-transform: uppercase;\s*letter-spacing: 0\.1em;/);
     // section rules + bordered maintenance box + full-width shared modal buttons
     assert.match(css, /\.about-section-rule\s*\{\s*height: 1px;\s*flex: 1;/);
-    assert.match(css, /\.about-maintenance\s*\{[\s\S]*?border: 1px solid var\(--cyber-border\);\s*border-radius: 10px;/);
+    assert.match(css, /\.about-maintenance\s*\{[\s\S]*?border: 1px solid var\(--cyber-border\);\s*border-radius: var\(--radius-lg\);/);
     assert.match(css, /\.about-action-btn\s*\{[\s\S]*?min-height: 40px;/);
     // custom switch (44x24, accent when active)
     // suite strip items
-    assert.match(css, /\.about-suite-app\s*\{[\s\S]*?width: 40px;\s*height: 40px;\s*border-radius: 10px;/);
+    assert.match(css, /\.about-suite-app\s*\{[\s\S]*?width: 40px;\s*height: 40px;\s*border-radius: var\(--radius-lg\);/);
   });
 
   it('localizes the version label and suite strings in English and Spanish', () => {
@@ -223,7 +223,7 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
   it('keeps About actions sentence-case with shared CyberLauncher button styling', () => {
     // .top-btn is uppercase app-wide; About uses sentence-case shared modal buttons.
     assert.match(css, /\.about-action-btn\s*\{[\s\S]*?text-transform: none;/);
-    assert.match(css, /\.top-btn\.btn-primary,\s*\.top-btn\.btn-cancel,\s*\.top-btn\.btn-danger\s*\{[\s\S]*?min-height: 40px;[\s\S]*?padding: 9px 16px;[\s\S]*?border-radius: 12px;[\s\S]*?font-size: 14px;[\s\S]*?font-weight: 500;[\s\S]*?text-transform: none;/);
+    assert.match(css, /\.top-btn\.btn-primary,\s*\.top-btn\.btn-cancel,\s*\.top-btn\.btn-danger\s*\{[\s\S]*?min-height: 40px;[\s\S]*?padding: 9px 16px;[\s\S]*?border-radius: var\(--radius-xl\);[\s\S]*?font-size: 14px;[\s\S]*?font-weight: 500;[\s\S]*?text-transform: none;/);
     assert.match(css, /\.top-btn\.btn-cancel\s*\{\s*border-color: rgba\(var\(--cyber-tint-rgb\), 0\.14\);\s*color: var\(--cyber-text-soft-2\);\s*background: rgba\(var\(--cyber-tint-rgb\), 0\.025\);/);
     assert.match(css, /\.top-btn\.btn-primary\s*\{\s*border-color: rgba\(var\(--cyber-accent-rgb\), 0\.4\);\s*color: var\(--cyber-accent-ink\);\s*background: rgba\(var\(--cyber-accent-rgb\), 0\.2\);\s*font-weight: 700;/);
   });

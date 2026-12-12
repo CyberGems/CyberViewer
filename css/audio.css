@@ -19,7 +19,7 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 7px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: rgba(0, 0, 0, .58);
   color: #f2f8ff;
   font: 600 14px var(--font-ui);
@@ -68,7 +68,7 @@
   flex: 0 0 auto;
   width: 56px;
   height: 56px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   object-fit: cover;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   display: block;
@@ -81,7 +81,7 @@
   display: block;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   line-height: 0;
   pointer-events: auto;
@@ -110,7 +110,7 @@
 #audio-tags:focus-visible {
   outline: 2px solid var(--cyber-accent);
   outline-offset: 3px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 #audio-format {
   display: inline-block;
@@ -172,7 +172,7 @@ body.audio-active.image-error #audio-stage { display: none; }
   width: 100%;
   padding: 7px 9px;
   border: 1px solid var(--cyber-border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--cyber-panel);
   color: var(--cyber-text);
   font: 12px var(--font-ui);
@@ -196,7 +196,7 @@ body.audio-active.image-error #audio-stage { display: none; }
   min-height: 0;
   padding: 0;
   border: 1px solid var(--cyber-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: rgba(var(--cyber-tint-rgb), 0.04);
   color: var(--cyber-text);
   cursor: pointer;
