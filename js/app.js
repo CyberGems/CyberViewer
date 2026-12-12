@@ -1812,39 +1812,7 @@ function updateCenterBtnVisibility() {
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
 }
 
-function buildSidebar() {
-  const container = $('sidebar-inner');
-  if (!container) return;
-  container.innerHTML = '';
-
-  if (thumbObserver) thumbObserver.disconnect();
-  thumbObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const idx = parseInt(entry.target.dataset.index, 10);
-        const img = entry.target.querySelector('.thumb-static');
-        if (img && img.style.opacity === '0') {
-          const isCurrent = idx === state.currentIdx || idx === state.current;
-          // Current thumb: priority. Others wait until main image is ready.
-          loadThumb(idx, img, { priority: isCurrent });
-        }
-      }
-    });
-  }, { root: $('sidebar-scroll'), rootMargin: '400px' });
-
-  const hasImages = state.images.some(im => !im.hidden);
-  const fragment = document.createDocumentFragment();
-
-  if (hasImages) {
-    const startIndicator = document.createElement('div');
-    startIndicator.className = 'sidebar-boundary-label start';
-    startIndicator.textContent = CVI18n.t('hud_start');
-    fragment.appendChild(startIndicator);
-  }
-
-  state.images.forEach((im, i) => {
-    if (im.hidden) return; // No renderizar si está oculto
-
+function createThumbItem(im, i) {
     const item = document.createElement('div');
     item.className = 'thumb-item' + (i === state.currentIdx ? ' active' : '');
     item.dataset.index = i;
@@ -1926,39 +1894,101 @@ function buildSidebar() {
     });
     item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(i));
 
-    fragment.appendChild(item);
-  });
+    return item;
+}
+
+// Cards created per frame. Building a whole large folder in one pass blocked
+// the renderer for seconds, so the rest is appended across frames and the
+// build stops as soon as another one starts.
+const SIDEBAR_BUILD_CHUNK = 80;
+let sidebarBuildToken = 0;
+
+function buildSidebar() {
+  const container = $('sidebar-inner');
+  if (!container) return;
+  const token = ++sidebarBuildToken;
+  container.innerHTML = '';
+
+  if (thumbObserver) thumbObserver.disconnect();
+  thumbObserver = new IntersectionObserver(entries => {
+    const strips = [];
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const idx = parseInt(entry.target.dataset.index, 10);
+      const img = entry.target.querySelector('.thumb-static');
+      if (img && img.style.opacity === '0') {
+        const isCurrent = idx === state.currentIdx || idx === state.current;
+        // Current thumb: priority. Others wait until main image is ready.
+        loadThumb(idx, img, { priority: isCurrent });
+      }
+      // Measure captions once the card is on screen: cards skipped by
+      // content-visibility have no width to measure. While the panel is
+      // closed its width is still sliding, so opening it re-measures instead.
+      if (!state.sidebarOpen) return;
+      const strip = entry.target.querySelector('.thumb-name');
+      if (strip) strips.push(strip);
+    });
+    if (strips.length) scheduleMarqueeMeasure(strips);
+  }, { root: $('sidebar-scroll'), rootMargin: '400px' });
+
+  const entries = [];
+  state.images.forEach((im, i) => { if (!im.hidden) entries.push([im, i]); });
+  const hasImages = entries.length > 0;
 
   if (hasImages) {
-    const endIndicator = document.createElement('div');
-    endIndicator.className = 'sidebar-boundary-label end';
-    endIndicator.textContent = CVI18n.t('hud_end');
-    fragment.appendChild(endIndicator);
+    const startIndicator = document.createElement('div');
+    startIndicator.className = 'sidebar-boundary-label start';
+    startIndicator.textContent = CVI18n.t('hud_start');
+    container.appendChild(startIndicator);
   }
 
-  container.appendChild(fragment);
-  // Names are measured after insertion, when the strip has its final width.
-  scheduleMarqueeMeasure();
-  updateNavVisibility();
-  updateSidebarFolderHeader();
-  updateCenterBtnVisibility();
+  let pos = 0;
+  const appendChunk = () => {
+    if (token !== sidebarBuildToken) return;
+    const fragment = document.createDocumentFragment();
+    const end = Math.min(pos + SIDEBAR_BUILD_CHUNK, entries.length);
+    for (; pos < end; pos++) fragment.appendChild(createThumbItem(entries[pos][0], entries[pos][1]));
+    container.appendChild(fragment);
+    if (pos < entries.length) {
+      requestAnimationFrame(appendChunk);
+      return;
+    }
+    if (hasImages) {
+      const endIndicator = document.createElement('div');
+      endIndicator.className = 'sidebar-boundary-label end';
+      endIndicator.textContent = CVI18n.t('hud_end');
+      container.appendChild(endIndicator);
+    }
+    const active = container.querySelector('.thumb-item.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+    refreshSidebarGifAnimation(state.current);
+    updateNavVisibility();
+    updateSidebarFolderHeader();
+    updateCenterBtnVisibility();
+  };
+  appendChunk();
 }
 
 // Long captions scroll instead of staying cut with an ellipsis. Measuring costs
 // a layout pass per card, so it runs once per rebuild on the next frame, not on
 // every scroll or selection change.
 let marqueeFrame = 0;
-function scheduleMarqueeMeasure() {
+let marqueeQueue = null;
+/** Measure the given caption strips, or every one when called without a list. */
+function scheduleMarqueeMeasure(targets) {
+  if (targets) marqueeQueue = marqueeQueue ? marqueeQueue.concat(targets) : targets.slice();
   cancelAnimationFrame(marqueeFrame);
   marqueeFrame = requestAnimationFrame(() => {
     marqueeFrame = 0;
-    measureMarqueeNames();
+    const queued = marqueeQueue;
+    marqueeQueue = null;
+    measureMarqueeNames(queued || undefined);
   });
 }
 
 function measureMarqueeNames(scope) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const strips = Array.from((scope || document).querySelectorAll('.thumb-name'));
+  const strips = Array.isArray(scope) ? scope : Array.from((scope || document).querySelectorAll('.thumb-name'));
   // Three passes keep every write out of the read loop: interleaving them
   // forced one synchronous layout per card, which stalled large folders.
   const pairs = [];
@@ -1976,7 +2006,9 @@ function measureMarqueeNames(scope) {
     if (reduced) continue;
     // A hidden caption (compact cards) has no width: nothing to scroll.
     if (!strip.clientWidth) continue;
-    const overflow = text.scrollWidth - text.clientWidth;
+    // Measure against the caption box: the text span is inline, so its own
+    // clientWidth is always 0 and every name would look like it overflows.
+    const overflow = text.scrollWidth - strip.clientWidth;
     if (overflow > 0) overflowing.push([strip, text, overflow]);
   }
   for (const [strip, text, overflow] of overflowing) {
@@ -7918,8 +7950,10 @@ function setSidebarOpen(open, opts = {}) {
   // width/opacity transition can actually run. CSS still removes it from the
   // layout once collapsed, via zero width.
   document.body.classList.toggle('sidebar-open', state.sidebarOpen);
-  // The strip width changes with the panel, so overflow must be re-measured.
-  scheduleMarqueeMeasure();
+  // The strip width changes with the panel, so overflow must be re-measured
+  // once the 220ms width transition has settled. Measuring mid-transition
+  // marks every caption as overflowing.
+  setTimeout(scheduleMarqueeMeasure, 260);
 
   const handle = $('sidebar-handle');
   if (handle) {
