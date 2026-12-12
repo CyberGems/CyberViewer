@@ -421,6 +421,33 @@ html[data-theme='light'] #video-autoplay[aria-checked="true"] .video-menu-switch
 html[data-theme='light'] #video-menu .video-menu-divider {
   border-top-color: rgba(var(--cyber-tint-rgb), 0.12);
 }
+/* The transport is chrome, not part of the frame, so it follows the
+   appearance like the rest of the interface instead of staying
+   light-on-black. Chips that float over the frame (speed, seek preview,
+   play flash) keep their dark material, which reads on any frame. */
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls {
+  color: var(--cyber-text);
+}
+html[data-theme='light'] body:is(.video-active, .audio-active) .video-transport {
+  background: linear-gradient(transparent, rgba(247, 249, 252, .55) 45%, rgba(247, 249, 252, .92));
+}
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--cyber-accent-ink) var(--video-progress), rgba(var(--cyber-text-3-rgb), .35) var(--video-progress));
+}
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls input[type="range"]::-moz-range-track {
+  background: rgba(var(--cyber-text-3-rgb), .35);
+}
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls input[type="range"]::-webkit-slider-thumb,
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls input[type="range"]::-moz-range-thumb {
+  background: #ffffff;
+}
+html[data-theme='light'] body:is(.video-active, .audio-active) #video-controls button:hover {
+  background: rgba(var(--cyber-tint-rgb), .08);
+}
+html[data-theme='light'] body.video-active #video-heading {
+  background: linear-gradient(rgba(247, 249, 252, .85), transparent);
+  color: var(--cyber-text);
+}
 
 /* ── YouTube-style refinements ── */
 #video-prev[hidden], #video-next[hidden], #video-auto-advance[hidden] { display: none; }
