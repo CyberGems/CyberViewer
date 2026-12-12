@@ -259,7 +259,9 @@ test('recent folder from the menu opens its first image', async () => {
 
     const recentItem = page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first();
     await expect(recentItem).toBeVisible();
-    await expect(recentItem).toHaveAttribute('title', folder);
+    // The full path is exposed through the app's own tooltip, shown only when
+    // the label is truncated, instead of a native title.
+    expect(await recentItem.evaluate(el => el.dataset.tooltip || el.dataset.tooltipCandidate)).toBe(folder);
     await recentItem.click();
 
     await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
