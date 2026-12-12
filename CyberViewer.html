@@ -896,7 +896,7 @@
 
     <div class="footer-right cyber-tooltip" id="footer-zoom" data-i18n-tooltip="zoom_tooltip" data-tooltip="Nivel de escala ⋅ 100% = 1:1">
       <svg class="footer-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="range" id="zoom-slider" min="0" max="1000" value="500" step="1">
+      <input type="range" id="zoom-slider" min="0" max="1000" value="500" step="1" data-i18n-aria="zoom_hint" aria-label="Zoom">
       <span id="zoom-pct">100%</span>
     </div>
   </div>
@@ -2292,21 +2292,21 @@
 
             <!-- SLIDER INTEGRADO -->
             <div id="slider-locked-container" class="cyber-tooltip" data-i18n-title="resize_slider_tooltip" style="margin-top: 14px; margin-bottom: 2px; display: block;">
-              <input type="range" id="resize-slider" min="10" max="400" value="100" style="width: 100%;">
+              <input type="range" id="resize-slider" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_slider_tooltip" aria-label="Scale">
             </div>
 
             <div id="slider-unlocked-container" style="margin-top: 14px; margin-bottom: 2px; display: none; flex-direction: column; gap: 8px;">
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span data-i18n="resize_width_lbl" style="font-size: 10px; color: var(--cyber-muted); width: 45px; font-family: var(--font-ui); text-transform: uppercase;">ANCHO</span>
                 <div class="cyber-tooltip" data-i18n-title="resize_width_slider_tooltip" style="flex: 1; display: block;">
-                  <input type="range" id="resize-slider-w" min="10" max="400" value="100" style="width: 100%;">
+                  <input type="range" id="resize-slider-w" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_width_lbl" aria-label="Width">
                 </div>
                 <span id="slider-w-pct" style="font-size: 11px; font-family: var(--font-digits); color: var(--cyber-accent); width: 45px; text-align: right;">100%</span>
               </div>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span data-i18n="resize_height_lbl" style="font-size: 10px; color: var(--cyber-muted); width: 45px; font-family: var(--font-ui); text-transform: uppercase;">ALTO</span>
                 <div class="cyber-tooltip" data-i18n-title="resize_height_slider_tooltip" style="flex: 1; display: block;">
-                  <input type="range" id="resize-slider-h" min="10" max="400" value="100" style="width: 100%;">
+                  <input type="range" id="resize-slider-h" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_height_lbl" aria-label="Height">
                 </div>
                 <span id="slider-h-pct" style="font-size: 11px; font-family: var(--font-digits); color: var(--cyber-accent); width: 45px; text-align: right;">100%</span>
               </div>
