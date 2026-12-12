@@ -1,0 +1,52 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+const trayCss = read('css/tray-menu.css');
+const trayHtml = read('tray-menu.html');
+const mainJs = read('main.js');
+
+test('the tray document receives the appearance before it paints', () => {
+  assert.match(trayHtml, /<script src="js\/theme-boot\.js"><\/script>\s*<link rel="stylesheet" href="css\/tray-menu\.css">/,
+    'theme-boot runs before the tray stylesheet');
+  assert.match(mainJs, /loadTrayMenuDocument\(menuWin,[\s\S]*?\{ theme: appearanceThemeName\(\), accent: appearanceAccent\(\) \}/);
+  assert.match(mainJs, /function appearanceThemeName\(\)/);
+  assert.match(mainJs, /function appearanceAccent\(\)/);
+});
+
+test('a changed theme drops the cached tray window', () => {
+  assert.match(mainJs, /newSettings\.appearanceTheme !== prevAppearance\.theme \|\| newSettings\.accentColor !== prevAppearance\.accent/);
+  assert.match(mainJs, /if \(trayMenuWin && !trayMenuWin\.isDestroyed\(\)\) trayMenuWin\.destroy\(\);/);
+});
+
+test('the tray palette ships a block for every appearance theme', () => {
+  assert.match(trayCss, /^:root \{/m);
+  assert.match(trayCss, /html\[data-theme='gray'\] \{/);
+  assert.match(trayCss, /html\[data-theme='light'\] \{[\s\S]*?--tint-rgb: 15, 23, 42;/);
+  // The light card must be pale and the text dark, not the other way round.
+  assert.match(trayCss, /html\[data-theme='light'\] \{[\s\S]*?--text-main: #1f2733;/);
+  assert.match(trayCss, /html\[data-theme='light'\] \{[\s\S]*?rgba\(255, 255, 255, 0\.98\)/);
+});
+
+test('the tray palette follows the accent and the theme tint', () => {
+  assert.match(trayCss, /--accent: var\(--cyber-accent-ink/);
+  assert.match(trayCss, /color-scheme: var\(--cyber-color-scheme, dark\)/);
+  // Overlays follow the theme tint instead of assuming a dark surface. The
+  // only remaining white is the light card surface itself.
+  assert.match(trayCss, /background: rgba\(var\(--tint-rgb\), 0\.05\)/);
+  assert.match(trayCss, /conic-gradient\(rgba\(var\(--tint-rgb\), 0\.08\)/);
+  assert.equal((trayCss.match(/rgba\(255, 255, 255/g) || []).length, 1);
+});
+
+test('the tray document carries the shape tokens it uses', () => {
+  // It does not load app.css, so the scale has to be declared here too.
+  assert.match(trayCss, /--radius-sm: 6px;/);
+  assert.match(trayCss, /--radius-md: 8px;/);
+  assert.match(trayCss, /--disabled-opacity: 0\.38;/);
+});

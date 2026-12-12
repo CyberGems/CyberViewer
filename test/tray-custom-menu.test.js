@@ -109,11 +109,11 @@ describe('suite-standard tray popup wiring', () => {
   });
 
   it('keeps the exit icon red on hover instead of the accent color', () => {
-    assert.match(trayMenuCss, /\.item\.item-danger:hover \.item-ico\s*\{[\s\S]*?color:\s*#ef4444/);
+    assert.match(trayMenuCss, /\.item\.item-danger:hover \.item-ico\s*\{[\s\S]*?color:\s*var\(--status-danger-strong\)/);
   });
 
   it('colors the donate heart red and uses the diamond for the website link', () => {
-    assert.match(trayMenuCss, /\.item\.item-donate:hover \.item-ico\s*\{[\s\S]*?color:\s*#ef4444/);
+    assert.match(trayMenuCss, /\.item\.item-donate:hover \.item-ico\s*\{[\s\S]*?color:\s*var\(--status-danger-strong\)/);
     const helpStart = trayMenuJs.indexOf('function renderHelpView()');
     const suiteStart = trayMenuJs.indexOf('function renderSuiteView()');
     assert.ok(helpStart >= 0 && suiteStart > helpStart);
