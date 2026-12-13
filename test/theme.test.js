@@ -102,6 +102,24 @@ describe('Appearance themes', () => {
     assert.match(light[1], /--cyber-tint-rgb:\s*0,\s*0,\s*0;/);
   });
 
+  it('uses the CyberNotes cyan for the light theme accent', () => {
+    const light = css.match(/html\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/);
+    assert.match(light[1], /--cyber-accent-bright:\s*#00798b;/);
+    assert.match(light[1], /--cyber-brand-accent:\s*#00798b;/);
+    assert.match(light[1], /--cyber-logo-glow-rgb:\s*0,\s*136,\s*163;/);
+
+    const boot = runThemeBoot({ search: '?theme=light&accent=%2300d4ff' });
+    assert.equal(boot.properties.get('--cyber-accent'), '#0088a3');
+    assert.equal(boot.properties.get('--cyber-accent-rgb'), '0, 136, 163');
+    assert.equal(boot.properties.get('--cyber-accent-ink'), '#0e7490');
+    assert.equal(boot.properties.get('--cyber-accent-bright'), '#00798b');
+
+    // Other accents use their own deepened light-theme base.
+    const pink = runThemeBoot({ search: '?theme=light&accent=%23ff2d78' });
+    assert.equal(pink.properties.get('--cyber-accent'), '#f40057');
+    assert.equal(pink.properties.get('--cyber-accent-rgb'), '244, 0, 87');
+  });
+
   it('defaults the appearance theme to CyberViewer in renderer and main', () => {
     assert.match(appJs, /appearanceTheme:\s*'cyberviewer'/);
     assert.match(mainJs, /appearanceTheme:\s*'cyberviewer'/);

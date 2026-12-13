@@ -132,6 +132,7 @@
 
     --cyber-on-accent: #061018;        /* label on a solid accent fill */
     --cyber-on-accent-2: #08111c;
+    --cyber-on-accent-bright: #ffffff; /* label on a bright accent fill */
     --cyber-text-on-panel: #ffffff;    /* text over a translucent panel */
     --cyber-text-bright: #e8fbff;
     --cyber-text-soft-2: #a7b9ce;
@@ -211,6 +212,13 @@
     /* Same subtle level as the window hairlines, so the whole fine-border
        family reads as one. */
     background: rgba(var(--cyber-accent-rgb), 0.22);
+  }
+
+  html[data-theme='light'] #topbar {
+    border-bottom-color: var(--cyber-titlebar-border);
+  }
+  html[data-theme='light'] #topbar::after {
+    background: var(--cyber-titlebar-border);
   }
 
   /* Fine line at the bottom of the window (only when restored / not maximized) */
@@ -2932,6 +2940,7 @@
   .drop-btn:hover {
     background: var(--cyber-accent-bright);
     border-color: var(--cyber-accent-bright);
+    color: var(--cyber-on-accent-bright);
     box-shadow: 0 0 26px rgba(var(--cyber-accent-rgb), 0.45);
     transform: translateY(-1px);
   }
@@ -3093,6 +3102,7 @@
   .err-btn:hover {
     background: var(--cyber-accent-bright);
     border-color: var(--cyber-accent-bright);
+    color: var(--cyber-on-accent-bright);
     box-shadow: 0 0 26px rgba(var(--cyber-accent-rgb), 0.45);
   }
 
@@ -9180,6 +9190,7 @@ html[data-theme='gray'] {
 
   --cyber-on-accent: #101010;
   --cyber-on-accent-2: #101010;
+  --cyber-on-accent-bright: #101010;
   --cyber-text-on-panel: #f4f4f4;
   --cyber-text-bright: #ededed;
   --cyber-text-soft-2: #c4c4c4;
@@ -9249,12 +9260,18 @@ html[data-theme='light'] {
   --cyber-check-a: #dfe5ee;
   --cyber-check-b: #eef2f7;
 
-  /* The cyan is already the family this face uses; the contrast is what
-     needed work. #0596c4 carried only 3.23:1 on the card and 3.41:1 as a
-     label under white text, so the filled buttons and the launcher label were
-     the hardest lines to read. This tone keeps the hue and clears 4.5:1 in
-     both directions. */
-  --cyber-accent-bright: #0c6a82;
+  /* Chrome hairlines. The titlebar separator matches the CyberWall light
+     container border; tab outlines use a mid slate so inactive tabs stay
+     distinguishable on the pale strip (3.13:1 on the tab surface). */
+  --cyber-titlebar-border: #E2E8F0;
+  --cyber-tab-border: #7b8a9e;
+
+  /* Cyan follows the CyberNotes light palette: the neon #00d4ff reads washed
+     out on pale surfaces, so the light theme uses its deeper cyan for fills,
+     borders and glows. The bright tone is the lightest CyberNotes-hue step
+     that still clears 4.5:1 on the pale card, the background and under a
+     white label. */
+  --cyber-accent-bright: #00798b;
   /* Pale surfaces: a soft dark shadow reads as a tooltip edge, a cyan halo does not. */
   --cyber-tip-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
   --cyber-accent2: #e11d64;
@@ -9267,7 +9284,7 @@ html[data-theme='light'] {
   --cyber-icon: #4f46e5;
   --cyber-icon-rgb: 79, 70, 229;
   --cyber-icon-ink: #4338ca;
-  --cyber-logo-glow-rgb: 2, 132, 199;
+  --cyber-logo-glow-rgb: 0, 136, 163;
   --cyber-star: #b45309;
   --cyber-star-rgb: 180, 83, 9;
   --cyber-star-ink: #a16207;
@@ -9278,9 +9295,10 @@ html[data-theme='light'] {
   --cyber-danger-rgb: 220, 38, 38;
   --cyber-danger-ink: #c81e1e;
   --cyber-danger-bright: #e11d48;
-  /* The "Viewer" half of the logo is set in this colour on the pale surface,
-     where the old blue #0284c7 measured 3.88:1. */
-  --cyber-brand-accent: #0e7490;
+  /* The "Viewer" half of the logo uses the CyberNotes light cyan on the pale
+     surface, at the same 4.5:1 step as the accent bright so it stays readable
+     on the card and the background. */
+  --cyber-brand-accent: #00798b;
   /* Titlebar hover keeps the accent family with darkened ink (see base tokens). */
   --cyber-win-hover-ink: var(--cyber-accent-ink);
   --cyber-win-hover-tint-rgb: var(--cyber-accent-rgb);
@@ -9301,7 +9319,7 @@ html[data-theme='light'] {
   --cyber-knob-on: #ffffff;
   --cyber-switch-off: #cbd5e1;
   --cyber-media-switch-knob: #ffffff;
-  --cyber-media-switch-on: var(--cyber-accent-bright);
+  --cyber-media-switch-on: var(--cyber-accent);
 }
 
 /* The viewer canvas keeps a light backdrop, so the drop shadow around the
@@ -9500,7 +9518,7 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   border-color: #d2dae5;
 }
 .theme-preview-light i:first-child { background: #e6ebf2; opacity: 1; }
-.theme-preview-light i:last-child { color: #00d4ff; }
+.theme-preview-light i:last-child { color: #0088a3; }
 #cfg-accent-row.is-theme-disabled {
   opacity: var(--disabled-opacity);
   pointer-events: none;

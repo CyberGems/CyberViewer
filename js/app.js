@@ -8898,10 +8898,11 @@ function setConfigAccentPreview(hex) {
   const modal = $('modal-config');
   if (!modal || !hex) return;
   const theme = document.documentElement.getAttribute('data-theme');
-  modal.style.setProperty('--preview-accent', hex);
-  modal.style.setProperty('--preview-accent-rgb', hexToRgbTriplet(hex));
+  const base = theme === 'light' ? CV_THEME_BOOT.lightAccentBase(hex) : hex;
+  modal.style.setProperty('--preview-accent', base);
+  modal.style.setProperty('--preview-accent-rgb', theme === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(hex) : hexToRgbTriplet(hex));
   // Accent-as-text inside the modal follows the theme's ink; small fills and
-  // borders follow the theme's mid tone; large fills stay vivid.
+  // borders follow the theme's mid tone; large fills use the theme's base.
   modal.style.setProperty('--preview-accent-ink', theme === 'light' ? CV_THEME_BOOT.lightAccentInk(hex) : hex);
   modal.style.setProperty('--preview-accent-mid', theme === 'light' ? CV_THEME_BOOT.lightAccentBright(hex) : hex);
 }
@@ -8956,8 +8957,11 @@ function applyAppearanceTheme(theme, accentColor) {
   const root = document.documentElement;
 
   root.setAttribute('data-theme', t);
-  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : accent);
-  root.style.setProperty('--cyber-accent-rgb', t === 'gray' ? CV_THEME_BOOT.grayAccentRgb : hexToRgbTriplet(accent));
+  const lightBase = t === 'light' ? CV_THEME_BOOT.lightAccentBase(accent) : accent;
+  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : lightBase);
+  root.style.setProperty('--cyber-accent-rgb', t === 'gray'
+    ? CV_THEME_BOOT.grayAccentRgb
+    : (t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(accent) : hexToRgbTriplet(accent)));
   if (t === 'light') {
     root.style.setProperty('--cyber-accent-ink', CV_THEME_BOOT.lightAccentInk(accent));
     root.style.setProperty('--cyber-accent-bright', CV_THEME_BOOT.lightAccentBright(accent));
@@ -8974,6 +8978,7 @@ function applyAppearanceTheme(theme, accentColor) {
   if (previewModal) {
     const preview = previewModal.style.getPropertyValue('--preview-accent').trim();
     if (preview) {
+      previewModal.style.setProperty('--preview-accent-rgb', t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(preview) : hexToRgbTriplet(preview));
       previewModal.style.setProperty('--preview-accent-ink', t === 'light' ? CV_THEME_BOOT.lightAccentInk(preview) : preview);
       previewModal.style.setProperty('--preview-accent-mid', t === 'light' ? CV_THEME_BOOT.lightAccentBright(preview) : preview);
     }
