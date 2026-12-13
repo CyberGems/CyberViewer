@@ -74,6 +74,37 @@
   // Light-theme tones per accent swatch (the data-color values in
   // CyberViewer.html). Hues reuse the semantic colours already tuned in the
   // light theme block of app.css (accent2/3, danger, star, brand-accent).
+  // The cyan base follows the CyberNotes light palette: the neon #00d4ff reads
+  // washed out on pale surfaces, so the light theme uses its deeper cyan for
+  // fills, borders and glows while the ink keeps text contrast.
+  const LIGHT_ACCENT_BASE = {
+    '#00d4ff': '#0088a3',
+    '#ff2d78': '#f40057',
+    '#a8ff3e': '#4c8b00',
+    '#ffae00': '#a67100',
+    '#b967ff': '#aa45ff',
+    '#4d8dff': '#2574ff',
+    '#ff5c6c': '#f80018',
+    '#45e0c0': '#178c74'
+  };
+  const LIGHT_ACCENT_BASE_RGB = {
+    '#00d4ff': '0, 136, 163',
+    '#ff2d78': '244, 0, 87',
+    '#a8ff3e': '76, 139, 0',
+    '#ffae00': '166, 113, 0',
+    '#b967ff': '170, 69, 255',
+    '#4d8dff': '37, 116, 255',
+    '#ff5c6c': '248, 0, 24',
+    '#45e0c0': '23, 140, 116'
+  };
+  // Resolve a swatch key from either the saved accent or a light base already
+  // applied to a preview, so theme switches keep the same tuned tones.
+  function lightAccentKey(value) {
+    const key = String(value || '').toLowerCase();
+    if (LIGHT_ACCENT_BASE[key]) return key;
+    const baseKey = Object.keys(LIGHT_ACCENT_BASE).find(k => LIGHT_ACCENT_BASE[k] === key);
+    return baseKey || key;
+  }
   const LIGHT_ACCENT_INK = {
     '#00d4ff': '#0e7490',
     '#ff2d78': '#c01a58',
@@ -85,25 +116,28 @@
     '#45e0c0': '#0f766e'
   };
   const LIGHT_ACCENT_BRIGHT = {
-    '#00d4ff': '#0596c4',
-    '#ff2d78': '#d6336c',
-    '#a8ff3e': '#4f8f00',
-    '#ffae00': '#d97706',
-    '#b967ff': '#8b5cf6',
-    '#4d8dff': '#2563eb',
-    '#ff5c6c': '#dc2626',
-    '#45e0c0': '#0d9488'
+    '#00d4ff': '#00798b',
+    '#ff2d78': '#d9004e',
+    '#a8ff3e': '#437b00',
+    '#ffae00': '#936400',
+    '#b967ff': '#9a24ff',
+    '#4d8dff': '#045eff',
+    '#ff5c6c': '#dc0016',
+    '#45e0c0': '#157b66'
   };
 
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
 
-  root.style.setProperty('--cyber-accent', theme === 'gray' ? GRAY_ACCENT : accent);
-  root.style.setProperty('--cyber-accent-rgb', theme === 'gray' ? GRAY_ACCENT_RGB : rgbString(accent));
+  const accentKey = accent.toLowerCase();
+  const lightBase = theme === 'light' ? (LIGHT_ACCENT_BASE[accentKey] || accent) : accent;
+  root.style.setProperty('--cyber-accent', theme === 'gray' ? GRAY_ACCENT : lightBase);
+  root.style.setProperty('--cyber-accent-rgb', theme === 'gray'
+    ? GRAY_ACCENT_RGB
+    : (theme === 'light' ? (LIGHT_ACCENT_BASE_RGB[accentKey] || rgbString(lightBase)) : rgbString(accent)));
   if (theme === 'light') {
-    const key = accent.toLowerCase();
-    root.style.setProperty('--cyber-accent-ink', LIGHT_ACCENT_INK[key] || darken(accent, 0.62));
-    root.style.setProperty('--cyber-accent-bright', LIGHT_ACCENT_BRIGHT[key] || darken(accent, 0.62));
+    root.style.setProperty('--cyber-accent-ink', LIGHT_ACCENT_INK[accentKey] || darken(accent, 0.62));
+    root.style.setProperty('--cyber-accent-bright', LIGHT_ACCENT_BRIGHT[accentKey] || darken(accent, 0.62));
   } else {
     root.style.setProperty('--cyber-accent-ink', theme === 'gray' ? GRAY_ACCENT_INK : accent);
   }
@@ -124,7 +158,12 @@
     grayAccent: GRAY_ACCENT,
     grayAccentRgb: GRAY_ACCENT_RGB,
     grayAccentInk: GRAY_ACCENT_INK,
-    lightAccentInk: accent => LIGHT_ACCENT_INK[String(accent || '').toLowerCase()] || darken(accent, 0.62),
-    lightAccentBright: accent => LIGHT_ACCENT_BRIGHT[String(accent || '').toLowerCase()] || darken(accent, 0.62)
+    lightAccentBase: accent => LIGHT_ACCENT_BASE[lightAccentKey(accent)] || accent,
+    lightAccentBaseRgb: accent => {
+      const key = lightAccentKey(accent);
+      return LIGHT_ACCENT_BASE_RGB[key] || rgbString(LIGHT_ACCENT_BASE[key] || accent);
+    },
+    lightAccentInk: accent => LIGHT_ACCENT_INK[lightAccentKey(accent)] || darken(accent, 0.62),
+    lightAccentBright: accent => LIGHT_ACCENT_BRIGHT[lightAccentKey(accent)] || darken(accent, 0.62)
   };
 })();

@@ -75,6 +75,12 @@ body.ghost-mode #image-tabs, body.ghost-mode #tab-switcher { display: none; }
   border-color: rgba(var(--cyber-accent-rgb), .45);
   box-shadow: 0 10px 26px rgba(0, 0, 0, .55), inset 0 2px 0 var(--cyber-accent);
 }
+html[data-theme='light'] .image-tab-shell {
+  border-color: var(--cyber-tab-border);
+}
+html[data-theme='light'] .image-tab-shell.active {
+  border-color: rgba(var(--cyber-accent-rgb), .45);
+}
 body.tab-drag-active { user-select: none; }
 body.tab-drag-active #image-tab-list { cursor: grabbing; }
 body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
