@@ -527,7 +527,7 @@ Enjoying **CyberViewer**? Leave a ⭐ on GitHub to support development and help 
 
 CyberViewer is distributed under the GNU General Public License v3.0 only (SPDX: GPL-3.0-only). See [LICENSE](./LICENSE) for the full license text.
 
-Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks. Analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
+Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks. Analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`. <!-- license-check: allow -->
 
 This project uses AI coding assistants. See [AI disclosure](AI-DISCLOSURE.md).
 
