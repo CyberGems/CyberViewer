@@ -369,6 +369,8 @@ npm start
 npm test
 npm run lint
 npm run test:workspace # regresión de imágenes y pestañas con perfil aislado
+npm run test:e2e       # suite de interfaz con Playwright y perfil aislado
+npm run test:e2e:desktop # arranca, cierra y relanza la app real (escritorio Windows)
 npm run test:video     # pruebas de video aisladas; requiere FFmpeg en PATH (solo desarrollo)
 npm run test:youtube   # pruebas reales de YouTube/playlists con perfil aislado; requiere internet
 npm run i18n:sync       # regenera los catálogos desde i18n/locales/

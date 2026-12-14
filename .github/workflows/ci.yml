@@ -106,6 +106,32 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+  e2e-desktop:
+    name: Desktop E2E (lifecycle)
+    # Needs a real Windows desktop: the suite launches the app, clicks its
+    # native-framed title bar and restarts it over the same profile. It also
+    # asserts on IPC counters written by the app itself (CV_TEST_IPC_COUNTERS,
+    # inert unless set), so a duplicate save fails the run.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e:desktop
+      - name: Upload desktop E2E report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-e2e-report
+          path: |
+            playwright-report-desktop/
+            test-results-desktop/
+          if-no-files-found: ignore
+          retention-days: 7
   mp3-tags:
     name: MP3 Tag Editor Tests
     runs-on: windows-latest
