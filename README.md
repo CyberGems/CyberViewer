@@ -369,6 +369,8 @@ npm start
 npm test
 npm run lint
 npm run test:workspace # isolated image/tab regression tests
+npm run test:e2e       # Playwright UI suite with an isolated profile
+npm run test:e2e:desktop # starts, closes and relaunches the real app (Windows desktop)
 npm run test:video     # isolated video tests; requires FFmpeg on PATH (development only)
 npm run test:youtube   # live YouTube/playlist tests with an isolated profile; requires internet
 npm run i18n:sync       # regenerate the catalogs from i18n/locales/
