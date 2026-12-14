@@ -525,7 +525,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 
 CyberViewer se distribuye bajo la Licencia Pública General GNU v3.0 solo (identificador SPDX: GPL-3.0-only). Consulta [LICENSE](./LICENSE) para el texto completo de la licencia.
 
-Las formas de onda se analizan localmente en segundo plano con [FFmpeg](https://ffmpeg.org/) incluido, también para pistas largas. El análisis procesa las muestras en un arreglo fijo de picos, sin conservar la pista decodificada en memoria. El ejecutable de Windows procede de [las compilaciones de Gyan](https://www.gyan.dev/ffmpeg/builds/) mediante [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), bajo GPLv3. Su licencia, información de compilación y enlace al código fuente correspondiente se incluyen junto al ejecutable en `resources/app.asar.unpacked/node_modules/ffmpeg-static/`.
+Las formas de onda se analizan localmente en segundo plano con [FFmpeg](https://ffmpeg.org/) incluido, también para pistas largas. El análisis procesa las muestras en un arreglo fijo de picos, sin conservar la pista decodificada en memoria. El ejecutable de Windows procede de [las compilaciones de Gyan](https://www.gyan.dev/ffmpeg/builds/) mediante [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), bajo GPLv3. Su licencia, información de compilación y enlace al código fuente correspondiente se incluyen junto al ejecutable en `resources/app.asar.unpacked/node_modules/ffmpeg-static/`. <!-- license-check: allow -->
 
 Este proyecto usa asistentes de programación con IA. Consulta la [declaración de uso de IA](AI-DISCLOSURE.es.md).
 
