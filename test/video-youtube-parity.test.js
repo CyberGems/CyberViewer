@@ -180,7 +180,7 @@ describe('video player youtube parity (phase 1)', () => {
     // left it invisible) and the More button keeps its hover while open.
     assert.match(css, /\.video-speed-track \{[^}]*position: relative;[^}]*touch-action: none;/);
     assert.match(css, /\.video-speed-fill \{[^}]*background: var\(--cyber-accent\);/);
-    assert.match(css, /\.video-speed-thumb \{[^}]*background: #f5fbff;\s*border: 2px solid var\(--cyber-accent\);/);
+    assert.match(css, /\.video-speed-thumb \{[^}]*background: rgb\(var\(--cyber-text-2-rgb\)\);\s*border: 2px solid var\(--cyber-accent\);/);
     assert.match(css, /#video-more\[aria-expanded="true"\], #video-more\[aria-expanded="true"\]:hover \{ background: rgba\(var\(--cyber-tint-rgb\), 0\.12\); \}/);
   });
 

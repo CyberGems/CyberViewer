@@ -43,3 +43,14 @@ test('a completed tray document releases its cancellation listeners', async () =
   assert.equal(f.window.listenerCount('close'), 0);
   assert.equal(f.window.listenerCount('closed'), 0);
 });
+
+test('the appearance query reaches the tray document', async () => {
+  const window = new EventEmitter();
+  let args = null;
+  window.isDestroyed = () => false;
+  window.webContents = { isDestroyed: () => false, stop: () => {} };
+  window.loadFile = (...rest) => { args = rest; return Promise.resolve(); };
+  const loading = loadTrayMenuDocument(window, 'tray-menu.html', () => {}, { theme: 'light', accent: '#00d4ff' });
+  assert.equal(await loading.done, true);
+  assert.deepEqual(args, ['tray-menu.html', { query: { theme: 'light', accent: '#00d4ff' } }]);
+});

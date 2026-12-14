@@ -104,7 +104,7 @@ describe('nav arrow badge tooltips', () => {
     assert.match(videoCss, /\.video-sound\.audio-unavailable #video-volume \{ display: none; \}/);
     assert.match(videoCss, /\.video-sound\.audio-unavailable \.video-icon-sound \{ display: none; \}/);
     assert.match(videoCss, /\.video-sound\.audio-unavailable \.video-icon-muted \{ display: initial; \}/);
-    assert.doesNotMatch(videoCss, /audio-unavailable #video-mute,[^}]*opacity: \.38/);
+    assert.doesNotMatch(videoCss, /audio-unavailable #video-mute,[^}]*opacity: var\(--disabled-opacity\)/);
   });
 
   it('keeps the sibling arrows visible, disabled with their own hint', () => {
@@ -116,7 +116,7 @@ describe('nav arrow badge tooltips', () => {
     assert.match(appJs, /'video-prev', 'video-next'/);
     assert.doesNotMatch(html, /id="video-prev" hidden/);
     assert.doesNotMatch(html, /id="video-next" hidden/);
-    assert.match(videoCss, /#video-prev\.is-disabled, #video-next\.is-disabled \{ opacity: \.38;/);
+    assert.match(videoCss, /#video-prev\.is-disabled, #video-next\.is-disabled \{ opacity: var\(--disabled-opacity\);/);
   });
 
   it('shows a persistent speed chip that fades with the controls', () => {
@@ -215,8 +215,9 @@ describe('nav arrow badge tooltips', () => {
     assert.match(visuals, /coverBtn\.hidden = false/);
     assert.match(visuals, /coverBtn\.hidden = true/);
     const audioCss = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
-    assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent\); \}/);
-    assert.match(audioCss, /#audio-tags:hover \{ color: var\(--cyber-accent\); \}/);
+    // Accent ink, not the vivid accent: the caption also sits on the light theme.
+    assert.match(audioCss, /\.audio-name-btn:hover \{ color: var\(--cyber-accent-ink\); \}/);
+    assert.match(audioCss, /#audio-tags:hover \{ color: var\(--cyber-accent-ink\); \}/);
     assert.match(audioCss, /\.audio-cover-btn\[hidden\] \{ display: none; \}/);
     const ui = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
     for (const lang of ['en', 'es']) assert.ok(ui[lang].audio_props_hint.trim(), `${lang}.audio_props_hint`);

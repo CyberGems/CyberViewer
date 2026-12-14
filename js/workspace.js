@@ -181,7 +181,10 @@ window.CVWorkspace = (() => {
       const entry = folderScanCache.get(dir);
       if (entry) { entry.files = neighbors; entry.scannedAt = Date.now(); }
       restoreSidebar(tab, { alreadyBuilt: true });
-    } catch (error) { console.error('Unable to scan tab folder:', error); }
+    } catch (error) {
+      console.error('Unable to scan tab folder:', error);
+      window.showToast?.(text('toast_scan_error'), 'error');
+    }
   }
   function restoreSidebar(tab, { alreadyBuilt = false } = {}) {
     const hidden = new Set(tab.hiddenPaths.map(pathKey));
@@ -283,16 +286,42 @@ window.CVWorkspace = (() => {
     const anchor = model.tabs.indexOf(model.active);
     const base = anchor < 0 ? model.tabs.length : anchor + 1;
     let placed = 0;
+    // Moving a tab is an indexOf + splice on a growing array, so doing it per
+    // file made opening a folder quadratic. New tabs with no explicit
+    // position are the common case: collect them and reorder once below.
+    const pending = [];
+    let batchable = nextToCurrent && insertion === null;
     try {
       for (let index = 0; index < accepted.length; index++) {
         const file = accepted[index];
         const tab = model.open(imageForFile(file, { reusePath }), {
           activate: false, source: options.source, view: options.view, reusePath
         });
-        if (!known.has(tab) && sidebarStatePerTab()) tab.sidebarOpen = !!state.sidebarOpen;
+        const fresh = !known.has(tab);
+        if (fresh && sidebarStatePerTab()) tab.sidebarOpen = !!state.sidebarOpen;
         if (insertion !== null) model.moveTo(tab.id, insertion++);
-        else if (nextToCurrent && (!known.has(tab) || repositionReused)) model.moveTo(tab.id, base + placed++);
+        else if (nextToCurrent && (fresh || repositionReused)) {
+          if (batchable && fresh) {
+            pending.push(tab);
+          } else {
+            // Leave batching: apply what was collected, then move one by one.
+            const first = base + placed - pending.length;
+            pending.forEach((batched, k) => model.moveTo(batched.id, first + k));
+            pending.length = 0;
+            batchable = false;
+            model.moveTo(tab.id, base + placed);
+          }
+          placed++;
+        }
         if (index === initialIdx) target = tab;
+      }
+      if (pending.length) {
+        const moving = new Set(pending);
+        const rest = model.tabs.filter(tab => !moving.has(tab));
+        // All pending tabs are new and were appended at the end, so inserting
+        // them in order at the anchor reproduces the sequential moves.
+        rest.splice(base, 0, ...pending);
+        model.tabs = rest;
       }
     } catch (error) {
       showToast(text('tabs_limit'), 'warning');
@@ -307,8 +336,12 @@ window.CVWorkspace = (() => {
     return !!target;
   }
   function dropFiles(files, { insertAt = null, replace = false } = {}) {
+    if (!canSwitch()) return false;
     const accepted = Array.from(files).filter(window.CVFormats.isSupportedFile);
-    if (!accepted.length || !canSwitch()) return false;
+    if (!accepted.length) {
+      window.showToast?.(text('toast_unsupported'), 'warning');
+      return false;
+    }
     if (!replace || !model.active) return openFiles(accepted, 0, { insertAt });
     const previous = model.active;
     const position = model.tabs.indexOf(previous);
@@ -733,6 +766,14 @@ window.CVWorkspace = (() => {
     }, true);
   }
 
+  // The media icon only depends on the type, so build each SVG once and clone
+  // it: a 1000-tab open paid for 1000 identical icon builds.
+  const mediaIconCache = new Map();
+  function cachedMediaIcon(type) {
+    if (!mediaIconCache.has(type)) mediaIconCache.set(type, iconSvg(type));
+    return mediaIconCache.get(type).cloneNode(true);
+  }
+
   function render() {
     const bar = $('image-tabs');
     const list = $('image-tab-list');
@@ -764,7 +805,7 @@ window.CVWorkspace = (() => {
         const mediaIcon = document.createElement('span'); mediaIcon.className = 'image-tab-media-icon'; mediaIcon.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span'); label.className = 'image-tab-name';
         const duplicateIcon = document.createElement('span'); duplicateIcon.className = 'image-tab-duplicate'; duplicateIcon.setAttribute('aria-hidden', 'true');
-        duplicateIcon.append(iconSvg('copy'));
+        duplicateIcon.append(cachedMediaIcon('copy'));
         // Per-tab sidebar state: a small dot marks tabs whose sidebar is open.
         const sidebarDot = document.createElement('span'); sidebarDot.className = 'image-tab-sidebar-open'; sidebarDot.setAttribute('aria-hidden', 'true');
         button.append(dot, mediaIcon, label, duplicateIcon, sidebarDot);
@@ -772,11 +813,17 @@ window.CVWorkspace = (() => {
         ttBind(button);
         button.addEventListener('click', () => void activate(tab.id));
         const close = document.createElement('button');
-        close.type = 'button'; close.className = 'image-tab-close'; close.append(iconSvg('x'));
+        close.type = 'button'; close.className = 'image-tab-close'; close.append(cachedMediaIcon('x'));
         close.addEventListener('click', () => closeTabs([tab.id]));
         shell.append(button, close);
         shell.addEventListener('auxclick', event => { if (event.button === 1) { event.preventDefault(); closeTabs([tab.id]); } });
         shell.addEventListener('contextmenu', event => showCustomContextMenu(event, 'tab', { id: tab.id }));
+        // Keep the parts the update pass needs: querying them per tab on every
+        // render was a measurable slice of a large open.
+        shell._tabButton = button;
+        shell._tabClose = close;
+        shell._mediaIcon = mediaIcon;
+        shell._tabName = label;
       }
       nodes.delete(tab.id);
       const active = tab.id === model.activeId;
@@ -786,23 +833,23 @@ window.CVWorkspace = (() => {
       shell.classList.toggle('duplicate', duplicate);
       const sidebarOpen = sidebarStatePerTab() && tab.sidebarOpen === true;
       shell.classList.toggle('sidebar-open', sidebarOpen);
-      const button = shell.querySelector('.image-tab');
+      const button = shell._tabButton;
       button.setAttribute('aria-selected', String(active));
       button.tabIndex = active ? 0 : -1;
       const name = tab.image.file.name;
       const mediaType = mediaTypeForTab(tab);
-      const mediaIcon = button.querySelector('.image-tab-media-icon');
+      const mediaIcon = shell._mediaIcon;
       if (mediaIcon.dataset.mediaType !== mediaType) {
-        mediaIcon.replaceChildren(iconSvg(mediaType));
+        mediaIcon.replaceChildren(cachedMediaIcon(mediaType));
         mediaIcon.dataset.mediaType = mediaType;
       }
       mediaIcon.hidden = state.settings.app.showTabMediaIcons === false;
       button.setAttribute('aria-label', name + (edited(tab) ? ` (${text('tabs_unsaved')})` : '') +
         (duplicate ? ` (${text('tabs_also_open')})` : '') +
         (sidebarOpen ? ` (${text('tabs_sidebar_open')})` : ''));
-      button.querySelector('.image-tab-name').textContent = name;
-      shell.querySelector('.image-tab-close').setAttribute('aria-label', text('tabs_close_named').replace('{name}', name));
-      shell.querySelector('.image-tab-close').tabIndex = active ? 0 : -1;
+      shell._tabName.textContent = name;
+      shell._tabClose.setAttribute('aria-label', text('tabs_close_named').replace('{name}', name));
+      shell._tabClose.tabIndex = active ? 0 : -1;
       if (list.children[position] !== shell) list.insertBefore(shell, list.children[position] || null);
       if (button === document.activeElement || button.matches(':hover')) prepareTooltip(button);
       position++;
@@ -867,6 +914,9 @@ window.CVWorkspace = (() => {
     } else if (focus) button.focus();
   }
   function renderSwitcher() {
+    // The last tab may close (Ctrl+W) while the switcher is open: hide it
+    // instead of leaving an empty panel with focus on a hidden button.
+    if (!model.tabs.length && !$('tab-switcher').hidden) closeSwitcher();
     const query = $('tab-search').value.toLowerCase();
     $('tab-search').placeholder = text('tabs_search');
     $('tab-search').setAttribute('aria-label', text('tabs_search'));
@@ -904,7 +954,9 @@ window.CVWorkspace = (() => {
       fragment.append(row);
     }
     if (!fragment.childNodes.length) {
-      const empty = document.createElement('p'); empty.className = 'tab-switcher-empty'; empty.textContent = text('tabs_search_empty'); fragment.append(empty);
+      const empty = document.createElement('p'); empty.className = 'tab-switcher-empty';
+      empty.textContent = query ? text('tabs_search_empty') : text('tabs_none_open');
+      fragment.append(empty);
     }
     list.append(fragment);
   }
@@ -1167,7 +1219,11 @@ window.CVWorkspace = (() => {
     const tab = model.tabs.find(item => item.id === id);
     if (!tab) return;
     const result = await window.electronAPI.registerPaths([filePath]);
-    if (!result.registered?.length || !model.tabs.includes(tab)) return;
+    if (!model.tabs.includes(tab)) return;
+    if (!result.registered?.length) {
+      window.showToast?.(text('toast_relocate_error'), 'error');
+      return;
+    }
     const existing = model.findPath(result.registered[0]);
     if (existing && existing !== tab) { await activate(existing.id); return; }
     clearHistory(tab);

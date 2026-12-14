@@ -266,9 +266,9 @@
   </div>
   <button class="win-btn" id="btn-about" data-i18n-tt="about" data-tooltip-kbd="F1" style="display:none">&#9432;&#xFE0E;</button>
   <div class="win-sep" aria-hidden="true"></div>
-  <button class="win-btn" id="win-min" data-i18n-tt="minimize" data-tooltip="Minimizar" data-tooltip-kbd="Win+↓"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-  <button class="win-btn" id="win-max" data-i18n-tt="maximize" data-tooltip="Maximizar" data-tooltip-kbd="Win+↑"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
-  <button class="win-btn" id="win-close" data-i18n-tt="close" data-tooltip="Cerrar" data-tooltip-kbd="Alt+F4"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+  <button class="win-btn" id="win-min" data-i18n-tt="minimize" data-i18n-aria="minimize" aria-label="Minimize" data-tooltip-kbd="Win+↓"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+  <button class="win-btn" id="win-max" data-i18n-tt="maximize" data-i18n-aria="maximize" aria-label="Maximize" data-tooltip-kbd="Win+↑"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button>
+  <button class="win-btn" id="win-close" data-i18n-tt="close" data-i18n-aria="close" aria-label="Close" data-tooltip-kbd="Alt+F4"><svg class="win-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
 </div>
 <nav id="image-tabs" aria-label="Pestañas de imágenes" data-i18n-aria="aria_image_tabs" hidden>
   <button type="button" id="image-tabs-scroll-left" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_prev" aria-label="Desplazar pestañas a la izquierda" hidden>
@@ -374,7 +374,7 @@
 
     <!-- Edge rail (full-height line) + handle pill (toggle) -->
     <div id="sidebar-edge-rail" aria-hidden="true"></div>
-    <button id="sidebar-handle" class="kbd-btn tooltip-right cyber-tooltip" type="button" data-tooltip="Mostrar imágenes en carpeta y activar escaneo">
+    <button id="sidebar-handle" class="kbd-btn tooltip-right cyber-tooltip" type="button" aria-controls="sidebar" aria-expanded="false" data-i18n-tooltip="sidebar_show_tip">
       <span id="sidebar-handle-arrow" aria-hidden="true">◂</span>
     </button>
 
@@ -777,21 +777,21 @@
 
       <!-- SLIDESHOW HUD (visible while presentation is active) -->
       <div id="slideshow-hud" hidden aria-hidden="true" role="toolbar" aria-label="Slideshow" data-i18n-aria="aria_slideshow">
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-prev" data-i18n-title="ss_prev_title" data-tooltip="Anterior" aria-label="Previous" data-i18n-aria="aria_prev">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-prev" data-i18n-title="ss_prev_title" aria-label="Previous" data-i18n-aria="aria_prev">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <button type="button" class="ss-btn ss-play cyber-tooltip" id="ss-play" data-i18n-title="ss_play_title" data-tooltip="Reproducir" aria-label="Play" data-i18n-aria="aria_play">
+        <button type="button" class="ss-btn ss-play cyber-tooltip" id="ss-play" data-i18n-title="ss_play_title" aria-label="Play" data-i18n-aria="aria_play">
           <svg class="ss-ico ss-ico-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
           <svg class="ss-ico ss-ico-pause" viewBox="0 0 24 24" fill="currentColor" hidden aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
         </button>
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-next" data-i18n-title="ss_next_title" data-tooltip="Siguiente" aria-label="Next" data-i18n-aria="aria_next">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-next" data-i18n-title="ss_next_title" aria-label="Next" data-i18n-aria="aria_next">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <span class="ss-sep" aria-hidden="true"></span>
-        <button type="button" class="ss-btn cyber-tooltip" id="ss-loop" data-i18n-title="ss_loop_on_title" data-tooltip="Loop" aria-pressed="true" aria-label="Loop" data-i18n-aria="aria_loop">
+        <button type="button" class="ss-btn cyber-tooltip" id="ss-loop" data-i18n-title="ss_loop_on_title" aria-pressed="true" aria-label="Loop" data-i18n-aria="aria_loop">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
         </button>
-        <label class="ss-interval-wrap cyber-tooltip" data-i18n-title="ss_interval_title" data-tooltip="Intervalo">
+        <label class="ss-interval-wrap cyber-tooltip" data-i18n-title="ss_interval_title">
           <select id="ss-interval" class="ss-interval" aria-label="Interval" data-i18n-aria="aria_interval">
             <option value="2000">2s</option>
             <option value="3000" selected>3s</option>
@@ -801,42 +801,42 @@
         </label>
         <span class="ss-status" id="ss-status" aria-live="polite"></span>
         <span class="ss-sep" aria-hidden="true"></span>
-        <button type="button" class="ss-btn ss-stop cyber-tooltip" id="ss-stop" data-i18n-title="ss_stop_title" data-tooltip="Detener" aria-label="Stop" data-i18n-aria="aria_stop">
+        <button type="button" class="ss-btn ss-stop cyber-tooltip" id="ss-stop" data-i18n-title="ss_stop_title" aria-label="Stop" data-i18n-aria="aria_stop">
           <svg class="ss-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
         </button>
       </div>
 
       <!-- Toolbar edge handle: reopen/collapse action bar in place (like sidebar) -->
-      <button type="button" id="toolbar-handle" class="cyber-tooltip" data-i18n-title="toolbar_handle_show" title="Show action bar" aria-controls="kbd-hint" aria-expanded="true">
+      <button type="button" id="toolbar-handle" class="cyber-tooltip" data-i18n-title="toolbar_handle_show" aria-controls="kbd-hint" aria-expanded="true">
         <span id="toolbar-handle-chevron" aria-hidden="true">▴</span>
       </button>
 
       <!-- INTERACTIVE HUD: docked chrome in window mode, floating in fullscreen -->
       <div id="kbd-hint" role="toolbar" aria-label="Image tools" data-i18n-aria="aria_image_tools">
-        <button class="kbd-btn kbd-always" id="btn-open-hud" data-i18n-title="open_title" title="Abrir imagen (Ctrl+O)"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg><span data-i18n="open_dir">ABRIR</span></button>
-        <button class="kbd-btn needs-image" id="btn-show-folder" data-i18n-title="show_folder_title" title="Mostrar en Carpeta (W)"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m9.5 14.5 5-5"/><path d="M11 9.5h3.5V13"/></svg><span data-i18n="show_folder">SHOW</span></button>
+        <button class="kbd-btn kbd-always" id="btn-open-hud" data-i18n-title="open_title"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg><span data-i18n="open_dir">ABRIR</span></button>
+        <button class="kbd-btn needs-image" id="btn-show-folder" data-i18n-title="show_folder_title"><svg class="kbd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m9.5 14.5 5-5"/><path d="M11 9.5h3.5V13"/></svg><span data-i18n="show_folder">SHOW</span></button>
         <div class="kbd-sep needs-image"></div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-fit-hud" data-i18n-title="fit_title" data-tooltip="Ajustar a la ventana (B)" aria-label="Ajustar" data-i18n-aria="aria_fit">
+        <button class="kbd-btn needs-image kbd-icon" id="btn-fit-hud" data-i18n-title="fit_title" aria-label="Ajustar" data-i18n-aria="aria_fit">
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         </button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-orig-hud" data-i18n-title="orig_title" data-tooltip="Ver al tamaño real (A)" aria-label="1:1">1:1</button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-fs-hud" data-i18n-title="fs_title" data-i18n-aria="fs_title" data-tooltip="Pantalla completa (Enter)" aria-label="Pantalla completa">
+        <button class="kbd-btn needs-image kbd-icon" id="btn-orig-hud" data-i18n-title="orig_title" aria-label="1:1">1:1</button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-fs-hud" data-i18n-title="fs_title" data-i18n-aria="fs_title" aria-label="Pantalla completa">
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M4 4l5 5M15 4h5v5M20 4l-5 5M4 15v5h5M4 20l5-5M15 20h5v-5M20 20l-5-5"/></svg>
         </button>
         <div class="kbd-sep needs-image"></div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-slideshow" data-i18n-title="ss_title" data-i18n-aria="ss_title" data-tooltip="Presentación (S)" aria-label="Presentación">
+        <button class="kbd-btn needs-image kbd-icon" id="btn-slideshow" data-i18n-title="ss_title" data-i18n-aria="ss_title" aria-label="Presentación">
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/><rect x="6" y="5" width="15" height="15" rx="2"/><path d="M12 10v5l4-2.5-4-2.5z" fill="currentColor" stroke="none"/></svg>
         </button>
         <div class="kbd-sep needs-image"></div>
         <div class="edit-cluster needs-image" id="edit-cluster">
-          <button class="kbd-btn kbd-icon" id="btn-history-undo" data-i18n-title="history_undo_title" data-i18n-aria="edit_undo" data-tooltip="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>
+          <button class="kbd-btn kbd-icon" id="btn-history-undo" data-i18n-title="history_undo_title" data-i18n-aria="edit_undo" aria-label="Deshacer" disabled>
             <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
           </button>
-          <button class="kbd-btn kbd-icon" id="btn-history-redo" data-i18n-title="history_redo_title" data-i18n-aria="edit_redo" data-tooltip="Rehacer (Ctrl+Y)" aria-label="Rehacer" disabled>
+          <button class="kbd-btn kbd-icon" id="btn-history-redo" data-i18n-title="history_redo_title" data-i18n-aria="edit_redo" data-tooltip-kbd="Ctrl+Y" aria-label="Rehacer" disabled>
             <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>
           </button>
-          <button class="kbd-btn kbd-icon" id="btn-rot-l" data-i18n-title="rot_l_title" data-i18n-aria="rot_l_title" data-tooltip="Rotar izquierda (Q)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-4.6"/><path d="M3 4v5h5"/></svg></button>
-          <button class="kbd-btn kbd-icon" id="btn-rot-r" data-i18n-title="rot_r_title" data-i18n-aria="rot_r_title" data-tooltip="Rotar derecha (E)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2-4.6"/><path d="M21 4v5h-5"/></svg></button>
+          <button class="kbd-btn kbd-icon" id="btn-rot-l" data-i18n-title="rot_l_title" data-i18n-aria="rot_l_title"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2-4.6"/><path d="M3 4v5h5"/></svg></button>
+          <button class="kbd-btn kbd-icon" id="btn-rot-r" data-i18n-title="rot_r_title" data-i18n-aria="rot_r_title"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2-4.6"/><path d="M21 4v5h-5"/></svg></button>
           <div id="pending-actions" class="pending-actions" role="group" data-i18n-aria="rotation_pending_actions" aria-label="Pending rotation actions" hidden>
             <div class="pending-copy-row">
               <label class="pending-copy-label" for="rotation-copy" data-i18n="rotation_create_copy">Guardar copia</label>
@@ -845,24 +845,24 @@
                 <span class="slider"></span>
               </label>
             </div>
-            <button type="button" class="pending-btn pending-cancel cyber-tooltip" id="btn-discard" data-i18n-title="discard_title" data-i18n-aria="discard_title" data-tooltip="Cancelar rotación (Esc)" aria-label="Cancelar rotación (Esc)">
+            <button type="button" class="pending-btn pending-cancel cyber-tooltip" id="btn-discard" data-i18n-title="discard_title" data-i18n-aria="discard_title" aria-label="Cancelar rotación (Esc)">
               <svg class="pending-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
-            <button type="button" class="pending-btn pending-save cyber-tooltip" id="btn-commit" data-i18n-title="save_title" data-i18n-aria="save_title" data-tooltip="Guardar rotación (Enter)" aria-label="Guardar rotación (Enter)">
+            <button type="button" class="pending-btn pending-save cyber-tooltip" id="btn-commit" data-i18n-title="save_title" data-i18n-aria="save_title" aria-label="Guardar rotación (Enter)">
               <svg class="pending-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>
             </button>
           </div>
         </div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-crop" data-i18n-title="crop_title" title="Recortar (C)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-resize" data-i18n-title="resize_title_btn" title="Redimensionar (R)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6"/><path d="M15 21h6v-6"/><path d="M3 3l7 7"/><path d="M21 21l-7-7"/></svg></button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-adjust" data-i18n-title="adjust_title_btn" title="Modificar (J)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-crop" data-i18n-title="crop_title" data-i18n-aria="crop_title" aria-label="Crop (C)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-resize" data-i18n-title="resize_title_btn" data-i18n-aria="resize_title_btn" aria-label="Resize Image (R)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H3v6"/><path d="M15 21h6v-6"/><path d="M3 3l7 7"/><path d="M21 21l-7-7"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-adjust" data-i18n-title="adjust_title_btn" data-i18n-aria="adjust_title_btn" aria-label="Adjustments (J)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none"/></svg></button>
         <div class="kbd-sep needs-image"></div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-copy" data-i18n-title="copy_title" title="Copiar Imagen (Ctrl+C)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-trash" data-i18n-title="trash_title" title="Mover a la Papelera (Delete)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3"/><path d="M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/></svg></button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-print" data-i18n-title="print_title_btn" title="Imprimir / Exportar PDF (Ctrl+P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-copy" data-i18n-title="copy_title" data-i18n-aria="copy_title" aria-label="Copy Image (Ctrl+C)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-trash" data-i18n-title="trash_title" data-i18n-aria="trash_title" aria-label="Move to Trash (Delete)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3"/><path d="M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-print" data-i18n-title="print_title_btn" data-i18n-aria="print_title_btn" aria-label="Print / Export PDF (Ctrl+P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg></button>
         <div class="kbd-sep needs-image"></div>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-fav" data-i18n-title="fav_title" title="Favorito (F)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button>
-        <button class="kbd-btn needs-image kbd-icon tooltip-align-right" id="btn-props" data-i18n-title="props_title_btn" title="Propiedades (P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-fav" data-i18n-title="fav_title" data-i18n-aria="fav_title" aria-label="Favorite (F)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon tooltip-align-right" id="btn-props" data-i18n-title="props_title_btn" data-i18n-aria="props_title_btn" aria-label="Properties (P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
       </div>
     </div>
 
@@ -870,33 +870,33 @@
 
   <div id="statusbar">
     <div id="radar-wrapper">
-      <div class="footer-center cyber-tooltip" id="footer-radar" data-i18n-tooltip="radar_tooltip" data-tooltip="ESCANEO: Creando miniaturas de la carpeta para el panel lateral&#10;Consejo: Cierra la barra lateral para pausar el escaneo">
-        <svg class="footer-ico radar-active-ico" style="color:var(--cyber-accent)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
-        <svg class="footer-ico radar-paused-ico" style="color:var(--cyber-accent); display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+      <div class="footer-center cyber-tooltip" id="footer-radar" data-i18n-tooltip="radar_tooltip">
+        <svg class="footer-ico radar-active-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+        <svg class="footer-ico radar-paused-ico" style="color:var(--cyber-accent-ink); display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
         <span id="radar-pct">0%</span>
-        <span id="radar-count" style="color:var(--cyber-accent)">[0/0]</span>
+        <span id="radar-count" style="color:var(--cyber-accent-ink)">[0/0]</span>
       </div>
 
       <div class="footer-sep"></div>
     </div>
 
-    <div class="footer-right cyber-tooltip footer-props-hit" id="footer-size" data-i18n-tooltip="size_tooltip" data-tooltip="Dimensiones en píxeles ⋅ Clic para Propiedades" role="button" tabindex="0">
-      <svg class="footer-ico" style="color:var(--cyber-accent)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+    <div class="footer-right cyber-tooltip footer-props-hit" id="footer-size" data-i18n-tooltip="size_tooltip" role="button" tabindex="0">
+      <svg class="footer-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
       <span id="img-dims">0 × 0</span>
     </div>
 
     <div class="footer-sep"></div>
 
-    <div class="footer-right cyber-tooltip footer-props-hit" id="footer-weight" data-i18n-tooltip="weight_tooltip" data-tooltip="Tamaño en disco ⋅ Clic para Propiedades" role="button" tabindex="0">
-      <svg class="footer-ico" style="color:var(--cyber-accent)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+    <div class="footer-right cyber-tooltip footer-props-hit" id="footer-weight" data-i18n-tooltip="weight_tooltip" role="button" tabindex="0">
+      <svg class="footer-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
       <span id="img-weight">0 KB</span>
     </div>
 
     <div class="footer-sep"></div>
 
-    <div class="footer-right cyber-tooltip" id="footer-zoom" data-i18n-tooltip="zoom_tooltip" data-tooltip="Nivel de escala ⋅ 100% = 1:1">
-      <svg class="footer-ico" style="color:var(--cyber-accent)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="range" id="zoom-slider" min="0" max="1000" value="500" step="1">
+    <div class="footer-right cyber-tooltip" id="footer-zoom" data-i18n-tooltip="zoom_tooltip">
+      <svg class="footer-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="range" id="zoom-slider" min="0" max="1000" value="500" step="1" data-i18n-aria="zoom_hint" aria-label="Zoom">
       <span id="zoom-pct">100%</span>
     </div>
   </div>
@@ -905,14 +905,14 @@
 
 <!-- FILE INPUT -->
 <input type="file" id="file-input" accept="image/*,.ico,.avif,.mp4,.m4v,.webm,.mov,.mkv,.mp3,.wav,.flac,.ogg,.oga,.opus,.aac,.m4a" multiple style="display:none">
-<button id="ghost-close" class="tooltip-left cyber-tooltip" data-i18n-title="ghost_close_title" data-tooltip="Salir de Pantalla Completa" title="Salir de Pantalla Completa">&#10005;</button>
+<button id="ghost-close" class="tooltip-left cyber-tooltip" data-i18n-title="ghost_close_title">&#10005;</button>
 
 <!-- MODAL: CONFIRM -->
-<div id="modal-cyber-confirm" class="modal-overlay">
+<div id="modal-cyber-confirm" class="modal-overlay" aria-labelledby="confirm-title">
   <div class="modal-box confirm-modal-box">
     <div class="modal-header confirm-modal-header">
       <div class="modal-title" id="confirm-title"><span id="confirm-title-text">Mover a la papelera</span></div>
-      <button class="win-btn modal-close-btn" data-close-modal="modal-cyber-confirm">&#10005;</button>
+      <button class="win-btn modal-close-btn" data-close-modal="modal-cyber-confirm" data-i18n-aria="close" aria-label="Close">&#10005;</button>
     </div>
     <div class="modal-body confirm-modal-body">
       <div class="confirm-content-layout">
@@ -943,8 +943,7 @@
         <span data-i18n="tray_pin_title">Keep CyberViewer visible in the system tray</span>
       </div>
       <button class="win-btn modal-close-btn cyber-tooltip tooltip-bottom tooltip-align-right"
-        data-close-modal="modal-tray-pin" data-i18n-title="close" data-i18n-aria="close"
-        data-tooltip="Close" aria-label="Close">&#10005;</button>
+        data-close-modal="modal-tray-pin" data-i18n-title="close" data-i18n-aria="close" aria-label="Close">&#10005;</button>
     </div>
     <div class="modal-body tray-pin-modal-body">
       <div class="tray-pin-hero">
@@ -978,7 +977,7 @@
         <span data-i18n="first_close_title">Cerrar ventana</span>
       </div>
       <button class="win-btn modal-close-btn" data-close-modal="modal-first-close"
-        data-i18n-tt="close" data-tooltip="Cerrar" data-i18n-aria="close" aria-label="Cerrar">&#10005;</button>
+        data-i18n-tt="close" data-i18n-aria="close" aria-label="Cerrar">&#10005;</button>
     </div>
     <div class="modal-body first-close-body">
       <p class="first-close-question" data-i18n="first_close_question">¿Qué te gustaría hacer al cerrar la ventana? Minimizar a la bandeja mantiene CyberViewer en segundo plano, de modo que abrir imágenes sea más rápido; salir la cierra por completo.</p>
@@ -1034,7 +1033,7 @@
         </div>
       </div>
       <button type="button" class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" id="btn-onboarding-close"
-        data-i18n-tt="close" data-tooltip="Close" data-i18n-aria="close" aria-label="Close">&#10005;</button>
+        data-i18n-tt="close" data-i18n-aria="close" aria-label="Close">&#10005;</button>
     </div>
 
     <div class="onboarding-body">
@@ -1181,14 +1180,14 @@
 </div>
 
 <!-- MODAL: PRINT / EXPORT PDF (Chromium engine) -->
-<div id="modal-print-export" class="modal-overlay">
+<div id="modal-print-export" class="modal-overlay" aria-labelledby="print-export-title">
   <div class="modal-box">
     <div class="modal-header">
       <div class="modal-title">
         <span class="modal-header-icon" data-modal-icon="printer" aria-hidden="true"></span>
-        <span class="modal-title-copy"><span data-i18n="print_export_title">Imprimir o exportar PDF</span><small class="modal-subtitle" data-i18n="print_export_intro">Configura la página antes de imprimir o guardar un PDF.</small></span>
+        <span class="modal-title-copy"><span id="print-export-title" data-i18n="print_export_title">Imprimir o exportar PDF</span><small class="modal-subtitle" data-i18n="print_export_intro">Configura la página antes de imprimir o guardar un PDF.</small></span>
       </div>
-      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-print-export" data-i18n-title="close" title="Close">&#10005;</button>
+      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-print-export" data-i18n-title="close">&#10005;</button>
     </div>
     <div class="modal-body">
       <div class="print-grid-layout">
@@ -1244,14 +1243,14 @@
 </div>
 
 <!-- MODAL: PROPERTIES (file + image inspector) -->
-<div id="modal-properties" class="modal-overlay">
+<div id="modal-properties" class="modal-overlay" aria-labelledby="properties-title">
   <div class="modal-box props-modal-box">
     <div class="modal-header">
       <div class="modal-title">
         <span class="modal-header-icon" data-modal-icon="info" aria-hidden="true"></span>
-        <span class="modal-title-copy"><span data-i18n="props_title">Propiedades</span><small class="modal-subtitle" id="props-intro" data-i18n="props_intro">Consulta los datos del archivo y su vista previa.</small></span>
+        <span class="modal-title-copy"><span id="properties-title" data-i18n="props_title">Propiedades</span><small class="modal-subtitle" id="props-intro" data-i18n="props_intro">Consulta los datos del archivo y su vista previa.</small></span>
       </div>
-      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-properties" data-i18n-title="close" title="Cerrar">&#10005;</button>
+      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-properties" data-i18n-title="close">&#10005;</button>
     </div>
     <div class="modal-body">
       <div class="props-mp3-tabs" id="props-mp3-tabs" role="tablist" data-i18n-aria="props_mp3_tabs_aria" aria-label="MP3 tag sections" hidden>
@@ -1549,14 +1548,14 @@
 </div>
 
 <!-- MODAL: CONFIG -->
-<div id="modal-config" class="modal-overlay">
+<div id="modal-config" class="modal-overlay" aria-labelledby="config-title">
   <div class="modal-box config-modal-box">
     <div class="modal-header">
       <div class="modal-title">
         <svg class="config-header-icon titlebar-config-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-        <span class="modal-title-copy"><span data-i18n="config_title">Configuración</span><small class="modal-subtitle" data-i18n="config_intro">Personaliza el aspecto y el comportamiento de CyberViewer.</small></span>
+        <span class="modal-title-copy"><span id="config-title" data-i18n="config_title">Configuración</span><small class="modal-subtitle" data-i18n="config_intro">Personaliza el aspecto y el comportamiento de CyberViewer.</small></span>
       </div>
-      <button class="win-btn modal-close-btn" data-close-modal="modal-config">&#10005;</button>
+      <button class="win-btn modal-close-btn" data-close-modal="modal-config" data-i18n-aria="close" aria-label="Close">&#10005;</button>
     </div>
     <div class="modal-body config-modal-body">
       <div class="config-layout">
@@ -2044,10 +2043,10 @@
                 </div>
                 <div class="cfg-hotkey">
                   <input type="text" id="cfg-hotkey" class="cfg-hotkey-input" readonly placeholder="Alt+Shift+V" autocomplete="off" spellcheck="false">
-                  <button type="button" id="cfg-hotkey-restore" class="cfg-hotkey-clear cyber-tooltip" data-i18n-tt="toggle_hotkey_restore" data-i18n-aria="toggle_hotkey_restore" aria-label="Restaurar" data-tooltip="Restaurar">
+                  <button type="button" id="cfg-hotkey-restore" class="cfg-hotkey-clear cyber-tooltip" data-i18n-tt="toggle_hotkey_restore" data-i18n-aria="toggle_hotkey_restore" aria-label="Restaurar">
                     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                   </button>
-                  <button type="button" id="cfg-hotkey-clear" class="cfg-hotkey-clear cyber-tooltip" data-i18n-tt="toggle_hotkey_clear" data-i18n-aria="toggle_hotkey_clear" aria-label="Limpiar" data-tooltip="Limpiar">
+                  <button type="button" id="cfg-hotkey-clear" class="cfg-hotkey-clear cyber-tooltip" data-i18n-tt="toggle_hotkey_clear" data-i18n-aria="toggle_hotkey_clear" aria-label="Limpiar">
                     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
                   </button>
                 </div>
@@ -2118,7 +2117,7 @@
                 <div class="config-row">
                   <div class="config-info">
                     <div class="config-name" data-i18n="cfg_autobackup_location">Location</div>
-                    <div class="config-desc cfg-backup-path" id="cfg-autobackup-path" title=""></div>
+                    <div class="config-desc cfg-backup-path" id="cfg-autobackup-path"></div>
                   </div>
                   <div class="cfg-backup-actions">
                     <button type="button" id="cfg-autobackup-browse" class="top-btn config-backup-btn" data-i18n="cfg_autobackup_browse">Change…</button>
@@ -2209,7 +2208,7 @@
         </div>
       </div>
     </div>
-    <button type="button" class="config-brand-footer" id="config-brand-about" data-i18n-title="about" data-i18n-aria="about" title="Acerca de" aria-label="Acerca de">
+    <button type="button" class="config-brand-footer" id="config-brand-about" data-i18n-title="about" data-i18n-aria="about" aria-label="Acerca de">
       <div class="config-brand-line">
         <img class="config-brand-icon" src="assets/icon.png" alt="" aria-hidden="true" draggable="false">
         <span>CyberViewer <span id="config-brand-version">v1.26.0</span></span>
@@ -2220,14 +2219,14 @@
 </div>
 
 <!-- MODAL: RESIZE -->
-<div id="modal-resize" class="modal-overlay">
+<div id="modal-resize" class="modal-overlay" aria-labelledby="resize-title">
   <div class="modal-box">
     <div class="modal-header">
       <div class="modal-title">
         <span class="modal-header-icon" data-modal-icon="resize" aria-hidden="true"></span>
-        <span class="modal-title-copy"><span data-i18n="resize_title">Redimensionar</span><small class="modal-subtitle" data-i18n="resize_intro">Elige dimensiones y calidad antes de guardar.</small></span>
+        <span class="modal-title-copy"><span id="resize-title" data-i18n="resize_title">Redimensionar</span><small class="modal-subtitle" data-i18n="resize_intro">Elige dimensiones y calidad antes de guardar.</small></span>
       </div>
-      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-resize" data-i18n-title="close" title="Cerrar">&#10005;</button>
+      <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-resize" data-i18n-title="close">&#10005;</button>
     </div>
     <div class="modal-body">
       
@@ -2275,16 +2274,16 @@
               <span class="hud-label" data-i18n="resize_target_title">Dimensiones de Destino</span>
               <div class="hud-digital-inputs" style="margin-top: 6px;">
                 <div class="cyber-tooltip tooltip-align-left" data-i18n-title="resize_width_tooltip" style="position: relative;">
-                  <input type="number" id="resize-width" class="hud-input-digit cyber-tooltip" data-tooltip="Ancho">
+                  <input type="number" id="resize-width" class="hud-input-digit cyber-tooltip" data-i18n-aria="resize_width_lbl" aria-label="Width">
                   <span data-i18n="resize_width_lbl" style="position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); font-size: 8px; color: var(--cyber-muted); letter-spacing: 1px;">ANCHO</span>
                 </div>
                 
-                <button id="btn-aspect-lock" class="top-btn active tooltip-bottom" style="padding: 10px; height: 46px; border-radius: 4px; border-color: rgba(var(--cyber-accent-rgb), 0.3); display: flex; align-items: center; justify-content: center;" data-i18n-title="resize_lock_aspect" title="Mantener Proporciones">
+                <button id="btn-aspect-lock" class="top-btn active tooltip-bottom" style="padding: 10px; height: 46px; border-radius: 4px; border-color: rgba(var(--cyber-accent-rgb), 0.3); display: flex; align-items: center; justify-content: center;" data-i18n-title="resize_lock_aspect" data-i18n-aria="resize_lock_aspect" aria-label="Keep proportions" aria-pressed="true">
                   <span id="aspect-lock-icon" style="display: flex; align-items: center; justify-content: center;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></span>
                 </button>
 
                 <div class="cyber-tooltip tooltip-align-right" data-i18n-title="resize_height_tooltip" style="position: relative;">
-                  <input type="number" id="resize-height" class="hud-input-digit cyber-tooltip" data-tooltip="Alto">
+                  <input type="number" id="resize-height" class="hud-input-digit cyber-tooltip" data-i18n-aria="resize_height_lbl" aria-label="Height">
                   <span data-i18n="resize_height_lbl" style="position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); font-size: 8px; color: var(--cyber-muted); letter-spacing: 1px;">ALTO</span>
                 </div>
               </div>
@@ -2292,21 +2291,21 @@
 
             <!-- SLIDER INTEGRADO -->
             <div id="slider-locked-container" class="cyber-tooltip" data-i18n-title="resize_slider_tooltip" style="margin-top: 14px; margin-bottom: 2px; display: block;">
-              <input type="range" id="resize-slider" min="10" max="400" value="100" style="width: 100%;">
+              <input type="range" id="resize-slider" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_slider_tooltip" aria-label="Scale">
             </div>
 
             <div id="slider-unlocked-container" style="margin-top: 14px; margin-bottom: 2px; display: none; flex-direction: column; gap: 8px;">
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span data-i18n="resize_width_lbl" style="font-size: 10px; color: var(--cyber-muted); width: 45px; font-family: var(--font-ui); text-transform: uppercase;">ANCHO</span>
                 <div class="cyber-tooltip" data-i18n-title="resize_width_slider_tooltip" style="flex: 1; display: block;">
-                  <input type="range" id="resize-slider-w" min="10" max="400" value="100" style="width: 100%;">
+                  <input type="range" id="resize-slider-w" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_width_lbl" aria-label="Width">
                 </div>
                 <span id="slider-w-pct" style="font-size: 11px; font-family: var(--font-digits); color: var(--cyber-accent); width: 45px; text-align: right;">100%</span>
               </div>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <span data-i18n="resize_height_lbl" style="font-size: 10px; color: var(--cyber-muted); width: 45px; font-family: var(--font-ui); text-transform: uppercase;">ALTO</span>
                 <div class="cyber-tooltip" data-i18n-title="resize_height_slider_tooltip" style="flex: 1; display: block;">
-                  <input type="range" id="resize-slider-h" min="10" max="400" value="100" style="width: 100%;">
+                  <input type="range" id="resize-slider-h" min="10" max="400" value="100" style="width: 100%;" data-i18n-aria="resize_height_lbl" aria-label="Height">
                 </div>
                 <span id="slider-h-pct" style="font-size: 11px; font-family: var(--font-digits); color: var(--cyber-accent); width: 45px; text-align: right;">100%</span>
               </div>
@@ -2357,7 +2356,7 @@
       </div>
       <div class="adjust-header-actions">
         <button type="button" class="top-btn adjust-reset-btn tooltip-bottom" id="btn-adjust-reset" data-i18n="adjust_reset" data-i18n-title="adjust_reset_tooltip">Reset</button>
-        <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-adjust" data-i18n-title="close" data-i18n-aria="close" title="Cerrar">&#10005;</button>
+        <button class="win-btn modal-close-btn tooltip-bottom tooltip-align-right" data-close-modal="modal-adjust" data-i18n-title="close" data-i18n-aria="close">&#10005;</button>
       </div>
     </div>
     <div class="modal-body">

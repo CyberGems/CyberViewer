@@ -60,7 +60,10 @@ describe('tab bar ui', () => {
     assert.match(html, /id="cfg-tabs-open-next"[^>]*checked/);
     assert.match(workspace, /state\.settings\.app\.tabsOpenNextToCurrent !== false/);
     assert.match(workspace, /const repositionReused = options\.repositionReused === true;/);
-    assert.match(workspace, /else if \(nextToCurrent && \(!known\.has\(tab\) \|\| repositionReused\)\) model\.moveTo\(tab\.id, base \+ placed\+\+\);/);
+    assert.match(workspace, /else if \(nextToCurrent && \(fresh \|\| repositionReused\)\) \{/);
+    // New tabs are placed with a single reorder instead of one move per file.
+    assert.match(workspace, /rest\.splice\(base, 0, \.\.\.pending\);/);
+    assert.match(workspace, /model\.moveTo\(tab\.id, base \+ placed\);/);
     assert.match(appJs, /\{ repositionReused: true \}/);
     assert.match(appJs, /\$\('cfg-tabs-open-next'\)\.checked = s\.tabsOpenNextToCurrent !== false;/);
     assert.match(appJs, /tabsOpenNextToCurrent: \$\('cfg-tabs-open-next'\)\.checked,/);

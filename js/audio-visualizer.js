@@ -86,6 +86,13 @@ window.CVAudioVisuals = (() => {
   }
 
   function color(hue, alpha = 1, lightness = 64) {
+    if (palette && palette.light) {
+      // The alphas and near-white highlights were tuned against a black
+      // field. On the pale one they wash out, so the faint strokes get a
+      // nudge and the brightest tones come down to a readable ceiling.
+      lightness = Math.min(lightness, 52);
+      alpha = Math.min(1, alpha * 1.35);
+    }
     return `hsla(${hue}, ${palette.gray ? 0 : 88}%, ${lightness}%, ${alpha})`;
   }
 
@@ -97,10 +104,21 @@ window.CVAudioVisuals = (() => {
     let hue = !d ? 195 : max === r ? 60 * ((g - b) / d % 6)
       : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
     hue = (hue + 360) % 360;
-    palette = { hue, gray: document.documentElement.dataset.theme === 'gray' };
-    palette.ink = color(hue); palette.soft = color(hue, .15);
-    palette.secondary = color(hue + 65); palette.white = '#e9faff';
-    palette.stars = Array.from({ length: 3 }, (_, i) => color(hue + i * 42));
+    const theme = document.documentElement.dataset.theme || 'cyberviewer';
+    const light = theme === 'light';
+    // On a pale field the neon strokes wash out: the light theme draws with
+    // the darkened accent ink and swaps the "white" highlights for dark ink,
+    // so the shapes keep their contrast in both directions.
+    const lightness = light ? 42 : 64;
+    palette = { hue, gray: theme === 'gray', light };
+    palette.ink = color(hue, 1, lightness); palette.soft = color(hue, .18, lightness);
+    palette.secondary = color(hue + 65, 1, light ? 38 : 64);
+    palette.white = light ? '#1f2733' : '#e9faff';
+    palette.ground = light ? '#eef2f7' : '#020202';
+    palette.cutout = light ? '#eef2f7' : '#020202';
+    palette.core = light ? '#ffffff' : '#080f1a';
+    palette.deep = color(hue, 1, light ? 36 : 11);
+    palette.stars = Array.from({ length: 3 }, (_, i) => color(hue + i * 42, 1, lightness));
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
     // A near-black neutral field with a faint vignette. Earlier this was an
     // accent wash at 10% lightness, which read as a coloured patch behind every
@@ -108,12 +126,14 @@ window.CVAudioVisuals = (() => {
     // grey ramp (R=G=B), so it carries no hue of its own and the accent lives
     // only in the shapes.
     backdrop = ctx.createRadialGradient(w * .5, h * .42, 0, w * .5, h * .42, unit * .78);
-    backdrop.addColorStop(0, '#070707');
-    backdrop.addColorStop(.55, '#050505');
-    backdrop.addColorStop(1, '#020202');
+    // Still a neutral ramp with no hue of its own: only its direction flips
+    // with the theme, so the accent keeps living in the shapes.
+    backdrop.addColorStop(0, light ? '#ffffff' : '#070707');
+    backdrop.addColorStop(.55, light ? '#f7f9fc' : '#050505');
+    backdrop.addColorStop(1, light ? '#eef2f7' : '#020202');
     barGradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
-    barGradient.addColorStop(0, '#e9faff'); barGradient.addColorStop(.25, color(hue + 60));
-    barGradient.addColorStop(.65, color(hue)); barGradient.addColorStop(1, color(hue, .15));
+    barGradient.addColorStop(0, palette.white); barGradient.addColorStop(.25, color(hue + 60, 1, lightness));
+    barGradient.addColorStop(.65, color(hue, 1, lightness)); barGradient.addColorStop(1, color(hue, .15, lightness));
     ribbonGradient = ctx.createLinearGradient(w * inset, 0, w * (1 - inset), 0);
     ribbonGradient.addColorStop(0, color(hue + 65, .08));
     ribbonGradient.addColorStop(.35, color(hue + 65, .7));
@@ -281,8 +301,8 @@ window.CVAudioVisuals = (() => {
       ctx.globalAlpha = .2 + level * .5 + hot * .3;
       ctx.fillRect(x, baseline - unit * .006 - peaks[i] * level * maxBar - 4, width, 2);
       ctx.globalAlpha = 1;
-      // Dark crosscuts make these feel like stacked luminous cells.
-      ctx.fillStyle = '#020202';
+      // Crosscuts in the field colour make these feel like stacked cells.
+      ctx.fillStyle = palette.cutout;
       const segments = Math.min(22, Math.floor(bar / (unit * .015)));
       for (let j = 1; j <= segments; j++) ctx.fillRect(x, baseline - j * unit * .015, width, 1);
     }
@@ -356,7 +376,7 @@ window.CVAudioVisuals = (() => {
   function eclipse(w, h, unit) {
     const cx = w * .5, cy = h * .4, radius = unit * (.16 + bass * level * .025);
     const count = 96;
-    ctx.fillStyle = '#080f1a'; ctx.beginPath(); ctx.arc(cx, cy, radius * .96, 0, tau); ctx.fill();
+    ctx.fillStyle = palette.core; ctx.beginPath(); ctx.arc(cx, cy, radius * .96, 0, tau); ctx.fill();
     ctx.strokeStyle = palette.soft; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy, radius * 1.12, 0, tau); ctx.stroke();
     // Strong bass sends a faint pressure ring past the crown.
@@ -572,7 +592,7 @@ window.CVAudioVisuals = (() => {
         ctx.lineTo(x, cy - (Math.sin(t * tau * 2 + r * 2.1) * .18 + value * 1.15) * amp);
       }
       ctx.lineTo(left + span, floor); ctx.closePath();
-      ctx.fillStyle = color(palette.hue, 1, 11);
+      ctx.fillStyle = palette.deep;
       ctx.globalAlpha = .05 + depth * .08 + energy * .65;
       ctx.fill();
       ctx.strokeStyle = r % 2 ? palette.ink : palette.secondary;
@@ -724,7 +744,7 @@ window.CVAudioVisuals = (() => {
   function paint() {
     if (!palette) return;
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
-    ctx.globalAlpha = 1; ctx.fillStyle = '#020202'; ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1; ctx.fillStyle = palette.ground; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = backdrop; ctx.fillRect(0, 0, w, h);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (mode === 'spectrum') spectrum(w, h, unit);

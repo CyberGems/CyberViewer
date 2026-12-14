@@ -1122,7 +1122,9 @@ function loadFiles(files, initialIdx = 0, internal = false) {
       const filePath = file.path || (isElectron && window.electronAPI.pathForFile ? window.electronAPI.pathForFile(file) : '');
       return filePath ? { name: file.name, path: filePath, size: file.size, type: file.type } : file;
     });
-    return window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    const opened = window.CVWorkspace.openFiles(entries, initialIdx, { repositionReused: true });
+    if (opened === false) showToast(CVI18n.t('toast_unsupported'), 'warning');
+    return opened;
   }
   const loadSeq = state.openSeq;
   // Cancelar cualquier scan previo antes de reemplazar datos
@@ -1341,14 +1343,26 @@ function fileNameFromPath(filePath) {
   return parts[parts.length - 1] || filePath;
 }
 
+/** Copy text and report the real outcome. Awaiting the clipboard promise is
+ *  the point: a rejected write must not look like a success. */
+async function copyText(value, successKey = 'toast_path_copied', errorKey = 'toast_copy_error') {
+  try {
+    await navigator.clipboard.writeText(value);
+    showToast(CVI18n.t(successKey), 'success');
+    return true;
+  } catch (error) {
+    console.error('Unable to copy:', error);
+    showToast(CVI18n.t(errorKey), 'error');
+    return false;
+  }
+}
+
 /** Copy just the name (with extension) and confirm it through the same toast
  *  the path action uses, so both copy entries behave alike. */
 function copyFileName(filePath) {
   const name = fileNameFromPath(filePath);
   if (!name) return;
-  navigator.clipboard.writeText(name).then(() => {
-    showToast(CVI18n.t('toast_name_copied'), 'success');
-  }).catch(error => console.error('Unable to copy file name:', error));
+  void copyText(name, 'toast_name_copied', 'toast_copy_name_error');
 }
 
 function ensureAppSettings() {
@@ -1457,10 +1471,21 @@ async function openImageDialog() {
     if (fileInput) fileInput.click();
     return;
   }
-  const result = await window.electronAPI.openFile();
+  let result;
+  try {
+    result = await window.electronAPI.openFile();
+  } catch (error) {
+    console.error('Unable to open the file dialog:', error);
+    showToast(CVI18n.t('toast_open_error'), 'error');
+    return;
+  }
   const paths = Array.isArray(result) ? result : result ? [result] : [];
-  for (const filePath of paths) pushRecentFile(filePath);
-  if (paths.length) await window.CVWorkspace.openFiles(paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })), 0, { repositionReused: true });
+  if (!paths.length) return;
+  const opened = await window.CVWorkspace.openFiles(
+    paths.map(filePath => ({ name: fileNameFromPath(filePath), path: filePath, size: 0 })),
+    0, { repositionReused: true });
+  // Only remember what actually opened: unsupported picks must not pile up.
+  if (opened !== false) for (const filePath of paths) pushRecentFile(filePath);
 }
 
 async function openFolderDialog() {
@@ -1469,7 +1494,14 @@ async function openFolderDialog() {
     showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
     return;
   }
-  const res = await window.electronAPI.openFolder();
+  let res;
+  try {
+    res = await window.electronAPI.openFolder();
+  } catch (error) {
+    console.error('Unable to open the folder dialog:', error);
+    showToast(t.toast_open_error, 'error');
+    return;
+  }
   if (!res || res.canceled) return;
   if (!res.ok) {
     if (res.empty) {
@@ -1780,6 +1812,184 @@ function updateCenterBtnVisibility() {
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
 }
 
+/** One reusable sidebar card. Its listeners read the index from the dataset,
+ *  so the same node can serve another entry after being recycled. */
+function createThumbItem() {
+  const item = document.createElement('div');
+  item.className = 'thumb-item';
+  item.classList.add('tt-portaled');
+
+  const img = document.createElement('img');
+  img.className = 'thumb-static';
+  img.alt = '';
+  img.style.opacity = '0';
+  img.style.transition = 'opacity 200ms ease';
+  img.draggable = false; // Bloquear drag nativo
+
+  const animatedImg = document.createElement('img');
+  animatedImg.className = 'thumb-animated';
+  animatedImg.alt = '';
+  animatedImg.draggable = false;
+
+  const gifBadge = document.createElement('span');
+  gifBadge.className = 'thumb-gif-badge';
+  gifBadge.hidden = true;
+
+  // Every card carries its file name: audio artwork is otherwise identical
+  // from track to track, and images with similar previews are hard to tell
+  // apart. The extension is dropped, since the icon and badge already say it.
+  // The text lives in its own span so a long name can scroll inside the
+  // caption without moving the strip itself.
+  const name = document.createElement('span');
+  name.className = 'thumb-name';
+  const nameText = document.createElement('span');
+  nameText.className = 'thumb-name-text';
+  name.appendChild(nameText);
+
+  const idx = document.createElement('span');
+  idx.className = 'thumb-idx';
+
+  item.append(img, animatedImg, gifBadge, name, idx);
+  ttBind(item);
+
+  const indexNow = () => parseInt(item.dataset.index, 10);
+  item.addEventListener('contextmenu', (e) => {
+    const i = indexNow();
+    const im = state.images[i];
+    if (!im) return;
+    showCustomContextMenu(e, 'thumb', { path: im.file.path, index: i });
+  });
+  item.addEventListener('click', () => {
+    const i = indexNow();
+    if (state.transitioning) return;
+    showImage(i, i > state.currentIdx ? 'left' : 'right');
+  });
+  item.addEventListener('auxclick', event => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    const im = state.images[indexNow()];
+    if (im?.file?.path) openImagePath(im.file.path);
+  });
+  item.addEventListener('mouseenter', () => {
+    refreshSidebarGifAnimation(indexNow());
+    // Compact mode hides the caption; the strip only has a width once it is
+    // shown, so its scroll distance is measured on the first reveal.
+    if (document.body.classList.contains('compact-thumbs')) {
+      requestAnimationFrame(() => measureMarqueeNames(item));
+    }
+  });
+  item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(indexNow()));
+  return item;
+}
+
+/** Point an existing card at one entry, reusing its nodes. */
+function renderThumbItem(item, im, i) {
+  item.dataset.index = i;
+  setCyberTooltip(item, im.file.path || im.file.name);
+  item.classList.toggle('active', i === state.currentIdx);
+
+  const img = item.querySelector('.thumb-static');
+  img.style.opacity = '0';
+  img.removeAttribute('src');
+  const animatedImg = item.querySelector('.thumb-animated');
+  animatedImg.classList.remove('is-visible');
+  animatedImg.removeAttribute('src');
+
+  const gifBadge = item.querySelector('.thumb-gif-badge');
+  const isGif = isGifImage(im);
+  const playable = window.CVFormats.isPlayable(im);
+  gifBadge.hidden = !(isGif || playable);
+  if (isGif) gifBadge.textContent = 'GIF';
+  else if (playable) gifBadge.textContent = '▶ ' + (im.file.name.split('.').pop() || '').toUpperCase();
+
+  const name = item.querySelector('.thumb-name');
+  name.classList.remove('is-marquee');
+  const nameText = item.querySelector('.thumb-name-text');
+  nameText.textContent = im.file.name.replace(/\.[^.]+$/, '');
+  nameText.style.removeProperty('--marquee-distance');
+  nameText.style.removeProperty('--marquee-duration');
+  item.querySelector('.thumb-idx').textContent = i + 1;
+}
+
+// The sidebar can hold thousands of entries, so only the cards around the
+// viewport stay in the DOM. Cards that scroll out go to a pool and are
+// re-rendered for the entries that scroll in, which keeps node count, memory
+// and per-navigation work bounded. Spacers keep the scrollbar honest.
+const SIDEBAR_OVERSCAN = 8;
+
+const sidebarVirtual = {
+  entries: [],      // [image, index] in display order
+  position: new Map(),
+  nodes: new Map(), // window position -> card
+  pool: [],
+  list: null,
+  topSpacer: null,
+  bottomSpacer: null,
+  start: -1,
+  end: -1,
+  cardH: 96,
+  frame: 0
+};
+
+function sidebarCardHeight(card) {
+  if (!card) return document.body.classList.contains('compact-thumbs') ? 62 : 96;
+  return card.getBoundingClientRect().height + (parseFloat(getComputedStyle(card).marginBottom) || 0);
+}
+
+function renderSidebarWindow() {
+  const v = sidebarVirtual;
+  const scroller = $('sidebar-scroll');
+  if (!v.list || !scroller) return;
+  const count = v.entries.length;
+  if (!count) {
+    v.nodes.forEach(node => node.remove());
+    v.nodes.clear();
+    v.start = -1;
+    v.end = -1;
+    return;
+  }
+  const cardH = v.cardH || 96;
+  const viewport = scroller.clientHeight || 600;
+  const scrollTop = scroller.scrollTop;
+  const start = Math.max(0, Math.floor(scrollTop / cardH) - SIDEBAR_OVERSCAN);
+  const end = Math.min(count, Math.ceil((scrollTop + viewport) / cardH) + SIDEBAR_OVERSCAN);
+  if (start === v.start && end === v.end) return;
+  v.start = start;
+  v.end = end;
+
+  // Touch only what changed: moving every card on each scroll would restart
+  // the animations of the visible ones.
+  for (let pos = start; pos < end; pos++) {
+    if (v.nodes.has(pos)) continue;
+    const node = v.pool.pop() || createThumbItem();
+    v.nodes.set(pos, node);
+    const [im, i] = v.entries[pos];
+    renderThumbItem(node, im, i);
+    if (thumbObserver) thumbObserver.observe(node);
+    v.list.insertBefore(node, v.nodes.get(pos + 1) || null);
+  }
+  for (const [pos, node] of [...v.nodes]) {
+    if (pos >= start && pos < end) continue;
+    v.nodes.delete(pos);
+    if (thumbObserver) thumbObserver.unobserve(node);
+    node.remove();
+    v.pool.push(node);
+  }
+  v.topSpacer.style.height = `${start * cardH}px`;
+  v.bottomSpacer.style.height = `${(count - end) * cardH}px`;
+}
+
+function scheduleSidebarWindow() {
+  const v = sidebarVirtual;
+  if (v.frame) return;
+  v.frame = requestAnimationFrame(() => {
+    v.frame = 0;
+    renderSidebarWindow();
+  });
+}
+
+let sidebarScrollBound = false;
+
 function buildSidebar() {
   const container = $('sidebar-inner');
   if (!container) return;
@@ -1787,126 +1997,90 @@ function buildSidebar() {
 
   if (thumbObserver) thumbObserver.disconnect();
   thumbObserver = new IntersectionObserver(entries => {
+    const strips = [];
     entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const idx = parseInt(entry.target.dataset.index, 10);
-        const img = entry.target.querySelector('.thumb-static');
-        if (img && img.style.opacity === '0') {
-          const isCurrent = idx === state.currentIdx || idx === state.current;
-          // Current thumb: priority. Others wait until main image is ready.
-          loadThumb(idx, img, { priority: isCurrent });
-        }
+      if (!entry.isIntersecting) return;
+      const idx = parseInt(entry.target.dataset.index, 10);
+      const img = entry.target.querySelector('.thumb-static');
+      if (img && img.style.opacity === '0') {
+        const isCurrent = idx === state.currentIdx || idx === state.current;
+        // Current thumb: priority. Others wait until main image is ready.
+        loadThumb(idx, img, { priority: isCurrent });
       }
+      // Measure captions once the card is on screen: cards skipped by
+      // content-visibility have no width to measure. While the panel is
+      // closed its width is still sliding, so opening it re-measures instead.
+      if (!state.sidebarOpen) return;
+      const strip = entry.target.querySelector('.thumb-name');
+      if (strip) strips.push(strip);
     });
+    if (strips.length) scheduleMarqueeMeasure(strips);
   }, { root: $('sidebar-scroll'), rootMargin: '400px' });
 
-  const hasImages = state.images.some(im => !im.hidden);
-  const fragment = document.createDocumentFragment();
+  const v = sidebarVirtual;
+  v.nodes.clear();
+  v.pool.length = 0;
+  v.start = -1;
+  v.end = -1;
+
+  const entries = [];
+  state.images.forEach((im, i) => { if (!im.hidden) entries.push([im, i]); });
+  v.entries = entries;
+  v.position = new Map(entries.map(([, i], pos) => [i, pos]));
+  const hasImages = entries.length > 0;
 
   if (hasImages) {
     const startIndicator = document.createElement('div');
     startIndicator.className = 'sidebar-boundary-label start';
     startIndicator.textContent = CVI18n.t('hud_start');
-    fragment.appendChild(startIndicator);
+    container.appendChild(startIndicator);
   }
 
-  state.images.forEach((im, i) => {
-    if (im.hidden) return; // No renderizar si está oculto
-
-    const item = document.createElement('div');
-    item.className = 'thumb-item' + (i === state.currentIdx ? ' active' : '');
-    item.dataset.index = i;
-    setCyberTooltip(item, im.file.path || im.file.name);
-    item.classList.add('tt-portaled');
-    ttBind(item);
-
-    const img = document.createElement('img');
-    img.className = 'thumb-static';
-    img.alt = '';
-    img.style.opacity = '0';
-    img.style.transition = 'opacity 200ms ease';
-    img.draggable = false; // Bloquear drag nativo
-
-    let animatedImg = null;
-    let gifBadge = null;
-    if (isGifImage(im)) {
-      animatedImg = document.createElement('img');
-      animatedImg.className = 'thumb-animated';
-      animatedImg.alt = '';
-      animatedImg.draggable = false;
-      gifBadge = document.createElement('span');
-      gifBadge.className = 'thumb-gif-badge';
-      gifBadge.textContent = 'GIF';
-    }
-    if (window.CVFormats.isPlayable(im)) {
-      gifBadge = document.createElement('span');
-      gifBadge.className = 'thumb-gif-badge';
-      gifBadge.textContent = '▶ ' + (im.file.name.split('.').pop() || '').toUpperCase();
-    }
-
-    const idx = document.createElement('span');
-    idx.className = 'thumb-idx';
-    idx.textContent = i + 1;
-
-    item.appendChild(img);
-    if (animatedImg) item.appendChild(animatedImg);
-    if (gifBadge) item.appendChild(gifBadge);
-    // Every card carries its file name: audio artwork is otherwise identical
-    // from track to track, and images with similar previews are hard to tell
-    // apart. The extension is dropped, since the icon and badge already say it.
-    // The text lives in its own span so a long name can scroll inside the
-    // caption without moving the strip itself.
-    const name = document.createElement('span');
-    name.className = 'thumb-name';
-    const nameText = document.createElement('span');
-    nameText.className = 'thumb-name-text';
-    nameText.textContent = im.file.name.replace(/\.[^.]+$/, '');
-    name.appendChild(nameText);
-    item.appendChild(name);
-    item.appendChild(idx);
-
-    thumbObserver.observe(item);
-
-    item.addEventListener('contextmenu', (e) => {
-      showCustomContextMenu(e, 'thumb', { 
-        path: im.file.path,
-        index: i
-      });
-    });
-
-    item.addEventListener('click', () => {
-      if (state.transitioning) return;
-      const dir = i > state.currentIdx ? 'left' : 'right';
-      showImage(i, dir);
-    });
-    item.addEventListener('auxclick', event => {
-      if (event.button === 1) { event.preventDefault(); openImagePath(im.file.path); }
-    });
-
-    item.addEventListener('mouseenter', () => {
-      refreshSidebarGifAnimation(i);
-      // Compact mode hides the caption; the strip only has a width once it is
-      // shown, so its scroll distance is measured on the first reveal. Only
-      // this card is measured: the rest are still hidden and have no width.
-      if (document.body.classList.contains('compact-thumbs')) {
-        requestAnimationFrame(() => measureMarqueeNames(item));
-      }
-    });
-    item.addEventListener('mouseleave', () => refreshSidebarGifAnimation(i));
-
-    fragment.appendChild(item);
-  });
+  const topSpacer = document.createElement('div');
+  topSpacer.className = 'sidebar-virtual-spacer';
+  const list = document.createElement('div');
+  list.className = 'sidebar-virtual-list';
+  const bottomSpacer = document.createElement('div');
+  bottomSpacer.className = 'sidebar-virtual-spacer';
+  container.append(topSpacer, list, bottomSpacer);
+  v.topSpacer = topSpacer;
+  v.list = list;
+  v.bottomSpacer = bottomSpacer;
 
   if (hasImages) {
     const endIndicator = document.createElement('div');
     endIndicator.className = 'sidebar-boundary-label end';
     endIndicator.textContent = CVI18n.t('hud_end');
-    fragment.appendChild(endIndicator);
+    container.appendChild(endIndicator);
   }
 
-  container.appendChild(fragment);
-  // Names are measured after insertion, when the strip has its final width.
-  scheduleMarqueeMeasure();
+  if (!sidebarScrollBound) {
+    sidebarScrollBound = true;
+    $('sidebar-scroll')?.addEventListener('scroll', scheduleSidebarWindow, { passive: true });
+    window.addEventListener('resize', scheduleSidebarWindow);
+  }
+
+  if (hasImages) {
+    // One probe card gives the row height, margin included.
+    const probe = createThumbItem();
+    renderThumbItem(probe, entries[0][0], entries[0][1]);
+    list.appendChild(probe);
+    v.cardH = sidebarCardHeight(probe);
+    probe.remove();
+    v.pool.push(probe);
+
+    // Open the window around the active card, not at the top of the folder.
+    const scroller = $('sidebar-scroll');
+    const activePos = v.position.get(state.currentIdx);
+    if (scroller && activePos !== undefined) {
+      const target = activePos * v.cardH;
+      if (target < scroller.scrollTop || target > scroller.scrollTop + scroller.clientHeight - v.cardH) {
+        scroller.scrollTop = Math.max(0, target - scroller.clientHeight / 2);
+      }
+    }
+  }
+
+  renderSidebarWindow();
   updateNavVisibility();
   updateSidebarFolderHeader();
   updateCenterBtnVisibility();
@@ -1916,28 +2090,45 @@ function buildSidebar() {
 // a layout pass per card, so it runs once per rebuild on the next frame, not on
 // every scroll or selection change.
 let marqueeFrame = 0;
-function scheduleMarqueeMeasure() {
+let marqueeQueue = null;
+/** Measure the given caption strips, or every one when called without a list. */
+function scheduleMarqueeMeasure(targets) {
+  if (targets) marqueeQueue = marqueeQueue ? marqueeQueue.concat(targets) : targets.slice();
   cancelAnimationFrame(marqueeFrame);
   marqueeFrame = requestAnimationFrame(() => {
     marqueeFrame = 0;
-    measureMarqueeNames();
+    const queued = marqueeQueue;
+    marqueeQueue = null;
+    measureMarqueeNames(queued || undefined);
   });
 }
 
 function measureMarqueeNames(scope) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const strip of (scope || document).querySelectorAll('.thumb-name')) {
+  const strips = Array.isArray(scope) ? scope : Array.from((scope || document).querySelectorAll('.thumb-name'));
+  // Three passes keep every write out of the read loop: interleaving them
+  // forced one synchronous layout per card, which stalled large folders.
+  const pairs = [];
+  for (const strip of strips) {
     const text = strip.querySelector('.thumb-name-text');
     if (!text) continue;
     // Reset before measuring: a running transform would skew scrollWidth.
     strip.classList.remove('is-marquee');
     text.style.removeProperty('--marquee-distance');
     text.style.removeProperty('--marquee-duration');
+    pairs.push([strip, text]);
+  }
+  const overflowing = [];
+  for (const [strip, text] of pairs) {
     if (reduced) continue;
     // A hidden caption (compact cards) has no width: nothing to scroll.
     if (!strip.clientWidth) continue;
-    const overflow = text.scrollWidth - text.clientWidth;
-    if (overflow <= 0) continue;
+    // Measure against the caption box: the text span is inline, so its own
+    // clientWidth is always 0 and every name would look like it overflows.
+    const overflow = text.scrollWidth - strip.clientWidth;
+    if (overflow > 0) overflowing.push([strip, text, overflow]);
+  }
+  for (const [strip, text, overflow] of overflowing) {
     // Scroll exactly the hidden amount at a steady reading pace (~26 px/s). The
     // dwell at each end is short and fixed, so a caption that barely overflows
     // gets a brief nudge instead of the long, near-static crawl a proportional
@@ -1955,6 +2146,14 @@ function applyCompactThumbs(enabled) {
   document.body.classList.toggle('compact-thumbs', active);
   // Captions are hidden in compact mode, so marquee state is stale either way.
   scheduleMarqueeMeasure();
+  // The row height changes too: re-window with the new card size.
+  const v = sidebarVirtual;
+  if (v.list) {
+    const card = v.nodes.values().next().value;
+    if (card) v.cardH = sidebarCardHeight(card);
+    v.start = -1;
+    scheduleSidebarWindow();
+  }
 }
 
 /** Toggle compact cards from the context menu, keeping Settings in sync. */
@@ -2131,6 +2330,9 @@ window.addEventListener('contextmenu', (e) => {
   if (e.target.closest('#video-controls')) return;
   if (e.target.closest('#topbar')) return;    // Evitar menú en barra de título
   if (e.target.closest('#sidebar')) return;   // Evitar menú en barra lateral
+  // Dialogs and panels own their surface: the viewer's canvas menu must not
+  // open over a modal, the tab switcher or an open menu.
+  if (e.target.closest('.modal-overlay, #tab-switcher, .menu-panel')) return;
 
   // During an active slideshow, show a presentation-only context menu.
   if (state.slideshowActive) {
@@ -2534,7 +2736,7 @@ function buildMenuTemplate(type, data) {
       { label: getTxt('tabs_open_new'), action: () => openImagePath(filePath) },
       { label: getTxt('menu_show'), action: () => window.electronAPI.showItemInFolder(filePath) },
       // Media cards copy the file path, not an image path.
-      { label: getTxt('menu_copy_file_path'), action: () => navigator.clipboard.writeText(filePath) },
+      { label: getTxt('menu_copy_file_path'), action: () => { if (filePath) void copyText(filePath); } },
       { label: getTxt('menu_copy_file_name'), action: () => copyFileName(filePath) },
       { label: getTxt('menu_props'), action: async () => { await openImagePath(filePath); await state.mainImageReady; showPropertiesPanel(filePath); } },
       { label: getTxt((state.settings.app.favorites || []).includes(filePath) ? 'favorite_remove' : 'favorite_add'), action: () => toggleFavoritePath(filePath) },
@@ -2589,13 +2791,7 @@ function buildMenuTemplate(type, data) {
             label: getTxt('menu_copy_path'),
             enabled: !!data.path,
             visible: !!data.path,
-            action: () => {
-              if (data.path) {
-                navigator.clipboard.writeText(data.path);
-                const _lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-                showToast(CVI18n.t('toast_path_copied'), 'success');
-              }
-            }
+            action: () => { if (data.path) void copyText(data.path); }
           },
           {
             label: getTxt('menu_copy_file_name'),
@@ -2816,12 +3012,7 @@ function buildMenuTemplate(type, data) {
         label: getTxt('menu_copy_path'),
         enabled: !!data.path,
         visible: !!data.path,
-        action: () => {
-          if (data.path) {
-            navigator.clipboard.writeText(data.path);
-            showToast(CVI18n.t('toast_path_copied'), 'success');
-          }
-        }
+        action: () => { if (data.path) void copyText(data.path); }
       },
       {
         label: getTxt('menu_copy_file_name'),
@@ -3169,7 +3360,9 @@ function renderMenuTemplate(container, template) {
       label.className = 'menu-label';
       label.textContent = item.label;
       btn.appendChild(label);
-      if (item.title) btn.title = item.title;
+      // A full path is useful only when the label is cut: the shared helper
+      // shows the app tooltip in that case and nothing otherwise.
+      if (item.title) setCyberTooltipWhenTruncated(btn, item.title, label);
 
       if (item.shortcut) {
         const shortcut = document.createElement('span');
@@ -3334,9 +3527,13 @@ function executeAction(data) {
               const result = await window.electronAPI.moveToTrash(data.path);
               if (result && result.success) {
                 handleFileDeleted(image);
+              } else {
+                console.error('Could not move to trash:', result && result.error);
+                showToast(CVI18n.t('toast_trash_error'), 'error');
               }
             } catch (err) {
-              console.error('Error al mover a la papelera:', err);
+              console.error('Could not move to trash:', err);
+              showToast(CVI18n.t('toast_trash_error'), 'error');
             }
           }
         });
@@ -3809,12 +4006,30 @@ function getUrl(i) {
 }
 
 function updateSidebarActive() {
-  const items = sidebar.querySelectorAll('.thumb-item');
-  items.forEach((el) => {
+  const v = sidebarVirtual;
+  const activePos = v.position.get(state.current);
+  // The active card may sit outside the rendered window: scroll there first
+  // so the loop below always finds it.
+  if (activePos !== undefined && (activePos < v.start || activePos >= v.end)) {
+    const scroller = $('sidebar-scroll');
+    if (scroller) {
+      scroller.scrollTop = Math.max(0, activePos * v.cardH - scroller.clientHeight / 2);
+      renderSidebarWindow();
+    }
+  }
+  const nextIndex = state.current;
+  sidebar.querySelectorAll('.thumb-item').forEach((el) => {
     const idx = parseInt(el.dataset.index, 10);
-    el.classList.toggle('active', idx === state.current);
+    const active = idx === nextIndex;
+    // Only the card that lost the state and the one that gained it need work.
+    // Touching every card re-reads thumbnails and runs a query per card.
+    if (!active && !el.classList.contains('active')) return;
+    el.classList.toggle('active', active);
+    const im = state.images[idx];
     const img = el.querySelector('.thumb-static');
-    if (img) setSidebarThumbSrc(idx, img);
+    // Reuse an existing thumbnail only: assigning the full-size URL would
+    // bypass the lazy loader, which owns when each card may load.
+    if (img && im && im.thumbUrl) setSidebarThumbSrc(idx, img);
     refreshSidebarGifAnimation(idx);
   });
   // Scroll into view
@@ -4010,6 +4225,9 @@ function showImage(idx, direction, isInitial = false) {
   }
 }
 
+// Bumped per slide transition so a late timer cannot settle a newer one.
+let imageTransitionToken = 0;
+
 function displayImage(url, w, h, direction) {
   const target = window.CVVideo.active() ? window.CVVideo.element : mainImg;
   const restoredView = window.CVWorkspace.restoreView(w, h);
@@ -4064,10 +4282,17 @@ function displayImage(url, w, h, direction) {
     const inClass = direction === 'left' ? 'slide-in-left' : 'slide-in-right';
     mainImg.style.opacity = ''; // Limpiar opacidad inline para dejar que el CSS actúe
     mainImg.classList.add('loaded', inClass);
-    mainImg.addEventListener('animationend', () => {
+    // A window that does not paint (hidden, throttled, reduced motion) never
+    // fires animationend, which used to leave navigation blocked forever.
+    // Settle from a timer as well, ignoring stale transitions.
+    const token = ++imageTransitionToken;
+    const settle = () => {
+      if (token !== imageTransitionToken) return;
       mainImg.classList.remove('slide-in-left', 'slide-in-right');
       state.transitioning = false;
-    }, { once: true });
+    };
+    mainImg.addEventListener('animationend', settle, { once: true });
+    setTimeout(settle, 400);
   } else {
     target.style.opacity = ''; // Limpiar opacidad inline
     target.classList.add('loaded');
@@ -5215,6 +5440,9 @@ const SVG_UNLOCKED = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none
 
 function updateAspectLockButton() {
   const btn = $('btn-aspect-lock');
+  // The button is icon-only, so its pressed state must be exposed, not just
+  // painted through the active class.
+  btn.setAttribute('aria-pressed', String(!!resizeState.lockAspect));
   if (resizeState.lockAspect) {
     btn.classList.add('active');
     $('aspect-lock-icon').innerHTML = SVG_LOCKED;
@@ -6677,6 +6905,10 @@ function applyImageErrorToolbars(active) {
 
 function setImageError(im) {
   document.body.classList.add('image-error');
+  // The banner is shown through the body class, so its own attributes must
+  // follow: hidden + aria-hidden would keep its buttons out of the a11y tree.
+  const banner = $('error-banner');
+  if (banner) { banner.hidden = false; banner.setAttribute('aria-hidden', 'false'); }
   applyImageErrorToolbars(true);
 
   const t = CVI18n.pack();
@@ -7288,9 +7520,13 @@ async function trashCurrentImage() {
           const result = await window.electronAPI.moveToTrash(im.file.path);
           if (result && result.success) {
             handleFileDeleted(im);
+          } else {
+            console.error('Could not move to trash:', result && result.error);
+            showToast(CVI18n.t('toast_trash_error'), 'error');
           }
         } catch (err) {
-          console.error('Error al mover a la papelera:', err);
+          console.error('Could not move to trash:', err);
+          showToast(CVI18n.t('toast_trash_error'), 'error');
         }
       } else {
         handleFileDeleted(im);
@@ -7445,7 +7681,13 @@ async function pasteYouTubeFromClipboard() {
   } catch (_) { return false; }
 }
 
+let pasting = false;
+
 async function pasteFromClipboard() {
+  // The clipboard read is async: a double click or key repeat would otherwise
+  // paste the same image twice as two pathless tabs.
+  if (pasting) return;
+  pasting = true;
   const t = CVI18n.pack();
 
   try {
@@ -7483,6 +7725,8 @@ async function pasteFromClipboard() {
   } catch (err) {
     console.error('Error pegando desde clipboard:', err);
     showToast(t.toast_paste_error || 'COULD NOT PASTE IMAGE', 'error');
+  } finally {
+    pasting = false;
   }
 }
 
@@ -7680,7 +7924,12 @@ if (btnDropYoutube) {
   tile.addEventListener('focus', show);
   tile.addEventListener('blur', hide);
 })();
-fileInput.addEventListener('change', e => loadFiles(e.target.files));
+fileInput.addEventListener('change', e => {
+  // Read the list synchronously (loadFiles snapshots it), then clear the
+  // input so picking the same file again still fires a change event.
+  loadFiles(e.target.files);
+  e.target.value = '';
+});
 
 $('btn-show-folder').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
@@ -7821,7 +8070,11 @@ function sidebarHandleTooltipText(open) {
 function syncSidebarHandleTooltip() {
   const handle = $('sidebar-handle');
   if (!handle) return;
-  setCyberTooltip(handle, sidebarHandleTooltipText(state.sidebarOpen));
+  const text = sidebarHandleTooltipText(state.sidebarOpen);
+  setCyberTooltip(handle, text);
+  // The handle is glyph-only, so the tooltip text is also its accessible name.
+  handle.setAttribute('aria-label', text);
+  handle.setAttribute('aria-expanded', String(!!state.sidebarOpen));
   handle.classList.add('tooltip-right');
 }
 
@@ -7845,8 +8098,21 @@ function setSidebarOpen(open, opts = {}) {
   // width/opacity transition can actually run. CSS still removes it from the
   // layout once collapsed, via zero width.
   document.body.classList.toggle('sidebar-open', state.sidebarOpen);
-  // The strip width changes with the panel, so overflow must be re-measured.
-  scheduleMarqueeMeasure();
+  // The strip width changes with the panel, so overflow must be re-measured
+  // once the 220ms width transition has settled. Measuring mid-transition
+  // marks every caption as overflowing.
+  setTimeout(() => {
+    scheduleMarqueeMeasure();
+    // The observer already delivered while the panel was collapsed (the
+    // scrolling root keeps its size), so it will not fire again just because
+    // the panel opened. Re-observing asks for the visible thumbnails again.
+    if (state.sidebarOpen && thumbObserver && sidebar) {
+      sidebar.querySelectorAll('.thumb-item').forEach(el => {
+        thumbObserver.unobserve(el);
+        thumbObserver.observe(el);
+      });
+    }
+  }, 260);
 
   const handle = $('sidebar-handle');
   if (handle) {
@@ -8010,21 +8276,26 @@ function applyImmersiveFullscreen(on, opts = {}) {
 
   // OS exclusive fullscreen (Electron) or Fullscreen API (browser fallback)
   if (!opts.skipOs) {
+    // The immersive chrome has already switched by now: if the OS refuses,
+    // undo it so the window keeps matching what actually happened, and say so.
+    const revertFullscreen = (err) => {
+      console.error('setFullScreen failed:', err);
+      applyImmersiveFullscreen(!want, { skipOs: true });
+      showToast(CVI18n.t('toast_fullscreen_error'), 'error');
+    };
     if (isElectron && window.electronAPI && typeof window.electronAPI.setFullScreen === 'function') {
-      window.electronAPI.setFullScreen(want).catch((err) => {
-        console.error('setFullScreen failed:', err);
-      });
+      window.electronAPI.setFullScreen(want).catch(revertFullscreen);
     } else if (typeof document !== 'undefined') {
       try {
         if (want) {
           const el = document.documentElement;
           if (el && el.requestFullscreen && !document.fullscreenElement) {
-            el.requestFullscreen().catch(() => { /* ignore */ });
+            el.requestFullscreen().catch(revertFullscreen);
           }
         } else if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => { /* ignore */ });
+          document.exitFullscreen().catch(revertFullscreen);
         }
-      } catch (_) { /* ignore */ }
+      } catch (err) { revertFullscreen(err); }
     }
   }
 
@@ -8503,6 +8774,51 @@ new MutationObserver((mutations) => {
 }).observe(document.body, { childList: true, subtree: false });
 refreshModalOpenFlag();
 
+// Open dialogs, oldest first, with the element that opened each one so focus
+// can go back where it came from. Nested dialogs (a confirm over Settings) are
+// expected, so the top of the stack owns the keyboard.
+const modalStack = [];
+
+function modalFocusables(el) {
+  return Array.from(el.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
+    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )).filter(node => node.getClientRects().length > 0 && !node.closest('[hidden]'));
+}
+
+function topModal() {
+  for (let i = modalStack.length - 1; i >= 0; i--) {
+    const el = $(modalStack[i].id);
+    if (el && el.classList.contains('active')) return el;
+  }
+  return null;
+}
+
+// Keep Tab inside the topmost dialog. Without this, keyboard users tab into
+// the viewer behind the overlay and lose their place.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  const el = topModal();
+  if (!el) return;
+  const items = modalFocusables(el);
+  if (!items.length) {
+    event.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const inside = el.contains(document.activeElement);
+  if (event.shiftKey) {
+    if (!inside || document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (!inside || document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}, true);
+
 function openModal(id) {
   // Dialogs never interrupt playback: media keeps running while any panel is
   // open, and the load/unload paths pause only when files actually change.
@@ -8513,6 +8829,14 @@ function openModal(id) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   refreshModalOpenFlag();
+  // The opener is still the active element here: focus moves in the timeout
+  // below. Nested dialogs are expected, so keep a stack instead of one slot.
+  if (!modalStack.some(entry => entry.id === id)) {
+    modalStack.push({
+      id,
+      opener: document.activeElement instanceof HTMLElement ? document.activeElement : null
+    });
+  }
   const focusable = el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
   if (focusable) {
     setTimeout(() => focusable.focus(), 0);
@@ -8529,6 +8853,15 @@ function closeModal(id) {
   el.classList.remove('active');
   el.removeAttribute('aria-modal');
   refreshModalOpenFlag();
+  const entryIndex = modalStack.findIndex(entry => entry.id === id);
+  if (entryIndex !== -1) {
+    const [{ opener }] = modalStack.splice(entryIndex, 1);
+    // Give the dialog back to the element that opened it, unless the user has
+    // already moved focus somewhere else in the meantime.
+    if (opener && opener.isConnected && !opener.disabled && el.contains(document.activeElement)) {
+      setTimeout(() => opener.focus({ preventScroll: true }), 0);
+    }
+  }
   if (id === 'modal-config') { window.CVConfigSelects.close(); clearConfigAccentPreview(); }
   if (id === 'modal-config') setTimeout(maybeShowPendingTrayPinReminder, 0);
   if (id === 'modal-properties') window.CVMp3TagEditor?.reset();
@@ -8565,10 +8898,11 @@ function setConfigAccentPreview(hex) {
   const modal = $('modal-config');
   if (!modal || !hex) return;
   const theme = document.documentElement.getAttribute('data-theme');
-  modal.style.setProperty('--preview-accent', hex);
-  modal.style.setProperty('--preview-accent-rgb', hexToRgbTriplet(hex));
+  const base = theme === 'light' ? CV_THEME_BOOT.lightAccentBase(hex) : hex;
+  modal.style.setProperty('--preview-accent', base);
+  modal.style.setProperty('--preview-accent-rgb', theme === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(hex) : hexToRgbTriplet(hex));
   // Accent-as-text inside the modal follows the theme's ink; small fills and
-  // borders follow the theme's mid tone; large fills stay vivid.
+  // borders follow the theme's mid tone; large fills use the theme's base.
   modal.style.setProperty('--preview-accent-ink', theme === 'light' ? CV_THEME_BOOT.lightAccentInk(hex) : hex);
   modal.style.setProperty('--preview-accent-mid', theme === 'light' ? CV_THEME_BOOT.lightAccentBright(hex) : hex);
 }
@@ -8623,8 +8957,11 @@ function applyAppearanceTheme(theme, accentColor) {
   const root = document.documentElement;
 
   root.setAttribute('data-theme', t);
-  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : accent);
-  root.style.setProperty('--cyber-accent-rgb', t === 'gray' ? CV_THEME_BOOT.grayAccentRgb : hexToRgbTriplet(accent));
+  const lightBase = t === 'light' ? CV_THEME_BOOT.lightAccentBase(accent) : accent;
+  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : lightBase);
+  root.style.setProperty('--cyber-accent-rgb', t === 'gray'
+    ? CV_THEME_BOOT.grayAccentRgb
+    : (t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(accent) : hexToRgbTriplet(accent)));
   if (t === 'light') {
     root.style.setProperty('--cyber-accent-ink', CV_THEME_BOOT.lightAccentInk(accent));
     root.style.setProperty('--cyber-accent-bright', CV_THEME_BOOT.lightAccentBright(accent));
@@ -8641,6 +8978,7 @@ function applyAppearanceTheme(theme, accentColor) {
   if (previewModal) {
     const preview = previewModal.style.getPropertyValue('--preview-accent').trim();
     if (preview) {
+      previewModal.style.setProperty('--preview-accent-rgb', t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(preview) : hexToRgbTriplet(preview));
       previewModal.style.setProperty('--preview-accent-ink', t === 'light' ? CV_THEME_BOOT.lightAccentInk(preview) : preview);
       previewModal.style.setProperty('--preview-accent-mid', t === 'light' ? CV_THEME_BOOT.lightAccentBright(preview) : preview);
     }
@@ -9305,6 +9643,46 @@ function initializeConfigControlIcons() {
 }
 
 initializeConfigControlIcons();
+
+let configNameSeq = 0;
+// Switches and ranges in Config rows sit next to their text instead of inside
+// a label, so they carry no accessible name of their own. Derive one from the
+// row's name element, which is already localized, and keep it linked so a
+// language change updates the name too.
+function wireConfigControlLabels() {
+  document.querySelectorAll('#modal-config .config-row').forEach(row => {
+    const name = row.querySelector('.config-name');
+    if (!name) return;
+    if (!name.id) name.id = `cfg-name-${++configNameSeq}`;
+    row.querySelectorAll('input[type="checkbox"], input[type="radio"], input[type="range"]').forEach(input => {
+      if (input.hasAttribute('aria-label') || input.hasAttribute('aria-labelledby') || input.hasAttribute('data-i18n-aria')) return;
+      input.setAttribute('aria-labelledby', name.id);
+    });
+  });
+}
+wireConfigControlLabels();
+
+// A tablist or radiogroup is one tab stop: the arrows move between its options
+// and activate them, as the ARIA authoring practices describe.
+function bindRovingKeys(container, selector) {
+  if (!container) return;
+  container.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const items = Array.from(container.querySelectorAll(selector))
+      .filter(el => !el.disabled && !el.hidden && el.getClientRects().length);
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    const delta = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? 1 : -1;
+    const next = (index + delta + items.length) % items.length;
+    items[next].focus();
+    items[next].click();
+  });
+}
+bindRovingKeys($('modal-config')?.querySelector('.config-nav-items'), '.config-nav-btn');
+bindRovingKeys($('props-mp3-tabs'), '.props-mp3-tab');
+bindRovingKeys($('cfg-theme-group'), '.theme-card');
+bindRovingKeys($('onboarding-theme-grid'), '.theme-card');
 
 async function syncConfigBrandVersion() {
   const label = $('config-brand-version');
@@ -11603,6 +11981,21 @@ $('btn-config').addEventListener('click', openConfig);
     cat.setAttribute('aria-haspopup', 'true');
     cat.setAttribute('aria-expanded', 'false');
   });
+  // The menu owns the keyboard: entries are menuitems with a roving tabindex,
+  // and Tab leaves the menu instead of walking every entry.
+  function syncMenuA11y(root = panel) {
+    if (!root) return;
+    root.querySelectorAll('.menu-cat[data-sub]').forEach((cat) => { cat.tabIndex = -1; });
+    root.querySelectorAll('.menu-item').forEach((item) => {
+      const checkbox = !!item.querySelector('.menu-check');
+      item.setAttribute('role', checkbox ? 'menuitemcheckbox' : 'menuitem');
+      item.tabIndex = -1;
+      if (checkbox) item.setAttribute('aria-checked', String(item.classList.contains('checked')));
+      if (item.classList.contains('disabled')) item.setAttribute('aria-disabled', 'true');
+      else item.removeAttribute('aria-disabled');
+    });
+  }
+  syncMenuA11y();
   decorateMenuIcons(panel);
   syncWindowCloseMenuItem();
 
@@ -11634,8 +12027,8 @@ $('btn-config').addEventListener('click', openConfig);
       btn.dataset.action = opts.action;
       btn.dataset.path = entryPath;
       const name = fileNameFromPath(entryPath);
-      btn.title = entryPath;
       btn.innerHTML = iconHtml(opts.isFolder ? 'folder' : 'image') + `<span class="menu-label">${escapeHtmlMenu(name)}</span><span class="menu-shortcut">${idx + 1}</span>`;
+      setCyberTooltipWhenTruncated(btn, entryPath, btn.querySelector('.menu-label'));
       listEl.appendChild(btn);
     });
     const div = document.createElement('div');
@@ -11743,6 +12136,7 @@ $('btn-config').addEventListener('click', openConfig);
       el.style.display = trayOnlyVisible ? '' : 'none';
     });
     rebuildRecentMenu();
+    syncMenuA11y();
   }
   function openMenu() {
     if (typeof hideCustomContextMenu === 'function') hideCustomContextMenu();
@@ -11753,6 +12147,8 @@ $('btn-config').addEventListener('click', openConfig);
     positionMenu();
     btn.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
+    syncMenuA11y();
+    menuLevelItems(panel)[0]?.focus();
   }
 
   function positionMenu() {
@@ -11927,6 +12323,72 @@ $('btn-config').addEventListener('click', openConfig);
       closeMenu();
     }
   });
+  // ── KEYBOARD NAVIGATION (ARIA menu pattern) ──
+  function menuLevelItems(container) {
+    if (!container) return [];
+    return Array.from(container.querySelectorAll(':scope > .menu-item, :scope > .menu-cat[data-sub]'))
+      .filter(el => el.getClientRects().length && !el.classList.contains('disabled') && !el.hidden);
+  }
+
+  // Submenus are portaled to the body, so the handler lives on the document and
+  // checks that focus is inside the menu or one of its flyouts.
+  document.addEventListener('keydown', (event) => {
+    if (!panel.classList.contains('open')) return;
+    const active = document.activeElement;
+    if (!active || !(panel.contains(active) || submenuPortal.contains(panel, active))) return;
+    const item = active.closest('.menu-item, .menu-cat[data-sub]');
+    if (!item) return;
+    const level = item.closest('.menu-sub') || panel;
+    const items = menuLevelItems(level);
+    if (!items.length) return;
+    const index = items.indexOf(item);
+    const focusAt = (next) => items[(next + items.length) % items.length]?.focus();
+    const isCategory = item.classList.contains('menu-cat') && item.hasAttribute('data-sub');
+    const openCategory = () => {
+      // The focusin listener in the submenu section opens the flyout; a
+      // synthetic one reuses that path without reaching into its scope.
+      item.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true }));
+      const sub = item._submenuPortalSubmenu || item.querySelector(':scope > .menu-sub');
+      syncMenuA11y(sub);
+      menuLevelItems(sub)[0]?.focus();
+    };
+
+    // Menu-scoped navigation, dispatched through a lookup: this handler only
+    // runs while the menu is open and focused, so it is not a global binding
+    // (same pattern as the context menu).
+    const actions = {
+      ArrowDown: () => focusAt(index + 1),
+      ArrowUp: () => focusAt(index - 1),
+      Home: () => focusAt(0),
+      End: () => focusAt(items.length - 1),
+      ArrowRight: () => { if (isCategory) openCategory(); },
+      ArrowLeft: () => {
+        const sub = item.closest('.menu-sub');
+        if (!sub) return;
+        const owner = sub._submenuPortalOwner;
+        submenuPortal.close(owner);
+        owner?.focus();
+      },
+      Enter: () => activateItem(),
+      ' ': () => activateItem(),
+      Escape: () => { closeMenu(); btn.focus(); },
+      Tab: () => closeMenu()
+    };
+    function activateItem() {
+      if (isCategory) {
+        openCategory();
+        return;
+      }
+      item.click();
+      // An activated entry usually closes the menu: hand focus back to the
+      // burger button instead of dropping it on the body.
+      if (!panel.classList.contains('open')) btn.focus();
+    }
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  }, true);
 })();
 
 // ── SUBMENU CLOSE DELAY ──
@@ -11997,6 +12459,7 @@ $('btn-config').addEventListener('click', openConfig);
       parent = submenuPortal.parentFor(parent);
     }
   });
+
 })();
 // ── HUD AUTO-HIDE (Sincronizado) ──
 // Docked toolbar (#kbd-hint) only auto-hides in fullscreen (ghost). In window mode it is chrome.

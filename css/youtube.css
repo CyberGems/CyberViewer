@@ -14,7 +14,7 @@
   display: grid; place-items: center; flex: none; color: var(--cyber-accent-ink);
   background: rgba(var(--cyber-accent-rgb), .09); border: 1px solid rgba(var(--cyber-accent-rgb), .3);
 }
-.youtube-source-mark { width: 38px; height: 38px; border-radius: 9px; }
+.youtube-source-mark { width: 38px; height: 38px; border-radius: var(--radius-md); }
 .youtube-source-mark svg { width: 21px; height: 21px; }
 .youtube-summary-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 #youtube-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--cyber-menu-text); }
@@ -25,18 +25,18 @@
 #youtube-footer button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 34px; padding: 7px 10px; background: transparent; color: var(--cyber-text);
-  border: 1px solid transparent; border-radius: 5px; font: inherit; cursor: pointer; white-space: nowrap;
+  border: 1px solid transparent; border-radius: var(--radius-sm); font: inherit; cursor: pointer; white-space: nowrap;
   transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 #youtube-footer button:hover:not(:disabled) { color: var(--cyber-accent-ink); background: rgba(var(--cyber-accent-rgb), .09); border-color: rgba(var(--cyber-accent-rgb), .25); }
 #youtube-footer button:focus-visible, .youtube-loop input:focus-visible, #youtube-url:focus-visible, .youtube-dialog-actions button:focus-visible { outline: 2px solid var(--cyber-accent); outline-offset: 2px; }
-#youtube-footer button:disabled { opacity: .38; cursor: default; }
+#youtube-footer button:disabled { opacity: var(--disabled-opacity); cursor: default; }
 #youtube-footer button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #youtube-import, #youtube-browser { border-color: var(--cyber-border) !important; }
 #youtube-fullscreen { color: var(--cyber-accent-ink) !important; border-color: rgba(var(--cyber-accent-rgb), .38) !important; background: rgba(var(--cyber-accent-rgb), .07) !important; }
 .youtube-loop { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; white-space: nowrap; cursor: pointer; }
 .youtube-loop input { margin: 0; accent-color: var(--cyber-accent); }
-.youtube-loop:has(input:disabled) { opacity: .38; cursor: default; }
+.youtube-loop:has(input:disabled) { opacity: var(--disabled-opacity); cursor: default; }
 body.youtube-active #canvas-layer, body.youtube-active #spinner,
 body.youtube-active #sidebar, body.youtube-active #sidebar-handle, body.youtube-active #sidebar-edge-rail,
 body.youtube-active #video-controls, body.youtube-active #ghost-close { display: none !important; }
@@ -53,13 +53,13 @@ body.youtube-error #statusbar { display: none !important; }
 
 .youtube-dialog { width: min(540px, calc(100vw - 48px)); max-height: calc(100vh - 48px); border-color: rgba(var(--cyber-accent-rgb), .32); }
 .youtube-dialog-heading { display: flex; align-items: flex-start; gap: 14px; padding: 22px 24px 18px; border-bottom: 1px solid var(--cyber-border); background: rgba(var(--cyber-accent-rgb), .035); }
-.youtube-dialog-icon { width: 42px; height: 42px; border-radius: 10px; }
+.youtube-dialog-icon { width: 42px; height: 42px; border-radius: var(--radius-lg); }
 .youtube-dialog-icon svg { width: 24px; height: 24px; }
 .youtube-dialog h2 { margin: 1px 0 7px; color: var(--cyber-menu-text); font-size: 17px; font-weight: 650; }
 .youtube-dialog p { margin: 0; color: var(--cyber-muted); font-size: 13px; line-height: 1.5; }
 .youtube-dialog-body { padding: 22px 24px; overflow-y: auto; }
 .youtube-dialog-body > label:first-child { display: block; margin: 0 0 8px; color: var(--cyber-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-#youtube-url { width: 100%; box-sizing: border-box; background: var(--cyber-black); color: var(--cyber-text); border: 1px solid var(--cyber-border); border-radius: 6px; padding: 12px; font: 13px var(--font-ui); transition: border-color 150ms ease, box-shadow 150ms ease; }
+#youtube-url { width: 100%; box-sizing: border-box; background: var(--cyber-black); color: var(--cyber-text); border: 1px solid var(--cyber-border); border-radius: var(--radius-sm); padding: 12px; font: 13px var(--font-ui); transition: border-color 150ms ease, box-shadow 150ms ease; }
 #youtube-url:hover { border-color: rgba(var(--cyber-accent-rgb), .45); }
 /* Focus: one soft edge instead of border + ring + outline stacked. The plain
    border change keeps the indicator visible for keyboard users. */
