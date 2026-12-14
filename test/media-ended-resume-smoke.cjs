@@ -22,7 +22,7 @@ if (!process.versions.electron) {
   }
   const env = { ...process.env, CV_ENDED_DIR: dir }; delete env.ELECTRON_RUN_AS_NODE;
   for (const phase of ['initial', 'restore']) {
-    const result = spawnSync(require('electron'), [__filename], { env: { ...env, CV_ENDED_PHASE: phase }, windowsHide: true, encoding: 'utf8', timeout: 90000 });
+    const result = spawnSync(require('electron'), [__filename], { env: { ...env, CV_ENDED_PHASE: phase }, windowsHide: true, encoding: 'utf8', timeout: 180000 });
     process.stdout.write(result.stdout || ''); process.stderr.write(result.stderr || '');
     if (result.error || result.status !== 0) { console.error(result.error || 'Ended resume phase failed: ' + phase); process.exit(1); }
   }
@@ -38,12 +38,12 @@ if (!process.versions.electron) {
     toggleHotkey: 'disabled', contextMenuEnabled: false, autoBackup: { enabled: false }
   }, window: { width: 1000, height: 750, maximized: false } }));
   require('../main');
-  const until = async (check, label) => {
+  const until = async (check, label, timeout = 30000) => {
     const start = Date.now();
-    while (Date.now() - start < 15000) { if (await check()) return; await delay(40); }
+    while (Date.now() - start < timeout) { if (await check()) return; await delay(40); }
     throw Error('Timed out: ' + label);
   };
-  const watchdog = setTimeout(() => { console.error('Ended resume timeout'); app.exit(1); }, 80000);
+  const watchdog = setTimeout(() => { console.error('Ended resume timeout'); app.exit(1); }, 140000);
   app.whenReady().then(async () => {
     let win;
     await until(() => (win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('CyberViewer.html'))), 'window');
@@ -80,8 +80,21 @@ if (!process.versions.electron) {
         };
         const previousPlaying = async button => {
           await evaluate('$("' + button + '").click();');
-          await until(() => evaluate('return state.images[state.current]?.file.name===' + JSON.stringify('a.' + ext) +
-            ' && !state.transitioning && !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.05;'), 'previous completed track keeps Play: ' + ext + ' ' + button);
+          // The new-tab path opens a tab, decodes and starts playback, which is
+          // the slowest step in this suite. On a loaded CI runner it can exceed
+          // the old 15s budget, so the wait is longer and a timeout reports the
+          // state it was waiting on instead of a bare label.
+          const want = 'state.images[state.current]?.file.name===' + JSON.stringify('a.' + ext) +
+            ' && !state.transitioning && !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.05';
+          try {
+            await until(() => evaluate('return ' + want + ';'), 'previous completed track keeps Play: ' + ext + ' ' + button, 45000);
+          } catch (error) {
+            const snapshot = await evaluate(
+              'const e=window.CVVideo.element; return {name:state.images[state.current]?.file.name,' +
+              'transitioning:state.transitioning,paused:e.paused,time:e.currentTime,readyState:e.readyState,' +
+              'ended:e.ended,error:e.error&&e.error.code};');
+            throw Error(error.message + ' state=' + JSON.stringify(snapshot));
+          }
           const resumed = await position();
           assert.ok(resumed.time < 1, ext + ': completed track starts playing from zero: ' + JSON.stringify(resumed));
           await evaluate('window.CVVideo.element.pause();');

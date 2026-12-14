@@ -23,3 +23,8 @@ playwright-report/
 test-results/
 playwright-report-desktop/
 test-results-desktop/
+
+# Native Explorer shell extension build output (see native/shell-ext/.gitignore)
+# Repeated here so a build that ever writes outside that folder is still ignored.
+native/shell-ext/build/
+*.dll
