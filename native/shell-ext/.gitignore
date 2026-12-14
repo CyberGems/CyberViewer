@@ -1,0 +1,8 @@
+# Build output for the Explorer shell extension.
+# The DLL itself is produced by `npm run shell-ext:build` and shipped through
+# package.json extraResources, so it is never committed.
+build/
+*.obj
+*.exp
+*.lib
+*.exe

@@ -137,6 +137,85 @@ FunctionEnd
   WriteRegStr HKCU "Software\Classes\${EXT}\OpenWithProgids" "${PROGID}" ""
 !macroend
 
+; ── Explorer preview shell extension ──────────────────────────────────────
+;
+; Registers CyberViewerShellExt.dll as a context-menu handler for image files.
+; The handler draws a thumbnail of the file inside the classic right-click menu
+; and opens it in CyberViewer when clicked.
+;
+; Registration is per-user under HKCU, matching the file associations above, so
+; it needs no elevation. The DLL is copied next to the executable by
+; extraResources, which is where the handler looks for CyberViewer.exe.
+;
+; The handler is only registered for image extensions: it has nothing useful to
+; show for video or audio, and loading a DLL into Explorer for those files
+; would be pure overhead.
+
+!define CV_SHELLEXT_CLSID "{7F3C9A21-5D84-4E6B-9A17-C2D8E4F60123}"
+; extraResources lands in resources\, not beside the executable.
+!define CV_SHELLEXT_DLL "resources\CyberViewerShellExt.dll"
+
+!macro CV_RegisterShellExt
+  ${If} ${FileExists} "$INSTDIR\${CV_SHELLEXT_DLL}"
+    WriteRegStr HKCU "Software\Classes\CLSID\${CV_SHELLEXT_CLSID}" "" "CyberViewer Preview"
+    WriteRegStr HKCU "Software\Classes\CLSID\${CV_SHELLEXT_CLSID}\InprocServer32" "" "$INSTDIR\${CV_SHELLEXT_DLL}"
+    WriteRegStr HKCU "Software\Classes\CLSID\${CV_SHELLEXT_CLSID}\InprocServer32" "ThreadingModel" "Apartment"
+
+    ; Keep this list in sync with kImageExtensions in CyberViewerShellExt.cpp.
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.jpg\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.jpeg\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.png\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.gif\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.webp\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.bmp\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tif\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.tiff\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.ico\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\.avif\shellex\ContextMenuHandlers\CyberViewer" "" "${CV_SHELLEXT_CLSID}"
+
+    System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ${EndIf}
+!macroend
+
+; The shell extension reads its label language from this marker, which the app
+; also writes on every registration. Writing it here means the menu item is in
+; the right language from the first right-click, before the app has ever run.
+; The installer has no way to know the app's language setting, so it records the
+; Windows UI language, which is what the app resolves 'auto' to anyway.
+!macro CV_WriteLanguageMarker
+  ; $R5, not $R9: customInstall keeps the image checkbox flag in $R9.
+  ${If} $LANGUAGE == 1034
+    StrCpy $R5 "es"
+  ${ElseIf} $LANGUAGE == 1031
+    StrCpy $R5 "de"
+  ${ElseIf} $LANGUAGE == 1036
+    StrCpy $R5 "fr"
+  ${ElseIf} $LANGUAGE == 1040
+    StrCpy $R5 "it"
+  ${ElseIf} $LANGUAGE == 1046
+    StrCpy $R5 "pt"
+  ${Else}
+    StrCpy $R5 "en"
+  ${EndIf}
+  WriteRegStr HKCU "Software\CyberViewer\ContextMenu" "Lang" "$R5"
+!macroend
+
+!macro CV_UnregisterShellExt
+  ; Remove only our own handler entries, never another app's.
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpg\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.jpeg\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.png\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.gif\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.webp\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.bmp\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tif\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.tiff\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.ico\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.avif\shellex\ContextMenuHandlers\CyberViewer"
+  DeleteRegKey HKCU "Software\Classes\CLSID\${CV_SHELLEXT_CLSID}"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
+
 !macro customInstall
   ; electron-builder 24 writes neither the Add/Remove Programs URL values
   ; nor Comments. APP_DESCRIPTION comes from description in package.json;
@@ -223,6 +302,13 @@ FunctionEnd
     ${OrIf} $R6 == 1
     WriteRegStr HKCU "Software\RegisteredApplications" "CyberViewer" "Software\CyberViewer\Capabilities"
     System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ${EndIf}
+
+  ; The Explorer preview menu follows the image checkbox: it only makes sense
+  ; for users who let CyberViewer handle images.
+  ${If} $R9 == 1
+    !insertmacro CV_RegisterShellExt
+    !insertmacro CV_WriteLanguageMarker
   ${EndIf}
 !macroend
 
@@ -335,5 +421,6 @@ FunctionEnd
   ${EndIf}
   DeleteRegKey HKCU "Software\CyberViewer"
   DeleteRegValue HKCU "Software\RegisteredApplications" "CyberViewer"
+  !insertmacro CV_UnregisterShellExt
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
