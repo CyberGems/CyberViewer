@@ -1,0 +1,4 @@
+// Icon resource for CyberViewerShellExt.dll.
+// The app icon is embedded so the menu item can show it even before the
+// executable is located. The ID must stay 1: LoadAppIcon falls back to it.
+1 ICON "app.ico"
