@@ -76,6 +76,10 @@ if (!process.versions.electron) {
             const e=window.CVVideo.element; e.loop=false; e.muted=true; e.currentTime=e.duration-.2;
             await new Promise(resolve=>{if(!e.seeking)resolve();else e.addEventListener('seeked',resolve,{once:true});}); await e.play();`);
           await until(() => evaluate('return state.images[state.current]?.file.name===' + JSON.stringify('b.' + ext) + ' && !state.transitioning && !window.CVVideo.element.paused;'), 'auto advance ' + ext);
+          // A new tab starts with only its own file until the folder scan
+          // merges the siblings; pressing Previous before that is a no-op
+          // because there is no sibling to navigate to yet.
+          if (newTab) await until(() => evaluate('return state.images.length===2;'), 'folder siblings after auto advance ' + ext);
           if (pause) await evaluate('window.CVVideo.element.pause();');
         };
         const previousPlaying = async button => {
