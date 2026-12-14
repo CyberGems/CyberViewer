@@ -21,3 +21,5 @@ winget-pkg/
 # Playwright reports and traces
 playwright-report/
 test-results/
+playwright-report-desktop/
+test-results-desktop/

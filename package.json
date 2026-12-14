@@ -17,10 +17,11 @@
     "test:workspace": "node scripts/test-workspace.cjs",
     "test:smoke": "node scripts/run-smoke-suites.cjs",
     "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --config playwright.desktop.config.js",
     "shots": "node scripts/capture-shots.mjs",
     "shots:readme": "node scripts/capture-readme-shots.mjs",
     "demo": "node scripts/record-demo.mjs",
-    "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js lib test js e2e",
+    "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js playwright.desktop.config.js lib test js e2e tests",
     "i18n:sync": "node scripts/sync-i18n-ui.js",
     "test:video": "node scripts/test-video.cjs",
     "test:audio": "node test/audio-smoke.cjs",
@@ -28,7 +29,10 @@
     "test:video-speed": "node test/video-speed-smoke.cjs",
     "test:youtube": "node scripts/test-youtube.cjs",
     "i18n:check": "node scripts/check-i18n.js",
-    "installer:check": "node scripts/check-installer-langs.js"
+    "installer:check": "node scripts/check-installer-langs.js",
+    "shell-ext:build": "powershell -ExecutionPolicy Bypass -File scripts/build-shell-ext.ps1",
+    "shell-ext:build:test": "powershell -ExecutionPolicy Bypass -File scripts/build-shell-ext.ps1 -Test",
+    "shell-ext:check": "node scripts/check-shell-ext.mjs"
   },
   "dependencies": {
     "builder-util-runtime": "9.7.0",
@@ -67,6 +71,10 @@
       {
         "from": "electron/open-taskbar-settings.exe",
         "to": "open-taskbar-settings.exe"
+      },
+      {
+        "from": "native/shell-ext/build/CyberViewerShellExt.dll",
+        "to": "CyberViewerShellExt.dll"
       }
     ],
     "publish": {

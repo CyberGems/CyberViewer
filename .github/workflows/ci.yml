@@ -26,6 +26,14 @@ jobs:
       - run: npm run lint
       - run: npm run i18n:check
       - run: npm run installer:check
+      # The Explorer shell extension is a native artifact that extraResources
+      # ships. Build it, run its COM harness, and verify the artifact here so a
+      # missing, stale or broken DLL fails fast instead of breaking packaging
+      # with an opaque electron-builder error.
+      - name: Build and test Explorer shell extension
+        run: npm run shell-ext:build:test
+      - name: Verify Explorer shell extension
+        run: node scripts/check-shell-ext.mjs
       - run: npm test
   video:
     name: Video Playback Tests
@@ -104,6 +112,32 @@ jobs:
           path: |
             playwright-report/
             test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+  e2e-desktop:
+    name: Desktop E2E (lifecycle)
+    # Needs a real Windows desktop: the suite launches the app, clicks its
+    # native-framed title bar and restarts it over the same profile. It also
+    # asserts on IPC counters written by the app itself (CV_TEST_IPC_COUNTERS,
+    # inert unless set), so a duplicate save fails the run.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:e2e:desktop
+      - name: Upload desktop E2E report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-e2e-report
+          path: |
+            playwright-report-desktop/
+            test-results-desktop/
           if-no-files-found: ignore
           retention-days: 7
   mp3-tags:

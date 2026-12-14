@@ -65,10 +65,17 @@ const { buildBackup, parseBackup } = require('./lib/settings-backup');
 const autoBackup = require('./lib/auto-backup');
 const { SessionStore } = require('./lib/session-store');
 const { YouTubePlayer } = require('./lib/youtube-player');
+const { createIpcCountersFromEnv } = require('./lib/test-hooks');
 const {
   TRAY_HELP_URLS, taskbarSettingsLaunch
 } = require('./lib/tray-help');
 const CVMedia = require('./js/media-helpers');
+
+// Test-only instrumentation. It stays inert unless CV_TEST_IPC_COUNTERS names
+// a file, which only the desktop E2E sets: it lets the test prove that one
+// gesture produced exactly one persistence call instead of inferring it from
+// the final file contents.
+const ipcCounters = createIpcCountersFromEnv();
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -1756,6 +1763,7 @@ ipcMain.on('workspace-close-ready', event => {
 ipcMain.handle('session:load', () => {
   const hasPendingOpen = pendingOpenPaths.length > 0;
   const forceSidebarClosed = !instanceHasInitialFile;
+  ipcCounters.count('session:load');
   if (!loadSettings().app.restoreSession) return { ok: true, session: { version: 1, activeId: null, tabs: [] }, hasPendingOpen, forceSidebarClosed };
   const result = sessionStore.read();
   result.session.tabs = result.session.tabs.map(tab => {
@@ -1768,16 +1776,19 @@ ipcMain.handle('session:load', () => {
   return { ...result, hasPendingOpen, forceSidebarClosed };
 });
 ipcMain.handle('session:save', (_event, snapshot) => {
+  ipcCounters.count('session:save');
   if (!loadSettings().app.restoreSession) return { ok: false, error: 'SESSION_DISABLED' };
   try { sessionStore.write(snapshot); return { ok: true }; }
   catch (error) { console.error('Unable to save session:', error); return { ok: false, error: error.message }; }
 });
 ipcMain.handle('session:save-draft', (_event, base64) => {
+  ipcCounters.count('session:save-draft');
   if (!loadSettings().app.restoreSession) return { ok: false, error: 'SESSION_DISABLED' };
   try { return { ok: true, id: sessionStore.saveDraft(base64) }; }
   catch (error) { return { ok: false, error: error.message }; }
 });
 ipcMain.handle('session:clear', () => {
+  ipcCounters.count('session:clear');
   try { sessionStore.clear(); return { ok: true }; }
   catch (error) { return { ok: false, error: error.message }; }
 });
@@ -3808,6 +3819,7 @@ async function ensureContextMenuRegistration() {
 }
 
 ipcMain.on('save-settings', (event, newSettings) => {
+  ipcCounters.count('save-settings');
   const currentSettings = loadSettings();
   saveSettings({ app: newSettings });
   void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));

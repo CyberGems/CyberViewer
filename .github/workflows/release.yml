@@ -50,6 +50,14 @@ jobs:
       - name: Standalone Smoke Suites
         run: npm run test:smoke
 
+      # extraResources ships this DLL; without it the installer loses the
+      # Explorer preview menu. Build it, run its COM harness, then verify the
+      # artifact before packaging.
+      - name: Build and test Explorer shell extension
+        run: npm run shell-ext:build:test
+      - name: Verify Explorer shell extension
+        run: node scripts/check-shell-ext.mjs
+
       # Build only — never let electron-builder publish on tag (avoids double-upload + API flakes).
       - name: Compile and Package Electron App
         run: npm run build
