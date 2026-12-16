@@ -15,9 +15,6 @@
 (function () {
   const THEMES = ['cyberviewer', 'gray', 'light'];
   const BASE = { cyberviewer: '#080a0e', gray: '#0d0d0d', light: '#eef1f6' };
-  const GRAY_ACCENT = '#c9c9c9';
-  const GRAY_ACCENT_RGB = '201, 201, 201';
-  const GRAY_ACCENT_INK = '#dcdcdc';
 
   function readParam(name) {
     try {
@@ -85,7 +82,8 @@
     '#b967ff': '#aa45ff',
     '#4d8dff': '#2574ff',
     '#ff5c6c': '#f80018',
-    '#45e0c0': '#178c74'
+    '#45e0c0': '#178c74',
+    '#c9c9c9': '#5b6472'
   };
   const LIGHT_ACCENT_BASE_RGB = {
     '#00d4ff': '0, 136, 163',
@@ -95,7 +93,8 @@
     '#b967ff': '170, 69, 255',
     '#4d8dff': '37, 116, 255',
     '#ff5c6c': '248, 0, 24',
-    '#45e0c0': '23, 140, 116'
+    '#45e0c0': '23, 140, 116',
+    '#c9c9c9': '91, 100, 114'
   };
   // Resolve a swatch key from either the saved accent or a light base already
   // applied to a preview, so theme switches keep the same tuned tones.
@@ -113,7 +112,8 @@
     '#b967ff': '#7c3aed',
     '#4d8dff': '#1d4ed8',
     '#ff5c6c': '#c81e1e',
-    '#45e0c0': '#0f766e'
+    '#45e0c0': '#0f766e',
+    '#c9c9c9': '#475569'
   };
   const LIGHT_ACCENT_BRIGHT = {
     '#00d4ff': '#00798b',
@@ -123,7 +123,8 @@
     '#b967ff': '#9a24ff',
     '#4d8dff': '#045eff',
     '#ff5c6c': '#dc0016',
-    '#45e0c0': '#157b66'
+    '#45e0c0': '#157b66',
+    '#c9c9c9': '#4b5563'
   };
 
   const root = document.documentElement;
@@ -131,15 +132,14 @@
 
   const accentKey = accent.toLowerCase();
   const lightBase = theme === 'light' ? (LIGHT_ACCENT_BASE[accentKey] || accent) : accent;
-  root.style.setProperty('--cyber-accent', theme === 'gray' ? GRAY_ACCENT : lightBase);
-  root.style.setProperty('--cyber-accent-rgb', theme === 'gray'
-    ? GRAY_ACCENT_RGB
-    : (theme === 'light' ? (LIGHT_ACCENT_BASE_RGB[accentKey] || rgbString(lightBase)) : rgbString(accent)));
+  root.style.setProperty('--cyber-accent', lightBase);
+  root.style.setProperty('--cyber-accent-rgb',
+    theme === 'light' ? (LIGHT_ACCENT_BASE_RGB[accentKey] || rgbString(lightBase)) : rgbString(accent));
   if (theme === 'light') {
     root.style.setProperty('--cyber-accent-ink', LIGHT_ACCENT_INK[accentKey] || darken(accent, 0.62));
     root.style.setProperty('--cyber-accent-bright', LIGHT_ACCENT_BRIGHT[accentKey] || darken(accent, 0.62));
   } else {
-    root.style.setProperty('--cyber-accent-ink', theme === 'gray' ? GRAY_ACCENT_INK : accent);
+    root.style.setProperty('--cyber-accent-ink', accent);
   }
 
   // Paint the frame and modal backdrops before the stylesheets land.
@@ -155,9 +155,6 @@
   // app.js applies the same tones at runtime (theme switching, accent previews);
   // it reads them from here so the tables exist only once.
   window.CVThemeBoot = {
-    grayAccent: GRAY_ACCENT,
-    grayAccentRgb: GRAY_ACCENT_RGB,
-    grayAccentInk: GRAY_ACCENT_INK,
     lightAccentBase: accent => LIGHT_ACCENT_BASE[lightAccentKey(accent)] || accent,
     lightAccentBaseRgb: accent => {
       const key = lightAccentKey(accent);

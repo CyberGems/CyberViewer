@@ -14,6 +14,7 @@ const bootJs = fs.readFileSync(path.join(root, 'js', 'theme-boot.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
 const backup = fs.readFileSync(path.join(root, 'lib', 'settings-backup.js'), 'utf8');
 const i18n = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
+const { CODES } = require(path.join(root, 'i18n', 'languages'));
 
 const THEME_KEYS = [
   'cfg_theme_section',
@@ -159,6 +160,46 @@ describe('Appearance themes', () => {
       for (const key of THEME_KEYS) {
         assert.ok(i18n[lang] && i18n[lang][key], `missing ${lang}.${key}`);
       }
+    }
+  });
+
+  it('honors the selected accent on gray, keeps brand tokens cyan, and ships silver first-class', () => {
+    const grayPink = runThemeBoot({ search: '?theme=gray&accent=%23ff2d78' });
+    assert.equal(grayPink.attributes.get('data-theme'), 'gray');
+    assert.equal(grayPink.properties.get('--cyber-accent'), '#ff2d78');
+    assert.equal(grayPink.properties.get('--cyber-accent-rgb'), '255, 45, 120');
+    assert.equal(grayPink.properties.get('--cyber-accent-ink'), '#ff2d78');
+
+    const graySilver = runThemeBoot({ search: '?theme=gray&accent=%23c9c9c9' });
+    assert.equal(graySilver.properties.get('--cyber-accent'), '#c9c9c9');
+    assert.equal(graySilver.properties.get('--cyber-accent-rgb'), '201, 201, 201');
+    assert.equal(graySilver.properties.get('--cyber-accent-ink'), '#c9c9c9');
+
+    const lightSilver = runThemeBoot({ search: '?theme=light&accent=%23c9c9c9' });
+    assert.equal(lightSilver.properties.get('--cyber-accent'), '#5b6472');
+    assert.equal(lightSilver.properties.get('--cyber-accent-rgb'), '91, 100, 114');
+    assert.equal(lightSilver.properties.get('--cyber-accent-ink'), '#475569');
+    assert.equal(lightSilver.properties.get('--cyber-accent-bright'), '#4b5563');
+
+    // Gray never overrides brand cyan tokens or disables the accent picker.
+    const grayBlock = css.match(/html\[data-theme='gray'\]\s*\{([\s\S]*?)\n\}/);
+    assert.ok(grayBlock, 'gray block not found');
+    assert.doesNotMatch(grayBlock[1], /--cyber-brand-accent:/);
+    assert.doesNotMatch(grayBlock[1], /--cyber-logo-glow-rgb:/);
+    assert.doesNotMatch(appJs, /is-theme-disabled/);
+
+    // Both pickers put Cyan first and include Silver.
+    const obSwatches = [...html.match(/id="onboarding-accent-grid"[\s\S]*?<\/div>/)[0].matchAll(/data-color="([^"]+)"/g)]
+      .map((m) => m[1]);
+    const cfgSwatches = [...html.match(/id="cfg-accent-row"[\s\S]*?<div class="color-grid"[\s\S]*?<\/div>/)[0].matchAll(/data-color="([^"]+)"/g)]
+      .map((m) => m[1]);
+    assert.equal(obSwatches[0], '#00d4ff');
+    assert.equal(cfgSwatches[0], '#00d4ff');
+    assert.ok(obSwatches.includes('#c9c9c9'), 'onboarding includes Silver swatch');
+    assert.ok(cfgSwatches.includes('#c9c9c9'), 'settings includes Silver swatch');
+
+    for (const code of CODES) {
+      assert.ok(i18n[code] && i18n[code].accent_silver, `missing ${code}.accent_silver`);
     }
   });
 });

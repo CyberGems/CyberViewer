@@ -8958,15 +8958,14 @@ function applyAppearanceTheme(theme, accentColor) {
 
   root.setAttribute('data-theme', t);
   const lightBase = t === 'light' ? CV_THEME_BOOT.lightAccentBase(accent) : accent;
-  root.style.setProperty('--cyber-accent', t === 'gray' ? CV_THEME_BOOT.grayAccent : lightBase);
-  root.style.setProperty('--cyber-accent-rgb', t === 'gray'
-    ? CV_THEME_BOOT.grayAccentRgb
-    : (t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(accent) : hexToRgbTriplet(accent)));
+  root.style.setProperty('--cyber-accent', lightBase);
+  root.style.setProperty('--cyber-accent-rgb',
+    t === 'light' ? CV_THEME_BOOT.lightAccentBaseRgb(accent) : hexToRgbTriplet(accent));
   if (t === 'light') {
     root.style.setProperty('--cyber-accent-ink', CV_THEME_BOOT.lightAccentInk(accent));
     root.style.setProperty('--cyber-accent-bright', CV_THEME_BOOT.lightAccentBright(accent));
   } else {
-    root.style.setProperty('--cyber-accent-ink', t === 'gray' ? CV_THEME_BOOT.grayAccentInk : accent);
+    root.style.setProperty('--cyber-accent-ink', accent);
     // Drop the inline override so the per-theme CSS bright applies again.
     root.style.removeProperty('--cyber-accent-bright');
   }
@@ -8991,10 +8990,6 @@ function applyAppearanceTheme(theme, accentColor) {
     window.localStorage.setItem('cv_theme', t);
     window.localStorage.setItem('cv_accent', accent);
   } catch (_) { /* storage may be unavailable in restricted contexts */ }
-
-  // The gray theme fixes its own accent, so the swatch row cannot change anything.
-  const accentRow = $('cfg-accent-row');
-  if (accentRow) accentRow.classList.toggle('is-theme-disabled', t === 'gray');
 
   // The auto alpha background follows the active theme.
   if (typeof state !== 'undefined' && state.settings && state.settings.app
@@ -9152,9 +9147,6 @@ function syncOnboardingThemeAndAccent() {
     opt.classList.toggle('active', active);
     opt.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
-
-  const accentSection = $('onboarding-accent-section');
-  if (accentSection) accentSection.classList.toggle('is-theme-disabled', theme === 'gray');
 }
 
 function syncOnboardingControls() {
@@ -9829,15 +9821,13 @@ function openConfig() {
   });
   setConfigAccentPreview(accent);
 
-  // Theme cards + accent-row availability
+  // Theme cards
   const theme = normalizeAppearanceTheme(s.appearanceTheme);
   document.querySelectorAll('#cfg-theme-group .theme-card').forEach(card => {
     const isActive = card.dataset.themeOpt === theme;
     card.classList.toggle('active', isActive);
     card.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
-  const accentRow = $('cfg-accent-row');
-  if (accentRow) accentRow.classList.toggle('is-theme-disabled', theme === 'gray');
 
   setConfigAutosaveState(true, { visible: false });
   setActiveConfigTab('general');
