@@ -49,6 +49,12 @@ describe('explorer context menu registration', () => {
     assert.match(appJs, /prevContextMenu !== contextMenuEnabled \|\| langChanged/);
   });
 
+  it('re-registers after importing a backup that changes the language while enabled', () => {
+    assert.match(appJs, /const previousContextMenu = !!previous\.contextMenuEnabled;/);
+    assert.match(appJs, /const languageChanged = contextMenuEnabled && previousContextMenu\s*&& \(next\.language \|\| 'en'\) !== \(previous\.language \|\| 'en'\);/);
+    assert.match(appJs, /previousContextMenu !== contextMenuEnabled \|\| languageChanged/);
+  });
+
   it('skips an unavailable development executable without warning', () => {
     assert.match(mainJs, /if \(enable && !fs\.existsSync\(exePath\)\) \{\s*if \(!app\.isPackaged\) return \{ success: true, skipped: true \};/);
   });

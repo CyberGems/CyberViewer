@@ -10202,9 +10202,15 @@ async function applyImportedBackup(payload) {
   const next = Object.assign({}, previous, payload.settings || {});
   next.favorites = Array.isArray(payload.favorites) ? payload.favorites.slice() : [];
 
-  if (isElectron && previous.contextMenuEnabled !== !!next.contextMenuEnabled && window.electronAPI.registerContextMenu) {
+  const previousContextMenu = !!previous.contextMenuEnabled;
+  const contextMenuEnabled = !!next.contextMenuEnabled;
+  // The registry caption keeps the language used at registration time, so an
+  // imported backup that changes the language must re-register the verb too.
+  const languageChanged = contextMenuEnabled && previousContextMenu
+    && (next.language || 'en') !== (previous.language || 'en');
+  if (isElectron && (previousContextMenu !== contextMenuEnabled || languageChanged) && window.electronAPI.registerContextMenu) {
     const lang = next.language || 'en';
-    window.electronAPI.registerContextMenu(!!next.contextMenuEnabled, lang).catch((err) => {
+    window.electronAPI.registerContextMenu(contextMenuEnabled, lang).catch((err) => {
       console.error('Error updating context menu:', err);
     });
   }
