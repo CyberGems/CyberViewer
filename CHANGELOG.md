@@ -2,6 +2,36 @@
 
 All notable changes to CyberViewer are documented here.
 
+## [1.28.0] - 2026-12-16
+
+### 🇺🇸 English
+
+- The Explorer right-click menu now offers a preview entry for image files: a thumbnail with the app icon and a label in the selected language, which opens the file in CyberViewer. The installer registers it for every supported image extension, and importing a backup that changes the language re-registers it so both menu entries keep the same wording.
+- The Gray theme accepts accent tints, and a new Silver accent gives it a monochrome look without losing the colored options.
+- The light theme now reads correctly in media views: every audio visualizer style gains readable fields and highlights, the audio stage draws on a light neutral ramp with darkened accent ink, and the video transport uses the light glass bar with dark ink instead of light-on-black chrome.
+- Light-theme chrome gains refined accent and border tones: the tab strip gives inactive tabs their own surface and border, statusbar glyphs use the accent ink, the cyan ink matches the logo teal, and the zoom slider draws its track with the accent ink.
+- The tray menu follows the active appearance and accent, including light and gray palettes, and rebuilds itself when the theme or accent changes.
+- Menus, config tabs, MP3 property tabs and theme radio groups are keyboard navigable: arrow keys, Home/End, Enter, Escape and Tab move through open menus and their flyouts, and focus returns to the burger button when a menu closes.
+- Dialogs trap Tab and restore focus to their opener, five previously unlabelled modals and several icon-only window, HUD and sidebar controls gain accessible names, and the reduced-motion preference now applies to menus, dialogs, image slides, the video flash and tab drags.
+- Failed actions now report instead of failing silently: trash, folder scans, relocate, fullscreen, file dialogs and clipboard copies surface their errors, and a copy reports success only after the write resolves. Unsaved picks stay out of recents, the same file can be picked again, an in-flight paste cannot duplicate a tab, and the tab switcher hides when the last tab closes.
+- Large folders stay responsive: the sidebar virtualizes its card list, builds cards across frames with a cancellable token, skips off-screen layout and paint, re-measures captions when a card enters the view, and requests thumbnails again when the panel reopens. Bulk tab opening places tabs with one reorder and reuses cached tab shells and icons, cutting a 1000-tab open from about 1.9 s to 1.4 s.
+- Long tooltips wrap while short labels stay on one line, overflowing menu labels and the fullscreen filename truncate instead of spilling, the update notice lists every release highlight and uses the app's scrollbar, and slide transitions settle with a timer so a hidden or throttled window cannot leave navigation stuck.
+- New and changed strings ship translated in all six languages, and both READMEs drop the obsolete CyberTray vault claim.
+
+### 🇪🇸 Español
+
+- El menú contextual del Explorador añade una entrada de vista previa para archivos de imagen: una miniatura con el icono de la app y una etiqueta en el idioma elegido, que abre el archivo en CyberViewer. El instalador la registra para cada extensión de imagen compatible, e importar una copia de seguridad que cambia el idioma la vuelve a registrar para que ambas entradas del menú coincidan.
+- El tema Gris acepta tintes de acento, y un nuevo acento Plata le da un aspecto monocromático sin perder las opciones de color.
+- El tema claro se lee correctamente en las vistas multimedia: todos los estilos de visualización de audio ganan fondos y reflejos legibles, el escenario de audio se dibuja sobre una rampa neutra clara con tinta de acento oscurecida, y el transporte de vídeo usa la barra de cristal clara con tinta oscura en lugar del cromo claro sobre negro.
+- El cromo del tema claro afina sus tonos de acento y bordes: la tira de pestañas da a las inactivas su propia superficie y borde, los glifos de la barra de estado usan la tinta de acento, la tinta cian coincide con el verde azulado del logotipo y el deslizador de zoom dibuja su pista con la tinta de acento.
+- El menú de la bandeja sigue la apariencia y el acento activos, incluidas las paletas clara y gris, y se reconstruye cuando cambia el tema o el acento.
+- Los menús, las pestañas de configuración, las pestañas de propiedades MP3 y los grupos de temas se navegan con el teclado: las flechas, Inicio/Fin, Intro, Escape y Tab recorren los menús abiertos y sus submenús, y el foco vuelve al botón de menú al cerrarlo.
+- Los diálogos atrapan Tab y devuelven el foco a su botón de apertura, cinco modales antes sin etiqueta y varios controles de ventana, HUD y barra lateral solo con icono ganan nombres accesibles, y la preferencia de movimiento reducido se aplica a menús, diálogos, pases de imágenes, el destello de vídeo y el arrastre de pestañas.
+- Las acciones fallidas ahora informan en lugar de fallar en silencio: papelera, escaneos de carpetas, reubicación, pantalla completa, diálogos de archivos y copias al portapapeles muestran sus errores, y una copia solo confirma el éxito cuando termina la escritura. Las selecciones sin guardar no entran en recientes, el mismo archivo se puede volver a elegir, un pegado en curso no puede duplicar una pestaña y el conmutador de pestañas se oculta al cerrar la última.
+- Las carpetas grandes siguen respondiendo: la barra lateral virtualiza su lista de tarjetas, construye las tarjetas por fotogramas con un token cancelable, omite la disposición y el pintado de las que están fuera de pantalla, vuelve a medir los títulos cuando una tarjeta entra en la vista y solicita de nuevo las miniaturas al abrir el panel. La apertura de pestañas en bloque las coloca con un solo reordenamiento y reutiliza las estructuras e iconos en caché, reduciendo la apertura de 1000 pestañas de unos 1,9 s a 1,4 s.
+- Los tooltips ajustan el texto largo y mantienen las etiquetas cortas en una línea, las etiquetas de menú desbordadas y el nombre de archivo en pantalla completa se truncan en vez de salirse, el aviso de actualización enumera todas las novedades de la versión y usa la barra de desplazamiento de la app, y las transiciones de diapositiva terminan con un temporizador para que una ventana oculta o limitada no deje la navegación bloqueada.
+- Las cadenas nuevas y modificadas se entregan traducidas en los seis idiomas, y ambos README eliminan la afirmación obsoleta sobre la bóveda de CyberTray.
+
 ## [1.27.0] - 2026-12-09
 
 ### 🇺🇸 English
