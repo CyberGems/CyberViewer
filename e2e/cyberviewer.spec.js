@@ -85,12 +85,29 @@ test('first-run onboarding supports 6 languages, 3 themes, step flow and persist
     const accentSection = page.locator('#onboarding-accent-section');
     await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="gray"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'gray');
-    await expect(accentSection).toHaveClass(/\bis-theme-disabled\b/);
+    await expect(accentSection).not.toHaveClass(/\bis-theme-disabled\b/);
+
+    await page.locator('#onboarding-accent-grid .color-opt[data-color="#ff2d78"]').click();
+    await expect(async () => {
+      const val = await page.evaluate(() => document.documentElement.style.getPropertyValue('--cyber-accent').trim());
+      expect(val).toBe('#ff2d78');
+    }).toPass();
+
+    await page.locator('#onboarding-accent-grid .color-opt[data-color="#c9c9c9"]').click();
+    await expect(async () => {
+      const val = await page.evaluate(() => document.documentElement.style.getPropertyValue('--cyber-accent').trim());
+      expect(val).toBe('#c9c9c9');
+    }).toPass();
 
     await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="light"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(accentSection).not.toHaveClass(/\bis-theme-disabled\b/);
+    await expect(async () => {
+      const val = await page.evaluate(() => document.documentElement.style.getPropertyValue('--cyber-accent').trim());
+      expect(val).toBe('#5b6472');
+    }).toPass();
 
+    await page.locator('#onboarding-accent-grid .color-opt[data-color="#00d4ff"]').click();
     await page.locator('#onboarding-theme-grid .theme-card[data-theme-opt="cyberviewer"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'cyberviewer');
 

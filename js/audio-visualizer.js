@@ -110,7 +110,7 @@ window.CVAudioVisuals = (() => {
     // the darkened accent ink and swaps the "white" highlights for dark ink,
     // so the shapes keep their contrast in both directions.
     const lightness = light ? 42 : 64;
-    palette = { hue, gray: theme === 'gray', light };
+    palette = { hue, gray: d < 0.06, light };
     palette.ink = color(hue, 1, lightness); palette.soft = color(hue, .18, lightness);
     palette.secondary = color(hue + 65, 1, light ? 38 : 64);
     palette.white = light ? '#1f2733' : '#e9faff';
