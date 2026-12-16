@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-Six interface languages and a six-language installer, an MP3 tag editor with cover art, streamed audio waveforms, configurable cache limits with oldest-first pruning, a first-run onboarding wizard and hardened local security round out this release.
+A preview entry in the Explorer right-click menu, accent tints on the Gray theme with a new Silver tone, a fully themed tray menu, keyboard navigation for menus and dialogs, smoother large folders and faster bulk tab opening.
 <!-- changelog-summary:end -->
 
 > **New to CyberViewer?** A fast Windows media viewer for images, video and audio, with on-the-spot edits, tabs, favorites, slideshows, and a session that reopens where you left it.
@@ -18,19 +18,22 @@ Six interface languages and a six-language installer, an MP3 tag editor with cov
 
 ### ✨ Key Features & Highlights
 
-- **Six languages, everywhere**: The interface, the language picker (with an Automatic option) and the NSIS installer ship English, Spanish, German, French, Italian and Portuguese (Brazil).
-- **MP3 tag editor**: Edit tags and cover art from Properties, with drag-and-drop, paste, export, and safer saves that preserve ID3v1 and resume playback.
-- **Audio and waveforms**: Stream large MP3s, recover damaged audio, keep waveforms across restarts, and set cache limits with oldest-first pruning.
-- **First-run onboarding**: A guided wizard introduces the app and its main flows, and the tray pin reminder gains an animated guide.
-- **Interface polish**: Keyboard-accessible context menus, a roomier shortcuts popover, hover auto-reveal for clipped tabs, and a CyberClock-style sidebar grip.
-- **Security**: Stricter local CSPs, an external-link allowlist, blocked in-window navigation and tighter IPC file handling.
+- **Explorer preview menu**: Right-click a supported image to see a thumbnail with the app icon and a localized label; the entry opens the file in CyberViewer, the installer registers it, and a language change re-registers it.
+- **Gray theme accents**: Gray now accepts accent tints, and a new Silver accent gives the interface a monochrome look while the colored options stay available.
+- **Light theme media**: Every audio visualizer style gains readable fields and highlights, the audio stage uses a light neutral ramp, and the video transport switches to light glass with dark ink.
+- **Light theme chrome**: Inactive tabs gain their own surface and border, statusbar glyphs and the zoom slider use the accent ink, the cyan ink matches the logo teal, and accent and border tones are refined.
+- **Themed tray menu**: The tray popup follows the active appearance and accent in light and gray palettes, and rebuilds when either changes.
+- **Keyboard and accessibility**: Menus, config tabs, MP3 property tabs and theme radio groups navigate with arrows, Home/End, Enter and Escape; dialogs trap and restore focus; more controls have accessible names; reduced motion is honored.
+- **Large folders and tabs**: A virtualized, chunked sidebar keeps big folders responsive and restores thumbnails when the panel reopens, while bulk tab opening places tabs in one pass with cached shells and icons.
+- **Clear failures**: Trash, scans, relocate, fullscreen, file dialogs and clipboard copies report their errors, copies confirm only after the write, and re-pick and duplicate-paste edge cases are fixed.
+- **Polish**: Long tooltips wrap, overflowing labels truncate, the update notice lists every highlight, and slide transitions settle reliably in hidden windows.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Seis idiomas de interfaz y un instalador en seis idiomas, un editor de etiquetas MP3 con carátulas, formas de onda de audio en streaming, límites de caché configurables con depuración de lo más antiguo, un asistente de primer inicio y seguridad local reforzada completan esta versión.
+Una vista previa en el menú del Explorador, acentos en el tema Gris con un nuevo tono Plata, un menú de bandeja tematizado, navegación por teclado, carpetas grandes más fluidas y pestañas en bloque más rápidas.
 
 > **¿Nuevo en CyberViewer?** Un visor de medios rápido para Windows (imágenes, vídeo y audio), con edición al instante, pestañas, favoritos, pases de diapositivas y una sesión que reabre donde la dejaste.
 
@@ -38,12 +41,15 @@ Seis idiomas de interfaz y un instalador en seis idiomas, un editor de etiquetas
 
 ### ✨ Novedades destacadas
 
-- **Seis idiomas en todas partes**: La interfaz, el selector de idioma (con opción Automático) y el instalador NSIS incluyen inglés, español, alemán, francés, italiano y portugués (Brasil).
-- **Editor de etiquetas MP3**: Edita etiquetas y carátulas desde Propiedades, con arrastrar y soltar, pegar, exportar y guardados más seguros que conservan ID3v1 y reanudan la reproducción.
-- **Audio y formas de onda**: Reproduce MP3 grandes en streaming, recupera audio dañado, conserva las formas de onda entre reinicios y ajusta límites de caché depurando lo más antiguo.
-- **Primer inicio**: Un asistente guiado presenta la app y sus flujos principales, y el recordatorio de anclaje a la bandeja gana una guía animada.
-- **Pulido de interfaz**: Menús contextuales accesibles por teclado, un panel de atajos más amplio, revelado automático de pestañas recortadas y un asa lateral al estilo CyberClock.
-- **Seguridad**: CSP locales más estrictas, lista permitida de enlaces externos, navegación bloqueada dentro de la ventana y manejo de archivos por IPC más cerrado.
+- **Vista previa en el Explorador**: Haz clic derecho en una imagen compatible para ver una miniatura con el icono de la app y una etiqueta traducida; la entrada abre el archivo en CyberViewer, el instalador la registra y un cambio de idioma la vuelve a registrar.
+- **Acentos en el tema Gris**: Gris ahora acepta tintes de acento, y un nuevo acento Plata le da un aspecto monocromático sin ocultar las opciones de color.
+- **Multimedia en tema claro**: Todos los estilos de visualización de audio ganan fondos y reflejos legibles, el escenario de audio usa una rampa neutra clara y el transporte de vídeo pasa al cristal claro con tinta oscura.
+- **Cromo del tema claro**: Las pestañas inactivas ganan su propia superficie y borde, los glifos de la barra de estado y el zoom usan la tinta de acento, la tinta cian coincide con el logotipo y se afinan los tonos de acento y bordes.
+- **Menú de bandeja tematizado**: El menú de la bandeja sigue la apariencia y el acento activos en las paletas clara y gris, y se reconstruye cuando cambia cualquiera de los dos.
+- **Teclado y accesibilidad**: Los menús, las pestañas de configuración, las pestañas de propiedades MP3 y los grupos de temas se navegan con flechas, Inicio/Fin, Intro y Escape; los diálogos atrapan y devuelven el foco; más controles tienen nombres accesibles; se respeta el movimiento reducido.
+- **Carpetas grandes y pestañas**: Una barra lateral virtualizada y por fotogramas mantiene fluidas las carpetas grandes y recupera las miniaturas al abrir el panel, mientras la apertura en bloque coloca las pestañas de una vez con estructuras e iconos en caché.
+- **Fallos claros**: Papelera, escaneos, reubicación, pantalla completa, diálogos de archivos y copias al portapapeles informan sus errores, las copias confirman solo tras la escritura y se corrigen los casos de volver a elegir y pegar duplicado.
+- **Pulido**: Los tooltips largos se ajustan, las etiquetas desbordadas se truncan, el aviso de actualización enumera todas las novedades y las transiciones se resuelven con fiabilidad en ventanas ocultas.
 
 ### ℹ️ Antes de instalar
 
