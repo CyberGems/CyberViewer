@@ -100,7 +100,7 @@
        the light theme swaps the darkened accent in and the glow for a shadow. */
     --cyber-tip-edge: var(--cyber-accent-ink);
     --cyber-tip-shadow: 0 0 10px rgba(var(--cyber-accent-rgb), 0.3);
-    --cyber-accent-bright: #33dfff;
+    --cyber-accent-bright: color-mix(in srgb, var(--cyber-accent) 85%, #ffffff);
     --cyber-accent2-bright: #ff5594;
     --cyber-brand-accent: #02CEFD;
     --cyber-star: #ffb700;
@@ -7064,9 +7064,10 @@
 
   /* ── COLOR PICKER ── */
   .color-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 24px);
-    gap: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
   .color-opt {
     width: 24px; height: 24px;
@@ -9164,7 +9165,7 @@ html[data-theme='gray'] {
   --cyber-win-hover-tint-rgb: var(--cyber-accent-rgb);
   --cyber-win-close-ink: var(--cyber-accent2-ink);
   --cyber-win-close-tint-rgb: var(--cyber-accent2-rgb);
-  --cyber-accent-bright: #e2e2e2;
+  --cyber-accent-bright: color-mix(in srgb, var(--cyber-accent) 85%, #ffffff);
   --cyber-accent2: #9c9c9c;
   --cyber-accent2-rgb: 156, 156, 156;
   --cyber-accent2-ink: #c2c2c2;
@@ -9175,7 +9176,6 @@ html[data-theme='gray'] {
   --cyber-icon: #adadad;
   --cyber-icon-rgb: 173, 173, 173;
   --cyber-icon-ink: #c6c6c6;
-  --cyber-logo-glow-rgb: 201, 201, 201;
   --cyber-star: #d0d0d0;
   --cyber-star-rgb: 208, 208, 208;
   --cyber-star-ink: #e0e0e0;
@@ -9186,7 +9186,6 @@ html[data-theme='gray'] {
   --cyber-danger-rgb: 196, 196, 196;
   --cyber-danger-ink: #dcdcdc;
   --cyber-danger-bright: #dedede;
-  --cyber-brand-accent: #c9c9c9;
 
   --cyber-on-accent: #101010;
   --cyber-on-accent-2: #101010;
@@ -9519,10 +9518,6 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
 }
 .theme-preview-light i:first-child { background: #e6ebf2; opacity: 1; }
 .theme-preview-light i:last-child { color: #0088a3; }
-#cfg-accent-row.is-theme-disabled {
-  opacity: var(--disabled-opacity);
-  pointer-events: none;
-}
 
 /* ── FIRST-RUN ONBOARDING ── */
 .onboarding-box {
@@ -9751,11 +9746,6 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
 .onboarding-lang-btn:focus-visible {
   outline: 2px solid var(--cyber-accent);
   outline-offset: 2px;
-}
-
-.onboarding-accent-section.is-theme-disabled {
-  opacity: var(--disabled-opacity);
-  pointer-events: none;
 }
 
 .onboarding-color-grid {
