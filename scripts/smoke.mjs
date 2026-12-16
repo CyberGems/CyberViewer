@@ -206,4 +206,8 @@ execFileSync(process.execPath, ['scripts/check-github-star.mjs'], { stdio: 'inhe
 execFileSync(process.execPath, ['scripts/check-light-theme.mjs'], { stdio: 'inherit' });
 if (APP === 'CyberViewer') {
   execFileSync(process.execPath, ['--test', 'test/audio-waveform.test.js', 'test/matrix-envelope.test.js'], { stdio: 'inherit' });
+  // Static layer of the Keyboard Everywhere pilot: documented shortcut
+  // inventory, two-modifier scope scan, modal trap anchors and the global
+  // hotkey wiring. The runtime half is tests/e2e/keyboard.spec.js.
+  execFileSync(process.execPath, ['--test', 'test/keyboard-inventory.test.js'], { stdio: 'inherit' });
 }
