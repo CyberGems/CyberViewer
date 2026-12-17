@@ -4,6 +4,7 @@
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
 //   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
 //   - wiki-settings-search: Settings search results across General and Interface
+//   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
 // Every scene is captured in English and Spanish in the same session and
 // seeded state. Usage:
@@ -15,9 +16,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { _electron as electron } from '@playwright/test';
 import { writeSampleImages } from './capture-readme-shots.mjs';
+
+const require = createRequire(import.meta.url);
 
 const SUPPORTED_LANGS = ['en', 'es'];
 const WINDOW = { width: 1280, height: 800 };
@@ -29,6 +33,25 @@ const DEFAULT_ACCENT = '#00d4ff';
 const GRAY_THEME = 'gray';
 const SILVER_ACCENT = '#c9c9c9';
 const SEARCH_QUERIES = { en: 'tab', es: 'pestaña' };
+
+const MP3_SAMPLES = {
+  en: {
+    file: 'CyberGems-Horizon-Mix.mp3',
+    title: 'CyberGems Horizon',
+    artist: 'CyberGems',
+    album: 'Sample Sessions',
+    genre: 'Electronic',
+    comment: 'Local sample track',
+  },
+  es: {
+    file: 'CyberGems-Horizonte-Mezcla.mp3',
+    title: 'CyberGems Horizonte',
+    artist: 'CyberGems',
+    album: 'Sesiones de ejemplo',
+    genre: 'Electrónica',
+    comment: 'Pista de ejemplo local',
+  },
+};
 
 export const SCENES = [
   {
@@ -58,6 +81,12 @@ export const SCENES = [
   {
     id: 'settings-search',
     file: (lang) => `wiki-settings-search-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'mp3-tag-editor',
+    file: (lang) => `wiki-mp3-tag-editor-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -286,11 +315,12 @@ async function captureViewingWorkspace(page, outDir, lang) {
   });
   await page.waitForFunction(() => state.sidebarOpen === true && document.body.classList.contains('sidebar-open'));
   await page.waitForFunction(() => {
-    // Wait for the generated thumbnail URLs, not the full-size image fallback
-    // that is shown first; the two resample differently.
-    if (!state.images.slice(0, 3).every((im) => im && im.thumbUrl)) return false;
+    // Wait for every generated thumbnail URL, not the full-size image
+    // fallback that is shown first; the two resample differently and the
+    // sidebar lists all neighboring files in the folder.
+    if (!state.images.length || !state.images.every((im) => im && im.thumbUrl)) return false;
     const thumbs = [...document.querySelectorAll('#sidebar .thumb-item .thumb-static')];
-    return thumbs.length >= 3 && thumbs.slice(0, 3).every((img) => img.complete && img.naturalWidth > 0 && img.style.opacity === '1');
+    return thumbs.length >= 3 && thumbs.every((img) => img.complete && img.naturalWidth > 0 && img.style.opacity === '1');
   });
   await assertScene(page, (expected) => {
     if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
@@ -313,6 +343,75 @@ async function captureViewingWorkspace(page, outDir, lang) {
     if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
   });
   await page.waitForFunction(() => state.sidebarOpen === false && !document.body.classList.contains('sidebar-open'));
+  await page.waitForTimeout(300);
+  return shot;
+}
+
+async function writeMp3Sample(mediaDir, lang) {
+  const sample = MP3_SAMPLES[lang];
+  const filePath = path.join(mediaDir, sample.file);
+  const frame = Buffer.alloc(417);
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  fs.writeFileSync(filePath, Buffer.concat(Array(240).fill(frame)));
+  const { writeMp3Tags } = require('../lib/mp3-tags.js');
+  await writeMp3Tags(filePath, {
+    id3v1: { remove: true },
+    id3v2: {
+      title: sample.title,
+      artist: sample.artist,
+      album: sample.album,
+      genre: sample.genre,
+      year: '2026',
+      track: '1',
+      albumArtist: 'CyberGems',
+      comment: sample.comment,
+      publisher: 'CyberGems',
+      composer: 'CyberGems',
+      userRating: '5',
+      bpm: '120',
+    },
+  });
+  return { path: filePath, name: sample.file, size: fs.statSync(filePath).size, ...sample };
+}
+
+async function captureMp3TagEditor(page, outDir, lang, context) {
+  if (!context?.mediaDir) throw new Error('The MP3 tag editor capture needs a media folder.');
+  const mp3 = await writeMp3Sample(context.mediaDir, lang);
+  await page.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, mp3);
+  await waitIdle(page);
+  await page.waitForFunction(() => {
+    const im = state.images[state.current];
+    return !!(im && im.loaded && !document.getElementById('audio-stage')?.hidden);
+  });
+  await page.waitForTimeout(300);
+  // The image toolbar is hidden in the audio view; P is the documented
+  // Properties shortcut there.
+  await page.keyboard.press('p');
+  await page.waitForFunction(() => {
+    const modal = document.getElementById('modal-properties');
+    return !!modal && modal.classList.contains('active') && modal.dataset.mp3Editor === 'true' && !document.getElementById('props-mp3-tabs')?.hidden;
+  });
+  await page.locator('#props-tab-id3v2').click();
+  await page.waitForFunction(() => document.getElementById('props-tab-id3v2')?.getAttribute('aria-selected') === 'true');
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const modal = document.getElementById('modal-properties');
+    if (!modal?.classList.contains('active') || modal.dataset.mp3Editor !== 'true') return { ok: false, why: 'the MP3 tag editor is not open' };
+    if (document.getElementById('props-tab-id3v2')?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'the ID3v2 tab is not selected' };
+    const panel = document.getElementById('props-panel-tags');
+    if (!panel || panel.offsetParent === null) return { ok: false, why: 'the ID3v2 panel is not visible' };
+    if (document.getElementById('tag-title')?.value !== expected.title) return { ok: false, why: `title is ${document.getElementById('tag-title')?.value}` };
+    if (document.getElementById('tag-artist')?.value !== expected.artist) return { ok: false, why: `artist is ${document.getElementById('tag-artist')?.value}` };
+    return { ok: true };
+  }, 'MP3 tag editor scene', { lang, theme: DEFAULT_THEME, title: mp3.title, artist: mp3.artist });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'mp3-tag-editor').file(lang));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('modal-properties')?.classList.contains('active'));
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Control+w');
+  await page.waitForFunction(() => document.querySelectorAll('.image-tab-shell').length === 3);
+  await waitIdle(page);
   await page.waitForTimeout(300);
   return shot;
 }
@@ -425,6 +524,7 @@ const RUNNERS = {
   'editing-crop': captureEditingCrop,
   'viewing-workspace': captureViewingWorkspace,
   'settings-search': captureSettingsSearch,
+  'mp3-tag-editor': captureMp3TagEditor,
   'appearance-gray-silver': captureAppearanceGraySilver,
 };
 
@@ -471,9 +571,12 @@ async function captureLanguage(outDir, lang, selectedScenes) {
     await waitIdle(page);
     await page.waitForTimeout(500);
 
+    // The MP3 sample is created only when its scene runs so earlier scenes do
+    // not see an extra file in the folder.
+    const context = { mediaDir };
     const items = [];
     for (const scene of selectedScenes) {
-      const shot = await RUNNERS[scene.id](page, outDir, lang);
+      const shot = await RUNNERS[scene.id](page, outDir, lang, context);
       items.push({ scene: scene.id, lang, theme: scene.theme, accent: scene.accent, ...shot });
     }
     return items;
