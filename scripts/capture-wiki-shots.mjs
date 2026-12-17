@@ -3,6 +3,7 @@
 //   - wiki-editing-rotate: pending rotation with the Save/Discard controls
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
 //   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
+//   - wiki-slideshow: windowed slideshow paused with the presentation bar visible
 //   - wiki-settings-search: Settings search results across General and Interface
 //   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
@@ -75,6 +76,12 @@ export const SCENES = [
   {
     id: 'viewing-workspace',
     file: (lang) => `wiki-viewing-workspace-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'slideshow',
+    file: (lang) => `wiki-slideshow-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -179,8 +186,8 @@ async function settle(page) {
   await page.waitForTimeout(2000);
 }
 
-async function capture(page, outDir, filename) {
-  await settle(page);
+async function capture(page, outDir, filename, options = {}) {
+  if (!options.skipSettle) await settle(page);
   const target = path.join(outDir, filename);
   await page.screenshot({ path: target, scale: 'css' });
   const bytes = fs.statSync(target).size;
@@ -343,6 +350,86 @@ async function captureViewingWorkspace(page, outDir, lang) {
     if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
   });
   await page.waitForFunction(() => state.sidebarOpen === false && !document.body.classList.contains('sidebar-open'));
+  await page.waitForTimeout(300);
+  return shot;
+}
+
+async function captureSlideshow(page, outDir, lang) {
+  // Reset to the first image so the counter and composition are deterministic
+  // regardless of which scenes ran before this one.
+  await page.locator('.image-tab-shell').first().click();
+  await page.waitForFunction(() => {
+    const im = state.images[state.current];
+    return state.current >= 0 && !!im && im.loaded;
+  });
+  await waitIdle(page);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  // The seeded settings disable fullscreen on start, so the presentation runs
+  // in the normal window at the captured viewport.
+  await page.keyboard.press('s');
+  await page.waitForFunction(() => {
+    const hud = document.getElementById('slideshow-hud');
+    return state.slideshowActive && state.slideshowPlaying
+      && document.body.classList.contains('slideshow-active')
+      && !!hud && !hud.hidden;
+  });
+  // Pause so the capture is deterministic and the bar shows the Play action.
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => state.slideshowActive && !state.slideshowPlaying);
+  await page.waitForFunction(() => !document.querySelector('.cyber-toast') && !document.body.classList.contains('toast-active'));
+  // The bar starts faded and pointer-events: none; move over its area to
+  // reveal it, then keep the pointer inside its padding so hover holds it open
+  // instead of letting the 2 s idle timer fade it before the screenshot.
+  const hud = page.locator('#slideshow-hud');
+  let box = await hud.boundingBox();
+  if (!box) throw new Error('The slideshow HUD has no bounds.');
+  const padX = box.x + box.width / 2;
+  const padY = box.y + box.height - 4;
+  await page.mouse.move(padX, padY);
+  await page.waitForFunction(() => {
+    const el = document.getElementById('slideshow-hud');
+    return !!el && !el.classList.contains('hud-hidden-fade') && getComputedStyle(el).opacity === '1';
+  });
+  await page.mouse.move(padX + 2, padY);
+  await page.waitForTimeout(250);
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const bar = document.getElementById('slideshow-hud');
+    const status = document.getElementById('ss-status');
+    const interval = document.getElementById('ss-interval');
+    const loop = document.getElementById('ss-loop');
+    const play = document.getElementById('ss-play');
+    const stop = document.getElementById('ss-stop');
+    const kbd = document.getElementById('kbd-hint');
+    if (!state.slideshowActive || state.slideshowPlaying) return { ok: false, why: 'slideshow is not active and paused' };
+    if (!document.body.classList.contains('slideshow-active')) return { ok: false, why: 'slideshow-active is not set' };
+    if (!bar || bar.hidden) return { ok: false, why: 'the presentation bar is hidden' };
+    if (bar.classList.contains('hud-hidden-fade') || getComputedStyle(bar).opacity !== '1') return { ok: false, why: 'the presentation bar is faded' };
+    if (bar.getAttribute('aria-hidden') !== 'false') return { ok: false, why: 'the presentation bar is aria-hidden' };
+    if (!kbd || getComputedStyle(kbd).display !== 'none') return { ok: false, why: 'the main action bar is still visible' };
+    const counter = `${state.current + 1} / ${state.images.length}`;
+    if (!status || status.textContent.trim() !== counter) return { ok: false, why: `counter is ${status?.textContent}, expected ${counter}` };
+    if (!interval || interval.value !== '3000') return { ok: false, why: `interval is ${interval?.value}` };
+    if (!loop || loop.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'loop is not enabled' };
+    if (!play || play.getAttribute('aria-label') !== window.CVI18n.t('ss_play_title')) return { ok: false, why: 'the play button label is not localized' };
+    if (!stop || stop.offsetParent === null) return { ok: false, why: 'the stop button is not visible' };
+    const im = document.getElementById('main-img');
+    if (!im || !im.complete || im.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
+    return { ok: true };
+  }, 'slideshow scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'slideshow').file(lang), { skipSettle: true });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('slideshow-hud');
+    return !state.slideshowActive && !document.body.classList.contains('slideshow-active') && (!bar || bar.hidden);
+  });
+  await page.waitForFunction(() => !document.querySelector('.cyber-toast') && !document.body.classList.contains('toast-active'));
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
   await page.waitForTimeout(300);
   return shot;
 }
@@ -523,6 +610,7 @@ const RUNNERS = {
   'editing-rotate': captureEditingRotate,
   'editing-crop': captureEditingCrop,
   'viewing-workspace': captureViewingWorkspace,
+  'slideshow': captureSlideshow,
   'settings-search': captureSettingsSearch,
   'mp3-tag-editor': captureMp3TagEditor,
   'appearance-gray-silver': captureAppearanceGraySilver,
@@ -548,6 +636,9 @@ async function captureLanguage(outDir, lang, selectedScenes) {
           checkUpdatesOnStartup: false,
           toggleHotkey: 'disabled',
           contextMenuEnabled: false,
+          slideshowEnterFullscreen: false,
+          slideshowIntervalMs: 3000,
+          slideshowLoop: true,
           autoBackup: { enabled: false },
         },
       }),
