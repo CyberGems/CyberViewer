@@ -90,6 +90,11 @@ Open a photo, a video or an audio track and it appears in the same window, at fu
 </p>
 <p align="center"><em>Built-in audio player with real-time spectrum visualizer, full-track waveform seek bar, and 10-band graphic equalizer.</em></p>
 
+<p align="center">
+  <img src="./docs/screenshots/settings-search-en.png" alt="CyberViewer settings window with a search field filtering every tab and results grouped under their tab and section" />
+</p>
+<p align="center"><em>Settings search filters every tab at once, keeps matching controls editable and groups results by tab and section.</em></p>
+
 See the full screenshot gallery on [cybergems.org](https://cybergems.org/apps/cyberviewer#screenshots).
 
 ---

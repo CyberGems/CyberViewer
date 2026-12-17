@@ -3,6 +3,7 @@
 //   - wiki-editing-rotate: pending rotation with the Save/Discard controls
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
 //   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
+//   - wiki-settings-search: Settings search results across General and Interface
 //   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
 // Every scene is captured in English and Spanish in the same session and
@@ -31,6 +32,7 @@ const DEFAULT_THEME = 'cyberviewer';
 const DEFAULT_ACCENT = '#00d4ff';
 const GRAY_THEME = 'gray';
 const SILVER_ACCENT = '#c9c9c9';
+const SEARCH_QUERIES = { en: 'tab', es: 'pestaña' };
 
 const MP3_SAMPLES = {
   en: {
@@ -73,6 +75,12 @@ export const SCENES = [
   {
     id: 'viewing-workspace',
     file: (lang) => `wiki-viewing-workspace-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'settings-search',
+    file: (lang) => `wiki-settings-search-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -408,6 +416,62 @@ async function captureMp3TagEditor(page, outDir, lang, context) {
   return shot;
 }
 
+async function closeSettingsModal(page) {
+  await page.locator('#modal-config .modal-close-btn').click();
+  await page.waitForFunction(() => !document.getElementById('modal-config')?.classList.contains('active'));
+  await page.waitForTimeout(200);
+}
+
+async function captureSettingsSearch(page, outDir, lang) {
+  const query = SEARCH_QUERIES[lang];
+  if (!query) throw new Error(`No settings search query is configured for ${lang}.`);
+  await page.locator('#btn-config').click();
+  await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
+  const search = page.locator('#cfg-search');
+  await search.waitFor({ state: 'visible' });
+  await search.fill(query);
+  await page.waitForFunction((expected) => {
+    const modal = document.getElementById('modal-config');
+    const input = document.getElementById('cfg-search');
+    const status = document.getElementById('cfg-search-status');
+    const groups = modal ? modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-search-tab-heading:not([hidden])') : [];
+    return !!input && input.value === expected
+      && !!status && !status.hidden && status.textContent.trim().length > 0
+      && groups.length >= 2;
+  }, query);
+  await assertScene(page, (expected) => {
+    const modal = document.getElementById('modal-config');
+    if (!modal) return { ok: false, why: 'the settings modal is missing' };
+    const root = document.documentElement;
+    const input = document.getElementById('cfg-search');
+    const status = document.getElementById('cfg-search-status');
+    const clear = document.getElementById('cfg-search-clear');
+    const empty = document.getElementById('cfg-search-empty');
+    const panels = [...modal.querySelectorAll('.config-tab-panel:not([hidden])')];
+    const headings = [...modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-search-tab-heading:not([hidden])')];
+    const visibleRows = [...modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-row')].filter((row) => !row.classList.contains('config-search-hidden'));
+    const countMatch = /\d+/.exec(status?.textContent || '');
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (root.getAttribute('data-theme') !== expected.theme) return { ok: false, why: `theme is ${root.getAttribute('data-theme')}` };
+    if (!modal.classList.contains('active')) return { ok: false, why: 'Settings is not open' };
+    if (!modal.classList.contains('config-searching')) return { ok: false, why: 'search mode is not active' };
+    if (input?.value !== expected.query) return { ok: false, why: `query is ${input?.value}` };
+    if (!clear || clear.hidden) return { ok: false, why: 'the clear button is hidden' };
+    if (!status || status.hidden || !status.textContent.trim()) return { ok: false, why: 'the result count is hidden' };
+    if (!countMatch || Number(countMatch[0]) < 2) return { ok: false, why: `unexpected result count: ${status.textContent}` };
+    if (!empty?.hidden) return { ok: false, why: 'the no-results message is visible' };
+    if (panels.length < 2) return { ok: false, why: `only ${panels.length} tab group(s) are visible` };
+    if (headings.length !== panels.length) return { ok: false, why: 'a visible tab group is missing its heading' };
+    if (visibleRows.length === 0) return { ok: false, why: 'no matching setting row is visible' };
+    if (input.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
+    if (input.getAttribute('aria-label') !== input.placeholder) return { ok: false, why: 'the accessible name does not match the placeholder' };
+    return { ok: true };
+  }, 'settings search results', { lang, query, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'settings-search').file(lang));
+  await closeSettingsModal(page);
+  return shot;
+}
+
 async function captureAppearanceGraySilver(page, outDir, lang) {
   await page.locator('#btn-config').click();
   await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
@@ -425,6 +489,9 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
     const panel = document.getElementById('config-tab-appearance');
     const gray = document.querySelector('#cfg-theme-group .theme-card[data-theme-opt="gray"]');
     const silver = document.querySelector('#cfg-accent-row .color-opt[data-color="#c9c9c9"]');
+    const search = document.getElementById('cfg-search');
+    const clear = document.getElementById('cfg-search-clear');
+    const status = document.getElementById('cfg-search-status');
     const accent = getComputedStyle(root).getPropertyValue('--cyber-accent').trim().toLowerCase();
     const settings = state?.settings?.app || {};
     const accentOk = accent === expected.accent || accent === 'rgb(201, 201, 201)';
@@ -439,9 +506,16 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
     if (gray?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Gray theme card is not checked' };
     if (silver?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Silver accent is not pressed' };
     if (!silver?.classList.contains('active')) return { ok: false, why: 'Silver accent is not active' };
+    if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
+    if (search.value !== '') return { ok: false, why: 'the search field is not empty' };
+    if (search.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
+    if (search.getAttribute('aria-label') !== search.placeholder) return { ok: false, why: 'the accessible name does not match the placeholder' };
+    if (!clear?.hidden || !status?.hidden) return { ok: false, why: 'search controls are visible with an empty query' };
     return { ok: true };
   }, 'Gray theme with the Silver accent', { lang, accent: SILVER_ACCENT });
-  return capture(page, outDir, SCENES.find((s) => s.id === 'appearance-gray-silver').file(lang));
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'appearance-gray-silver').file(lang));
+  await closeSettingsModal(page);
+  return shot;
 }
 
 const RUNNERS = {
@@ -449,6 +523,7 @@ const RUNNERS = {
   'editing-rotate': captureEditingRotate,
   'editing-crop': captureEditingCrop,
   'viewing-workspace': captureViewingWorkspace,
+  'settings-search': captureSettingsSearch,
   'mp3-tag-editor': captureMp3TagEditor,
   'appearance-gray-silver': captureAppearanceGraySilver,
 };

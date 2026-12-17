@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
-// Captures the README screenshot pairs (main, adjust, audio, video) from the
-// real Electron app, in every requested language and the default theme.
+// Captures the README screenshot pairs (main, settings search, adjust, audio,
+// video) from the real Electron app, in every requested language and the
+// default theme.
 // Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,6 +32,7 @@ const NAMES = {
 };
 
 const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
+const SETTINGS_SEARCH_QUERY = { en: 'tab', es: 'pestaña', de: 'Tab', fr: 'onglet', it: 'sched', pt: 'aba' };
 
 function parseArgs(argv) {
   const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null };
@@ -318,9 +320,66 @@ async function waitIdle(page) {
  * (SUITE-CAPTURES "Verify before saving"). `check` runs in the renderer and
  * returns { ok, why }.
  */
-async function assertScene(page, check, what) {
-  const result = await page.evaluate(check);
+async function assertScene(page, check, what, arg) {
+  const result = await page.evaluate(check, arg);
   if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
+}
+
+async function captureSettingsSearch(win, outDir, lang) {
+  const query = SETTINGS_SEARCH_QUERY[lang];
+  if (!query) throw new Error(`No settings search query is configured for ${lang}.`);
+  await win.locator('#btn-config').click();
+  await win.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
+  const search = win.locator('#cfg-search');
+  await search.waitFor({ state: 'visible' });
+  await search.fill(query);
+  await win.waitForFunction((expected) => {
+    const modal = document.getElementById('modal-config');
+    const input = document.getElementById('cfg-search');
+    const status = document.getElementById('cfg-search-status');
+    const groups = modal ? modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-search-tab-heading:not([hidden])') : [];
+    return !!input && input.value === expected
+      && !!status && !status.hidden && status.textContent.trim().length > 0
+      && groups.length >= 2;
+  }, query);
+  await assertScene(win, (expected) => {
+    const modal = document.getElementById('modal-config');
+    if (!modal) return { ok: false, why: 'the settings modal is missing' };
+    const input = document.getElementById('cfg-search');
+    const status = document.getElementById('cfg-search-status');
+    const clear = document.getElementById('cfg-search-clear');
+    const empty = document.getElementById('cfg-search-empty');
+    const panels = modal.querySelectorAll('.config-tab-panel:not([hidden])');
+    const headings = modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-search-tab-heading:not([hidden])');
+    const rows = [...modal.querySelectorAll('.config-tab-panel:not([hidden]) .config-row')].filter((row) => !row.classList.contains('config-search-hidden'));
+    const countMatch = /\d+/.exec(status?.textContent || '');
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    if (!modal.classList.contains('active')) return { ok: false, why: 'Settings is not open' };
+    if (!modal.classList.contains('config-searching')) return { ok: false, why: 'search mode is not active' };
+    if (input?.value !== expected.query) return { ok: false, why: `query is ${input?.value}` };
+    if (!clear || clear.hidden) return { ok: false, why: 'the clear button is hidden' };
+    if (!status || status.hidden || !status.textContent.trim()) return { ok: false, why: 'the result count is hidden' };
+    if (!countMatch || Number(countMatch[0]) < 2) return { ok: false, why: `unexpected result count: ${status.textContent}` };
+    if (!empty?.hidden) return { ok: false, why: 'the no-results message is visible' };
+    if (panels.length < 2) return { ok: false, why: `only ${panels.length} tab group(s) are visible` };
+    if (headings.length !== panels.length) return { ok: false, why: 'a visible tab group is missing its heading' };
+    if (rows.length === 0) return { ok: false, why: 'no matching setting row is visible' };
+    if (input.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
+    if (input.getAttribute('aria-label') !== input.placeholder) return { ok: false, why: 'the accessible name does not match the placeholder' };
+    return { ok: true };
+  }, 'settings search scene', { lang, query, theme: THEME });
+  // Park hover and focus like the wiki captures so the result state, not a
+  // transient ring or hover highlight, is what gets published.
+  await win.mouse.move(4, 4);
+  await win.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await win.waitForTimeout(300);
+  await capture(win, outDir, `settings-search-${lang}.png`);
+  await win.locator('#modal-config .modal-close-btn').click();
+  await win.waitForFunction(() => !document.getElementById('modal-config')?.classList.contains('active'));
+  await win.waitForTimeout(200);
 }
 
 async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null) {
@@ -376,6 +435,9 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
 
     // The light twin only replaces the main pair; the media views are dark.
     if (theme !== THEME) return;
+
+    // Settings search across every tab with grouped results.
+    await captureSettingsSearch(win, outDir, lang);
 
     // Adjustments panel with a live preview.
     await win.locator('#btn-adjust').click();
