@@ -8,10 +8,12 @@
 //   node scripts/check-wiki-captures.mjs [--with-explorer] [--wiki <dir>]
 //     [--out <dir>] [--online]
 //
-// Differences inside the rasterization tolerance (a few pixels per channel on
-// a 1280x710 frame) are reported but accepted; any pixel beyond the hard cap
-// or a broad soft drift fails, so a real theme or UI regression cannot slip
-// through.
+// Differences inside the rasterization tolerance (a few antialias and subpixel
+// edges on a 1280x710 frame, especially between the local 125% display and the
+// CI runner) are reported but accepted. The comparison averages 8x8 blocks so
+// font and edge antialiasing do not dominate, then fails on any strongly
+// changed block, a broad cluster of changed blocks, or a shifted overall tone,
+// so a real theme or UI regression cannot slip through.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,9 +25,11 @@ import { SCENES } from './capture-wiki-shots.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_WIKI_DIR = path.resolve(ROOT, '..', 'CyberViewer.wiki', 'images');
 const RAW_BASE = 'https://raw.githubusercontent.com/wiki/CyberGems/CyberViewer/images/';
-const HARD_CHANNEL_DELTA = 16;
-const SOFT_CHANNEL_DELTA = 4;
-const MAX_SOFT_PIXELS = 5000;
+const BLOCK_SIZE = 8;
+const BLOCK_SOFT_DELTA = 16;
+const BLOCK_HARD_DELTA = 40;
+const MAX_SOFT_BLOCKS = 80;
+const MAX_MEAN_DELTA = 0.8;
 const EXPLORER_SAMPLES = {
   en: 'CyberGems-Horizon.png',
   es: 'CyberGems-Horizonte.png',
@@ -82,46 +86,74 @@ async function comparePngs(generatedBuffer, referenceBuffer) {
   }
   const { width, height, data: a } = generated;
   const b = reference.data;
-  let changed = 0;
-  let soft = 0;
-  let hard = 0;
-  let maxDelta = 0;
-  let minX = width;
+  const cols = Math.floor(width / BLOCK_SIZE);
+  const rows = Math.floor(height / BLOCK_SIZE);
+  let softBlocks = 0;
+  let hardBlocks = 0;
+  let changedBlocks = 0;
+  let maxBlockDelta = 0;
+  let sumBlockDelta = 0;
+  let minX = cols;
   let maxX = -1;
-  let minY = height;
+  let minY = rows;
   let maxY = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 3;
-      let delta = 0;
-      for (let c = 0; c < 3; c++) {
-        const d = Math.abs(a[i + c] - b[i + c]);
-        if (d > delta) delta = d;
+  for (let by = 0; by < rows; by++) {
+    for (let bx = 0; bx < cols; bx++) {
+      let ar = 0;
+      let ag = 0;
+      let ab = 0;
+      let br = 0;
+      let bg = 0;
+      let bb = 0;
+      for (let y = 0; y < BLOCK_SIZE; y++) {
+        for (let x = 0; x < BLOCK_SIZE; x++) {
+          const i = ((by * BLOCK_SIZE + y) * width + (bx * BLOCK_SIZE + x)) * 3;
+          ar += a[i];
+          ag += a[i + 1];
+          ab += a[i + 2];
+          br += b[i];
+          bg += b[i + 1];
+          bb += b[i + 2];
+        }
       }
-      if (delta > 0) {
-        changed += 1;
-        if (delta > maxDelta) maxDelta = delta;
-        if (delta > SOFT_CHANNEL_DELTA) soft += 1;
-        if (delta > HARD_CHANNEL_DELTA) hard += 1;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+      const area = BLOCK_SIZE * BLOCK_SIZE;
+      const delta = Math.max(
+        Math.abs(ar - br) / area,
+        Math.abs(ag - bg) / area,
+        Math.abs(ab - bb) / area,
+      );
+      sumBlockDelta += delta;
+      if (delta > maxBlockDelta) maxBlockDelta = delta;
+      if (delta > 1) {
+        changedBlocks += 1;
+        if (bx < minX) minX = bx;
+        if (bx > maxX) maxX = bx;
+        if (by < minY) minY = by;
+        if (by > maxY) maxY = by;
       }
+      if (delta > BLOCK_SOFT_DELTA) softBlocks += 1;
+      if (delta > BLOCK_HARD_DELTA) hardBlocks += 1;
     }
   }
-  const ok = hard === 0 && soft <= MAX_SOFT_PIXELS;
+  const totalBlocks = cols * rows;
+  const meanBlockDelta = totalBlocks ? sumBlockDelta / totalBlocks : 0;
+  const ok = hardBlocks === 0 && softBlocks <= MAX_SOFT_BLOCKS && meanBlockDelta <= MAX_MEAN_DELTA;
+  const stats = `max block delta ${maxBlockDelta.toFixed(1)}, mean ${meanBlockDelta.toFixed(2)}, ${softBlocks} block(s) over ${BLOCK_SOFT_DELTA}`;
+  const bbox = changedBlocks && maxX >= 0
+    ? `bbox ${minX * BLOCK_SIZE},${minY * BLOCK_SIZE}-${(maxX + 1) * BLOCK_SIZE - 1},${(maxY + 1) * BLOCK_SIZE - 1}`
+    : 'no changes';
   return {
     ok,
-    changed,
-    soft,
-    hard,
-    maxDelta,
-    bbox: changed ? [minX, minY, maxX, maxY] : null,
+    changedBlocks,
+    softBlocks,
+    hardBlocks,
+    maxBlockDelta,
+    meanBlockDelta,
+    bbox,
     size: `${width}x${height}`,
     reason: ok
-      ? (changed === 0 ? 'identical' : `${changed} pixel(s) differ by <= ${HARD_CHANNEL_DELTA} levels (max delta ${maxDelta})`)
-      : `${hard} pixel(s) exceed delta ${HARD_CHANNEL_DELTA} and ${soft} exceed delta ${SOFT_CHANNEL_DELTA} (max delta ${maxDelta}, bbox ${minX},${minY}-${maxX},${maxY})`,
+      ? (changedBlocks === 0 ? 'identical' : stats)
+      : `${hardBlocks} block(s) over ${BLOCK_HARD_DELTA} and ${stats} (${bbox})`,
   };
 }
 
