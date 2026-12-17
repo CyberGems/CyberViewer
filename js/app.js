@@ -7119,14 +7119,24 @@ viewerWrap.addEventListener('touchend', e => {
 // ── KEYBOARD ──
 document.addEventListener('keydown', e => {
   if (e.isComposing) return;
-  // Ctrl+F inside Settings focuses its own search field, even when another
-  // editable control has focus. A nested dialog or the hotkey recorder keeps
-  // the chord; the recorder also stops propagation on its input.
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' &&
-      $('modal-config')?.classList.contains('active') && topModal() === $('modal-config') &&
-      !isConfigHotkeyCapturing() && !$('custom-ctx-menu')?.classList.contains('open')) {
+  // Ctrl+F resolves in one place: inside Settings it focuses the search field
+  // even when another control has focus; elsewhere it keeps the normal
+  // fullscreen behaviour under the same guards as the other window shortcuts.
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    if ($('modal-config')?.classList.contains('active') && topModal() === $('modal-config') &&
+        !isConfigHotkeyCapturing() && !$('custom-ctx-menu')?.classList.contains('open')) {
+      e.preventDefault();
+      focusConfigSearch();
+      return;
+    }
+    if (window.CVWorkspace.busy) { e.preventDefault(); return; }
+    if (editableTextTarget(e.target) || e.target.closest?.('select') || state.isCropping ||
+        document.body.classList.contains('modal-open') || $('modal-first-close')?.classList.contains('active')) {
+      return;
+    }
+    if (isRotationPreviewPending()) { e.preventDefault(); return; }
     e.preventDefault();
-    focusConfigSearch();
+    if (checkImageLoaded()) toggleFullscreen();
     return;
   }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && !e.altKey) { e.preventDefault(); window.CVYouTube.openDialog(); return; }
@@ -7395,10 +7405,6 @@ document.addEventListener('keydown', e => {
       case 'o':
         e.preventDefault();
         openImageDialog();
-        break;
-      case 'f':
-        e.preventDefault();
-        if (checkImageLoaded()) toggleFullscreen();
         break;
       case 's': e.preventDefault(); if (checkImageLoaded()) showSaveAsDialog(); break;
       case 'p': e.preventDefault(); if (checkImageLoaded()) openPrintExportModal(); break;
