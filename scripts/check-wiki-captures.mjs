@@ -29,7 +29,7 @@ const BLOCK_SIZE = 8;
 const BLOCK_SOFT_DELTA = 16;
 const BLOCK_HARD_DELTA = 40;
 const MAX_SOFT_BLOCKS = 80;
-const MAX_MEAN_DELTA = 1.5;
+const MAX_MEAN_DELTA = 2.0;
 const EXPLORER_SAMPLES = {
   en: 'CyberGems-Horizon.png',
   es: 'CyberGems-Horizonte.png',

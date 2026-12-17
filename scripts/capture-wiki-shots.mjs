@@ -3,6 +3,7 @@
 //   - wiki-editing-rotate: pending rotation with the Save/Discard controls
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
 //   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
+//   - wiki-how-do-you-use: image context menu with the wallpaper styles submenu
 //   - wiki-slideshow: windowed slideshow paused with the presentation bar visible
 //   - wiki-settings-search: Settings search results across General and Interface
 //   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
@@ -76,6 +77,12 @@ export const SCENES = [
   {
     id: 'viewing-workspace',
     file: (lang) => `wiki-viewing-workspace-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'how-do-you-use',
+    file: (lang) => `wiki-how-do-you-use-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -354,6 +361,98 @@ async function captureViewingWorkspace(page, outDir, lang) {
   return shot;
 }
 
+async function captureHowDoYouUse(page, outDir, lang) {
+  // Keep the workspace clear: no sidebar, first image active, no focus ring.
+  await page.evaluate(() => {
+    if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
+  });
+  await page.waitForFunction(() => !state.sidebarOpen && !document.body.classList.contains('sidebar-open'));
+  await page.locator('.image-tab-shell').first().click();
+  await page.waitForFunction(() => {
+    const im = state.images[state.current];
+    return state.current >= 0 && !!im && im.loaded;
+  });
+  await waitIdle(page);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  // Earlier scenes (or crop cancel) can leave a custom zoom; the documented B
+  // shortcut returns to Fit so the framing does not depend on scene order.
+  await page.keyboard.press('b');
+  await page.waitForFunction(() => state.viewMode === 'fit');
+  await page.waitForFunction(() => {
+    const hud = document.getElementById('mode-hud');
+    return !hud || !hud.classList.contains('visible');
+  });
+  await page.waitForTimeout(300);
+  const imgBox = await page.locator('#main-img').boundingBox();
+  if (!imgBox) throw new Error('The main image has no bounds.');
+  await page.mouse.click(
+    Math.round(imgBox.x + Math.min(imgBox.width * 0.3, 420)),
+    Math.round(imgBox.y + Math.min(imgBox.height * 0.35, 230)),
+    { button: 'right' },
+  );
+  await page.waitForFunction(() => {
+    const menu = document.getElementById('custom-ctx-menu');
+    return !!menu && menu.classList.contains('open') && menu.style.display !== 'none';
+  });
+  const category = await page.evaluate(() => {
+    const label = window.CVI18n.t('menu_set_wallpaper');
+    const cat = [...document.querySelectorAll('#custom-ctx-menu .menu-cat[data-sub]')]
+      .find((el) => el.querySelector(':scope > .menu-label')?.textContent === label);
+    if (!cat) return null;
+    const rect = cat.getBoundingClientRect();
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  });
+  if (!category) throw new Error('The wallpaper category is missing from the context menu.');
+  await page.mouse.move(category.x + category.width / 2, category.y + category.height / 2);
+  await page.waitForFunction(() => {
+    const cat = document.querySelector('#custom-ctx-menu .menu-cat.sub-open');
+    const sub = document.querySelector('.menu-sub.submenu-portal.submenu-portal-open');
+    return !!cat && !!sub && getComputedStyle(sub).opacity === '1';
+  });
+  await page.waitForTimeout(400);
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const t = window.CVI18n.pack();
+    const menu = document.getElementById('custom-ctx-menu');
+    const cat = menu?.querySelector('.menu-cat.sub-open');
+    const sub = document.querySelector('.menu-sub.submenu-portal.submenu-portal-open');
+    const saveAs = [...menu?.querySelectorAll('.menu-item') || []]
+      .find((el) => el.querySelector('.menu-label')?.textContent === t.menu_save_as);
+    const wallpaperLabel = cat?.querySelector(':scope > .menu-label')?.textContent;
+    const styles = sub ? [...sub.querySelectorAll('.menu-item .menu-label')].map((el) => el.textContent) : [];
+    const expectedStyles = [t.wallpaper_style_fill, t.wallpaper_style_fit, t.wallpaper_style_center, t.wallpaper_style_span];
+    const im = document.getElementById('main-img');
+    if (!menu?.classList.contains('open') || menu.style.display === 'none') return { ok: false, why: 'the image context menu is not open' };
+    if (!saveAs) return { ok: false, why: 'the Save As item is missing' };
+    if (!cat || wallpaperLabel !== t.menu_set_wallpaper) return { ok: false, why: 'the wallpaper category is not open' };
+    if (cat.getAttribute('aria-expanded') !== 'true') return { ok: false, why: 'the wallpaper category is not expanded' };
+    if (!cat.matches(':hover')) return { ok: false, why: 'the pointer is not over the wallpaper category' };
+    if (!sub) return { ok: false, why: 'the wallpaper submenu is not visible' };
+    if (styles.length !== expectedStyles.length || expectedStyles.some((label, i) => styles[i] !== label)) return { ok: false, why: `wallpaper styles are ${styles.join(', ')}` };
+    if (!im || !im.complete || im.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
+    if (state.sidebarOpen) return { ok: false, why: 'the thumbnail sidebar is open' };
+    if (state.viewMode !== 'fit') return { ok: false, why: `view mode is ${state.viewMode}` };
+    const modeHud = document.getElementById('mode-hud');
+    if (modeHud?.classList.contains('visible')) return { ok: false, why: 'the mode HUD is still visible' };
+    return { ok: true };
+  }, 'How Do You Use scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'how-do-you-use').file(lang), { skipSettle: true });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const menu = document.getElementById('custom-ctx-menu');
+    return !menu || !menu.classList.contains('open') || menu.style.display === 'none';
+  });
+  await page.mouse.move(4, 4);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.waitForTimeout(200);
+  return shot;
+}
+
 async function captureSlideshow(page, outDir, lang) {
   // Reset to the first image so the counter and composition are deterministic
   // regardless of which scenes ran before this one.
@@ -610,6 +709,7 @@ const RUNNERS = {
   'editing-rotate': captureEditingRotate,
   'editing-crop': captureEditingCrop,
   'viewing-workspace': captureViewingWorkspace,
+  'how-do-you-use': captureHowDoYouUse,
   'slideshow': captureSlideshow,
   'settings-search': captureSettingsSearch,
   'mp3-tag-editor': captureMp3TagEditor,
