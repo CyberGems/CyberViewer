@@ -21,6 +21,7 @@
     "shots": "node scripts/capture-shots.mjs",
     "shots:readme": "node scripts/capture-readme-shots.mjs",
     "shots:wiki": "node scripts/capture-wiki-shots.mjs",
+    "shots:wiki:check": "node scripts/check-wiki-captures.mjs",
     "demo": "node scripts/record-demo.mjs",
     "lint": "eslint main.js preload.js tray-preload.js youtube-preload.js playwright.config.js playwright.desktop.config.js lib test js e2e tests",
     "i18n:sync": "node scripts/sync-i18n-ui.js",
