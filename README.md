@@ -158,7 +158,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - Embedded cover art appears beside the caption and on sidebar cards, including art found during background scans. Tags are read in the background after playback is already running, so a slow or damaged file never delays it.
 - Click the track title or its cover art to open **Properties** for the playing file, the same inspector `P` opens.
 - Choose Spectrum, Oscilloscope, Waveform, Radial, Particles, Aurora, Tunnel, Terrain, Helix, Matrix, Prism or Effects off from the playback menu, which uses the same styled dropdown as Configuration. The arrows beside the picker, or `V` and `Shift+V`, step through the styles without opening it. The selected style is remembered.
-- Each style draws its own composition in accent colours against a neutral near-black ground, and they all react to the track's bass, highs and overall energy.
+- Each style draws its own composition in accent colours against a neutral ground that follows the theme (near-black in the dark and gray themes, a light neutral ramp in the light theme), and they all react to the track's bass, highs and overall energy.
 - Tunnel integrates smoothed travel and rotation, interpolates neighbouring frequency bands and softens its curves, so beats bend the mesh without sudden jumps. Oscilloscope averages waveform windows and eases its gain and trace instead of reproducing every raw sample.
 - Spectrum, Matrix and Terrain expand through the measured space above the track caption, keeping their lower edge clear of the title, artist and format.
 - Matrix uses averaged decibel bands with headroom for accents, smooth attack and release, and a slowly adapting treble range. Its last column follows the track's usable high frequencies, including low-pass recordings.
@@ -229,7 +229,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **GitHub star:** About and Help include a hybrid action that stars the repository when possible or opens GitHub to finish the action
 - **Auto-start with Windows:** launch minimized on sign-in
 - **Global hotkey:** configurable show/hide shortcut, default `Alt+Shift+V`
-- **Explorer context menu:** right-click supported images to open them in CyberViewer
+- **Explorer context menu:** right-click a supported image to see a preview entry with a thumbnail, the app icon and a label in the interface language, then open it in CyberViewer
 - **File associations:** set CyberViewer as the default viewer for JPG, PNG, GIF, WebP, BMP, TIFF, ICO, or AVIF, with separate image, video and audio default-app checkboxes in the installer (MP4, M4V, WebM, MOV, MKV, MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A). The System tab shows the current viewer per format and links to the Windows settings.
 - **Single resident instance:** Explorer opens and additional launches send images to tabs in the existing window
 - **Auto-update:** built-in GitHub Releases updater with silent install
@@ -237,8 +237,8 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **Scheduled automatic backups:** save settings and favorites on a schedule (on startup, hourly, daily, weekly, or monthly; daily by default), keep a chosen number of backups with automatic pruning, and pick a custom folder. Restore any backup from **Configuration → Backup & Data**: restoring saves a safety backup of the current state first, and **Backup Now** triggers a run on demand
 
 ### 🎨 Customization
-- **Themes:** CyberViewer (dark with accent), Gray (refined grayscale, no colour), and Light (light with accent)
-- **Accent colors:** Cyan, Pink, Green, Orange, Violet, Blue, Red, and Mint
+- **Themes:** CyberViewer (dark with accent), Gray (refined grayscale with accent tints; Silver for a monochrome look), and Light (light with accent)
+- **Accent colors:** Cyan, Pink, Green, Orange, Violet, Blue, Red, Mint, and Silver
 - **Background styles:** Auto (follows the theme), Checker-dark, Checker-light, or Solid
 - **Modal backdrop:** adjustable from 40% to 95% in Settings → Appearance, with 84% as the default and lighter Settings, About, and video-confirmation backdrops
 - **Interface tweaks:** sidebar, toolbar, status bar, tooltips, shortcut guide, auto-hide delays, and double-click behavior

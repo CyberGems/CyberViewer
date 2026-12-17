@@ -158,7 +158,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - La carátula integrada aparece junto al rótulo y en las tarjetas de la barra lateral, incluida la encontrada durante los escaneos en segundo plano. Las etiquetas se leen en segundo plano cuando la reproducción ya está en marcha, así que un archivo lento o dañado nunca la retrasa.
 - Haz clic en el título de la pista o en su carátula para abrir **Propiedades** del archivo en reproducción, el mismo inspector que abre `P`.
 - Elige Espectro, Osciloscopio, Forma de onda, Radial, Partículas, Aurora, Túnel, Relieve, Hélice, Matriz, Prisma o Efectos desactivados en el menú del reproductor, que usa el mismo desplegable estilizado que la Configuración. Las flechas junto al selector, o `V` y `Shift+V`, recorren los estilos sin abrirlo. Se recuerda el estilo elegido.
-- Cada estilo dibuja su propia composición en colores de acento sobre un fondo casi negro y neutro, y todos reaccionan a los bajos, los agudos y la energía general de la pista.
+- Cada estilo dibuja su propia composición en colores de acento sobre un fondo neutro que sigue al tema (casi negro en los temas oscuro y gris, una rampa neutra clara en el tema claro), y todos reaccionan a los bajos, los agudos y la energía general de la pista.
 - Túnel integra avance y rotación suavizados, interpola bandas de frecuencia vecinas y redondea sus curvas, de modo que los golpes deforman la malla sin saltos bruscos. Osciloscopio promedia ventanas de la onda y suaviza la ganancia y la traza en lugar de reproducir cada muestra en bruto.
 - Espectro, Matriz y Relieve ocupan el espacio medido por encima del rótulo de la pista y mantienen su borde inferior alejado del título, el artista y el formato.
 - Matriz utiliza bandas de decibelios promediadas con margen para los acentos, ataque y caída suaves y un rango de agudos que se adapta lentamente. Su última columna sigue las frecuencias altas disponibles en la pista, también en grabaciones con filtro de paso bajo.
@@ -229,7 +229,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Estrella en GitHub:** Acerca de y Ayuda incluyen una acción híbrida que añade la estrella cuando es posible o abre GitHub para completarla
 - **Inicio automático con Windows:** inicia minimizado al iniciar sesión
 - **Atajo global:** atajo configurable para mostrar u ocultar, predeterminado `Alt+Shift+V`
-- **Menú contextual del Explorador:** haz clic derecho en imágenes admitidas para abrirlas en CyberViewer
+- **Menú contextual del Explorador:** haz clic derecho en una imagen compatible para ver una entrada de vista previa con una miniatura, el icono de la app y una etiqueta en el idioma de la interfaz, y ábrela en CyberViewer
 - **Asociaciones de archivo:** establece CyberViewer como visor predeterminado de JPG, PNG, GIF, WebP, BMP, TIFF, ICO o AVIF, con casillas independientes para imágenes, video y audio en el instalador (MP4, M4V, WebM, MOV, MKV, MP3, WAV, FLAC, OGG, OGA, OPUS, AAC, M4A). La pestaña Sistema muestra el visor actual por formato y enlaza a los ajustes de Windows.
 - **Una sola instancia residente:** las aperturas desde el Explorador y los nuevos inicios envían las imágenes a pestañas de la ventana existente
 - **Actualización automática:** actualizador integrado de GitHub Releases con instalación silenciosa
@@ -237,8 +237,8 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Copias programadas:** guarda ajustes y favoritos automáticamente según una programación (al iniciar, cada hora, cada día, cada semana o cada mes; cada día por defecto), conserva la cantidad elegida de copias con purga automática y permite una carpeta personalizada. Restaura cualquier copia desde **Configuración → Respaldo y datos**: al restaurar se guarda antes una copia de seguridad del estado actual, y **Crear copia ahora** lanza una manual cuando quieras
 
 ### 🎨 Personalización
-- **Temas:** CyberViewer (oscuro con acento), Gris (escala de grises sobria, sin color) y Claro (interfaz clara con acento)
-- **Colores de acento:** Cian, Rosa, Verde, Naranja, Violeta, Azul, Rojo y Menta
+- **Temas:** CyberViewer (oscuro con acento), Gris (escala de grises sobria con tintes de acento; Plata para un aspecto monocromático) y Claro (interfaz clara con acento)
+- **Colores de acento:** Cian, Rosa, Verde, Naranja, Violeta, Azul, Rojo, Menta y Plata
 - **Estilos de fondo:** Automático (sigue el tema), Cuadriculado oscuro, Cuadriculado claro o Sin cuadriculado
 - **Fondo de los modales:** opacidad ajustable del 40 % al 95 % en Configuración → Apariencia, con 84 % como predeterminada y fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
 - **Ajustes de interfaz:** barra lateral, barra de herramientas, barra de estado, tooltips, guía de atajos, retrasos de ocultación automática y comportamiento del doble clic
