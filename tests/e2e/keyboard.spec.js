@@ -161,7 +161,7 @@ async function closeThroughTitleBar(ctx, { quitOnFirstClose = false } = {}) {
 }
 
 test.describe('keyboard contract', () => {
-  test('folder navigation, zoom/rotate and favorite work from the keyboard alone', async () => {
+  test('folder navigation, zoom and favorite work from the keyboard alone', async () => {
     const workspace = createWorkspace();
     const fixtures = writeFixtures(workspace);
     let ctx = null;
@@ -212,11 +212,6 @@ test.describe('keyboard contract', () => {
       await expect.poll(currentName).toBe(initialName);
       console.log('[keyboard-e2e] arrow and Space navigation moved between folder images');
 
-      // A pending rotation blocks every other content key by design
-      // (the handler guard at the plain-key switch) until it is committed
-      // with Enter or discarded with Escape. Commit it, then zoom works.
-      await page.keyboard.press('Enter');
-      await waitSettled();
       const canvasTransform = () => page.evaluate(() => document.querySelector('#canvas-layer')?.style.transform ?? '');
       const zoomBefore = await canvasTransform();
       await page.keyboard.press('+');
@@ -244,11 +239,9 @@ test.describe('keyboard contract', () => {
       // which would mask every later assertion in this test.
 
       const pageErrors = ctx.pageErrors;
-      // After the zoom+favorite sequence the title bar never settles
-      // enough for a Playwright click (CV-KB-002), so exit through the
-      // main process; the persisted favorite above is the real assertion.
-      await ctx.app.evaluate(({ app }) => app.exit(0)).catch(() => {});
-      expect(await waitForExit(ctx.pid)).toBe(true);
+      // Nothing here hides the title bar (a bare Enter would toggle fullscreen,
+      // which is why it is not pressed), so close through the real button.
+      expect(await closeThroughTitleBar(ctx)).toBe(true);
       ctx = null;
       expect(pageErrors).toEqual([]);
     } finally {
@@ -277,9 +270,10 @@ test.describe('keyboard contract', () => {
       await expect.poll(mainImgTransform).not.toContain('rotate(90deg)');
       console.log('[keyboard-e2e] rotate transforms changed from E/Q');
       const pageErrors = ctx.pageErrors;
-      // Exit through the main process directly: after a transform sequence
-      // the renderer may be busy with capture/save work (CV-KB-002), and
-      // this test only asserts the transforms above.
+      // Q leaves the rotation preview pending, so clicking the title-bar close
+      // opens the app's "Unsaved images or changes" confirmation and the window
+      // stays open. This test only asserts the transforms, so exit through the
+      // main process; the discard flow belongs to the confirmation's own tests.
       await ctx.app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       expect(await waitForExit(ctx.pid)).toBe(true);
       ctx = null;
