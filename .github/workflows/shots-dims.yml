@@ -20,6 +20,7 @@ jobs:
   capture:
     if: github.event_name != 'pull_request'
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,5 +28,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Ensure FFmpeg
+        shell: pwsh
+        run: |
+          # Chocolatey can exit 0 while installing nothing when its community
+          # feed hiccups ("Unable to find package 'ffmpeg'"). Retry, then fail
+          # here so a missing FFmpeg is reported as an environment problem
+          # instead of a confusing capture failure.
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { exit 0 }
+            choco install ffmpeg -y --no-progress
+            if (Get-Command ffmpeg -ErrorAction SilentlyContinue) { exit 0 }
+            Start-Sleep -Seconds 15
+          }
+          Write-Error 'FFmpeg is still unavailable after three install attempts; the capture job cannot run.'
+          exit 1
       - run: npm run shots:readme -- --webp test-results/readme-webp
       - run: node scripts/check-publish-dims.mjs --generated test-results/readme-webp
