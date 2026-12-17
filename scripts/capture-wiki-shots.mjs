@@ -2,6 +2,7 @@
 //   - wiki-editing-adjust: Color Adjustments drawer with a live preview
 //   - wiki-editing-rotate: pending rotation with the Save/Discard controls
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
+//   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
 // Every scene is captured in English and Spanish in the same session and
 // seeded state. Usage:
@@ -43,6 +44,12 @@ export const SCENES = [
   {
     id: 'editing-crop',
     file: (lang) => `wiki-editing-crop-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'viewing-workspace',
+    file: (lang) => `wiki-viewing-workspace-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -265,6 +272,43 @@ async function captureEditingCrop(page, outDir, lang) {
   return shot;
 }
 
+async function captureViewingWorkspace(page, outDir, lang) {
+  await page.evaluate(() => {
+    if (!state.sidebarOpen) document.getElementById('sidebar-handle').click();
+  });
+  await page.waitForFunction(() => state.sidebarOpen === true && document.body.classList.contains('sidebar-open'));
+  await page.waitForFunction(() => {
+    // Wait for the generated thumbnail URLs, not the full-size image fallback
+    // that is shown first; the two resample differently.
+    if (!state.images.slice(0, 3).every((im) => im && im.thumbUrl)) return false;
+    const thumbs = [...document.querySelectorAll('#sidebar .thumb-item .thumb-static')];
+    return thumbs.length >= 3 && thumbs.slice(0, 3).every((img) => img.complete && img.naturalWidth > 0 && img.style.opacity === '1');
+  });
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const img = document.getElementById('main-img');
+    const tabs = document.querySelectorAll('.image-tab-shell');
+    const thumbs = document.querySelectorAll('#sidebar .thumb-item');
+    const activeTab = document.querySelector('.image-tab-shell.active');
+    const activeThumb = document.querySelector('#sidebar .thumb-item.active');
+    if (!state.sidebarOpen || !document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
+    if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
+    if (!activeTab) return { ok: false, why: 'no active image tab is visible' };
+    if (!activeThumb) return { ok: false, why: 'no active thumbnail is marked' };
+    if (tabs.length < 3) return { ok: false, why: `only ${tabs.length} image tab(s) are open` };
+    if (thumbs.length < 3) return { ok: false, why: `only ${thumbs.length} thumbnail(s) are rendered` };
+    return { ok: true };
+  }, 'viewing workspace scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'viewing-workspace').file(lang));
+  await page.evaluate(() => {
+    if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
+  });
+  await page.waitForFunction(() => state.sidebarOpen === false && !document.body.classList.contains('sidebar-open'));
+  await page.waitForTimeout(300);
+  return shot;
+}
+
 async function captureAppearanceGraySilver(page, outDir, lang) {
   await page.locator('#btn-config').click();
   await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
@@ -305,6 +349,7 @@ const RUNNERS = {
   'editing-adjust': captureEditingAdjust,
   'editing-rotate': captureEditingRotate,
   'editing-crop': captureEditingCrop,
+  'viewing-workspace': captureViewingWorkspace,
   'appearance-gray-silver': captureAppearanceGraySilver,
 };
 
