@@ -19,7 +19,7 @@ describe('viewer loading state', () => {
     assert.match(appJs, /const loading = opts\.loading === true;/);
     assert.match(appJs, /state\.viewerLoading = loading;/);
     assert.match(appJs, /dropZone\.style\.display = loading \? 'none' : 'flex';/);
-    assert.match(appJs, /if \(loading\) spinner\.classList\.add\('active'\);/);
+    assert.match(appJs, /spinner\.classList\.toggle\('active', loading\);/);
   });
 
   it('tab activation loads straight into the spinner', () => {

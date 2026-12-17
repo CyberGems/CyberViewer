@@ -41,7 +41,10 @@ window.CVWorkspace = (() => {
   // Forward the values as well: the counted strings need `{ count }` for the
   // runtime to pick the right plural form.
   const text = (key, values) => window.CVI18n.t(key, values);
-  const edited = tab => tab.view.hasChanges || !tab.image.file.path || !!imageHistory.current(tab)?.pending;
+  const isWelcome = tab => !!tab?.welcome;
+  const tabName = tab => isWelcome(tab) ? text('tabs_welcome') : (tab.image?.file?.name || '');
+  const edited = tab => !isWelcome(tab) &&
+    (tab.view.hasChanges || !tab.image.file.path || !!imageHistory.current(tab)?.pending);
   function syncTitle() {
     if (!isElectron) return;
     const tab = model.active;
@@ -105,7 +108,7 @@ window.CVWorkspace = (() => {
   }
   function capture() {
     const tab = model.active;
-    if (!tab || state.images[state.current] !== tab.image || suspended || pendingView?.tab === tab) return;
+    if (!tab || isWelcome(tab) || state.images[state.current] !== tab.image || suspended || pendingView?.tab === tab) return;
     for (const key of Object.keys(defaultView())) tab.view[key] = state[key];
     // pendingCrop is written by canSwitch() when the crop yields to the switch;
     // by the time capture() runs the crop is already closed, so nothing to do
@@ -207,6 +210,17 @@ window.CVWorkspace = (() => {
     }
     if (!force && !canSwitch()) return false;
     const activation = ++activationSeq;
+    if (isWelcome(tab)) {
+      capture();
+      if (model.active?.image) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
+      model.activate(id);
+      suspended = false;
+      pendingView = null;
+      clearViewer();
+      render();
+      changed();
+      return true;
+    }
     let fileCheck = null;
     if (isElectron && typeof checkImageFileChanges === 'function') {
       try { fileCheck = await checkImageFileChanges(tab.image); } catch (_) { /* metadata checks are best-effort */ }
@@ -214,7 +228,7 @@ window.CVWorkspace = (() => {
     if (activation !== activationSeq || !model.tabs.includes(tab)) return false;
     if (fileCheck && typeof applyImageFileCheckResult === 'function') applyImageFileCheckResult(tab.image, fileCheck, tab, { activating: true });
     capture();
-    if (model.active) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
+    if (model.active?.image) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
     // Per-tab sidebar state: a tab that was collapsed comes back collapsed, so
     // switching to it never starts a folder scan the user did not ask for.
     // A tab that never recorded a state follows the active tab's current state.
@@ -276,6 +290,14 @@ window.CVWorkspace = (() => {
     capture();
     let target;
     let insertion = Number.isInteger(options.insertAt) ? Math.max(0, options.insertAt) : null;
+    // A welcome tab is a placeholder, like a new-tab page: opening files into
+    // it replaces it in place instead of leaving an extra blank tab behind.
+    if (insertion === null && options.activate !== false && isWelcome(model.active)) {
+      const welcome = model.active;
+      const index = model.tabs.indexOf(welcome);
+      model.close(welcome.id, { remember: false });
+      insertion = Math.min(index, model.tabs.length);
+    }
     // "Open next to current" (default): new tabs land right after the active
     // one instead of at the end. Drops with an explicit position keep it, and
     // an explicit Open dialog can also bring a reused tab next to the active one.
@@ -342,7 +364,7 @@ window.CVWorkspace = (() => {
       window.showToast?.(text('toast_unsupported'), 'warning');
       return false;
     }
-    if (!replace || !model.active) return openFiles(accepted, 0, { insertAt });
+    if (!replace || !model.active || isWelcome(model.active)) return openFiles(accepted, 0, { insertAt });
     const previous = model.active;
     const position = model.tabs.indexOf(previous);
     if (accepted[0].path && pathKey(accepted[0].path) === pathKey(previous.image.file.path)) {
@@ -388,7 +410,7 @@ window.CVWorkspace = (() => {
     if (tab?.image === image) return true;
     if (busy) return false;
     if (tab && state.images[state.current] === tab.image) capture();
-    if (!tab || edited(tab)) {
+    if (!tab || isWelcome(tab) || edited(tab)) {
       void openFiles([image.file], 0, { source: state.showingFavs ? 'favorites' : 'folder', reusePath: false });
       return false;
     }
@@ -506,6 +528,7 @@ window.CVWorkspace = (() => {
   function duplicateTabsToClose() {
     const groups = new Map();
     for (const tab of model.tabs) {
+      if (isWelcome(tab)) continue;
       const path = tab.image.file.path;
       if (!path || window.CVYouTubeSource.isYouTube(tab.image)) continue;
       const key = pathKey(path);
@@ -518,6 +541,18 @@ window.CVWorkspace = (() => {
       ids.push(tabs[0].id);
     }
     return ids;
+  }
+  async function openWelcomeTab() {
+    if (!canSwitch()) return null;
+    const previous = model.active;
+    let tab;
+    try { tab = model.openWelcome({ activate: false }); }
+    catch (_) { showToast(text('tabs_limit'), 'warning'); return null; }
+    if (previous && state.settings.app.tabsOpenNextToCurrent !== false) {
+      model.moveTo(tab.id, model.tabs.indexOf(previous) + 1);
+    }
+    await activate(tab.id, { force: true });
+    return model.tabs.includes(tab) ? tab : null;
   }
   function reopen() {
     if (!canSwitch()) return;
@@ -533,9 +568,9 @@ window.CVWorkspace = (() => {
     } catch (_) { showToast(text('tabs_limit'), 'warning'); }
   }
   function cycle(offset) {
-    if (!model.tabs.length) return;
+    if (!model.tabs.length) return Promise.resolve(false);
     const index = model.tabs.findIndex(tab => tab.id === model.activeId);
-    void activate(model.tabs[(index + offset + model.tabs.length) % model.tabs.length].id);
+    return activate(model.tabs[(index + offset + model.tabs.length) % model.tabs.length].id);
   }
   function contextMenu(id) {
     const index = model.tabs.findIndex(tab => tab.id === id);
@@ -785,6 +820,7 @@ window.CVWorkspace = (() => {
     const nodes = new Map([...list.children].map(node => [node.dataset.tabId, node]));
     const pathCounts = new Map();
     for (const tab of model.tabs) {
+      if (isWelcome(tab)) continue;
       const path = tab.image.file.path;
       if (!path || window.CVYouTubeSource.isYouTube(tab.image)) continue;
       const key = pathKey(path);
@@ -829,14 +865,14 @@ window.CVWorkspace = (() => {
       const active = tab.id === model.activeId;
       shell.classList.toggle('active', active);
       shell.classList.toggle('dirty', edited(tab));
-      const duplicate = (pathCounts.get(pathKey(tab.image.file.path)) || 0) > 1;
+      const duplicate = !isWelcome(tab) && (pathCounts.get(pathKey(tab.image.file.path)) || 0) > 1;
       shell.classList.toggle('duplicate', duplicate);
-      const sidebarOpen = sidebarStatePerTab() && tab.sidebarOpen === true;
+      const sidebarOpen = !isWelcome(tab) && sidebarStatePerTab() && tab.sidebarOpen === true;
       shell.classList.toggle('sidebar-open', sidebarOpen);
       const button = shell._tabButton;
       button.setAttribute('aria-selected', String(active));
       button.tabIndex = active ? 0 : -1;
-      const name = tab.image.file.name;
+      const name = tabName(tab);
       const mediaType = mediaTypeForTab(tab);
       const mediaIcon = shell._mediaIcon;
       if (mediaIcon.dataset.mediaType !== mediaType) {
@@ -856,9 +892,9 @@ window.CVWorkspace = (() => {
     }
     nodes.forEach(node => node.remove());
     revealActiveTab();
-    $('image-tabs-list-btn').setAttribute('aria-label', text('tabs_list').replace('{count}', model.tabs.length));
+    $('image-tabs-list-btn').setAttribute('aria-label', text('tabs_list', { count: model.tabs.length }));
     $('image-tabs-count').textContent = model.tabs.length;
-    $('image-tabs-open').setAttribute('aria-label', text('menu_open'));
+    $('image-tabs-open').setAttribute('aria-label', text('tabs_new'));
     list.setAttribute('aria-label', text('tabs_label'));
     $('viewer-wrap').setAttribute('role', 'tabpanel');
     if (model.activeId) $('viewer-wrap').setAttribute('aria-labelledby', model.activeId);
@@ -872,6 +908,10 @@ window.CVWorkspace = (() => {
       setCyberTooltipRows(button, []);
       return;
     }
+    if (isWelcome(tab)) {
+      setCyberTooltipRows(button, [{ icon: 'tab-new', text: text('tabs_welcome_sub') }]);
+      return;
+    }
     const shell = button.closest('.image-tab-shell');
     const duplicate = shell?.classList.contains('duplicate');
     const sidebarOpen = shell?.classList.contains('sidebar-open');
@@ -881,9 +921,30 @@ window.CVWorkspace = (() => {
     setCyberTooltipRows(button, rows);
   }
   function mediaTypeForTab(tab) {
+    if (isWelcome(tab)) return 'tab-new';
     return window.CVYouTubeSource.isYouTube(tab.image) ? 'youtube'
       : window.CVFormats.isAudio(tab.image) ? 'audio'
       : window.CVFormats.isVideo(tab.image) ? 'video' : 'image';
+  }
+  function setSwitcherHidden(hidden) {
+    $('tab-switcher').hidden = hidden;
+    $('image-tabs-list-btn').setAttribute('aria-expanded', String(!hidden));
+  }
+  function toggleTabSwitcher() {
+    if (!$('tab-switcher').hidden) { closeSwitcher(); return; }
+    setSwitcherHidden(false);
+    setCloseAllConfirmation(false);
+    $('tab-search').value = '';
+    renderSwitcher();
+    $('tab-search').focus();
+  }
+  function listFocusIndex(items, key, current, forwardKey, backwardKey) {
+    if (!items.length) return -1;
+    if (key === 'Home') return 0;
+    if (key === 'End') return items.length - 1;
+    if (key === forwardKey) return (items.indexOf(current) + 1) % items.length;
+    if (key === backwardKey) return (items.indexOf(current) + items.length - 1) % items.length;
+    return -1;
   }
   // One owner for closing the tab switcher: the central Escape chain in
   // app.js calls it, so the focus restore cannot race a second key handler.
@@ -894,7 +955,7 @@ window.CVWorkspace = (() => {
       // Move focus out before hiding: hiding the panel that contains the
       // focused list button would otherwise blur it to the body.
       $('image-tabs-list-btn').focus();
-      $('tab-switcher').hidden = true;
+      setSwitcherHidden(true);
     }
     return true;
   }
@@ -929,7 +990,11 @@ window.CVWorkspace = (() => {
     list.replaceChildren();
     const fragment = document.createDocumentFragment();
     for (const tab of model.tabs) {
-      if (!(tab.image.file.name + ' ' + (tab.image.file.path || '')).toLowerCase().includes(query)) continue;
+      const welcome = isWelcome(tab);
+      const name = tabName(tab);
+      const subline = welcome ? text('tabs_welcome_sub') : (tab.image.file.path || text('tabs_clipboard'));
+      const haystack = (name + ' ' + (welcome ? subline : (tab.image.file.path || ''))).toLowerCase();
+      if (!haystack.includes(query)) continue;
       const row = document.createElement('div');
       row.className = 'tab-switcher-item';
       row.classList.toggle('active', tab.id === model.activeId);
@@ -940,14 +1005,14 @@ window.CVWorkspace = (() => {
       icon.setAttribute('aria-hidden', 'true');
       icon.hidden = state.settings.app.showTabMediaIcons === false;
       if (!icon.hidden) icon.append(iconSvg(mediaTypeForTab(tab)));
-      const name = document.createElement('span'); name.className = 'tab-switcher-item-name'; name.textContent = tab.image.file.name;
-      title.append(icon, name);
-      const filePath = document.createElement('small'); filePath.textContent = tab.image.file.path || text('tabs_clipboard');
+      const nameNode = document.createElement('span'); nameNode.className = 'tab-switcher-item-name'; nameNode.textContent = name;
+      title.append(icon, nameNode);
+      const filePath = document.createElement('small'); filePath.textContent = subline;
       open.append(title, filePath);
-      open.addEventListener('click', () => { setCloseAllConfirmation(false); $('tab-switcher').hidden = true; void activate(tab.id); });
+      open.addEventListener('click', () => { setCloseAllConfirmation(false); setSwitcherHidden(true); void activate(tab.id); });
       const close = document.createElement('button');
       close.type = 'button'; close.className = 'tab-switcher-item-close';
-      close.setAttribute('aria-label', text('tabs_close_named').replace('{name}', tab.image.file.name));
+      close.setAttribute('aria-label', text('tabs_close_named').replace('{name}', name));
       close.append(iconSvg('x'));
       close.addEventListener('click', event => { event.stopPropagation(); closeTabs([tab.id]); });
       row.append(open, close);
@@ -961,6 +1026,7 @@ window.CVWorkspace = (() => {
     list.append(fragment);
   }
   async function ensureDraft(tab) {
+    if (isWelcome(tab)) return;
     const image = tab.image;
     if (image.file.path || image.draftId) return;
     if (!image.draftPromise) {
@@ -1030,6 +1096,7 @@ window.CVWorkspace = (() => {
         // Restored clipboard images may be served directly from a draft file.
         // Keep their bytes in memory before removing session-owned files.
         for (const tab of [...model.tabs, ...model.closed]) {
+          if (isWelcome(tab)) continue;
           const image = tab.image;
           if (!image.file.path && image.draftId && image.url && !image.url.startsWith('blob:')) {
             image.url = URL.createObjectURL(await (await fetch(image.url)).blob());
@@ -1140,7 +1207,10 @@ window.CVWorkspace = (() => {
     if (state.resolveMainImage) state.resolveMainImage();
     mainImg.onload = null; mainImg.onerror = null; mainImg.removeAttribute('src');
     $('sidebar-inner').replaceChildren();
-    for (const tab of model.tabs) { delete tab.image.staticUrl; tab.image.loaded = false; }
+    for (const tab of model.tabs) {
+      if (isWelcome(tab)) continue;
+      delete tab.image.staticUrl; tab.image.loaded = false;
+    }
     suspended = true;
     void flush();
   }
@@ -1152,7 +1222,7 @@ window.CVWorkspace = (() => {
   }
   function invalidateExternal(image) {
     const key = pathKey(image.file.path);
-    const candidates = new Set([...model.tabs.map(tab => tab.image), ...state.images]);
+    const candidates = new Set([...model.tabs.filter(tab => !isWelcome(tab)).map(tab => tab.image), ...state.images]);
     const invalidated = [];
     for (const item of candidates) {
       if (pathKey(item.file.path) !== key || imageHasPendingEdits(item)) continue;
@@ -1186,7 +1256,7 @@ window.CVWorkspace = (() => {
   function refresh(image) {
     const tab = model.active;
     const index = state.images.indexOf(image);
-    if (!tab || tab.image !== image || index < 0 || busy || suspended || state.transitioning || pendingView) return false;
+    if (!tab || isWelcome(tab) || tab.image !== image || index < 0 || busy || suspended || state.transitioning || pendingView) return false;
     capture();
     pendingView = { tab, view: { ...tab.view } };
     clearPreloads();
@@ -1241,12 +1311,13 @@ window.CVWorkspace = (() => {
     const neighbors = state.images.filter(item => item !== image && (!key || pathKey(item.file.path) !== key));
     const previous = model.activeId;
     for (const tab of [...model.tabs]) {
-      if (tab.image === image || (key && pathKey(tab.image.file.path) === key)) {
+      if (tab.image === image || (key && tab.image && pathKey(tab.image.file.path) === key)) {
         clearHistory(tab);
         model.close(tab.id, { remember: false });
       }
     }
-    model.closed = model.closed.filter(tab => tab.image !== image && (!key || pathKey(tab.image.file.path) !== key));
+    model.closed = model.closed.filter(tab => tab.image !== image &&
+      (!key || !tab.image || pathKey(tab.image.file.path) !== key));
     if (key) folderScanCache.delete(pathKey(folderDirFromPath(image.file.path)));
     if (previous !== model.activeId) {
       if (!model.activeId && neighbors.length) model.open(neighbors[0]);
@@ -1261,6 +1332,8 @@ window.CVWorkspace = (() => {
   }
   function initialize() {
     const list = $('image-tab-list');
+    ttBind($('image-tabs-open'));
+    ttBind($('image-tabs-list-btn'));
     let tabWheelRaf = null;
     let tabWheelTarget = 0;
     let tabHoverRevealTimer = null;
@@ -1373,20 +1446,20 @@ window.CVWorkspace = (() => {
     });
     list.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete'].includes(event.key)) {
+      if (event.key === 'Delete') {
         event.preventDefault(); event.stopPropagation();
-        if (event.key === 'Delete') closeImage();
-        else if (event.key === 'Home' || event.key === 'End') void activate(model.tabs[event.key === 'Home' ? 0 : model.tabs.length - 1].id);
-        else cycle(event.key === 'ArrowLeft' ? -1 : 1);
-        $(model.activeId)?.focus();
+        closeImage();
+        const button = $(model.activeId); if (button) button.focus();
+        return;
       }
+      const target = listFocusIndex(model.tabs, event.key, model.active, 'ArrowRight', 'ArrowLeft');
+      if (target < 0) return;
+      event.preventDefault(); event.stopPropagation();
+      const focusActive = () => { const button = $(model.activeId); if (button) button.focus(); };
+      void activate(model.tabs[target].id).then(focusActive);
     });
-    $('image-tabs-list-btn').addEventListener('click', () => {
-      const switcher = $('tab-switcher'); switcher.hidden = !switcher.hidden;
-      setCloseAllConfirmation(false);
-      if (!switcher.hidden) { $('tab-search').value = ''; renderSwitcher(); $('tab-search').focus(); }
-    });
-    $('image-tabs-open').addEventListener('click', () => window.openImageDialog && window.openImageDialog());
+    $('image-tabs-list-btn').addEventListener('click', toggleTabSwitcher);
+    $('image-tabs-open').addEventListener('click', () => void openWelcomeTab());
     $('tab-switcher-close-duplicates').addEventListener('click', () => {
       setCloseAllConfirmation(false);
       closeTabs(duplicateTabsToClose());
@@ -1397,7 +1470,7 @@ window.CVWorkspace = (() => {
     $('tab-switcher-close-cancel').addEventListener('click', () => setCloseAllConfirmation(false, true));
     $('tab-switcher-close-confirm-btn').addEventListener('click', () => {
       setCloseAllConfirmation(false);
-      $('tab-switcher').hidden = true;
+      setSwitcherHidden(true);
       closeTabs(model.tabs.map(tab => tab.id));
     });
     const tabBar = $('image-tabs');
@@ -1463,33 +1536,61 @@ window.CVWorkspace = (() => {
     });
     $('tab-search').addEventListener('input', renderSwitcher);
     $('tab-search').addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); $('tab-switcher-list').querySelector('button')?.focus(); }
+      if (event.key === 'ArrowDown' || event.key === 'Enter') {
+        event.preventDefault(); event.stopPropagation();
+        $('tab-switcher-list').querySelector('.tab-switcher-item-open')?.focus();
+      }
     });
     $('tab-switcher-list').addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.stopPropagation();
-        event.preventDefault();
-        const items = [...$('tab-switcher-list').querySelectorAll('button')];
-        const index = items.indexOf(document.activeElement);
-        items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-      }
+      const items = [...$('tab-switcher-list').querySelectorAll('.tab-switcher-item-open')];
+      const target = listFocusIndex(items, event.key, document.activeElement, 'ArrowDown', 'ArrowUp');
+      if (target < 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+      items[target]?.focus();
       // Other keys, Escape included, keep bubbling: the document handler
       // closes the switcher and returns focus to its button.
     });
     document.addEventListener('pointerdown', event => {
       if (!event.target.closest('#tab-switcher, #image-tabs-list-btn')) {
-        $('tab-switcher').hidden = true;
+        setSwitcherHidden(true);
         setCloseAllConfirmation(false);
       }
     });
     document.addEventListener('keydown', event => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      if (event.key === 'Tab' || event.key.toLowerCase() === 'w' || (event.shiftKey && event.key.toLowerCase() === 't')) {
-        if (event.target.closest('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
+      const key = event.key.toLowerCase();
+      const isReopen = (event.shiftKey && event.key.toLowerCase() === 't');
+      if (!['tab', 'w', 't', 'k'].includes(key)) return;
+      if (event.shiftKey && !isReopen && key !== 'w' && key !== 'tab') return;
+      if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Tab') {
         event.preventDefault(); event.stopImmediatePropagation();
-        if (event.key === 'Tab') cycle(event.shiftKey ? -1 : 1);
-        else if (event.key.toLowerCase() === 'w') closeImage();
-        else reopen();
+        void cycle(event.shiftKey ? -1 : 1);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === 'w') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        closeImage();
+        return;
+      }
+      if (isReopen) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        reopen();
+        return;
+      }
+      const blocked = state.isCropping ||
+        document.body.classList.contains('modal-open') ||
+        document.querySelector('.modal-overlay.active') ||
+        busy;
+      if (!blocked && (event.ctrlKey || event.metaKey) && key === 'k') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        toggleTabSwitcher();
+        return;
+      }
+      if (!blocked && (event.ctrlKey || event.metaKey) && key === 't') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        void openWelcomeTab().then(tab => { if (tab) $(tab.id)?.focus(); });
       }
     }, true);
     document.addEventListener('click', event => {
@@ -1530,5 +1631,5 @@ window.CVWorkspace = (() => {
     activate, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
     suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
-    setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher };
+    setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher, openWelcomeTab };
 })();

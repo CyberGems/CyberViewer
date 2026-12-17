@@ -119,7 +119,7 @@ Most image viewers are either bloated with features you never use or so barebone
 
 ### 🖼️ Viewing
 - **Image tabs:** open multiple files together, reorder tabs, search by name or path, and reopen closed tabs. Repeated files open in independent tabs when tab reuse is disabled; new and reopened tabs follow **Configuration → Interface → Open new tabs next to the current tab**, except when you drop them at a specific position. Each tab keeps its zoom and pan. Folder navigation stays in the current tab; use the thumbnail context menu or middle-click to open another tab. A tab with unsaved changes stays open when navigating to another image.
-- **Tab strip extras:** double-click the empty strip to open files, right-click a tab for close and close-duplicates actions, and right-click the empty strip for reopen-closed-tab and close-all. Overflow tabs scroll smoothly with the wheel or the edge arrows. The searchable switcher has separate close-all and close-duplicates actions; close-duplicates removes one tab per file group.
+- **Tab strip extras:** the **+** button opens the welcome screen in a new tab (`Ctrl+T`), and the tab list button opens the searchable switcher (`Ctrl+K`). Double-click the empty strip to open files, right-click a tab for close and close-duplicates actions, and right-click the empty strip for reopen-closed-tab and close-all. Overflow tabs scroll smoothly with the wheel or the edge arrows. The searchable switcher has separate close-all and close-duplicates actions; close-duplicates removes one tab per file group.
 - **Media tabs:** optional type icons distinguish images, video, audio, and YouTube. In **Configuration → Interface**, you can hide them. **Configuration → General → Remember playback state between tabs** is on by default, so media resumes or stays paused when you return.
 - **Drag and drop:** the center of the viewer opens dropped files in new tabs by default, or can replace the current tab. Dropping on the tab strip always opens files at the release position.
 - **Optional session restore:** enable **Configuration → General → Restore previous session** to recover tab order, the active image, views, and pasted images after restarting. Missing files stay in their tabs and can be located again. Session data stays local and separate from settings backups; disabling the option removes the saved session.
@@ -441,6 +441,8 @@ Found a wording issue or a better translation? Open a pull request against one l
 |---|---|
 | `Ctrl+O` | Open images, videos or audio |
 | `Ctrl+L` | Open a YouTube video or playlist link |
+| `Ctrl+T` | Open the welcome screen in a new tab |
+| `Ctrl+K` | Open or close the tab list |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+W` | Close tab |
 | `Ctrl+Shift+T` | Reopen closed tab |

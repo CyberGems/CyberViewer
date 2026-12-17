@@ -27,7 +27,7 @@ describe('tab bar ui', () => {
     assert.match(workspace, /CVFormats\.isVideo\(tab\.image\)/);
     assert.match(workspace, /mediaIcon\.hidden = state\.settings\.app\.showTabMediaIcons === false/);
     assert.match(tabsCss, /\.image-tab-media-icon\[hidden\] \{ display: none; \}/);
-    assert.match(workspace, /title\.append\(icon, name\)/);
+    assert.match(workspace, /title\.append\(icon, nameNode\)/);
     assert.match(workspace, /icon\.append\(iconSvg\(mediaTypeForTab\(tab\)\)\)/);
     assert.match(tabsCss, /\.tab-switcher-item-icon\[hidden\] \{ display: none; \}/);
   });
@@ -50,7 +50,7 @@ describe('tab bar ui', () => {
   it('marks only tabs whose sidebar is open and updates the marker immediately', () => {
     for (const lang of ['en', 'es']) assert.ok(ui[lang].tabs_sidebar_open);
     assert.match(tabsCss, /\.image-tab-shell\.sidebar-open \.image-tab-sidebar-open \{ display: block; \}/);
-    assert.match(workspace, /const sidebarOpen = sidebarStatePerTab\(\) && tab\.sidebarOpen === true;/);
+    assert.match(workspace, /const sidebarOpen = !isWelcome\(tab\) && sidebarStatePerTab\(\) && tab\.sidebarOpen === true;/);
     assert.match(workspace, /shell\.classList\.toggle\('sidebar-open', sidebarOpen\);/);
     assert.match(appJs, /if \(tab\) tab\.sidebarOpen = state\.sidebarOpen;\s*window\.CVWorkspace\?\.render\?\.\(\);/);
   });
@@ -91,7 +91,7 @@ describe('tab bar ui', () => {
     // as the strip tabs.
     assert.match(workspace, /const open = document\.createElement\('button'\);\s*\n\s*open\.type = 'button'; open\.className = 'tab-switcher-item-open';/);
     assert.match(workspace, /close\.className = 'tab-switcher-item-close';/);
-    assert.match(workspace, /close\.setAttribute\('aria-label', text\('tabs_close_named'\)\.replace\('\{name\}', tab\.image\.file\.name\)\)/);
+    assert.match(workspace, /close\.setAttribute\('aria-label', text\('tabs_close_named'\)\.replace\('\{name\}', name\)\)/);
     assert.match(workspace, /close\.addEventListener\('click', event => \{ event\.stopPropagation\(\); closeTabs\(\[tab\.id\]\); \}\)/);
     assert.match(tabsCss, /\.tab-switcher-item:hover \.tab-switcher-item-close, \.tab-switcher-item-close:focus-visible \{ opacity: \.6; \}/);
     for (const lang of ['en', 'es']) assert.ok(ui[lang].tabs_close_named.includes('{name}'));
@@ -121,12 +121,50 @@ describe('tab bar ui', () => {
     assert.match(html, /id="tab-file-drop-marker"/);
     assert.match(html, /id="drag-overlay-label"/);
   });
-  it('wires the plus button to the real file dialog and the empty strip to dblclick and context menu', () => {
+  it('wires the plus button to a welcome tab and the empty strip to dblclick and context menu', () => {
     // The old wiring clicked a non-existent #btn-open node, so the button did nothing.
     assert.doesNotMatch(workspace, /\$\('btn-open'\)\.click\(\)/);
-    assert.match(workspace, /image-tabs-open'\)\.addEventListener\('click', \(\) => window\.openImageDialog && window\.openImageDialog\(\)\)/);
+    assert.match(workspace, /image-tabs-open'\)\.addEventListener\('click', \(\) => void openWelcomeTab\(\)\)/);
     assert.match(workspace, /tabBar\.addEventListener\('dblclick', \(event\) => \{\s*if \(\(event\.target === tabBar \|\| event\.target === tabList\)/);
     assert.match(workspace, /tabBar\.addEventListener\('contextmenu', \(event\) => \{\s*if \(event\.target === tabBar \|\| event\.target === tabList\) showCustomContextMenu\(event, 'tab-bar', \{\}\)/);
+  });
+
+  it('gives the new-tab and tab-list buttons hotkeys shown in their tooltips', () => {
+    for (const key of ['tabs_new', 'tabs_welcome', 'tabs_welcome_sub', 'tabs_list_tip']) {
+      for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+        assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].length > 0, `${lang}.${key}`);
+      }
+    }
+    const plus = html.match(/<button[^>]*id="image-tabs-open"[^>]*>/)?.[0];
+    assert.ok(plus, 'the plus button is present');
+    assert.match(plus, /data-i18n-tt="tabs_new"/);
+    assert.match(plus, /data-tooltip-kbd="Ctrl\+T"/);
+    assert.match(plus, /aria-keyshortcuts="Control\+T"/);
+    const list = html.match(/<button[^>]*id="image-tabs-list-btn"[^>]*>/)?.[0];
+    assert.ok(list, 'the tab list button is present');
+    assert.match(list, /data-i18n-tt="tabs_list_tip"/);
+    assert.match(list, /data-tooltip-kbd="Ctrl\+K"/);
+    assert.match(list, /aria-keyshortcuts="Control\+K"/);
+    assert.match(list, /aria-expanded="false"/);
+    assert.match(workspace, /ttBind\(\$\('image-tabs-open'\)\)/);
+    assert.match(workspace, /ttBind\(\$\('image-tabs-list-btn'\)\)/);
+    assert.match(html, /<dt><kbd>Ctrl<\/kbd><kbd>T<\/kbd><\/dt><dd data-i18n="tabs_new">/);
+    assert.match(html, /<dt><kbd>Ctrl<\/kbd><kbd>K<\/kbd><\/dt><dd data-i18n="tabs_list_tip">/);
+    assert.match(workspace, /text\('tabs_list', \{ count: model\.tabs\.length \}\)/);
+  });
+
+  it('opens a welcome tab for Ctrl+T and toggles the tab list with Ctrl+K', () => {
+    assert.match(workspace, /async function openWelcomeTab\(\) \{/);
+    assert.match(workspace, /model\.openWelcome\(\{ activate: false \}\)/);
+    assert.match(workspace, /function toggleTabSwitcher\(\) \{/);
+    assert.match(workspace, /const isReopen = \(event\.shiftKey && event\.key\.toLowerCase\(\) === 't'\);/);
+    assert.match(workspace, /void openWelcomeTab\(\)\.then\(tab => \{ if \(tab\) \$\(tab\.id\)\?\.focus\(\); \}\);/);
+    assert.match(workspace, /if \(!blocked && \(event\.ctrlKey \|\| event\.metaKey\) && key === 'k'\) \{[\s\S]*?toggleTabSwitcher\(\);/);
+    // Opening files into a welcome tab replaces the placeholder in place.
+    assert.match(workspace, /isWelcome\(model\.active\)\) \{\s*const welcome = model\.active;\s*const index = model\.tabs\.indexOf\(welcome\);\s*model\.close\(welcome\.id, \{ remember: false \}\);/);
+    // The switcher keeps arrow/Home/End navigation on the tab rows.
+    assert.match(workspace, /querySelectorAll\('\.tab-switcher-item-open'\)/);
+    assert.match(tabsCss, /\.tab-bar-nav-btn:focus-visible/);
   });
 
   it('builds a tab-bar menu with reopen and close all', () => {

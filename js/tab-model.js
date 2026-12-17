@@ -64,7 +64,7 @@
     get active() { return this.tabs.find(tab => tab.id === this.activeId) || null; }
     findPath(filePath) {
       const key = pathKey(filePath);
-      return key ? this.tabs.find(tab => pathKey(tab.image.file.path) === key) : null;
+      return key ? this.tabs.find(tab => tab.image && pathKey(tab.image.file.path) === key) : null;
     }
     open(image, { activate = true, view, source = 'folder', reusePath = true } = {}) {
       let tab = reusePath ? this.findPath(image.file.path) : null;
@@ -77,6 +77,16 @@
       if (activate) this.activeId = tab.id;
       return tab;
     }
+    // A welcome tab is an empty placeholder that shows the welcome screen.
+    // It has no image and never enters closed history or session snapshots.
+    openWelcome({ activate = true } = {}) {
+      if (this.tabs.length >= MAX_TABS) throw new Error('TAB_LIMIT');
+      const tab = { id: `tab-${this.nextId++}`, image: null, welcome: true, view: cleanView(),
+        source: 'welcome', hiddenPaths: [], scrollTop: 0, sidebarOpen: null };
+      this.tabs.push(tab);
+      if (activate) this.activeId = tab.id;
+      return tab;
+    }
     activate(id) {
       if (!this.tabs.some(tab => tab.id === id)) return false;
       this.activeId = id;
@@ -86,7 +96,7 @@
       const index = this.tabs.findIndex(tab => tab.id === id);
       if (index < 0) return null;
       const [tab] = this.tabs.splice(index, 1);
-      if (remember) {
+      if (remember && !tab.welcome) {
         tab.reopenAsDuplicate = !!this.findPath(tab.image.file.path);
         this.closed.push(tab);
         if (this.closed.length > 20) this.closed.shift();
@@ -123,7 +133,9 @@
       return true;
     }
     snapshot() {
-      return { version: 1, activeId: this.activeId, tabs: this.tabs.map(tab => ({
+      const tabs = this.tabs.filter(tab => !tab.welcome);
+      const activeId = tabs.some(tab => tab.id === this.activeId) ? this.activeId : (tabs[0]?.id || null);
+      return { version: 1, activeId, tabs: tabs.map(tab => ({
         id: tab.id, path: tab.image.file.path || null, draftId: tab.image.draftId || null,
         name: tab.image.file.name, view: cleanView(tab.view), source: tab.source,
         hiddenPaths: tab.hiddenPaths, scrollTop: tab.scrollTop,
