@@ -22,7 +22,7 @@ import { SCENES } from './capture-wiki-shots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_WIKI_DIR = path.resolve(ROOT, '..', 'CyberViewer.wiki', 'images');
-const RAW_BASE = 'https://raw.githubusercontent.com/CyberGems/CyberViewer.wiki/master/images/';
+const RAW_BASE = 'https://raw.githubusercontent.com/wiki/CyberGems/CyberViewer/images/';
 const HARD_CHANNEL_DELTA = 16;
 const SOFT_CHANNEL_DELTA = 4;
 const MAX_SOFT_PIXELS = 5000;
