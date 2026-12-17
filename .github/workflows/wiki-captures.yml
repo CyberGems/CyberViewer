@@ -1,0 +1,31 @@
+name: Wiki captures
+
+# Manual and weekly check that the published wiki illustrations still match
+# fresh captures from the app. Theme or interface changes that alter the wiki
+# scenes will fail here until the wiki images are regenerated.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Regenerate wiki captures
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Compare regenerated captures with published wiki images
+        run: npm run shots:wiki:check
