@@ -821,6 +821,13 @@ function updateLanguage(lang = CVI18n.language()) {
     }
   });
 
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.dataset.i18nPlaceholder;
+    if (pack[key] !== undefined) {
+      el.setAttribute('placeholder', pack[key]);
+    }
+  });
+
   document.querySelectorAll('[data-i18n-tooltip]').forEach(el => {
     const key = el.dataset.i18nTooltip;
     if (pack[key] !== undefined) {
@@ -864,6 +871,7 @@ function updateLanguage(lang = CVI18n.language()) {
   if (typeof syncOnboardingLanguageUi === 'function') {
     syncOnboardingLanguageUi();
   }
+  refreshConfigSearch();
   if (document.body.classList.contains('image-error')) setImageError(state.images[state.current]);
 }
 
@@ -7111,6 +7119,16 @@ viewerWrap.addEventListener('touchend', e => {
 // ── KEYBOARD ──
 document.addEventListener('keydown', e => {
   if (e.isComposing) return;
+  // Ctrl+F inside Settings focuses its own search field, even when another
+  // editable control has focus. A nested dialog or the hotkey recorder keeps
+  // the chord; the recorder also stops propagation on its input.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' &&
+      $('modal-config')?.classList.contains('active') && topModal() === $('modal-config') &&
+      !isConfigHotkeyCapturing() && !$('custom-ctx-menu')?.classList.contains('open')) {
+    e.preventDefault();
+    focusConfigSearch();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && !e.altKey) { e.preventDefault(); window.CVYouTube.openDialog(); return; }
   if (window.CVWorkspace.busy && e.key !== 'F4') { e.preventDefault(); return; }
   // Escape always closes overlays, even when an input has focus
@@ -7183,6 +7201,12 @@ document.addEventListener('keydown', e => {
         return;
       }
     }
+    if ($('modal-config')?.classList.contains('active') && topModal() === $('modal-config') &&
+        configSearchHasQuery() && !isConfigHotkeyCapturing()) {
+      clearConfigSearch();
+      e.preventDefault();
+      return;
+    }
     closeModal('modal-config');
     closeModal('modal-youtube');
     closeModal('modal-resize');
@@ -7201,6 +7225,7 @@ document.addEventListener('keydown', e => {
 
   // The config panel's footer presents Enter as its close action.
   if (e.key === 'Enter' && $('modal-config').classList.contains('active')) {
+    if (e.target === $('cfg-search')) return;
     closeModal('modal-config');
     e.preventDefault();
     return;
@@ -8862,7 +8887,11 @@ function closeModal(id) {
       setTimeout(() => opener.focus({ preventScroll: true }), 0);
     }
   }
-  if (id === 'modal-config') { window.CVConfigSelects.close(); clearConfigAccentPreview(); }
+  if (id === 'modal-config') {
+    resetConfigSearchDom();
+    window.CVConfigSelects.close();
+    clearConfigAccentPreview();
+  }
   if (id === 'modal-config') setTimeout(maybeShowPendingTrayPinReminder, 0);
   if (id === 'modal-properties') window.CVMp3TagEditor?.reset();
 }
@@ -9676,6 +9705,322 @@ bindRovingKeys($('props-mp3-tabs'), '.props-mp3-tab');
 bindRovingKeys($('cfg-theme-group'), '.theme-card');
 bindRovingKeys($('onboarding-theme-grid'), '.theme-card');
 
+// ── SETTINGS SEARCH ──
+// Filters the real controls across every tab in place. Searchable copy comes
+// from localized markup and option labels; control values, paths and dynamic
+// lists (backups, associations, cache sizes) are never indexed.
+const CONFIG_SEARCH_DYNAMIC_EXCLUDE = [
+  '#cfg-file-assoc',
+  '#cfg-autobackup-path',
+  '#cfg-autobackup-status',
+  '#cfg-autobackup-list',
+  '#cfg-autobackup-empty',
+  '#cfg-thumbnail-cache-size',
+  '#cfg-waveform-cache-size',
+  '#cfg-hud-delay-val',
+  '#cfg-modal-overlay-opacity-val',
+  '.config-cache-usage'
+].join(', ');
+
+const configSearchState = {
+  active: false,
+  previousTab: 'general',
+  previousScroll: 0,
+  lastQuery: ''
+};
+
+function configSearchInput() {
+  return $('cfg-search');
+}
+
+function configSearchHasQuery() {
+  const input = configSearchInput();
+  return !!(window.CVSettingsSearch && input && window.CVSettingsSearch.tokenize(input.value).length);
+}
+
+function isConfigHotkeyCapturing() {
+  const input = $('cfg-hotkey');
+  return !!(input && input.classList.contains('capturing'));
+}
+
+function focusConfigSearch({ select = true } = {}) {
+  const input = configSearchInput();
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  if (select) input.select();
+}
+
+function clearConfigSearch() {
+  const input = configSearchInput();
+  if (!input) return;
+  input.value = '';
+  renderConfigSearch();
+  focusConfigSearch();
+}
+
+function currentConfigTab() {
+  const active = document.querySelector('#modal-config [data-config-tab].active');
+  return active ? active.dataset.configTab : 'general';
+}
+
+function configSearchNodeText(node) {
+  if (!node) return '';
+  const key = node.dataset ? node.dataset.i18n : '';
+  if (key) return CVI18n.t(key);
+  return (node.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function configSearchExcluded(el) {
+  return !!(el && el.closest && el.closest(CONFIG_SEARCH_DYNAMIC_EXCLUDE));
+}
+
+function configSearchAvailable(target, panel) {
+  for (let el = target; el && el !== panel; el = el.parentElement) {
+    if (el.hidden) return false;
+  }
+  return true;
+}
+
+function collectConfigSearchCopy(target) {
+  const parts = [];
+  const add = (value) => {
+    const text = String(value == null ? '' : value).trim();
+    if (text) parts.push(text);
+  };
+  const nodes = [
+    target,
+    ...target.querySelectorAll('[data-i18n], [data-i18n-aria], [data-i18n-tt], [data-i18n-tooltip], [data-i18n-title], [data-i18n-placeholder]')
+  ];
+  for (const el of nodes) {
+    if (configSearchExcluded(el)) continue;
+    if (el.dataset.i18n) add(CVI18n.t(el.dataset.i18n));
+    if (el.dataset.i18nAria) add(CVI18n.t(el.dataset.i18nAria));
+    if (el.dataset.i18nTt) add(CVI18n.t(el.dataset.i18nTt));
+    if (el.dataset.i18nTooltip) add(CVI18n.t(el.dataset.i18nTooltip));
+    if (el.dataset.i18nTitle) add(CVI18n.t(el.dataset.i18nTitle));
+    if (el.dataset.i18nPlaceholder) add(CVI18n.t(el.dataset.i18nPlaceholder));
+  }
+  for (const option of target.querySelectorAll('select option')) {
+    if (!configSearchExcluded(option)) add(option.textContent);
+  }
+  return parts.join(' ');
+}
+
+function collectConfigSearchOptions(target) {
+  const options = [];
+  for (const option of target.querySelectorAll('select option')) {
+    if (!configSearchExcluded(option)) options.push(option.textContent.trim());
+  }
+  for (const swatch of target.querySelectorAll('.color-opt[data-i18n-aria]')) {
+    if (!configSearchExcluded(swatch)) options.push(CVI18n.t(swatch.dataset.i18nAria));
+  }
+  for (const name of target.querySelectorAll('.theme-card-name[data-i18n]')) {
+    if (!configSearchExcluded(name)) options.push(CVI18n.t(name.dataset.i18n));
+  }
+  return options.filter(Boolean);
+}
+
+function buildConfigSearchEntry(target, panel, tabLabel, sectionLabel) {
+  const isRow = target.classList.contains('config-row');
+  const nameNode = isRow
+    ? target.querySelector('.config-name')
+    : target.querySelector('.config-label, .config-name');
+  const descriptions = Array.from(target.querySelectorAll('.config-desc[data-i18n]'))
+    .filter(el => !configSearchExcluded(el))
+    .map(el => CVI18n.t(el.dataset.i18n));
+  return {
+    target,
+    tab: panel.dataset.configPanel,
+    tabLabel,
+    section: sectionLabel,
+    label: configSearchNodeText(nameNode),
+    description: descriptions.join(' '),
+    options: collectConfigSearchOptions(target),
+    extra: collectConfigSearchCopy(target)
+  };
+}
+
+function collectConfigSearchEntries(modal) {
+  const entries = [];
+  for (const panel of modal.querySelectorAll('.config-tab-panel')) {
+    const tabId = panel.dataset.configPanel;
+    const navBtn = modal.querySelector(`.config-nav-btn[data-config-tab="${tabId}"]`);
+    const navLabel = navBtn ? navBtn.querySelector('[data-i18n]') : null;
+    const tabLabel = navLabel && navLabel.dataset.i18n
+      ? CVI18n.t(navLabel.dataset.i18n)
+      : (navLabel ? navLabel.textContent.trim() : (navBtn ? navBtn.textContent.trim() : ''));
+    for (const section of panel.querySelectorAll('.config-section')) {
+      if (section.classList.contains('config-tab-intro')) continue;
+      if (!configSearchAvailable(section, panel)) continue;
+      const labelNode = section.querySelector('.config-label');
+      const sectionLabel = configSearchNodeText(labelNode);
+      const rows = Array.from(section.querySelectorAll('.config-row'));
+      if (rows.length) {
+        for (const row of rows) {
+          if (!configSearchAvailable(row, panel)) continue;
+          entries.push(buildConfigSearchEntry(row, panel, tabLabel, sectionLabel));
+        }
+      } else {
+        entries.push(buildConfigSearchEntry(section, panel, tabLabel, sectionLabel));
+      }
+    }
+  }
+  return entries;
+}
+
+function configSearchPanelLabel(modal, panel) {
+  const tabId = panel.dataset.configPanel;
+  const navBtn = modal.querySelector(`.config-nav-btn[data-config-tab="${tabId}"]`);
+  const navLabel = navBtn ? navBtn.querySelector('[data-i18n]') : null;
+  if (navLabel && navLabel.dataset.i18n) return CVI18n.t(navLabel.dataset.i18n);
+  return navLabel ? navLabel.textContent.trim() : (navBtn ? navBtn.textContent.trim() : tabId);
+}
+
+function ensureConfigSearchHeading(panel) {
+  let heading = Array.from(panel.children).find(el => el.classList.contains('config-search-tab-heading'));
+  if (!heading) {
+    heading = document.createElement('div');
+    heading.className = 'config-search-tab-heading';
+    heading.setAttribute('role', 'heading');
+    heading.setAttribute('aria-level', '2');
+    panel.prepend(heading);
+  }
+  return heading;
+}
+
+function clearConfigSearchDom({ clearInput = true } = {}) {
+  const modal = $('modal-config');
+  if (!modal) return;
+  modal.classList.remove('config-searching');
+  modal.querySelectorAll('.config-search-hidden').forEach(el => el.classList.remove('config-search-hidden'));
+  modal.querySelectorAll('.config-search-tab-heading').forEach(heading => heading.remove());
+  const status = $('cfg-search-status');
+  if (status) { status.hidden = true; status.textContent = ''; }
+  const empty = $('cfg-search-empty');
+  if (empty) empty.hidden = true;
+  const input = configSearchInput();
+  if (input && clearInput) input.value = '';
+  const clearBtn = $('cfg-search-clear');
+  if (clearBtn) clearBtn.hidden = !input || input.value.length === 0;
+  configSearchState.active = false;
+  configSearchState.lastQuery = '';
+}
+
+function endConfigSearch({ restoreTab = true, restoreScroll = true, keepInput = false } = {}) {
+  const modal = $('modal-config');
+  if (!modal) return;
+  const wasActive = configSearchState.active;
+  const restoreTo = configSearchState.previousTab;
+  const restoreScrollTop = configSearchState.previousScroll;
+  const rawValue = configSearchInput() ? configSearchInput().value : '';
+  clearConfigSearchDom({ clearInput: !keepInput });
+  if (keepInput) {
+    const input = configSearchInput();
+    if (input) input.value = rawValue;
+    const clearBtn = $('cfg-search-clear');
+    if (clearBtn) clearBtn.hidden = !input || input.value.length === 0;
+  }
+  if (!wasActive) return;
+  setActiveConfigTab(restoreTab ? restoreTo : currentConfigTab());
+  const content = modal.querySelector('.config-content');
+  if (content) content.scrollTop = restoreScroll ? restoreScrollTop : 0;
+}
+
+function resetConfigSearchDom() {
+  const modal = $('modal-config');
+  if (!modal) return;
+  if (configSearchState.active) {
+    endConfigSearch({ restoreTab: true, restoreScroll: true });
+    return;
+  }
+  clearConfigSearchDom();
+}
+
+function renderConfigSearch() {
+  const modal = $('modal-config');
+  const input = configSearchInput();
+  if (!modal || !input || !window.CVSettingsSearch) return;
+  if (!modal.classList.contains('active')) return;
+  const clearBtn = $('cfg-search-clear');
+  if (clearBtn) clearBtn.hidden = input.value.length === 0;
+  if (!configSearchHasQuery()) {
+    if (configSearchState.active) {
+      endConfigSearch({ keepInput: true });
+      return;
+    }
+    const status = $('cfg-search-status');
+    if (status) { status.hidden = true; status.textContent = ''; }
+    const empty = $('cfg-search-empty');
+    if (empty) empty.hidden = true;
+    modal.querySelectorAll('.config-search-tab-heading').forEach(heading => heading.remove());
+    return;
+  }
+
+  const wasActive = configSearchState.active;
+  const content = modal.querySelector('.config-content');
+  if (!wasActive) {
+    configSearchState.active = true;
+    configSearchState.previousTab = currentConfigTab();
+    configSearchState.previousScroll = content ? content.scrollTop : 0;
+    modal.classList.add('config-searching');
+  }
+
+  const entries = collectConfigSearchEntries(modal);
+  const matches = window.CVSettingsSearch.search(entries, input.value);
+  const matchingTargets = new Set(matches.map(entry => entry.target));
+
+  for (const panel of modal.querySelectorAll('.config-tab-panel')) {
+    const heading = ensureConfigSearchHeading(panel);
+    heading.textContent = configSearchPanelLabel(modal, panel);
+    const intro = panel.querySelector('.config-tab-intro');
+    if (intro) intro.classList.add('config-search-hidden');
+
+    let panelMatches = false;
+    for (const row of panel.querySelectorAll('.config-row')) {
+      const match = matchingTargets.has(row);
+      row.classList.toggle('config-search-hidden', !match);
+      if (match) panelMatches = true;
+    }
+    for (const section of panel.querySelectorAll('.config-section')) {
+      if (section.classList.contains('config-tab-intro')) continue;
+      const rows = section.querySelectorAll('.config-row');
+      const sectionMatch = rows.length
+        ? Array.from(rows).some(row => matchingTargets.has(row))
+        : matchingTargets.has(section);
+      section.classList.toggle('config-search-hidden', !sectionMatch);
+      if (sectionMatch) panelMatches = true;
+    }
+    heading.hidden = !panelMatches;
+    panel.hidden = !panelMatches;
+    panel.classList.toggle('config-search-hidden', !panelMatches);
+  }
+
+  const status = $('cfg-search-status');
+  if (status) {
+    status.textContent = CVI18n.t('cfg_search_count', { count: matches.length });
+    status.hidden = false;
+  }
+  const empty = $('cfg-search-empty');
+  if (empty) empty.hidden = matches.length > 0;
+  if (content && (!wasActive || configSearchState.lastQuery !== input.value)) content.scrollTop = 0;
+  configSearchState.lastQuery = input.value;
+}
+
+function refreshConfigSearch() {
+  const modal = $('modal-config');
+  if (!modal || !modal.classList.contains('active')) return;
+  renderConfigSearch();
+}
+
+const configSearchInputEl = $('cfg-search');
+const configSearchClearBtn = $('cfg-search-clear');
+if (configSearchInputEl) configSearchInputEl.addEventListener('input', renderConfigSearch);
+if (configSearchClearBtn) {
+  configSearchClearBtn.addEventListener('click', () => {
+    clearConfigSearch();
+  });
+}
+
 async function syncConfigBrandVersion() {
   const label = $('config-brand-version');
   if (!label || !isElectron || !window.electronAPI.getVersion) return;
@@ -9737,6 +10082,7 @@ function syncLanguageSelect(settings) {
 function openConfig() {
   if (!state.settings) return;
   const s = state.settings.app;
+  resetConfigSearchDom();
   $('cfg-thumbnail-cache-limit').value = String(s.thumbnailCacheLimitMiB || 200);
   $('cfg-waveform-cache-limit').value = String(s.waveformCacheLimitMiB || 16);
   $('cfg-sidebar').checked = s.sidebarOpen;
@@ -9809,6 +10155,7 @@ function openConfig() {
       });
       select.value = s.preferredDisplayId || 'auto';
       window.CVConfigSelects.sync();
+      if (configSearchState.active) refreshConfigSearch();
     });
   }
 
@@ -9835,6 +10182,10 @@ function openConfig() {
   syncConfigBrandVersion();
 
   openModal('modal-config');
+  setTimeout(() => {
+    const modal = $('modal-config');
+    if (modal && modal.classList.contains('active')) focusConfigSearch({ select: false });
+  }, 0);
 }
 
 function setActiveConfigTab(tabId) {
@@ -9858,7 +10209,15 @@ function setActiveConfigTab(tabId) {
 }
 
 document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
-  btn.addEventListener('click', () => setActiveConfigTab(btn.dataset.configTab));
+  btn.addEventListener('click', () => {
+    const tabId = btn.dataset.configTab;
+    if (configSearchState.active) {
+      const input = configSearchInput();
+      if (input) input.value = '';
+      endConfigSearch({ restoreTab: false, restoreScroll: false });
+    }
+    setActiveConfigTab(tabId);
+  });
 });
 
 function setConfigAutosaveState(saved, { visible = true } = {}) {
@@ -10334,6 +10693,7 @@ function refreshAutoBackupControls() {
     refreshAutoBackupDir();
     refreshAutoBackupList();
   }
+  if (configSearchState.active) refreshConfigSearch();
 }
 
 async function refreshAutoBackupDir() {

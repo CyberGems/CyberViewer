@@ -27,7 +27,7 @@ const workspaceSource = read('js/workspace.js');
 const mainSource = read('main.js');
 
 const LOCAL_SHORTCUTS = [
-  { chord: 'Escape (layered)', scope: 'app.js global handler', file: 'app', anchors: ["if (e.key === 'Escape' || e.key === 'Esc')", 'hideCustomContextMenu(true)', 'closeShortcutsPopover()'] },
+  { chord: 'Escape (layered)', scope: 'app.js global handler', file: 'app', anchors: ["if (e.key === 'Escape' || e.key === 'Esc')", 'hideCustomContextMenu(true)', 'closeShortcutsPopover()', 'configSearchHasQuery()', 'clearConfigSearch();'] },
   { chord: 'Ctrl+L', scope: 'YouTube dialog', file: 'app', anchors: ["window.CVYouTube.openDialog()"] },
   { chord: 'Alt+M', scope: 'main menu', file: 'app', anchors: ["case 'm': e.preventDefault(); $('btn-menu').click(); return;"] },
   { chord: 'F1', scope: 'about', file: 'app', anchors: ["if (e.key === 'F1') { e.preventDefault(); $('btn-about').click(); return; }"] },
@@ -40,6 +40,7 @@ const LOCAL_SHORTCUTS = [
   { chord: 'Ctrl+O', scope: 'open file dialog', file: 'app', anchors: ['openImageDialog()'] },
   { chord: 'Alt+O', scope: 'open folder dialog', file: 'app', anchors: ['openFolderDialog()'] },
   { chord: 'Ctrl+F', scope: 'fullscreen', file: 'app', anchors: ['toggleFullscreen()'] },
+  { chord: 'Ctrl+F (Settings)', scope: 'settings search field', file: 'app', anchors: ['focusConfigSearch();', 'isConfigHotkeyCapturing()'] },
   { chord: 'Ctrl+S', scope: 'save as dialog', file: 'app', anchors: ['showSaveAsDialog()'] },
   { chord: 'Ctrl+P', scope: 'print export modal', file: 'app', anchors: ['openPrintExportModal()'] },
   { chord: 'Ctrl+C', scope: 'copy image', file: 'app', anchors: ['copyToClipboard()'] },

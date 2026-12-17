@@ -45,7 +45,7 @@ function readLocales() {
 function markupKeys() {
   const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
   const keys = new Set();
-  const pattern = /data-i18n(?:-title|-aria|-tooltip|-tt|-alt)?="([^"]+)"/g;
+  const pattern = /data-i18n(?:-title|-aria|-tooltip|-tt|-alt|-placeholder)?="([^"]+)"/g;
   for (const match of html.matchAll(pattern)) keys.add(match[1]);
   return keys;
 }
@@ -258,7 +258,7 @@ function inlineAttributeProblems() {
       const [, attribute, value] = match;
       if (value === '') continue; // decorative alt=""
       if (!/[A-Za-zÀ-ÿ]/.test(value)) continue; // "-", "+", "1:1"
-      if (/data-i18n-(?:aria|title|tooltip|alt)=/.test(tag)) continue;
+      if (/data-i18n-(?:aria|title|tooltip|tt|alt|placeholder)=/.test(tag)) continue;
       // A shortcut or URL sample carries no words; a sentence does.
       if (attribute === 'placeholder' && !/\s/.test(value)) continue;
       // Product names are not translated on purpose.

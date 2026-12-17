@@ -412,3 +412,231 @@ test('Escape from the tab switcher closes it and restores focus', async () => {
     await ctx.close();
   }
 });
+
+test('settings search filters across tabs, restores view, layers Escape and supports Ctrl+F and context menu', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    const search = page.locator('#cfg-search');
+
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toBeFocused();
+    await expect(search).toHaveAttribute('type', 'search');
+    await expect(search).toHaveAttribute('placeholder', 'Search settings…');
+    await expect(search).toHaveAttribute('aria-label', 'Search settings…');
+
+    // Start from a scrolled Interface tab so clearing can prove both restore.
+    await page.locator('#modal-config [data-config-tab="interface"]').click();
+    await expect(page.locator('#config-tab-interface')).toBeVisible();
+    const beforeScroll = await page.evaluate(() => {
+      const box = document.querySelector('#modal-config .config-content');
+      box.scrollTop = 160;
+      return box.scrollTop;
+    });
+    expect(beforeScroll).toBeGreaterThan(0);
+
+    // A match in another tab is reachable and stays editable.
+    await search.fill('silver');
+    await expect(page.locator('#config-tab-appearance')).toBeVisible();
+    await expect(page.locator('#config-tab-interface')).toBeHidden();
+    await expect(page.locator('#config-tab-appearance .config-search-tab-heading')).toHaveText('Appearance');
+    await expect(page.locator('#cfg-accent-row')).toBeVisible();
+    await expect(page.locator('#cfg-theme-group')).toBeHidden();
+    await expect(page.locator('#cfg-search-status')).toHaveText('1 result');
+    await expect(page.locator('#cfg-search-status')).toHaveAttribute('aria-live', 'polite');
+    const silver = page.locator('#cfg-accent-row .color-opt[data-color="#c9c9c9"]');
+    await expect(silver).toBeVisible();
+    await silver.click();
+    await expect(silver).toHaveAttribute('aria-pressed', 'true');
+
+    // Clear with the button: restores tab, scroll and a clean view.
+    const clear = page.locator('#cfg-search-clear');
+    await expect(clear).toBeVisible();
+    await clear.click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(clear).toBeHidden();
+    await expect(page.locator('#cfg-search-status')).toBeHidden();
+    await expect(page.locator('#cfg-search-empty')).toBeHidden();
+    await expect(page.locator('#config-tab-interface')).toBeVisible();
+    await expect(page.locator('#config-tab-appearance')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#modal-config .config-content').scrollTop)).toBe(beforeScroll);
+    await expect(page.locator('#modal-config .config-search-hidden')).toHaveCount(0);
+    await expect(page.locator('#modal-config .config-search-tab-heading:not([hidden])')).toHaveCount(0);
+    await expect(page.locator('#config-tab-interface .config-row').first()).toBeVisible();
+
+    // Multi-token AND across tab and setting label.
+    await search.fill('slideshow interval');
+    await expect(page.locator('#config-tab-slideshow')).toBeVisible();
+    await expect(page.locator('#config-tab-slideshow .cfg-select-trigger')).toBeVisible();
+    await expect(page.locator('#config-tab-slideshow .config-row:not(.config-search-hidden)')).toHaveCount(1);
+    await expect(page.locator('#config-tab-interface')).toBeHidden();
+    await expect(page.locator('#cfg-search-status')).toHaveText('1 result');
+
+    // No results stays editable and Enter never closes Settings from the field.
+    await search.fill('zzzzzz');
+    await expect(page.locator('#cfg-search-empty')).toBeVisible();
+    await expect(page.locator('#cfg-search-empty')).toContainText('No settings match your search.');
+    await expect(page.locator('#cfg-search-status')).toHaveText('0 results');
+    await expect(page.locator('#modal-config .config-tab-panel:visible')).toHaveCount(0);
+    await expect(search).toBeVisible();
+    await expect(search).toBeEditable();
+    await search.press('Enter');
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toHaveValue('zzzzzz');
+
+    // Escape clears first and keeps Settings open; the next Escape closes it.
+    await search.press('Escape');
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(page.locator('#config-tab-interface')).toBeVisible();
+    await expect(page.locator('#cfg-search-empty')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-config')).not.toHaveClass(/\bactive\b/);
+    await expect(page.locator('#btn-config')).toBeFocused();
+
+    // Ctrl+F selects the current query, and the field uses the shared menu.
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toBeFocused();
+    await search.fill('theme');
+    await page.locator('#config-brand-about').focus();
+    await page.keyboard.press('Control+f');
+    await expect(search).toBeFocused();
+    const selection = await search.evaluate(el => ({ start: el.selectionStart, end: el.selectionEnd, value: el.value }));
+    expect(selection).toEqual({ start: 0, end: 5, value: 'theme' });
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+
+    await search.click({ button: 'right' });
+    await expect(page.locator('#custom-ctx-menu')).toHaveClass(/\bopen\b/);
+    const labels = await page.locator('#custom-ctx-menu .menu-label').allInnerTexts();
+    for (const label of ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Select all', 'Delete']) {
+      expect(labels).toContain(label);
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#custom-ctx-menu')).not.toHaveClass(/\bopen\b/);
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toHaveValue('theme');
+
+    // Choosing a navigation tab clears the filter and switches normally.
+    await page.locator('#modal-config [data-config-tab="general"]').click();
+    await expect(search).toHaveValue('');
+    await expect(page.locator('#config-tab-general')).toBeVisible();
+    await expect(page.locator('#cfg-search-status')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#modal-config')).not.toHaveClass(/\bactive\b/);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('settings search re-queries and relocalizes when the language changes', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    const search = page.locator('#cfg-search');
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toBeFocused();
+
+    await search.fill('theme');
+    await expect(page.locator('#config-tab-appearance')).toBeVisible();
+    await expect(page.locator('#cfg-theme-group')).toBeVisible();
+
+    await page.evaluate(() => {
+      const select = document.getElementById('cfg-lang');
+      select.value = 'es';
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    await expect(search).toHaveAttribute('placeholder', 'Buscar ajustes…');
+    await expect(search).toHaveAttribute('aria-label', 'Buscar ajustes…');
+    await expect(page.locator('#cfg-search-empty')).toBeVisible();
+    await expect(page.locator('#cfg-search-empty')).toContainText('Ningún ajuste coincide con la búsqueda.');
+    await expect(page.locator('#cfg-search-status')).toContainText('0 resultado');
+
+    await search.fill('plata');
+    await expect(page.locator('#cfg-accent-row')).toBeVisible();
+    await expect(page.locator('#config-tab-appearance .config-search-tab-heading')).toHaveText('Apariencia');
+    await expect(page.locator('#cfg-search-status')).toHaveText('1 resultado');
+    await expect(page.locator('#config-tab-appearance')).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('settings search surface adapts to all three themes', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    const search = page.locator('#cfg-search');
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await expect(search).toBeFocused();
+
+    const snapshots = {};
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await page.locator('#modal-config [data-config-tab="appearance"]').click();
+      await page.locator(`#cfg-theme-group .theme-card[data-theme-opt="${theme}"]`).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await search.fill('zzzzzz');
+      await expect(page.locator('#cfg-search-empty')).toBeVisible();
+      await expect(page.locator('#cfg-search-status')).toBeVisible();
+      snapshots[theme] = await page.evaluate(() => {
+        const input = window.getComputedStyle(document.getElementById('cfg-search'));
+        const empty = window.getComputedStyle(document.querySelector('#cfg-search-empty p'));
+        const status = window.getComputedStyle(document.getElementById('cfg-search-status'));
+        return {
+          inputColor: input.color,
+          inputBackground: input.backgroundColor,
+          inputBorder: input.borderTopColor,
+          emptyColor: empty.color,
+          statusColor: status.color
+        };
+      });
+      expect(snapshots[theme].inputColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(snapshots[theme].emptyColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(snapshots[theme].statusColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(snapshots[theme].inputBorder).not.toBe(snapshots[theme].inputBackground);
+    }
+    expect(snapshots.light.inputBackground).not.toBe(snapshots.cyberviewer.inputBackground);
+    expect(new Set(Object.values(snapshots).map(s => `${s.inputColor}|${s.emptyColor}`)).size).toBeGreaterThan(1);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
