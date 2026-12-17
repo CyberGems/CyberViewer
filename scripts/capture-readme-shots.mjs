@@ -7,7 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { _electron as electron } from '@playwright/test';
+
+const require = createRequire(import.meta.url);
 
 const SUPPORTED_LANGS = ['en', 'es', 'de', 'fr', 'it', 'pt'];
 // The site pairs publish at 1280x710, so capture at that DIP size: the WebP
@@ -46,12 +49,52 @@ function parseArgs(argv) {
 }
 
 function resolveFfmpeg() {
+  const candidates = [];
+  if (process.env.FFMPEG_PATH) candidates.push(process.env.FFMPEG_PATH);
+  candidates.push('ffmpeg');
   try {
-    execFileSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-version'], { stdio: 'ignore' });
-    return process.env.FFMPEG_PATH || 'ffmpeg';
-  } catch {
-    throw new Error('FFmpeg not found on PATH (or set FFMPEG_PATH).');
+    const bundled = require('ffmpeg-static');
+    if (bundled) candidates.push(bundled);
+  } catch (_) {
+    // ffmpeg-static is optional here; PATH and FFMPEG_PATH still work.
   }
+  for (const candidate of candidates) {
+    try {
+      execFileSync(candidate, ['-version'], { stdio: 'ignore' });
+      return candidate;
+    } catch (_) {
+      // Try the next candidate.
+    }
+  }
+  throw new Error('FFmpeg not found on PATH or in the bundled ffmpeg-static package (or set FFMPEG_PATH).');
+}
+
+/**
+ * Forces the renderer viewport to the published capture size. The app
+ * reasserts its startup bounds during the first 2.5 s, so wait that out,
+ * then size the content in a loop because Windows adds a frame offset that
+ * varies with DPI and clamps the startup window on small CI displays.
+ */
+async function fitViewport(app, page, target) {
+  await page.waitForTimeout(3000);
+  let want = { width: target.width, height: target.height };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const current = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    if (current.width === target.width && current.height === target.height) return;
+    want = {
+      width: Math.max(1, want.width + (target.width - current.width)),
+      height: Math.max(1, want.height + (target.height - current.height)),
+    };
+    await app.evaluate(({ BrowserWindow }, size) => {
+      const targetWin = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
+      if (!targetWin) throw new Error('The CyberViewer window is not available.');
+      if (targetWin.isMaximized()) targetWin.unmaximize();
+      targetWin.setContentSize(size.width, size.height);
+    }, want);
+    await page.waitForTimeout(250);
+  }
+  const final = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  throw new Error(`Could not fit the capture viewport to ${target.width}x${target.height} (got ${final.width}x${final.height}).`);
 }
 
 async function waitForMainPage(app) {
@@ -362,17 +405,9 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
     win = await waitForMainPage(app);
     await win.waitForLoadState('domcontentloaded');
     await win.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
-    // The window may start maximized (and the display may be smaller than the
-    // capture size), so unmaximize and set the content size explicitly.
-    const appliedSize = await app.evaluate(({ BrowserWindow }, size) => {
-      const target = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
-      if (!target) return null;
-      if (target.isMaximized()) target.unmaximize();
-      target.setContentSize(size.width, size.height);
-      return target.getContentSize();
-    }, WINDOW);
-    console.log(`  requested content: ${WINDOW.width}×${WINDOW.height}, applied: ${appliedSize ? appliedSize.join('×') : 'no window'}`);
-    await win.waitForTimeout(450);
+    // The display may be smaller than the capture size, so force the viewport
+    // once the startup bounds settle.
+    await fitViewport(app, win, WINDOW);
     const contentSize = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     console.log(`  window content: ${contentSize.width}×${contentSize.height}`);
 
