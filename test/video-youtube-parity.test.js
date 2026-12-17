@@ -104,9 +104,9 @@ describe('video player youtube parity (phase 1)', () => {
   });
 
   it('offers local media and official YouTube actions without a player overlay', () => {
-    assert.match(html, /id="youtube-import" data-i18n="youtube_import"/);
-    assert.match(html, /id="youtube-browser" data-i18n="youtube_browser"/);
-    assert.match(read('js/youtube-player.js'), /\$\('youtube-import'\)\.addEventListener\('click', \(\) => \{ void openImageDialog\(\); \}\)/);
+    assert.match(html, /id="youtube-import"><span data-i18n="youtube_import"/);
+    assert.match(html, /id="youtube-browser" data-i18n-aria="youtube_browser"/);
+    assert.match(read('js/youtube-player.js'), /\$\('youtube-import'\)\.addEventListener\('click', \(\) => \{ window\.CVVideo\.closeMenu\(\); void openImageDialog\(\); \}\)/);
     assert.match(read('js/youtube-player.js'), /window\.CVYouTubeSource\.externalUrl\(owner, \{ videoId: info\?\.videoId, time: info\?\.time \}\)/);
     assert.match(read('css/youtube.css'), /body\.youtube-active #drag-overlay \{ display: none !important; \}/);
     const ui = JSON.parse(read('i18n/ui.json'));

@@ -122,12 +122,7 @@ html[data-theme='light'] #audio-visual-flash {
   outline-offset: 3px;
   border-radius: var(--radius-sm);
 }
-#audio-format {
-  display: inline-block;
-  font: 600 10px var(--font-mono, monospace);
-  letter-spacing: 3px;
-  color: var(--cyber-accent-ink);
-}
+#audio-format { color: var(--cyber-accent-ink); }
 #audio-name {
   margin: 0 0 6px;
   font-size: clamp(15px, 2vw, 23px);

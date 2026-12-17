@@ -97,6 +97,22 @@ body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-acc
 .video-actions { gap: 6px; min-height: 38px; }
 .video-sound { gap: 2px; margin-right: 12px; }
 .video-action-spacer { flex: 1; }
+.media-format {
+  font: 600 11px var(--font-ui);
+  letter-spacing: .04em;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-xs);
+  opacity: .82;
+}
+.media-format:empty, body.audio-active #media-format { display: none; }
+#media-format { margin-left: 10px; }
+@media (max-width: 1000px) { #media-format { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes controls-in { from { opacity: 0; } }
+  #kbd-hint:not(.hud-hidden), .video-actions, #youtube-footer { animation: controls-in 150ms ease-out; }
+  :is(#video-controls, #youtube-panel) button { transition: background-color 150ms, color 150ms; }
+}
 #video-time { margin-left: 10px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #video-controls input[type="range"] {
   appearance: none; background: transparent; cursor: pointer;
@@ -113,14 +129,14 @@ body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-acc
   background: #f5fbff; border: 2px solid var(--cyber-accent); border-radius: 50%;
   box-shadow: 0 1px 5px #0006;
 }
-#video-controls button {
+:is(#video-controls, #youtube-panel) button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   width: 34px; height: 34px; padding: 7px;
   border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit;
   font: inherit; cursor: pointer;
 }
-#video-controls button:hover { background: rgba(var(--cyber-tint-rgb), 0.12); }
-#video-controls button:disabled { cursor: default; background: transparent; opacity: var(--disabled-opacity); }
+:is(#video-controls, #youtube-panel) button:hover { background: rgba(var(--cyber-tint-rgb), 0.12); }
+:is(#video-controls, #youtube-panel) button:disabled { cursor: default; background: transparent; opacity: var(--disabled-opacity); }
 /* No audio track or an undecodable one: the speaker alone reports the state,
    with no dead slider and no empty gap where it used to be. */
 .video-sound.audio-unavailable #video-volume { display: none; }
@@ -129,11 +145,11 @@ body.audio-active #video-seek:focus-visible { outline: 2px solid var(--cyber-acc
 .video-sound.audio-unavailable .video-icon-sound { display: none; }
 .video-sound.audio-unavailable .video-icon-muted { display: initial; }
 .video-sound.audio-unavailable #video-mute::after, .video-sound.audio-unavailable #video-mute::before { display: none; }
-#video-controls button:focus-visible, #video-controls input:focus-visible,
+:is(#video-controls, #youtube-panel) button:focus-visible, #video-controls input:focus-visible,
 body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-accent); outline-offset: 3px; }
 /* 1.7 stroke instead of 1.6: thin round caps smear at fractional display
    scales (150%), a slightly bolder line keeps the glyphs crisp. */
-#video-controls button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(#video-controls, #youtube-panel) button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #video-back svg, #video-forward svg { width: 22px !important; height: 22px !important; }
 #video-play { margin-right: 6px; }
 #video-play svg { fill: currentColor !important; stroke: none !important; }
@@ -158,6 +174,7 @@ body.video-active #ghost-close:focus-visible { outline: 2px solid var(--cyber-ac
 #video-controls #video-auto-advance[aria-checked="true"] svg { transform: translateX(20px); }
 #video-auto-advance.is-disabled { opacity: var(--disabled-opacity); cursor: default; }
 #video-auto-advance.is-disabled:hover { background: transparent; }
+#youtube-loop[aria-pressed="true"], #youtube-loop[aria-pressed="true"]:hover,
 #video-loop[aria-pressed="true"], #video-loop[aria-pressed="true"]:hover {
   background: rgba(var(--cyber-accent-rgb), 0.14); color: var(--cyber-accent-ink);
 }
@@ -176,6 +193,7 @@ body.video-active.ghost-mode #video-fullscreen,
 body.video-active.ghost-mode #video-fullscreen:hover { background: rgba(var(--cyber-accent-rgb), 0.12); color: var(--cyber-accent-ink); }
 .video-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #video-menu {
+  font: 12px var(--font-ui);
   position: absolute; top: auto; right: 26px; bottom: 91px;
   width: 260px; max-width: calc(100% - 32px);
   overflow-y: auto; overscroll-behavior: contain;

@@ -42,7 +42,13 @@ app.whenReady().then(async () => {
     await contents.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     fs.writeFileSync(path.join(dir, file), (await contents.capturePage()).toPNG());
   };
+  const reports = new Map();
+  require('electron').ipcMain.on('youtube:state', (event, value) => {
+    const { ready, state, videoId, index, count, error } = value;
+    reports.set(event.sender.id, { ready, state, videoId, index, count, error });
+  });
   diagnostics = async () => {
+    console.error('Last player reports:', child()?.id, [...reports]);
     try { if (child()) await capturePlayer('failure-player.png'); }
     catch (error) { console.error('Player capture failed:', error.message); }
     if (child()) for (const f of child().mainFrame.frames) console.error('Player frame:', f.url, await f.executeJavaScript("({fullscreen:document.fullscreenElement?.tagName,fullscreenId:document.fullscreenElement?.id,visibility:document.visibilityState,videoPaused:document.querySelector('video')?.paused,playerText:document.body.innerText.slice(-3000),buttons:[...document.querySelectorAll('button')].map(el=>({label:el.getAttribute('aria-label'),class:el.className})).slice(-40)})"));
@@ -112,6 +118,20 @@ app.whenReady().then(async () => {
     await evaluate("window.CVYouTube.openDialog(); $('youtube-url').value='https://evil.test/watch?v=M7lc1UVf-VE'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
     assert.equal(await evaluate("return !$('youtube-url-error').hidden && window.CVWorkspace.model.tabs.length===0;"), true);
     await evaluate("$('youtube-url').value='https://youtu.be/M7lc1UVf-VE?t=12'; $('youtube-form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));");
+    await waitFor(() => evaluate("return !$('youtube-panel').hidden;"), 'YouTube dock visible');
+    for (const theme of ['gray', 'light', 'cyberviewer']) {
+      const result = await evaluate(`
+        document.documentElement.dataset.theme = '${theme}';
+        $('video-more').click();
+        const dock = $('youtube-footer'), menu = $('video-menu').getBoundingClientRect();
+        const visible = menu.width > 0 && menu.top >= 0 && menu.bottom <= dock.getBoundingClientRect().top;
+        const fits = dock.scrollWidth <= dock.clientWidth && dock.offsetHeight <= 54;
+        window.CVVideo.closeMenu(true);
+        return { visible, fits, focus: document.activeElement === $('video-more') };
+      `);
+      assert.deepEqual(result, { visible: true, fits: true, focus: true }, theme);
+    }
+    console.log('PASS YouTube dock, menu bounds and keyboard focus in all themes');
     await loaded();
     assert.equal(await evaluate("return $('audio-equalizer-toggle').disabled && $('audio-equalizer-panel').hidden;"),true,'The local DSP equalizer stays unavailable inside YouTube');
     await evaluate('openPropertiesForCurrent();');
@@ -151,7 +171,11 @@ app.whenReady().then(async () => {
       $('app').classList.remove('drag-over-viewer');
       return display;
     })()`), 'none', 'the viewer drop overlay stays hidden over YouTube');
-    assert.equal(await evaluate("return $('youtube-import').textContent;"), 'Abrir archivo local...');
+    assert.equal(await evaluate("return $('youtube-previous').offsetWidth;"), 0);
+    await evaluate("$('video-more').click();");
+    assert.equal(await evaluate("return $('video-menu').offsetWidth > 0 && $('video-sibling-tabs').offsetWidth === 0 && $('youtube-copy-list').offsetWidth === 0;"), true);
+    assert.equal(await evaluate("return $('youtube-import').querySelector('span').textContent;"), 'Abrir archivo local...');
+    await evaluate("window.CVVideo.closeMenu(true);");
     await evaluate("Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async url => { window.__copiedYouTubeLink = url; } }); $('youtube-copy').click();");
     await waitFor(() => evaluate("return window.__copiedYouTubeLink === 'https://www.youtube.com/watch?v=M7lc1UVf-VE';"), 'standalone video link copied');
     const titleParts = await evaluate(`const image = state.images[state.current], previous = image.file.name;
@@ -377,7 +401,7 @@ app.whenReady().then(async () => {
     let pickerOptions;
     dialog.showOpenDialog = async (_win, options) => { pickerOptions = options; return { canceled: false, filePaths: [image] }; };
     try {
-      await evaluate("$('youtube-import').click();");
+      await evaluate("$('video-more').click(); $('youtube-import').click();");
       await waitFor(() => evaluate("return window.CVWorkspace.model.active?.image.file.name === 'still.png';"), 'local media action opens the selected file');
     } finally { dialog.showOpenDialog = showOpenDialog; }
     assert.deepEqual(pickerOptions.properties, ['openFile', 'multiSelections']);
@@ -393,6 +417,18 @@ app.whenReady().then(async () => {
     await evaluate("window.__copiedYouTubeLink = ''; $('youtube-copy').click();");
     await waitFor(() => evaluate('return window.__copiedYouTubeLink === ' + JSON.stringify(playlistUrl) + ';'), 'playlist link copied from footer');
     assert.equal(await evaluate("return $('youtube-copy').textContent;"), 'Copiar enlace de playlist');
+    assert.ok(await evaluate("return $('youtube-previous').offsetWidth > 0 && $('youtube-position').textContent.length > 0;"));
+    await evaluate("$('youtube-loop').click(); $('video-more').click();");
+    assert.equal(await evaluate("return $('youtube-repeat').getAttribute('aria-checked');"), 'true');
+    await evaluate("$('youtube-repeat').click(); window.CVVideo.closeMenu();");
+    assert.equal(await evaluate("return $('youtube-loop').getAttribute('aria-pressed');"), 'false');
+    await evaluate("$('video-more').click();");
+    await delay(250);
+    fs.writeFileSync(path.join(dir, 'youtube-dock.png'), (await win.webContents.capturePage()).toPNG());
+    await evaluate("window.CVVideo.closeMenu();");
+    const currentVideo = (await info()).videoId;
+    await evaluate("$('video-more').click(); $('youtube-copy-current').click();");
+    await waitFor(() => evaluate('return window.__copiedYouTubeLink === ' + JSON.stringify('https://www.youtube.com/watch?v=' + currentVideo) + ';'), 'current video copied separately');
     for (const target of ['youtube-footer', 'statusbar']) {
       assert.equal(await evaluate(`return $('${target}').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 700 }));`),
         false, `${target} context menu is prevented`);
@@ -425,9 +461,9 @@ app.whenReady().then(async () => {
     await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(listId) + ');');
     await waitFor(async () => (await info())?.videoId === second && (await info())?.index === 1, 'playlist selection across tab switches');
     assert.equal((await info()).state, 5, 'Optional pause is preserved across YouTube tabs');
-    await evaluate("$('youtube-remember-state').click();");
+    await evaluate("$('video-remember-state').click();");
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dir,'settings.json'),'utf8')).app.keepMediaPausedOnTabReturn === false, 'remember-state chip saved off');
-    await evaluate("$('youtube-remember-state').click();");
+    await evaluate("$('video-remember-state').click();");
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dir,'settings.json'),'utf8')).app.keepMediaPausedOnTabReturn === true, 'remember-state chip saved on');
     await evaluate('state.settings.app.videoAutoplay=false; state.settings.app.keepMediaPausedOnTabReturn=false; await window.electronAPI.saveSettings(state.settings.app);');
     assert.equal(webContents.getAllWebContents().filter(w => w.getURL().endsWith('/assets/youtube-player.html')).length, 1, 'Only one YouTube renderer stays active');

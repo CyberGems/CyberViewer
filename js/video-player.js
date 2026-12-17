@@ -54,6 +54,7 @@ window.CVVideo = (() => {
 
   function syncTools() {
     const video = active();
+    $('media-format').textContent = video ? window.CVFormats.extension(state.images[state.current]).slice(1).toUpperCase() : '';
     document.body.classList.toggle('video-active', video);
     const audio = window.CVFormats.isAudio(state.images[state.current]);
     document.body.classList.toggle('audio-active', audio);
@@ -94,7 +95,7 @@ window.CVVideo = (() => {
     });
     if (window.CVYouTubeSource.isYouTube(state.images[state.current])) {
       document.querySelectorAll('#main-menu [data-action]').forEach(item => {
-        if (['properties', 'trash', 'show-folder', 'copy-path', 'favorite', 'original', 'fit'].includes(item.dataset.action)) {
+        if (['trash', 'show-folder', 'copy-path', 'favorite', 'original', 'fit'].includes(item.dataset.action)) {
           item.dataset.youtubeDisabled = '1';
           item.classList.add('disabled'); item.setAttribute('aria-disabled', 'true');
         }
@@ -186,7 +187,12 @@ window.CVVideo = (() => {
     $('video-more').setAttribute('aria-expanded', String(open));
     // The styled select floats in the body, so it must close with its menu.
     if (!open) window.CVConfigSelects.close();
-    else { sync(); positionVideoMenu(); window.CVAudioEqualizer.setOpen(false); }
+    else {
+      sync();
+      positionVideoMenu();
+      window.CVAudioEqualizer.setOpen(false);
+      if (window.CVYouTube.active()) $('youtube-import').focus();
+    }
     setSpeedPanel(false);
     reveal();
   }
@@ -197,7 +203,9 @@ window.CVVideo = (() => {
     const tabs = $('image-tabs');
     const tabsVisible = tabs && !tabs.hidden && getComputedStyle(tabs).display !== 'none';
     const topLimit = (tabsVisible ? tabs.getBoundingClientRect().bottom : stageRect.top) + 8;
-    const bottomLimit = stageRect.bottom - 12;
+    const bottomLimit = window.CVYouTube.active()
+      ? $('youtube-footer').getBoundingClientRect().top - 8
+      : stageRect.bottom - 12;
     menu.style.maxHeight = `${Math.max(0, Math.floor(bottomLimit - topLimit))}px`;
     const height = menu.getBoundingClientRect().height;
     const preferredTop = $('video-more').getBoundingClientRect().top - height - 10;

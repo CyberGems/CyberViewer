@@ -155,7 +155,8 @@ function ttPositionCard() {
   ttCard.style.left = `${TT_VIEWPORT_MARGIN}px`;
   ttCard.style.top = '0px';
   const card = ttCard.getBoundingClientRect();
-  const side = ttAnchor.dataset.tooltipSide;
+  // Native YouTube content paints above the renderer. Keep help in the dock.
+  const side = ttAnchor.closest('#youtube-footer') ? 'left' : ttAnchor.dataset.tooltipSide;
   if (side === 'right' || side === 'left') {
     let placeRight = side === 'right';
     if (placeRight && rect.right + TT_GAP + card.width > window.innerWidth - TT_VIEWPORT_MARGIN) placeRight = false;
@@ -299,6 +300,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
   'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle',
+  'youtube-previous', 'youtube-next', 'youtube-loop', 'youtube-copy', 'youtube-browser', 'youtube-fullscreen',
   'audio-name-btn', 'audio-tags', 'audio-cover-btn'
 ].forEach(id => ttBind($(id)));
 
@@ -6347,12 +6349,14 @@ function updateFileStats() {
   if (!dimsEl || !weightEl) return;
 
   if (state.current === -1 || !state.images[state.current]) {
+    $('image-format').textContent = '';
     dimsEl.textContent = '—';
     weightEl.textContent = '—';
     return;
   }
 
   const im = state.images[state.current];
+  $('image-format').textContent = window.CVFormats.extension(im).slice(1).toUpperCase();
   const w = window.CVFormats.isAudio(im) ? 0 : im.w || mainImg.naturalWidth || 0;
   const h = window.CVFormats.isAudio(im) ? 0 : im.h || mainImg.naturalHeight || 0;
   dimsEl.textContent = (w && h) ? `${w} × ${h}` : '—';
@@ -7370,7 +7374,7 @@ document.addEventListener('keydown', e => {
   if (window.CVVideo.active() && !isCtrl && !e.altKey && !document.querySelector('.modal-overlay.active') && !$('main-menu').classList.contains('open')) {
     const key = e.key.toLowerCase();
     // Focused playback buttons keep their native Enter/Space activation.
-    if ((key === ' ' || key === 'enter') && e.target.closest('#video-controls button')) return;
+    if ((key === ' ' || key === 'enter') && e.target.closest('#video-controls button, #youtube-panel button')) return;
     if (key === ' ') { e.preventDefault(); if (!e.repeat) void window.CVVideo.toggle(); return; }
     if (key === 'arrowleft' || key === 'arrowright') { e.preventDefault(); window.CVVideo.seekBy(key === 'arrowleft' ? -5 : 5); return; }
     if (key === 'm') { e.preventDefault(); if (!e.repeat) window.CVVideo.toggleMute(); return; }
@@ -8282,7 +8286,10 @@ function applyImmersiveFullscreen(on, opts = {}) {
   state.isGhost = want;
   if (want) state.isCropping = false; // AISLAMIENTO TOTAL
   document.body.classList.toggle('ghost-mode', want);
-  if (want) setShortcutsPopoverOpen(false);
+  if (want) {
+    window.CVVideo.closeMenu();
+    setShortcutsPopoverOpen(false);
+  }
 
   // Presentation is independent of fullscreen:
   // entering FS during slideshow → Esc/stop may leave FS;
