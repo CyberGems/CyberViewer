@@ -86,7 +86,7 @@ async function capture(page, outDir, filename) {
 }
 
 // Draws five abstract pieces of sample artwork in the page and writes them to disk.
-async function writeSampleImages(page, dir, lang) {
+export async function writeSampleImages(page, dir, lang) {
   const { caption } = NAMES[lang];
   const payloads = await page.evaluate((label) => {
     const W = 1280, H = 760;
