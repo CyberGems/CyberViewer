@@ -435,7 +435,8 @@ test('plus opens the welcome screen in a new tab and the tab bar buttons adverti
     await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
     // Showing the window arms the restore pointer guard, which drops tooltips
     // until the pointer moves or its short deadline expires.
-    await expect.poll(() => page.evaluate(() => !restorePointerPending && Date.now() >= ttRestoreSuppressUntil), { timeout: 8000 }).toBe(true);
+    await expect.poll(() => page.evaluate(() => !document.body.classList.contains('restore-pointer-pending') && !document.body.classList.contains('suppress-tooltips')), { timeout: 8000 }).toBe(true);
+    await page.waitForTimeout(500);
 
     await page.locator('#image-tabs-open').focus();
     await expect(page.locator('#titlebar-tooltip .tt-label')).toHaveText('New tab');

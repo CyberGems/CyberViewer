@@ -938,6 +938,14 @@ window.CVWorkspace = (() => {
     renderSwitcher();
     $('tab-search').focus();
   }
+  function listFocusIndex(items, key, current, forwardKey, backwardKey) {
+    if (!items.length) return -1;
+    if (key === 'Home') return 0;
+    if (key === 'End') return items.length - 1;
+    if (key === forwardKey) return (items.indexOf(current) + 1) % items.length;
+    if (key === backwardKey) return (items.indexOf(current) + items.length - 1) % items.length;
+    return -1;
+  }
   // One owner for closing the tab switcher: the central Escape chain in
   // app.js calls it, so the focus restore cannot race a second key handler.
   function closeSwitcher() {
@@ -1438,14 +1446,17 @@ window.CVWorkspace = (() => {
     });
     list.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete'].includes(event.key)) {
+      if (event.key === 'Delete') {
         event.preventDefault(); event.stopPropagation();
-        const focusActive = () => { const button = $(model.activeId); if (button) button.focus(); };
-        if (event.key === 'Delete') { closeImage(); focusActive(); }
-        else if (event.key === 'Home' || event.key === 'End') {
-          void activate(model.tabs[event.key === 'Home' ? 0 : model.tabs.length - 1].id).then(focusActive);
-        } else void cycle(event.key === 'ArrowLeft' ? -1 : 1).then(focusActive);
+        closeImage();
+        const button = $(model.activeId); if (button) button.focus();
+        return;
       }
+      const target = listFocusIndex(model.tabs, event.key, model.active, 'ArrowRight', 'ArrowLeft');
+      if (target < 0) return;
+      event.preventDefault(); event.stopPropagation();
+      const focusActive = () => { const button = $(model.activeId); if (button) button.focus(); };
+      void activate(model.tabs[target].id).then(focusActive);
     });
     $('image-tabs-list-btn').addEventListener('click', toggleTabSwitcher);
     $('image-tabs-open').addEventListener('click', () => void openWelcomeTab());
@@ -1531,18 +1542,12 @@ window.CVWorkspace = (() => {
       }
     });
     $('tab-switcher-list').addEventListener('keydown', event => {
-      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-        event.stopPropagation();
-        event.preventDefault();
-        const items = [...$('tab-switcher-list').querySelectorAll('.tab-switcher-item-open')];
-        if (!items.length) return;
-        if (event.key === 'Home') items[0].focus();
-        else if (event.key === 'End') items[items.length - 1].focus();
-        else {
-          const index = items.indexOf(document.activeElement);
-          items[(index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-        }
-      }
+      const items = [...$('tab-switcher-list').querySelectorAll('.tab-switcher-item-open')];
+      const target = listFocusIndex(items, event.key, document.activeElement, 'ArrowDown', 'ArrowUp');
+      if (target < 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+      items[target]?.focus();
       // Other keys, Escape included, keep bubbling: the document handler
       // closes the switcher and returns focus to its button.
     });
@@ -1556,21 +1561,37 @@ window.CVWorkspace = (() => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLowerCase();
       const isReopen = (event.shiftKey && event.key.toLowerCase() === 't');
-      if (!(event.key === 'Tab' || key === 'w' || key === 't' || key === 'k')) return;
-      if (event.shiftKey && !isReopen && key !== 'w' && event.key !== 'Tab') return;
+      if (!['tab', 'w', 't', 'k'].includes(key)) return;
+      if (event.shiftKey && !isReopen && key !== 'w' && key !== 'tab') return;
       if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
-      if ((key === 't' || key === 'k') && (
-        state.isCropping ||
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Tab') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        void cycle(event.shiftKey ? -1 : 1);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && key === 'w') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        closeImage();
+        return;
+      }
+      if (isReopen) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        reopen();
+        return;
+      }
+      const blocked = state.isCropping ||
         document.body.classList.contains('modal-open') ||
         document.querySelector('.modal-overlay.active') ||
-        busy
-      )) return;
-      event.preventDefault(); event.stopImmediatePropagation();
-      if (event.key === 'Tab') { void cycle(event.shiftKey ? -1 : 1); return; }
-      if (key === 'w') { closeImage(); return; }
-      if (isReopen) { reopen(); return; }
-      if (key === 'k') { toggleTabSwitcher(); return; }
-      void openWelcomeTab().then(tab => { if (tab) $(tab.id)?.focus(); });
+        busy;
+      if (!blocked && (event.ctrlKey || event.metaKey) && key === 'k') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        toggleTabSwitcher();
+        return;
+      }
+      if (!blocked && (event.ctrlKey || event.metaKey) && key === 't') {
+        event.preventDefault(); event.stopImmediatePropagation();
+        void openWelcomeTab().then(tab => { if (tab) $(tab.id)?.focus(); });
+      }
     }, true);
     document.addEventListener('click', event => {
       if (busy && event.target.closest('#kbd-hint, #sidebar, #main-menu, .modal-overlay')) {

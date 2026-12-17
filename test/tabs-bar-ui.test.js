@@ -159,7 +159,7 @@ describe('tab bar ui', () => {
     assert.match(workspace, /function toggleTabSwitcher\(\) \{/);
     assert.match(workspace, /const isReopen = \(event\.shiftKey && event\.key\.toLowerCase\(\) === 't'\);/);
     assert.match(workspace, /void openWelcomeTab\(\)\.then\(tab => \{ if \(tab\) \$\(tab\.id\)\?\.focus\(\); \}\);/);
-    assert.match(workspace, /if \(key === 'k'\) \{ toggleTabSwitcher\(\); return; \}/);
+    assert.match(workspace, /if \(!blocked && \(event\.ctrlKey \|\| event\.metaKey\) && key === 'k'\) \{[\s\S]*?toggleTabSwitcher\(\);/);
     // Opening files into a welcome tab replaces the placeholder in place.
     assert.match(workspace, /isWelcome\(model\.active\)\) \{\s*const welcome = model\.active;\s*const index = model\.tabs\.indexOf\(welcome\);\s*model\.close\(welcome\.id, \{ remember: false \}\);/);
     // The switcher keeps arrow/Home/End navigation on the tab rows.
