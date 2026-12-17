@@ -28,4 +28,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Compare regenerated captures with published wiki images
-        run: npm run shots:wiki:check
+        run: npm run shots:wiki:check -- --out test-results/wiki-check
+      - name: Upload regenerated captures on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiki-captures-check
+          path: test-results/wiki-check
+          if-no-files-found: ignore
+          retention-days: 7

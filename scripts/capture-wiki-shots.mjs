@@ -19,6 +19,9 @@ import { writeSampleImages } from './capture-readme-shots.mjs';
 
 const SUPPORTED_LANGS = ['en', 'es'];
 const WINDOW = { width: 1280, height: 800 };
+// Published wiki illustrations are 1280x710 CSS pixels regardless of the host
+// screen size; force that viewport before capturing.
+const VIEWPORT = { width: 1280, height: 710 };
 const DEFAULT_THEME = 'cyberviewer';
 const DEFAULT_ACCENT = '#00d4ff';
 const GRAY_THEME = 'gray';
@@ -88,6 +91,34 @@ async function waitIdle(page) {
 async function assertScene(page, check, what, arg) {
   const result = await page.evaluate(check, arg);
   if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
+}
+
+/**
+ * Forces the renderer viewport to the published capture size. The app
+ * reasserts its startup window bounds during the first 2.5 s, so wait that
+ * out, then size the content in a loop because Windows adds a frame offset
+ * that varies with DPI and can clamp the startup window on small CI displays.
+ */
+async function fitViewport(app, page) {
+  await page.waitForTimeout(3000);
+  let want = { width: VIEWPORT.width, height: VIEWPORT.height };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const current = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    if (current.width === VIEWPORT.width && current.height === VIEWPORT.height) return;
+    want = {
+      width: Math.max(1, want.width + (VIEWPORT.width - current.width)),
+      height: Math.max(1, want.height + (VIEWPORT.height - current.height)),
+    };
+    await app.evaluate(({ BrowserWindow }, size) => {
+      const target = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
+      if (!target) throw new Error('The CyberViewer window is not available.');
+      if (target.isMaximized()) target.unmaximize();
+      target.setContentSize(size.width, size.height);
+    }, want);
+    await page.waitForTimeout(250);
+  }
+  const final = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  throw new Error(`Could not fit the capture viewport to ${VIEWPORT.width}x${VIEWPORT.height} (got ${final.width}x${final.height}).`);
 }
 
 /**
@@ -304,19 +335,16 @@ async function captureLanguage(outDir, lang, selectedScenes) {
 
     const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
     delete env.ELECTRON_RUN_AS_NODE;
-    app = await electron.launch({ args: [path.resolve(import.meta.dirname, '..')], env });
+    // Render at 1x device pixels so local and CI captures share the same CSS
+    // layout and font rasterization, independent of the host display scaling.
+    app = await electron.launch({
+      args: [path.resolve(import.meta.dirname, '..'), '--force-device-scale-factor=1'],
+      env,
+    });
     const page = await waitForMainPage(app);
     await page.waitForLoadState('domcontentloaded');
     await page.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
-
-    await app.evaluate(({ BrowserWindow }, size) => {
-      const target = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
-      if (!target) return null;
-      if (target.isMaximized()) target.unmaximize();
-      target.setContentSize(size.width, size.height);
-      return target.getContentSize();
-    }, WINDOW);
-    await page.waitForTimeout(500);
+    await fitViewport(app, page);
 
     const images = await writeSampleImages(page, mediaDir, lang);
     await page.evaluate(async (items) => { await window.CVWorkspace.openFiles(items); }, images.slice(0, 3));
