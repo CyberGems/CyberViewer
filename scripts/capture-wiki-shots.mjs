@@ -1,9 +1,15 @@
-// Captures the wiki illustration pair for the Gray theme with the Silver
-// accent: Settings > Appearance in English and Spanish, from the real app.
-// Usage: node scripts/capture-wiki-shots.mjs [--out <dir>] [--langs en,es]
+// Captures the wiki illustration pairs from the real app:
+//   - wiki-editing-adjust: Color Adjustments drawer with a live preview
+//   - wiki-editing-rotate: pending rotation with the Save/Discard controls
+//   - wiki-editing-crop: crop frame with handles and Apply/Cancel
+//   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
+// Every scene is captured in English and Spanish in the same session and
+// seeded state. Usage:
+//   node scripts/capture-wiki-shots.mjs [--out <dir>] [--langs en,es]
+//     [--scenes id,id]
 //
 // The native Explorer preview capture is not part of this script: it drives
-// Explorer instead of the Electron window.
+// Explorer instead of the Electron window (scripts/capture-explorer-preview.ps1).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,16 +19,52 @@ import { writeSampleImages } from './capture-readme-shots.mjs';
 
 const SUPPORTED_LANGS = ['en', 'es'];
 const WINDOW = { width: 1280, height: 800 };
-const THEME = 'gray';
-const ACCENT = '#c9c9c9';
+const DEFAULT_THEME = 'cyberviewer';
+const DEFAULT_ACCENT = '#00d4ff';
+const GRAY_THEME = 'gray';
+const SILVER_ACCENT = '#c9c9c9';
+
+export const SCENES = [
+  {
+    id: 'editing-adjust',
+    file: (lang) => `wiki-editing-adjust-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'editing-rotate',
+    file: (lang) => `wiki-editing-rotate-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'editing-crop',
+    file: (lang) => `wiki-editing-crop-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'appearance-gray-silver',
+    file: (lang) => `wiki-appearance-gray-silver-${lang}.png`,
+    theme: GRAY_THEME,
+    accent: SILVER_ACCENT,
+  },
+];
 
 function parseArgs(argv) {
-  const opts = { out: 'test-results/wiki-shots', langs: ['en', 'es'] };
+  const opts = { out: 'test-results/wiki-shots', langs: ['en', 'es'], scenes: null };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--out' && argv[i + 1]) opts.out = argv[++i];
     else if (arg === '--langs' && argv[i + 1]) {
       opts.langs = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => SUPPORTED_LANGS.includes(s));
+    } else if (arg === '--scenes' && argv[i + 1]) {
+      const wanted = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+      const known = new Set(SCENES.map((scene) => scene.id));
+      for (const id of wanted) {
+        if (!known.has(id)) throw new Error(`Unknown scene "${id}". Supported: ${[...known].join(', ')}`);
+      }
+      opts.scenes = wanted.length ? wanted : null;
     }
   }
   if (!opts.langs.length) throw new Error(`No valid languages. Supported: ${SUPPORTED_LANGS.join(', ')}`);
@@ -48,9 +90,23 @@ async function assertScene(page, check, what, arg) {
   if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
 }
 
+/**
+ * Parks the pointer away from every control and clears focus so hover rings,
+ * tooltips and focus outlines do not depend on where the last click landed,
+ * then waits for the short CSS transitions (180-300 ms) to settle. Without
+ * this, two runs of the same scene differ in the hovered swatch and row.
+ */
+async function settle(page) {
+  await page.mouse.move(4, 4);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.waitForTimeout(2000);
+}
+
 async function capture(page, outDir, filename) {
+  await settle(page);
   const target = path.join(outDir, filename);
-  await page.waitForTimeout(450);
   await page.screenshot({ path: target, scale: 'css' });
   const bytes = fs.statSync(target).size;
   if (bytes < 20000) {
@@ -60,7 +116,168 @@ async function capture(page, outDir, filename) {
   return { file: filename, bytes };
 }
 
-async function captureLanguage(outDir, lang) {
+async function captureEditingAdjust(page, outDir, lang) {
+  await page.locator('#btn-adjust').click();
+  await page.waitForFunction(() => document.getElementById('modal-adjust')?.classList.contains('active'));
+  await page.evaluate(() => {
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      el.value = String(value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    set('adj-brightness', 8);
+    set('adj-contrast', 14);
+    set('adj-saturation', 18);
+  });
+  await page.waitForFunction(() => (document.getElementById('main-img')?.style.filter || '').length > 0);
+  await assertScene(page, (expected) => {
+    const base = (() => {
+      if (window.CVI18n?.language?.() !== expected.lang) return `language is ${window.CVI18n?.language?.()}`;
+      if (document.documentElement.getAttribute('data-theme') !== expected.theme) return `theme is ${document.documentElement.getAttribute('data-theme')}`;
+      return null;
+    })();
+    if (base) return { ok: false, why: base };
+    const img = document.getElementById('main-img');
+    if (!document.getElementById('modal-adjust')?.classList.contains('active')) return { ok: false, why: 'the adjust modal is not open' };
+    if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
+    if (document.getElementById('adj-brightness')?.value !== '8') return { ok: false, why: 'brightness is not set' };
+    if (document.getElementById('adj-contrast')?.value !== '14') return { ok: false, why: 'contrast is not set' };
+    if (document.getElementById('adj-saturation')?.value !== '18') return { ok: false, why: 'saturation is not set' };
+    if (!document.getElementById('main-img')?.style.filter) return { ok: false, why: 'the live preview filter is not applied' };
+    return { ok: true };
+  }, 'adjust scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'editing-adjust').file(lang));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
+  await page.waitForTimeout(200);
+  return shot;
+}
+
+async function captureEditingRotate(page, outDir, lang) {
+  await page.locator('#btn-rot-r').click();
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('pending-actions');
+    return !!bar && !bar.hidden && bar.classList.contains('visible');
+  });
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const bar = document.getElementById('pending-actions');
+    const commit = document.getElementById('btn-commit');
+    const discard = document.getElementById('btn-discard');
+    const img = document.getElementById('main-img');
+    if (!bar || bar.hidden || !bar.classList.contains('visible')) return { ok: false, why: 'pending actions are not visible' };
+    if (!document.body.classList.contains('rotation-pending')) return { ok: false, why: 'rotation-pending is not set' };
+    if (!commit || commit.disabled) return { ok: false, why: 'Save is not enabled' };
+    if (!discard || discard.disabled) return { ok: false, why: 'Discard is not enabled' };
+    if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
+    return { ok: true };
+  }, 'rotate scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'editing-rotate').file(lang));
+  await page.locator('#btn-discard').click();
+  await page.waitForFunction(() => {
+    const bar = document.getElementById('pending-actions');
+    return !!bar && bar.hidden;
+  });
+  await page.waitForTimeout(200);
+  return shot;
+}
+
+async function captureEditingCrop(page, outDir, lang) {
+  await page.locator('#btn-crop').click();
+  await page.waitForFunction(() => document.getElementById('crop-overlay')?.classList.contains('active'));
+  await page.waitForFunction(() => {
+    const rect = document.getElementById('crop-rect');
+    return !!rect && rect.offsetWidth > 50 && rect.offsetHeight > 50;
+  });
+  // The frame starts around the whole image, so Apply starts disabled; drag
+  // the bottom-right handle inward to make a real selection first.
+  const confirmDisabled = await page.evaluate(() => {
+    const btn = document.getElementById('btn-crop-confirm');
+    return !btn || btn.disabled;
+  });
+  if (confirmDisabled) {
+    const handle = page.locator('#crop-rect .ch-br');
+    const box = await handle.boundingBox();
+    if (!box) throw new Error('The crop bottom-right handle has no bounds.');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 140, y - 90, { steps: 12 });
+    await page.mouse.up();
+  }
+  await page.waitForFunction(() => {
+    const btn = document.getElementById('btn-crop-confirm');
+    return !!btn && !btn.disabled;
+  });
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const overlay = document.getElementById('crop-overlay');
+    const rect = document.getElementById('crop-rect');
+    const confirm = document.getElementById('btn-crop-confirm');
+    const cancel = document.getElementById('btn-crop-cancel');
+    const copy = document.getElementById('cfg-crop-copy');
+    if (!overlay?.classList.contains('active')) return { ok: false, why: 'the crop overlay is not active' };
+    if (!document.body.classList.contains('crop-mode')) return { ok: false, why: 'crop-mode is not set' };
+    if (!rect || rect.offsetWidth < 50 || rect.offsetHeight < 50) return { ok: false, why: 'the crop rectangle is not visible' };
+    if (!confirm || confirm.disabled) return { ok: false, why: 'Apply is not enabled' };
+    if (!cancel) return { ok: false, why: 'Cancel is missing' };
+    if (!copy?.checked) return { ok: false, why: 'Apply to a copy is not enabled' };
+    return { ok: true };
+  }, 'crop scene', { lang, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'editing-crop').file(lang));
+  await page.locator('#btn-crop-cancel').click();
+  await page.waitForFunction(() => !document.getElementById('crop-overlay')?.classList.contains('active'));
+  await page.waitForTimeout(200);
+  return shot;
+}
+
+async function captureAppearanceGraySilver(page, outDir, lang) {
+  await page.locator('#btn-config').click();
+  await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
+  await page.locator('#modal-config [data-config-tab="appearance"]').click();
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('config-tab-appearance');
+    return !!panel && panel.offsetParent !== null;
+  });
+  await page.locator('#cfg-theme-group .theme-card[data-theme-opt="gray"]').click();
+  await page.locator('#cfg-accent-row .color-opt[data-color="#c9c9c9"]').click();
+  await assertScene(page, (expected) => {
+    const root = document.documentElement;
+    const modal = document.getElementById('modal-config');
+    const tab = document.querySelector('#modal-config [data-config-tab="appearance"]');
+    const panel = document.getElementById('config-tab-appearance');
+    const gray = document.querySelector('#cfg-theme-group .theme-card[data-theme-opt="gray"]');
+    const silver = document.querySelector('#cfg-accent-row .color-opt[data-color="#c9c9c9"]');
+    const accent = getComputedStyle(root).getPropertyValue('--cyber-accent').trim().toLowerCase();
+    const settings = state?.settings?.app || {};
+    const accentOk = accent === expected.accent || accent === 'rgb(201, 201, 201)';
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (root.getAttribute('data-theme') !== 'gray') return { ok: false, why: `theme is ${root.getAttribute('data-theme')}` };
+    if (settings.appearanceTheme !== 'gray') return { ok: false, why: `saved theme is ${settings.appearanceTheme}` };
+    if ((settings.accentColor || '').toLowerCase() !== expected.accent) return { ok: false, why: `saved accent is ${settings.accentColor}` };
+    if (!accentOk) return { ok: false, why: `computed accent is ${accent}` };
+    if (!modal?.classList.contains('active')) return { ok: false, why: 'Settings is not open' };
+    if (tab?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'Appearance tab is not selected' };
+    if (!panel || panel.offsetParent === null) return { ok: false, why: 'Appearance panel is not visible' };
+    if (gray?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Gray theme card is not checked' };
+    if (silver?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Silver accent is not pressed' };
+    if (!silver?.classList.contains('active')) return { ok: false, why: 'Silver accent is not active' };
+    return { ok: true };
+  }, 'Gray theme with the Silver accent', { lang, accent: SILVER_ACCENT });
+  return capture(page, outDir, SCENES.find((s) => s.id === 'appearance-gray-silver').file(lang));
+}
+
+const RUNNERS = {
+  'editing-adjust': captureEditingAdjust,
+  'editing-rotate': captureEditingRotate,
+  'editing-crop': captureEditingCrop,
+  'appearance-gray-silver': captureAppearanceGraySilver,
+};
+
+async function captureLanguage(outDir, lang, selectedScenes) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-wiki-'));
   const mediaDir = path.join(dataDir, 'CyberGems');
   fs.mkdirSync(mediaDir, { recursive: true });
@@ -72,8 +289,8 @@ async function captureLanguage(outDir, lang) {
         window: { ...WINDOW, maximized: false },
         app: {
           language: lang,
-          appearanceTheme: THEME,
-          accentColor: ACCENT,
+          appearanceTheme: DEFAULT_THEME,
+          accentColor: DEFAULT_ACCENT,
           onboardingDone: true,
           closeChoiceMade: true,
           closeToTray: false,
@@ -106,43 +323,12 @@ async function captureLanguage(outDir, lang) {
     await waitIdle(page);
     await page.waitForTimeout(500);
 
-    await page.locator('#btn-config').click();
-    await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
-    await page.locator('#modal-config [data-config-tab="appearance"]').click();
-    await page.waitForFunction(() => {
-      const panel = document.getElementById('config-tab-appearance');
-      return !!panel && panel.offsetParent !== null;
-    });
-    await page.locator('#cfg-theme-group .theme-card[data-theme-opt="gray"]').click();
-    await page.locator('#cfg-accent-row .color-opt[data-color="#c9c9c9"]').click();
-    await page.waitForTimeout(500);
-
-    await assertScene(page, (expected) => {
-      const root = document.documentElement;
-      const modal = document.getElementById('modal-config');
-      const tab = document.querySelector('#modal-config [data-config-tab="appearance"]');
-      const panel = document.getElementById('config-tab-appearance');
-      const gray = document.querySelector('#cfg-theme-group .theme-card[data-theme-opt="gray"]');
-      const silver = document.querySelector('#cfg-accent-row .color-opt[data-color="#c9c9c9"]');
-      const accent = getComputedStyle(root).getPropertyValue('--cyber-accent').trim().toLowerCase();
-      const settings = state?.settings?.app || {};
-      const accentOk = accent === expected.accent || accent === 'rgb(201, 201, 201)';
-      if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
-      if (root.getAttribute('data-theme') !== 'gray') return { ok: false, why: `theme is ${root.getAttribute('data-theme')}` };
-      if (settings.appearanceTheme !== 'gray') return { ok: false, why: `saved theme is ${settings.appearanceTheme}` };
-      if ((settings.accentColor || '').toLowerCase() !== expected.accent) return { ok: false, why: `saved accent is ${settings.accentColor}` };
-      if (!accentOk) return { ok: false, why: `computed accent is ${accent}` };
-      if (!modal?.classList.contains('active')) return { ok: false, why: 'Settings is not open' };
-      if (tab?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'Appearance tab is not selected' };
-      if (!panel || panel.offsetParent === null) return { ok: false, why: 'Appearance panel is not visible' };
-      if (gray?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Gray theme card is not checked' };
-      if (silver?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Silver accent is not pressed' };
-      if (!silver?.classList.contains('active')) return { ok: false, why: 'Silver accent is not active' };
-      return { ok: true };
-    }, 'Gray theme with the Silver accent', { lang, accent: ACCENT });
-
-    const shot = await capture(page, outDir, `wiki-appearance-gray-silver-${lang}.png`);
-    return { lang, ...shot };
+    const items = [];
+    for (const scene of selectedScenes) {
+      const shot = await RUNNERS[scene.id](page, outDir, lang);
+      items.push({ scene: scene.id, lang, theme: scene.theme, accent: scene.accent, ...shot });
+    }
+    return items;
   } finally {
     if (app) await app.close().catch(() => {});
     fs.rmSync(dataDir, { recursive: true, force: true });
@@ -153,23 +339,35 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const outDir = path.resolve(process.cwd(), opts.out);
   fs.mkdirSync(outDir, { recursive: true });
+  const selectedScenes = opts.scenes
+    ? SCENES.filter((scene) => opts.scenes.includes(scene.id))
+    : SCENES;
   const items = [];
   for (const lang of opts.langs) {
-    console.log(`Capturing ${lang} Gray + Silver...`);
-    items.push(await captureLanguage(outDir, lang));
+    console.log(`Capturing ${lang} wiki scenes...`);
+    items.push(...await captureLanguage(outDir, lang, selectedScenes));
   }
   const sharp = (await import('sharp')).default;
-  const dimensions = [];
-  for (const item of items) {
-    const meta = await sharp(path.join(outDir, item.file)).metadata();
-    dimensions.push(`${meta.width}x${meta.height}`);
+  for (const scene of selectedScenes) {
+    const sceneItems = items.filter((item) => item.scene === scene.id);
+    const dimensions = [];
+    for (const item of sceneItems) {
+      const meta = await sharp(path.join(outDir, item.file)).metadata();
+      item.width = meta.width;
+      item.height = meta.height;
+      dimensions.push(`${meta.width}x${meta.height}`);
+    }
+    if (new Set(dimensions).size !== 1) {
+      throw new Error(`Scene ${scene.id} does not share one size across languages: ${dimensions.join(', ')}`);
+    }
   }
-  if (new Set(dimensions).size !== 1) {
-    throw new Error(`The language pair does not share one size: ${dimensions.join(', ')}`);
-  }
-  const manifest = { generatedAt: new Date().toISOString(), theme: THEME, accent: ACCENT, size: dimensions[0], items };
+  const manifest = {
+    generatedAt: new Date().toISOString(),
+    scenes: selectedScenes.map(({ id, theme, accent }) => ({ id, theme, accent })),
+    items,
+  };
   fs.writeFileSync(path.join(outDir, 'wiki-shots-manifest.json'), JSON.stringify(manifest, null, 2));
-  console.log(`Captured ${items.length} wiki appearance shot(s) -> ${outDir} (${dimensions[0]})`);
+  console.log(`Captured ${items.length} wiki shot(s) -> ${outDir}`);
 }
 
 const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
