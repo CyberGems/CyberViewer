@@ -413,6 +413,54 @@ test('Escape from the tab switcher closes it and restores focus', async () => {
   }
 });
 
+test('plus opens the welcome screen in a new tab and the tab bar buttons advertise their shortcuts', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const png = Buffer.from(MINIMAL_PNG_BASE64, 'base64');
+    const samplePath = path.join(dataDir, 'sample.png');
+    fs.writeFileSync(samplePath, png);
+    await page.evaluate(async fileInfo => { await window.CVWorkspace.openFiles([fileInfo]); },
+      { path: samplePath, name: 'sample.png', size: png.length });
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
+    // Showing the window arms the restore pointer guard, which drops tooltips
+    // until the pointer moves or its short deadline expires.
+    await expect.poll(() => page.evaluate(() => !restorePointerPending && Date.now() >= ttRestoreSuppressUntil), { timeout: 8000 }).toBe(true);
+
+    await page.locator('#image-tabs-open').focus();
+    await expect(page.locator('#titlebar-tooltip .tt-label')).toHaveText('New tab');
+    await expect(page.locator('#titlebar-tooltip .tooltip-shortcut-key')).toHaveText('Ctrl+T');
+    await page.locator('#image-tabs-list-btn').focus();
+    await expect(page.locator('#titlebar-tooltip .tt-label')).toHaveText('Find an open tab');
+    await expect(page.locator('#titlebar-tooltip .tooltip-shortcut-key')).toHaveText('Ctrl+K');
+
+    await page.locator('#image-tabs-open').click();
+    await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(true);
+    await expect(page.locator('#drop-zone')).toBeVisible();
+    await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Welcome');
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+
+    // Opening a file from the welcome tab replaces it in place.
+    await page.evaluate(async fileInfo => { await window.CVWorkspace.openFiles([fileInfo]); },
+      { path: samplePath, name: 'sample.png', size: png.length });
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+    await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(false);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('settings search filters across tabs, restores view, layers Escape and supports Ctrl+F and context menu', async () => {
   const ctx = await launchCyberViewer({
     app: {

@@ -1086,7 +1086,7 @@ function clearViewer(opts = {}) {
   updateHUDStates();
 
   dropZone.style.display = loading ? 'none' : 'flex';
-  if (loading) spinner.classList.add('active');
+  spinner.classList.toggle('active', loading);
 
   mainImg.src = '';
   mainImg.classList.remove('loaded', 'slide-in-left', 'slide-in-right', 'slide-out-left', 'slide-out-right');
@@ -3653,7 +3653,7 @@ function executeAction(data) {
 async function saveWorkspaceImage(data) {
   const path = window.CVTabs.pathKey(data.filePath);
   const conflict = window.CVWorkspace.model.tabs.some(tab =>
-    tab !== window.CVWorkspace.model.active &&
+    tab !== window.CVWorkspace.model.active && tab.image &&
     window.CVTabs.pathKey(tab.image.file.path) === path && tab.view.hasChanges);
   if (!data.createCopy && conflict) {
     return { success: false, error: CVI18n.t('tabs_save_conflict') };

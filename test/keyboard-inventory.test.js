@@ -57,6 +57,8 @@ const LOCAL_SHORTCUTS = [
   { chord: 'Delete', scope: 'trash current image (confirm dialog)', file: 'app', anchors: ['trashCurrentImage()'] },
   { chord: '+/= and -', scope: 'zoom in/out', file: 'app', anchors: ['zoomAt(150', 'zoomAt(-150'] },
   { chord: 'Ctrl+Tab / Ctrl+Shift+Tab', scope: 'cycle workspace tabs', file: 'workspace', anchors: ['cycle(event.shiftKey ? -1 : 1)'] },
+  { chord: 'Ctrl+T', scope: 'open the welcome screen in a new tab', file: 'workspace', anchors: ['openWelcomeTab()'] },
+  { chord: 'Ctrl+K', scope: 'toggle the tab switcher', file: 'workspace', anchors: ['toggleTabSwitcher()'] },
   { chord: 'Ctrl+W', scope: 'close workspace tab', file: 'workspace', anchors: ['closeImage()'] },
 ];
 

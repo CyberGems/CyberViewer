@@ -43,6 +43,8 @@
       <div class="shortcuts-col">
         <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_view">VISTA Y NAVEGACIÓN</div>
         <dl class="shortcuts-list">
+          <div><dt><kbd>Ctrl</kbd><kbd>T</kbd></dt><dd data-i18n="tabs_new">Nueva pestaña</dd></div>
+          <div><dt><kbd>Ctrl</kbd><kbd>K</kbd></dt><dd data-i18n="tabs_list_tip">Buscar una pestaña abierta</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>Tab</kbd></dt><dd data-i18n="tabs_cycle">Cambiar de pestaña</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>W</kbd></dt><dd data-i18n="tabs_close">Cerrar pestaña</dd></div>
           <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd data-i18n="tabs_reopen">Reabrir pestaña cerrada</dd></div>
@@ -110,6 +112,8 @@
         <div class="shortcuts-sub">
           <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_tabs">PESTAÑAS</div>
           <dl class="shortcuts-list">
+            <div><dt><kbd>Ctrl</kbd><kbd>T</kbd></dt><dd data-i18n="tabs_new">Nueva pestaña</dd></div>
+            <div><dt><kbd>Ctrl</kbd><kbd>K</kbd></dt><dd data-i18n="tabs_list_tip">Buscar una pestaña abierta</dd></div>
             <div><dt><kbd>Ctrl</kbd><kbd>Tab</kbd></dt><dd data-i18n="tabs_cycle">Cambiar de pestaña</dd></div>
             <div><dt><kbd>Ctrl</kbd><kbd>W</kbd></dt><dd data-i18n="tabs_close">Cerrar pestaña</dd></div>
             <div><dt><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></dt><dd data-i18n="tabs_reopen">Reabrir pestaña cerrada</dd></div>
@@ -279,10 +283,10 @@
   <button type="button" id="image-tabs-scroll-right" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_next" aria-label="Desplazar pestañas a la derecha" hidden>
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button>
-  <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Abrir imágenes" data-i18n-aria="aria_open_images">
+  <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Nueva pestaña" data-i18n-aria="tabs_new" data-i18n-tt="tabs_new" data-tooltip-kbd="Ctrl+T" aria-keyshortcuts="Control+T">
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
   </button>
-  <button type="button" id="image-tabs-list-btn" class="tab-bar-button" aria-label="Ver pestañas" data-i18n-aria="aria_view_tabs" aria-haspopup="dialog" aria-controls="tab-switcher"><span id="image-tabs-count">0</span><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <button type="button" id="image-tabs-list-btn" class="tab-bar-button" aria-label="Ver lista de pestañas" data-i18n-aria="aria_view_tabs" data-i18n-tt="tabs_list_tip" data-tooltip-kbd="Ctrl+K" aria-keyshortcuts="Control+K" aria-haspopup="dialog" aria-controls="tab-switcher" aria-expanded="false"><span id="image-tabs-count">0</span><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </nav>
 <section id="tab-switcher" role="dialog" aria-label="Pestañas abiertas" data-i18n-aria="tabs_label" hidden>
   <div class="tab-switcher-head">

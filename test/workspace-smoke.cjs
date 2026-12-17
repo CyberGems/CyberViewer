@@ -1497,6 +1497,116 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0);
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.some(tab => tab.image.fromClipboard);'), false);
     console.log('PASS no-restore: pasted image does not return after restarting with session saving disabled');
+  } else if (phase === 'welcome') {
+    assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0);
+    assert.equal(await evaluate("return $('image-tabs').hidden && document.body.classList.contains('empty-state');"), true,
+      'a fresh empty workspace keeps the tab strip hidden');
+
+    const welcomeFile = path.join(dataDir, 'welcome-file.png');
+    const welcomePng = pngAt(36, 24, 200);
+    fs.writeFileSync(welcomeFile, welcomePng);
+    await evaluate('await window.CVWorkspace.openFiles([{ path: ' + JSON.stringify(welcomeFile) + ', name: "welcome-file.png", size: ' + welcomePng.length + ' }]);');
+    await loaded();
+    const fileTabId = await evaluate('return window.CVWorkspace.model.activeId;');
+
+    // The restore pointer guard drops tooltips while the window is shown until
+    // the pointer moves or its short deadline expires.
+    await waitFor(() => evaluate('return !restorePointerPending && Date.now() >= ttRestoreSuppressUntil;'),
+      'restore pointer guard and tooltip suppression finished (welcome tooltips)');
+
+    // Tooltips advertise the shortcut chips on the two tab-bar controls.
+    const plusTip = await evaluate(`$('image-tabs-open').focus();
+      const card = $('titlebar-tooltip');
+      return { label: $('image-tabs-open').getAttribute('aria-label'),
+        text: card?.querySelector('.tt-label')?.textContent || '',
+        kbd: [...(card?.querySelectorAll('.tooltip-shortcut-key') || [])].map(node => node.textContent).join('+') };`);
+    assert.deepEqual(plusTip, {
+      label: await evaluate("return CVI18n.t('tabs_new');"),
+      text: await evaluate("return CVI18n.t('tabs_new');"),
+      kbd: 'Ctrl+T'
+    }, 'the plus button advertises Ctrl+T in its tooltip and accessible name');
+    const listTip = await evaluate(`$('image-tabs-list-btn').focus();
+      const card = $('titlebar-tooltip');
+      return { text: card?.querySelector('.tt-label')?.textContent || '',
+        kbd: [...(card?.querySelectorAll('.tooltip-shortcut-key') || [])].map(node => node.textContent).join('+') };`);
+    assert.deepEqual(listTip, {
+      text: await evaluate("return CVI18n.t('tabs_list_tip');"),
+      kbd: 'Ctrl+K'
+    }, 'the tab list button advertises Ctrl+K in its tooltip');
+
+    // The plus button opens the welcome screen in a new tab.
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.active?.welcome === true;'), 'plus opens a welcome tab');
+    const welcomeId = await evaluate('return window.CVWorkspace.model.activeId;');
+    const welcomeState = await evaluate(`return {
+      count: window.CVWorkspace.model.tabs.length,
+      index: window.CVWorkspace.model.tabs.findIndex(tab => tab.id === window.CVWorkspace.model.activeId),
+      empty: document.body.classList.contains('empty-state'),
+      bar: !$('image-tabs').hidden,
+      drop: getComputedStyle($('drop-zone')).display !== 'none' && !$('drop-zone').hidden,
+      label: document.querySelector('.image-tab-shell.active .image-tab-name')?.textContent,
+      expectedLabel: CVI18n.t('tabs_welcome'),
+      mediaIcon: !!document.querySelector('.image-tab-shell.active .image-tab-media-icon svg'),
+      spinner: $('spinner').classList.contains('active')
+    };`);
+    assert.equal(welcomeState.count, 2);
+    assert.equal(welcomeState.index, 1, 'the new tab lands next to the active tab by default');
+    assert.equal(welcomeState.empty, true);
+    assert.equal(welcomeState.bar, true);
+    assert.equal(welcomeState.drop, true);
+    assert.equal(welcomeState.label, welcomeState.expectedLabel);
+    assert.equal(welcomeState.mediaIcon, true);
+    assert.equal(welcomeState.spinner, false, 'the loading spinner stays hidden on the welcome screen');
+    assert.equal(await evaluate("return $('image-tabs-list-btn').getAttribute('aria-label');"),
+      await evaluate("return CVI18n.t('tabs_list', { count: window.CVWorkspace.model.tabs.length });"),
+      'the tab list accessible name resolves its plural label with the count');
+
+    // Ctrl+T creates another welcome tab, focuses its tab button and ArrowLeft
+    // moves activation and focus to the previous tab.
+    await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true, cancelable: true }));");
+    await waitFor(() => evaluate("return window.CVWorkspace.model.tabs.length === 3 && window.CVWorkspace.model.active?.welcome === true && document.activeElement?.id === window.CVWorkspace.model.activeId;"),
+      'Ctrl+T opens and focuses a welcome tab');
+    const secondWelcome = await evaluate('return window.CVWorkspace.model.activeId;');
+    assert.notEqual(secondWelcome, welcomeId);
+    await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.activeId === ' + JSON.stringify(welcomeId) + ' && document.activeElement?.id === ' + JSON.stringify(welcomeId) + ';'),
+      'ArrowLeft activates the previous welcome tab');
+    await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));");
+    await loaded();
+    await waitFor(() => evaluate('return window.CVWorkspace.model.activeId === ' + JSON.stringify(fileTabId) + ' && document.activeElement?.id === ' + JSON.stringify(fileTabId) + ';'),
+      'Home activates the first tab and focuses its button');
+
+    // Ctrl+K toggles the searchable switcher; Home/End and Escape work from
+    // the keyboard and focus returns to the list button.
+    await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));");
+    await waitFor(() => evaluate("return !$('tab-switcher').hidden && document.activeElement?.id === 'tab-search' && $('image-tabs-list-btn').getAttribute('aria-expanded') === 'true';"),
+      'Ctrl+K opens the tab switcher with focus in its search field');
+    await evaluate("$('tab-search').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));");
+    assert.equal(await evaluate("return document.activeElement?.classList.contains('tab-switcher-item-open');"), true);
+    await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));");
+    assert.equal(await evaluate("return document.activeElement === $('tab-switcher-list').querySelectorAll('.tab-switcher-item-open')[window.CVWorkspace.model.tabs.length - 1];"), true);
+    await evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));");
+    await waitFor(() => evaluate("return $('tab-switcher').hidden && document.activeElement?.id === 'image-tabs-list-btn' && $('image-tabs-list-btn').getAttribute('aria-expanded') === 'false';"),
+      'Escape closes the switcher and restores focus to its button');
+
+    // Opening a file from an active welcome tab replaces that placeholder.
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(welcomeId) + ');');
+    const beforeReplace = await evaluate('return window.CVWorkspace.model.tabs.length;');
+    await evaluate('await window.CVWorkspace.openPath(' + JSON.stringify(welcomeFile) + ');');
+    await loaded();
+    const afterReplace = await evaluate(`const active = window.CVWorkspace.model.active;
+      return { count: window.CVWorkspace.model.tabs.length, welcome: !!active.welcome,
+        path: active.image?.file?.path, remains: window.CVWorkspace.model.tabs.some(tab => tab.welcome) };`);
+    assert.equal(afterReplace.count, beforeReplace, 'opening files from a welcome tab reuses its slot');
+    assert.equal(afterReplace.welcome, false);
+    assert.equal(afterReplace.path, welcomeFile);
+    assert.equal(afterReplace.remains, true, 'other welcome tabs stay open');
+
+    await evaluate('window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.welcome).map(tab => tab.id));');
+    await waitFor(() => evaluate('return !window.CVWorkspace.model.tabs.some(tab => tab.welcome);'), 'welcome tabs close cleanly');
+    assert.equal(await evaluate('return window.CVWorkspace.model.closed.some(tab => tab.welcome);'), false,
+      'closing a welcome tab never enters the reopen history');
+    console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, and keyboard navigation keeps focus');
   }
   app.exit(0);
 }).catch(error => { fs.writeSync(2, (error.stack || error) + '\n'); app.exit(1); });

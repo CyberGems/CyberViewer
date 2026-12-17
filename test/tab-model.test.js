@@ -91,6 +91,22 @@ describe('image tab model', () => {
     assert.equal(model.tabs.length, MAX_TABS);
     assert.equal(model.open(image('C:/1.png')).image.file.path, 'C:/1.png');
   });
+  it('opens welcome tabs as clean placeholders that stay out of history and sessions', () => {
+    const model = new TabModel();
+    const file = model.open(image('C:/one.png'));
+    const welcome = model.openWelcome();
+    assert.equal(welcome.welcome, true);
+    assert.equal(welcome.image, null);
+    assert.equal(model.active, welcome);
+    assert.equal(model.findPath(''), null);
+    const snapshot = model.snapshot();
+    assert.deepEqual(snapshot.tabs.map(tab => tab.id), [file.id]);
+    assert.equal(snapshot.activeId, file.id, 'a welcome active tab falls back to the first file tab');
+    assert.equal(model.close(welcome.id), welcome);
+    assert.equal(model.closed.length, 0, 'closing a welcome tab never enters closed history');
+    assert.equal(model.active, file);
+    assert.equal(model.reopen(), null);
+  });
   it('serializes file and clipboard tabs, retaining viewport and rotation recipes', () => {
     const model = new TabModel();
     const first = model.open(image('C:/one.png'));

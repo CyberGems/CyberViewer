@@ -365,4 +365,86 @@ test.describe('keyboard contract', () => {
       fs.rmSync(workspace.root, { recursive: true, force: true });
     }
   });
+
+  test('Ctrl+T opens a welcome tab, Ctrl+K drives the tab list and arrow keys move focus', async () => {
+    const workspace = createWorkspace();
+    const fixtures = writeFixtures(workspace);
+    let ctx = null;
+    try {
+      ctx = await launchApp(workspace, { counters: true, settings: SEEDED_SETTINGS });
+      const { page } = ctx;
+      const files = [fixtures.green, fixtures.red].map(file =>
+        ({ path: file, name: path.basename(file), size: fs.statSync(file).size }));
+      await page.evaluate(async items => { await window.CVWorkspace.openFiles(items); }, files);
+      await expect(page.locator('#main-img')).toHaveClass(/\bloaded\b/);
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+
+      // Ctrl+T opens the welcome screen in a new active, focused tab.
+      await page.keyboard.press('Control+t');
+      await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(true);
+      await expect(page.locator('#drop-zone')).toBeVisible();
+      await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Welcome');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.id === window.CVWorkspace.model.activeId)).toBe(true);
+      console.log('[keyboard-e2e] Ctrl+T opened a focused welcome tab');
+
+      // Ctrl+K opens the searchable tab list; typing filters, arrows/Home/End
+      // move through rows, Enter activates and Escape restores focus.
+      await page.keyboard.press('Control+k');
+      await expect(page.locator('#tab-switcher')).toBeVisible();
+      await expect(page.locator('#tab-search')).toBeFocused();
+      await expect(page.locator('#image-tabs-list-btn')).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.type('Welcome');
+      await expect(page.locator('.tab-switcher-item-open')).toHaveCount(1);
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.tab-switcher-item-open').first()).toBeFocused();
+      await page.locator('#tab-search').fill('');
+      await page.locator('#tab-search').focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('End');
+      await expect(page.locator('.tab-switcher-item-open').last()).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect(page.locator('.tab-switcher-item-open').first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#tab-switcher')).toBeHidden();
+      await expect(page.locator('#image-tabs-list-btn')).toBeFocused();
+      await expect(page.locator('#image-tabs-list-btn')).toHaveAttribute('aria-expanded', 'false');
+      console.log('[keyboard-e2e] Ctrl+K opened the tab list and arrows/Home/End/Escape kept focus logical');
+
+      // Ctrl+W closes the welcome tab; the plus button opens one and opening a
+      // file from it replaces the placeholder.
+      await page.keyboard.press('Control+w');
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
+      await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(false);
+      await page.locator('#image-tabs-open').click();
+      await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(true);
+      const beforeReplace = await page.evaluate(() => window.CVWorkspace.model.tabs.length);
+      await page.evaluate(async file => { await window.CVWorkspace.openPath(file); }, fixtures.blue);
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(beforeReplace);
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.name)).toBe('blue.png');
+      console.log('[keyboard-e2e] the plus button opened a welcome tab and opening a file replaced it');
+
+      // Tab strip arrows activate the neighbouring tab and move focus with it.
+      const beforeArrow = await page.evaluate(() => window.CVWorkspace.model.activeId);
+      await page.locator(`#${beforeArrow}`).focus();
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.activeId)).not.toBe(beforeArrow);
+      const afterArrow = await page.evaluate(() => window.CVWorkspace.model.activeId);
+      await expect(page.locator(`#${afterArrow}`)).toBeFocused();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.activeId)).toBe(beforeArrow);
+      await expect(page.locator(`#${beforeArrow}`)).toBeFocused();
+      console.log('[keyboard-e2e] tab strip arrows activated neighbouring tabs and kept focus on the active tab');
+
+      const pageErrors = ctx.pageErrors;
+      expect(await closeThroughTitleBar(ctx)).toBe(true);
+      ctx = null;
+      expect(pageErrors).toEqual([]);
+    } finally {
+      if (ctx) {
+        await ctx.app.close().catch(() => {});
+        await waitForExit(ctx.pid).catch(() => false);
+      }
+      fs.rmSync(workspace.root, { recursive: true, force: true });
+    }
+  });
 });
