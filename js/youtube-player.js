@@ -56,28 +56,60 @@ window.CVYouTube = (() => {
     update(true, force);
   }
   function command(action, extra = {}) { if (owner) window.electronAPI.youtube.command(id, { action, ...extra }); }
+  // Move the actual menu so switches, shortcuts and focus restoration stay shared.
+  function dockMenu(online) {
+    window.CVVideo.closeMenu();
+    const host = document.querySelector(online ? '.youtube-view-actions' : '.video-actions');
+    host.append($('video-more'));
+    if (online) $('youtube-panel').append($('video-menu'));
+    else $('video-speed-panel').before($('video-menu'));
+  }
+  function localize() {
+    for (const [id, key] of [['previous', 'youtube_previous'], ['next', 'youtube_next'],
+      ['loop', 'video_loop'], ['browser', 'youtube_browser'], ['fullscreen', 'video_enter_fullscreen']]) {
+      $('youtube-' + id).dataset.tooltip = text(key);
+    }
+    status();
+  }
   function status() {
     if (!owner) return;
     // Inline error: the action bar and statusbar have nothing to act on while
     // the embed is down (the panel offers Retry), so hide them like the
     // invalid-file banner does. Cleared as soon as the embed recovers.
     document.body.classList.toggle('youtube-error', !!error);
-    $('youtube-title').textContent = owner.file.name;
-    $('youtube-copy').textContent = text(isPlaylist() ? 'youtube_copy_playlist' : 'youtube_copy_video');
+    if ($('youtube-title').textContent !== owner.file.name) $('youtube-title').textContent = owner.file.name;
+    const playlist = isPlaylist();
+    const copy = text(playlist ? 'youtube_copy_playlist' : 'youtube_copy_video');
+    const label = $('youtube-copy').querySelector('span');
+    if (label.textContent !== copy) {
+      label.textContent = copy;
+      $('youtube-copy').dataset.tooltip = copy;
+    }
+    $('youtube-copy-list').hidden = !playlist;
+    $('youtube-copy-current').disabled = playlist && !info?.videoId;
+    document.querySelector('.youtube-playlist-controls').hidden = !playlist || !!error;
+    const position = info?.count && info.index >= 0 ? (info.index + 1) + ' / ' + info.count : '';
+    if ($('youtube-position').textContent !== position) $('youtube-position').textContent = position;
     const key = error === 'network' ? 'youtube_network_error' : [100].includes(error) ? 'youtube_missing_error'
       : [101, 150].includes(error) ? 'youtube_embed_error' : error ? 'youtube_play_error'
       : blocked ? 'youtube_autoplay_blocked' : !info?.ready ? 'youtube_loading' : info.count ? 'youtube_playlist_status' : 'youtube_ready';
-    $('youtube-status').textContent = text(key).replace('{current}', (info?.index || 0) + 1).replace('{total}', info?.count || 0);
-    $('youtube-status').classList.toggle('playlist-status', key === 'youtube_playlist_status');
+    const message = text(key, { current: (info?.index || 0) + 1, total: info?.count || 0 });
+    const statusLine = $('youtube-status');
+    if (statusLine.textContent !== message) statusLine.textContent = message;
+    statusLine.classList.toggle('video-sr-only', key === 'youtube_ready' || key === 'youtube_playlist_status');
     $('youtube-retry').hidden = !error;
-    $('youtube-previous').disabled = !info?.ready || !window.CVYouTubeSource.from(owner)?.playlistId;
+    $('youtube-previous').disabled = !info?.ready || !playlist;
     $('youtube-next').disabled = $('youtube-previous').disabled;
     $('youtube-loop').disabled = $('youtube-previous').disabled;
-    $('youtube-remember-state').checked = state.settings.app.keepMediaPausedOnTabReturn !== false;
+    $('youtube-repeat').hidden = !playlist || !!error;
+    $('youtube-repeat').disabled = $('youtube-loop').disabled;
+    $('youtube-repeat').setAttribute('aria-checked', $('youtube-loop').getAttribute('aria-pressed'));
   }
   function isPlaylist() { return !!(owner && window.CVYouTubeSource.from(owner)?.playlistId); }
-  async function copyLink() {
-    const url = owner && window.CVYouTubeSource.copyUrl(owner);
+  async function copyLink(current = false) {
+    const url = current && isPlaylist()
+      ? window.CVYouTubeSource.copyUrl('https://www.youtube.com/watch?v=' + info?.videoId)
+      : owner && window.CVYouTubeSource.copyUrl(owner);
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
@@ -89,7 +121,10 @@ window.CVYouTube = (() => {
   }
   function unload() {
     clearTimeout(timeout);
-    if (owner) window.electronAPI.youtube.close(id);
+    if (owner) {
+      dockMenu(false);
+      window.electronAPI.youtube.close(id);
+    }
     owner = null; info = null; error = null; onReady = null; lastBounds = ''; lastPlaylistState = '';
     posterId = ''; posterToken++;
     $('youtube-poster').removeAttribute('src');
@@ -106,7 +141,8 @@ window.CVYouTube = (() => {
     mainImg.hidden = true; spinner.classList.remove('active');
     document.body.classList.add('youtube-active');
     $('youtube-panel').hidden = false;
-    $('youtube-loop').checked = false;
+    dockMenu(true);
+    $('youtube-loop').setAttribute('aria-pressed', 'false');
     window.CVWorkspace.restoreView(0, 0);
     state.transitioning = false;
     window.CVVideo.syncTools(); status();
@@ -168,6 +204,15 @@ window.CVYouTube = (() => {
     return true;
   }
   function initialize() {
+    for (const [target, source] of [['previous', 'video-prev'], ['next', 'video-next'],
+      ['loop', 'video-loop'], ['repeat', 'video-loop'], ['fullscreen', 'video-fullscreen'], ['import', 'video-open'],
+      ['copy-current', 'youtube-copy'], ['copy-list', 'youtube-copy'], ['external', 'youtube-browser']]) {
+      const icon = $(source).querySelector('svg').cloneNode(true);
+      const button = $('youtube-' + target);
+      if (button.closest('#video-menu')) icon.classList.add('menu-ico');
+      button.prepend(icon);
+    }
+    localize();
     window.electronAPI.youtube.onState(receive);
     new ResizeObserver(resize).observe($('youtube-slot'));
     new MutationObserver(() => syncResize()).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class', 'hidden'] });
@@ -185,14 +230,23 @@ window.CVYouTube = (() => {
     });
     $('youtube-previous').addEventListener('click', () => command('previous'));
     $('youtube-next').addEventListener('click', () => command('next'));
-    $('youtube-loop').addEventListener('change', () => command('loop', { enabled: $('youtube-loop').checked }));
-    $('youtube-remember-state').addEventListener('change', () => {
-      state.settings.app.keepMediaPausedOnTabReturn = $('youtube-remember-state').checked;
-      window.electronAPI.saveSettings(state.settings.app);
+    $('youtube-loop').addEventListener('click', () => {
+      const enabled = $('youtube-loop').getAttribute('aria-pressed') !== 'true';
+      $('youtube-loop').setAttribute('aria-pressed', String(enabled));
+      $('youtube-repeat').setAttribute('aria-checked', String(enabled));
+      command('loop', { enabled });
+    });
+    $('youtube-repeat').addEventListener('click', () => $('youtube-loop').click());
+    $('youtube-links').addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      window.CVVideo.closeMenu(true);
+      if (button.id === 'youtube-external') $('youtube-browser').click();
+      else void copyLink(button.id === 'youtube-copy-current');
     });
     $('youtube-copy').addEventListener('click', () => void copyLink());
     $('youtube-retry').addEventListener('click', () => { if (owner) void window.CVWorkspace.activate(window.CVWorkspace.model.activeId, { force: true }); });
-    $('youtube-import').addEventListener('click', () => { void openImageDialog(); });
+    $('youtube-import').addEventListener('click', () => { window.CVVideo.closeMenu(); void openImageDialog(); });
     $('youtube-browser').addEventListener('click', () => {
       if (!owner) return;
       const url = window.CVYouTubeSource.externalUrl(owner, { videoId: info?.videoId, time: info?.time });
@@ -200,5 +254,5 @@ window.CVYouTube = (() => {
     });
     $('youtube-fullscreen').addEventListener('click', toggleFullscreen);
   }
-  return { active, load, unload, resize, command, copyLink, isPlaylist, openDialog, openUrl, initialize, localize: status, get info() { return info; } };
+  return { active, load, unload, resize, command, copyLink, isPlaylist, openDialog, openUrl, initialize, localize, get info() { return info; } };
 })();

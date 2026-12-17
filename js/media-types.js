@@ -30,5 +30,5 @@
     const rest = String(total % 60).padStart(2, '0');
     return minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
   }
-  return { IMAGE_EXTS, VIDEO_EXTS, AUDIO_EXTS, MEDIA_EXTS, IMAGE_FORMAT_LABELS, VIDEO_FORMAT_LABELS, AUDIO_FORMAT_LABELS, isVideo, isAudio, isPlayable, isSupportedFile, formatTime };
+  return { IMAGE_EXTS, VIDEO_EXTS, AUDIO_EXTS, MEDIA_EXTS, IMAGE_FORMAT_LABELS, VIDEO_FORMAT_LABELS, AUDIO_FORMAT_LABELS, isVideo, isAudio, isPlayable, isSupportedFile, extension, formatTime };
 });

@@ -387,18 +387,17 @@
             <span class="youtube-source-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/></svg></span>
             <div class="youtube-summary-text"><strong id="youtube-title">YouTube</strong><span id="youtube-status" role="status"></span></div>
           </div>
-          <div class="youtube-playlist-controls">
-            <button type="button" id="youtube-previous"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5l-10 7 10 7V5Z"/></svg><span data-i18n="youtube_previous">Anterior</span></button>
-            <button type="button" id="youtube-next"><span data-i18n="youtube_next">Siguiente</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7V5Z"/></svg></button>
-            <label class="youtube-loop"><input type="checkbox" id="youtube-loop"><span data-i18n="video_loop">Repetir</span></label>
-            <label class="youtube-loop"><input type="checkbox" id="youtube-remember-state"><span data-i18n="video_remember_state">Recordar estado</span></label>
+          <div class="youtube-playlist-controls" hidden>
+            <button type="button" id="youtube-previous" data-i18n-aria="youtube_previous"></button>
+            <span id="youtube-position"></span>
+            <button type="button" id="youtube-next" data-i18n-aria="youtube_next"></button>
+            <button type="button" id="youtube-loop" aria-pressed="false" data-i18n-aria="video_loop"></button>
           </div>
           <div class="youtube-view-actions">
             <button type="button" id="youtube-retry" data-i18n="youtube_retry" hidden>Reintentar</button>
-            <button type="button" id="youtube-copy" data-i18n="youtube_copy_video">Copiar enlace del video</button>
-            <button type="button" id="youtube-import" data-i18n="youtube_import">Abrir archivo local...</button>
-            <button type="button" id="youtube-browser" data-i18n="youtube_browser">Abrir en YouTube</button>
-            <button type="button" id="youtube-fullscreen" data-i18n="menu_fullscreen">Pantalla completa</button>
+            <button type="button" id="youtube-copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg><span class="video-sr-only"></span></button>
+            <button type="button" id="youtube-browser" data-i18n-aria="youtube_browser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg></button>
+            <button type="button" id="youtube-fullscreen" data-i18n-aria="menu_fullscreen" aria-keyshortcuts="Control+f" data-tooltip-kbd="Ctrl+F"></button>
           </div>
         </div>
       </section>
@@ -424,7 +423,7 @@
               <h2 id="audio-name"><button type="button" class="audio-name-btn" id="audio-name-btn" data-i18n-tooltip="audio_props_hint" data-tooltip-kbd="P"></button></h2>
               <button type="button" class="audio-tags-btn" id="audio-tags" data-i18n-tooltip="audio_props_hint" data-tooltip-kbd="P" hidden></button>
               <p class="audio-meta">
-                <span id="audio-format"></span>
+                <span class="media-format" id="audio-format"></span>
                 <span class="audio-meta-sep" aria-hidden="true">&middot;</span>
                 <span id="audio-visual-status"></span>
               </p>
@@ -478,6 +477,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
               <span class="video-sr-only" data-i18n="video_speed">Velocidad</span>
             </button>
+            <span class="media-format" id="media-format"></span>
             <output id="video-time">0:00 / 0:00</output>
             <div class="video-action-spacer"></div>
             <div class="video-sound" role="group" id="video-sound">
@@ -520,6 +520,7 @@
                   <option value="off" data-i18n="audio_effects_off">Efectos desactivados</option>
                 </select>
               </label>
+              <button type="button" id="youtube-import"><span data-i18n="youtube_import">Abrir archivo local...</span><kbd>Ctrl+O</kbd></button>
               <button type="button" id="video-open">
                 <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
                 <span data-i18n="menu_open">Abrir archivo...</span><kbd>Ctrl+O</kbd>
@@ -532,6 +533,12 @@
                 <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M11 12h1v4h1"/></svg>
                 <span data-i18n="menu_props">Propiedades</span><kbd>P</kbd>
               </button>
+              <div id="youtube-links">
+                <div class="video-menu-divider"></div>
+                <button type="button" id="youtube-copy-current"><span data-i18n="youtube_copy_video">Copiar enlace del video</span></button>
+                <button type="button" id="youtube-copy-list"><span data-i18n="youtube_copy_playlist">Copiar enlace de playlist</span></button>
+                <button type="button" id="youtube-external"><span data-i18n="youtube_browser">Abrir en YouTube</span></button>
+              </div>
               <div class="video-menu-divider"></div>
               <button type="button" id="video-autoplay" role="switch" aria-checked="true">
                 <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg>
@@ -540,6 +547,9 @@
               <button type="button" id="video-remember-state" role="switch" aria-checked="true">
                 <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
                 <span data-i18n="video_remember_state">Recordar estado</span><span class="video-menu-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" id="youtube-repeat" role="switch" aria-checked="false" hidden>
+                <span data-i18n="video_loop">Repetir</span><span class="video-menu-switch" aria-hidden="true"></span>
               </button>
               <button type="button" id="video-sibling-tabs" role="switch" aria-checked="false">
                 <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -820,9 +830,6 @@
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
         </button>
         <button class="kbd-btn needs-image kbd-icon" id="btn-orig-hud" data-i18n-title="orig_title" aria-label="1:1">1:1</button>
-        <button class="kbd-btn needs-image kbd-icon" id="btn-fs-hud" data-i18n-title="fs_title" data-i18n-aria="fs_title" aria-label="Pantalla completa">
-          <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M4 4l5 5M15 4h5v5M20 4l-5 5M4 15v5h5M4 20l5-5M15 20h5v-5M20 20l-5-5"/></svg>
-        </button>
         <div class="kbd-sep needs-image"></div>
         <button class="kbd-btn needs-image kbd-icon" id="btn-slideshow" data-i18n-title="ss_title" data-i18n-aria="ss_title" aria-label="Presentación">
           <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/><rect x="6" y="5" width="15" height="15" rx="2"/><path d="M12 10v5l4-2.5-4-2.5z" fill="currentColor" stroke="none"/></svg>
@@ -862,6 +869,9 @@
         <button class="kbd-btn needs-image kbd-icon" id="btn-print" data-i18n-title="print_title_btn" data-i18n-aria="print_title_btn" aria-label="Print / Export PDF (Ctrl+P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg></button>
         <div class="kbd-sep needs-image"></div>
         <button class="kbd-btn needs-image kbd-icon" id="btn-fav" data-i18n-title="fav_title" data-i18n-aria="fav_title" aria-label="Favorite (F)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z"/></svg></button>
+        <button class="kbd-btn needs-image kbd-icon" id="btn-fs-hud" data-i18n-title="fs_title" data-i18n-aria="fs_title" aria-label="Pantalla completa">
+          <svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M4 4l5 5M15 4h5v5M20 4l-5 5M4 15v5h5M4 20l5-5M15 20h5v-5M20 20l-5-5"/></svg>
+        </button>
         <button class="kbd-btn needs-image kbd-icon tooltip-align-right" id="btn-props" data-i18n-title="props_title_btn" data-i18n-aria="props_title_btn" aria-label="Properties (P)"><svg class="kbd-ico kbd-ico-solo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
       </div>
     </div>
@@ -882,6 +892,7 @@
 
     <div class="footer-right cyber-tooltip footer-props-hit" id="footer-size" data-i18n-tooltip="size_tooltip" role="button" tabindex="0">
       <svg class="footer-ico" style="color:var(--cyber-accent-ink)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+      <span class="media-format" id="image-format"></span>
       <span id="img-dims">0 × 0</span>
     </div>
 
