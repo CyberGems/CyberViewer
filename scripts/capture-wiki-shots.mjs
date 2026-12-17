@@ -335,7 +335,12 @@ async function captureLanguage(outDir, lang, selectedScenes) {
 
     const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
     delete env.ELECTRON_RUN_AS_NODE;
-    app = await electron.launch({ args: [path.resolve(import.meta.dirname, '..')], env });
+    // Render at 1x device pixels so local and CI captures share the same CSS
+    // layout and font rasterization, independent of the host display scaling.
+    app = await electron.launch({
+      args: [path.resolve(import.meta.dirname, '..'), '--force-device-scale-factor=1'],
+      env,
+    });
     const page = await waitForMainPage(app);
     await page.waitForLoadState('domcontentloaded');
     await page.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
