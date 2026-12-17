@@ -90,6 +90,11 @@ Abre una foto, un video o una pista de audio y aparece en la misma ventana, a ta
 </p>
 <p align="center"><em>Reproductor de audio integrado con espectro en tiempo real, forma de onda completa y ecualizador gráfico de 10 bandas.</em></p>
 
+<p align="center">
+  <img src="./docs/screenshots/settings-search-es.png" alt="Ventana de configuración de CyberViewer con un campo de búsqueda que filtra todas las pestañas y muestra resultados agrupados por pestaña y sección" />
+</p>
+<p align="center"><em>La búsqueda de ajustes filtra todas las pestañas a la vez, mantiene editables los controles coincidentes y agrupa los resultados por pestaña y sección.</em></p>
+
 Consulta la galería completa de capturas en [cybergems.org](https://cybergems.org/es/apps/cyberviewer#capturas).
 
 ---
