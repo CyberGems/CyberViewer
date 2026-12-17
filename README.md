@@ -243,6 +243,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 - **Modal backdrop:** adjustable from 40% to 95% in Settings → Appearance, with 84% as the default and lighter Settings, About, and video-confirmation backdrops
 - **Interface tweaks:** sidebar, toolbar, status bar, tooltips, shortcut guide, auto-hide delays, and double-click behavior
 - **Tabbed settings:** General, Appearance, Interface, Slideshow, System, and Backup & Data
+- **Settings search:** press `Ctrl+F` or type in the pinned search field to filter all six tabs at once, with tab and section headings, a result count, and `Esc` clearing the query before closing Settings
 
 ---
 
@@ -445,6 +446,7 @@ Found a wording issue or a better translation? Open a pull request against one l
 | `Ctrl+V` | Paste image from clipboard (or paste MP3 cover in Properties) |
 | `F` | Toggle favorite |
 | `Ctrl+,` | Open settings |
+| `Ctrl+F` | Toggle fullscreen; inside Settings, focus and select the search field |
 | `P` | Properties |
 | `←` `↑` / `Backspace` | Previous file; in video/audio, `←` seeks 5 seconds |
 | `→` `↓` | Next file; in video/audio, `→` seeks 5 seconds |
@@ -465,7 +467,7 @@ Found a wording issue or a better translation? Open a pull request against one l
 | `Delete` | Move to trash |
 | `+` / `-` | Zoom in / out |
 | `0` | Fit to window |
-| `Esc` | Close overlays/modals/cancel crop |
+| `Esc` | Close overlays/modals or cancel crop; clear a non-empty Settings search first |
 
 ---
 

@@ -243,6 +243,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 - **Fondo de los modales:** opacidad ajustable del 40 % al 95 % en Configuración → Apariencia, con 84 % como predeterminada y fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
 - **Ajustes de interfaz:** barra lateral, barra de herramientas, barra de estado, tooltips, guía de atajos, retrasos de ocultación automática y comportamiento del doble clic
 - **Configuración con pestañas:** General, Apariencia, Interfaz, Presentación, Sistema y Respaldo y datos
+- **Búsqueda en la configuración:** pulsa `Ctrl+F` o escribe en el campo de búsqueda fijo para filtrar las seis pestañas a la vez, con encabezados de pestaña y sección, recuento de resultados y `Esc` borrando la búsqueda antes de cerrar la configuración
 
 ---
 
@@ -445,6 +446,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `Ctrl+V` | Pegar imagen desde el portapapeles (o carátula MP3 en Propiedades) |
 | `F` | Alternar favorito |
 | `Ctrl+,` | Abrir la configuración |
+| `Ctrl+F` | Alternar pantalla completa; dentro de la configuración, enfocar y seleccionar el campo de búsqueda |
 | `P` | Propiedades |
 | `←` `↑` / `Retroceso` | Archivo anterior; en video/audio, `←` salta 5 segundos |
 | `→` `↓` | Archivo siguiente; en video/audio, `→` salta 5 segundos |
@@ -465,7 +467,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `Supr` | Mover a la papelera |
 | `+` / `-` | Acercar / alejar |
 | `0` | Ajustar a la ventana |
-| `Escape` | Cerrar superposiciones/modales, cancelar recorte |
+| `Escape` | Cerrar superposiciones/modales o cancelar recorte; borrar primero una búsqueda no vacía de la configuración |
 
 ---
 
