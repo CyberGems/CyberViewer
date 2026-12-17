@@ -325,7 +325,7 @@ async function assertScene(page, check, what, arg) {
   if (!result?.ok) throw new Error(`Capture assertion failed: ${result?.why || what}.`);
 }
 
-async function captureSettingsSearch(win, outDir, lang) {
+async function captureSettingsSearch(win, outDir, lang, webpOut = null) {
   const query = SETTINGS_SEARCH_QUERY[lang];
   if (!query) throw new Error(`No settings search query is configured for ${lang}.`);
   await win.locator('#btn-config').click();
@@ -377,6 +377,7 @@ async function captureSettingsSearch(win, outDir, lang) {
   });
   await win.waitForTimeout(300);
   await capture(win, outDir, `settings-search-${lang}.png`);
+  if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'settings-search', lang);
   await win.locator('#modal-config .modal-close-btn').click();
   await win.waitForFunction(() => !document.getElementById('modal-config')?.classList.contains('active'));
   await win.waitForTimeout(200);
@@ -437,7 +438,7 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
     if (theme !== THEME) return;
 
     // Settings search across every tab with grouped results.
-    await captureSettingsSearch(win, outDir, lang);
+    await captureSettingsSearch(win, outDir, lang, webpOut);
 
     // Adjustments panel with a live preview.
     await win.locator('#btn-adjust').click();
