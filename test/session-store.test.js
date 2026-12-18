@@ -59,6 +59,23 @@ describe('workspace session persistence', () => {
       { id: 'tab-2', welcome: true, path: null, draftId: null, source: 'welcome' }
     ]);
   });
+  it('round-trips favorites return context and drops malformed values', () => {
+    const input = { version: 1, activeId: 'tab-2', tabs: [
+      { id: 'tab-1', path: 'C:/one.png', name: 'one.png' },
+      { id: 'tab-2', path: 'C:/two.png', name: 'two.png', source: 'favorites',
+        favoritesReturnId: 'tab-1', favoritesReturnPath: 'C:/one.png' }
+    ] };
+    const sanitized = sanitizeSession(input);
+    assert.equal(sanitized.tabs[1].source, 'favorites');
+    assert.equal(sanitized.tabs[1].favoritesReturnId, 'tab-1');
+    assert.equal(sanitized.tabs[1].favoritesReturnPath, 'C:/one.png');
+    assert.equal(sanitized.tabs[0].favoritesReturnId, undefined);
+    const malformed = sanitizeSession({ ...input, tabs: [input.tabs[0], {
+      ...input.tabs[1], favoritesReturnId: '../tab-1', favoritesReturnPath: '../outside.png'
+    }] });
+    assert.equal(malformed.tabs[1].favoritesReturnId, null);
+    assert.equal(malformed.tabs[1].favoritesReturnPath, null);
+  });
   it('recovers the previous valid snapshot when the latest file is corrupt', t => {
     const { store } = fixture(t);
     store.write(snapshot('C:/first.png'));

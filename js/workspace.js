@@ -209,6 +209,12 @@ window.CVWorkspace = (() => {
       return true;
     }
     if (!force && !canSwitch()) return false;
+    const previousForFavorites = model.active;
+    if (previousForFavorites && previousForFavorites !== tab && (source || tab.source) === 'favorites' &&
+        previousForFavorites.source !== 'favorites') {
+      tab.favoritesReturnId = previousForFavorites.id;
+      tab.favoritesReturnPath = isWelcome(previousForFavorites) ? null : previousForFavorites.image?.file?.path || null;
+    }
     const activation = ++activationSeq;
     if (isWelcome(tab)) {
       capture();
@@ -284,6 +290,42 @@ window.CVWorkspace = (() => {
     changed();
     return true;
   }
+  function disposeFavoritesTab(tab) {
+    if (!tab || !model.tabs.includes(tab) || edited(tab)) return;
+    clearHistory(tab);
+    model.close(tab.id, { remember: false });
+    prune();
+    render();
+    changed();
+  }
+  async function leaveFavoritesView() {
+    const tab = model.active;
+    if (!tab || tab.source !== 'favorites') {
+      state.showingFavs = false;
+      if (typeof syncFavoritesToggleButtonState === 'function') syncFavoritesToggleButtonState();
+      return false;
+    }
+    const origin = model.tabs.find(item => item.id === tab.favoritesReturnId &&
+      item !== tab && item.source !== 'favorites');
+    if (origin) {
+      if (await activate(origin.id, { force: true })) {
+        disposeFavoritesTab(tab);
+        return true;
+      }
+    }
+    if (tab.favoritesReturnPath) {
+      const returnPath = tab.favoritesReturnPath;
+      const opened = await openFiles([{
+        name: returnPath.split(/[\\/]/).pop(), path: returnPath, size: 0, type: ''
+      }], 0, { source: 'folder', reusePath: false, keepWelcome: true });
+      if (opened) {
+        disposeFavoritesTab(tab);
+        return true;
+      }
+    }
+    await activate(tab.id, { force: true, source: 'folder' });
+    return true;
+  }
   async function openFiles(files, initialIdx = 0, options = {}) {
     const accepted = Array.from(files).filter(window.CVFormats.isSupportedFile);
     if (!accepted.length) return false;
@@ -292,7 +334,7 @@ window.CVWorkspace = (() => {
     let insertion = Number.isInteger(options.insertAt) ? Math.max(0, options.insertAt) : null;
     // A welcome tab is a placeholder, like a new-tab page: opening files into
     // it replaces it in place instead of leaving an extra blank tab behind.
-    if (insertion === null && options.activate !== false && isWelcome(model.active)) {
+    if (insertion === null && options.activate !== false && options.keepWelcome !== true && isWelcome(model.active)) {
       const welcome = model.active;
       const index = model.tabs.indexOf(welcome);
       model.close(welcome.id, { remember: false });
@@ -576,16 +618,26 @@ window.CVWorkspace = (() => {
     const index = model.tabs.findIndex(tab => tab.id === id);
     const tab = model.tabs[index];
     const filePath = tab?.image?.file?.path || null;
+    const localPath = filePath && !window.CVYouTubeSource.isYouTube(tab.image) ? filePath : null;
     const favorite = !!filePath && (state.settings.app.favorites || []).includes(filePath);
     const duplicates = duplicateTabsToClose();
+    const copyTabPath = () => {
+      if (typeof window.copyText === 'function') void window.copyText(localPath);
+      else if (window.navigator?.clipboard?.writeText) void window.navigator.clipboard.writeText(localPath);
+    };
     return [
       ...(filePath ? [{
         label: text(favorite ? 'favorite_remove' : 'favorite_add'), icon: 'star',
         action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)
-      }, { type: 'separator' }] : []),
+      }, ...(localPath ? [
+        { label: text('menu_copy_file_path'), icon: 'copy', action: copyTabPath },
+        { label: text('menu_show'), icon: 'folder-open', action: () => window.electronAPI?.showItemInFolder?.(localPath) }
+      ] : []), { type: 'separator' }] : []),
       { label: text('tabs_close'), shortcut: 'Ctrl+W', icon: 'x', action: () => closeTabs([id]) },
       { label: text('tabs_close_others'), icon: 'x', enabled: model.tabs.length > 1,
         action: () => closeTabs(model.tabs.filter(tab => tab.id !== id).map(tab => tab.id)) },
+      { label: text('tabs_close_left'), icon: 'x', enabled: index > 0,
+        action: () => closeTabs(model.tabs.slice(0, index).map(tab => tab.id)) },
       { label: text('tabs_close_right'), icon: 'x', enabled: index < model.tabs.length - 1,
         action: () => closeTabs(model.tabs.slice(index + 1).map(tab => tab.id)) },
       { label: text('tabs_close_duplicates'), icon: 'copy', enabled: duplicates.length > 0,
@@ -1142,6 +1194,10 @@ window.CVWorkspace = (() => {
           const tab = model.open(image, { activate: false, view: item.view, source: item.source, reusePath: false });
           tab.id = item.id; tab.hiddenPaths = item.hiddenPaths; tab.scrollTop = item.scrollTop;
           tab.sidebarOpen = typeof item.sidebarOpen === 'boolean' ? item.sidebarOpen : null;
+          if (item.source === 'favorites') {
+            tab.favoritesReturnId = item.favoritesReturnId || null;
+            tab.favoritesReturnPath = item.favoritesReturnPath || null;
+          }
         }
         model.nextId = Math.max(0, ...model.tabs.map(tab => Number(tab.id.slice(4)))) + 1;
         const target = model.tabs.find(tab => tab.id === result.session.activeId) || model.tabs[0];
@@ -1643,7 +1699,7 @@ window.CVWorkspace = (() => {
     render();
   }
   return { model, history: imageHistory, get busy() { return busy; }, get ready() { return ready; }, capture, render,
-    activate, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
+    activate, leaveFavoritesView, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
     suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
     setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher, openWelcomeTab };

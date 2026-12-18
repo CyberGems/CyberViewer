@@ -419,13 +419,6 @@
   #btn-center {
     text-transform: uppercase;
   }
-
-  #btn-toggle-favs.active {
-    color: var(--cyber-star-ink) !important;
-    border-color: rgba(var(--cyber-star-rgb), 0.5) !important;
-    box-shadow: 0 0 10px rgba(var(--cyber-star-rgb), 0.4) !important;
-    text-shadow: 0 0 8px rgba(var(--cyber-star-rgb), 0.6);
-  }
   
   body.ghost-mode #topbar,
   body.ghost-mode #statusbar { 
@@ -1033,6 +1026,16 @@
   }
 
   .win-btn:hover { color: var(--cyber-win-hover-ink); background: rgba(var(--cyber-win-hover-tint-rgb),0.08); }
+  .win-btn.titlebar-favs-toggle.active {
+    color: var(--cyber-star-ink);
+    background: rgba(var(--cyber-star-rgb), 0.14);
+    border-color: rgba(var(--cyber-star-rgb), 0.42);
+  }
+  .win-btn.titlebar-favs-toggle.active:hover {
+    color: var(--cyber-star-ink);
+    background: rgba(var(--cyber-star-rgb), 0.22);
+  }
+  .win-btn.titlebar-favs-toggle.active .win-ico { fill: currentColor; }
   body.restore-pointer-pending #win-min:hover { color: var(--cyber-muted); background: none; }
   #win-close:hover { color: var(--cyber-win-close-ink); background: rgba(var(--cyber-win-close-tint-rgb),0.12); }
   /* Neutral crisp divider between the app controls and the window controls */
@@ -1675,91 +1678,6 @@
     color: var(--cyber-star-ink);
     text-shadow: 0 0 6px rgba(var(--cyber-star-rgb), 0.3);
   }
-  #sidebar-folder #btn-toggle-favs {
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
-    min-height: 28px;
-    padding: 0;
-    margin: 0;
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.14);
-    border-radius: var(--radius-sm);
-    background: rgba(var(--cyber-shell-rgb), 0.45);
-    color: color-mix(in srgb, var(--cyber-text) 72%, var(--cyber-muted));
-    box-shadow: none;
-    font-size: 15px;
-    letter-spacing: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.18s ease;
-  }
-  #sidebar-folder #btn-toggle-favs:hover:not(:disabled):not(.is-disabled) {
-    color: var(--cyber-star-ink);
-    background: rgba(var(--cyber-star-rgb), 0.12);
-    border-color: rgba(var(--cyber-star-rgb), 0.55);
-    box-shadow: 0 0 10px rgba(var(--cyber-star-rgb), 0.22);
-    transform: translateY(-1px);
-  }
-  #sidebar-folder #btn-toggle-favs.active {
-    color: var(--cyber-star-ink);
-    background: rgba(var(--cyber-star-rgb), 0.15);
-    border-color: rgba(var(--cyber-star-rgb), 0.65);
-    box-shadow: 0 0 12px rgba(var(--cyber-star-rgb), 0.28);
-  }
-  #sidebar-folder #btn-toggle-favs .fav-star {
-    font-size: 15px;
-    line-height: 1;
-  }
-  #sidebar-folder #btn-toggle-favs .fav-lbl {
-    display: none;
-  }
-
-  /* The folder path and Favorites action share this compact header. When the
-     pointer is over the action, suppress the parent path tooltip to avoid a
-     pair of overlapping bubbles. */
-  #sidebar-folder.cyber-tooltip.tooltip-bottom:has(#btn-toggle-favs:hover)::after,
-  #sidebar-folder.cyber-tooltip.tooltip-bottom:has(#btn-toggle-favs:hover)::before,
-  #sidebar-folder.cyber-tooltip.tooltip-bottom:has(#btn-toggle-favs:focus-visible)::after,
-  #sidebar-folder.cyber-tooltip.tooltip-bottom:has(#btn-toggle-favs:focus-visible)::before {
-    opacity: 0 !important;
-  }
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip::after,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right::after {
-    top: calc(100% + 6px);
-    bottom: auto;
-    left: 50% !important;
-    right: auto !important;
-    width: max-content;
-    max-width: min(220px, calc(100vw - 16px));
-    padding: 5px 8px;
-    background: rgba(var(--cyber-shell-rgb), 0.98) !important;
-    border: 1px solid var(--cyber-tip-edge);
-    box-shadow: var(--cyber-tip-shadow);
-    transform: translateX(-25%) translateY(-4px) !important;
-  }
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip::before,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right::before {
-    top: calc(100% + 0px);
-    bottom: auto;
-    left: 50% !important;
-    right: auto !important;
-    transform: translateX(-50%) translateY(-4px) !important;
-    border-width: 0 6px 6px 6px;
-    border-color: transparent transparent var(--cyber-tip-edge) transparent;
-  }
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip:hover::after,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip:focus-visible::after,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right:hover::after,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right:focus-visible::after {
-    transform: translateX(-25%) translateY(0) !important;
-  }
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip:hover::before,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip:focus-visible::before,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right:hover::before,
-  #sidebar-folder #btn-toggle-favs.cyber-tooltip.tooltip-align-right:focus-visible::before {
-    transform: translateX(-50%) translateY(0) !important;
-  }
 
   /* Narrow panel: path tooltip wraps under the header */
   #sidebar-folder.cyber-tooltip.tooltip-bottom::after {
@@ -2118,23 +2036,6 @@
     height: 16px;
     display: block;
     flex-shrink: 0;
-  }
-  #btn-toggle-favs.active:focus,
-  #btn-toggle-favs.active:focus-visible {
-    border-color: var(--cyber-star) !important;
-    box-shadow: 0 0 12px rgba(var(--cyber-star-rgb), 0.4) !important;
-  }
-  #btn-toggle-favs .fav-star {
-    flex-shrink: 0;
-    font-size: 11px;
-    line-height: 1;
-  }
-  #btn-toggle-favs .fav-lbl {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    letter-spacing: 0.35px;
   }
 
   /* Tooltips above bottom sidebar buttons — keep inside panel, never over lower chrome */
@@ -2844,6 +2745,7 @@
   }
   .welcome-recents-list {
     flex: 1 1 auto;
+    min-width: 0;
     min-height: 0;
     margin: 0;
     padding: 6px;
@@ -2851,14 +2753,17 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(var(--cyber-accent-rgb), 0.25) transparent;
   }
-  .welcome-recents-entry { min-width: 0; }
+  .welcome-recents-entry { flex: 0 0 auto; min-width: 0; }
   .welcome-recents-item {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -7663,7 +7568,6 @@
   body.ghost-mode .titlebar-filename { display: none; }
 
   #btn-shortcuts.hidden { display: none; }
-  #titlebar-properties-btn[hidden] { display: none; }
   #btn-shortcuts.open { color: var(--cyber-win-hover-ink); background: rgba(var(--cyber-win-hover-tint-rgb), 0.10); }
 
   /* Shortcuts-guide tooltip suppression while open is handled in ttSuppressedWhileOpen() */

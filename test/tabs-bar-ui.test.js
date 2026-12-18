@@ -185,6 +185,18 @@ describe('tab bar ui', () => {
     assert.match(workspace, /window\.toggleFavoritePath && window\.toggleFavoritePath\(filePath\)/);
   });
 
+  it('adds copy path, show in Explorer and close-left actions to the tab context menu', () => {
+    assert.match(workspace, /label: text\('menu_copy_file_path'\), icon: 'copy', action: copyTabPath/);
+    assert.match(workspace, /label: text\('menu_show'\), icon: 'folder-open', action: \(\) => window\.electronAPI\?\.showItemInFolder\?\.\(localPath\)/);
+    assert.match(workspace, /label: text\('tabs_close_left'\), icon: 'x', enabled: index > 0,/);
+    assert.match(workspace, /closeTabs\(model\.tabs\.slice\(0, index\)\.map\(tab => tab\.id\)\)/);
+    for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      assert.ok(ui[lang].tabs_close_left, `${lang}.tabs_close_left`);
+    }
+    assert.equal(ui.en.tabs_close_left, 'Close tabs to the left');
+    assert.equal(ui.es.tabs_close_left, 'Cerrar pestañas a la izquierda');
+  });
+
   it('offers a collapsible recent-files list beside the welcome card', () => {
     for (const key of ['welcome_recent_collapse', 'welcome_recent_expand']) {
       for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
@@ -198,12 +210,14 @@ describe('tab bar ui', () => {
     assert.match(appJs, /function renderWelcomeRecents\(\) \{/);
     assert.match(appJs, /function setWelcomeRecentsCollapsed\(collapsed\) \{/);
     assert.match(appJs, /window\.localStorage\.setItem\('cv_welcome_recents_collapsed', String\(welcomeRecentsCollapsed\)\)/);
-    assert.match(appJs, /setCyberTooltipWhenTruncated\(button, entryPath, pathNode\)/);
+    assert.match(appJs, /ttBind\(button\);\s*setCyberTooltipWhenTruncated\(button, entryPath, pathNode, \{ portaled: true \}\)/);
     assert.match(appJs, /\$\('btn-welcome-recents-collapse'\)\.addEventListener\('click', \(\) => \{[\s\S]*?setWelcomeRecentsCollapsed\(true\);[\s\S]*?\$\('btn-welcome-recents-expand'\)\?\.focus\(\);/);
     assert.match(appJs, /\$\('btn-welcome-recents-expand'\)\.addEventListener\('click', \(\) => \{[\s\S]*?setWelcomeRecentsCollapsed\(false\);[\s\S]*?\$\('btn-welcome-recents-collapse'\)\?\.focus\(\);/);
     assert.match(appCss, /#drop-zone \{[^}]*flex-direction: row;[^}]*\}/);
     assert.match(appCss, /\.welcome-recents\[hidden\], \.welcome-recents-expand\[hidden\] \{ display: none !important; \}/);
     assert.match(appCss, /\.welcome-recents-expand \{[^}]*position: absolute;[^}]*right: 18px;[^}]*top: 50%;[^}]*transform: translateY\(-50%\);/);
+    assert.match(appCss, /\.welcome-recents-list \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
+    assert.match(appCss, /\.welcome-recents-item \{[^}]*max-width: 100%;[^}]*min-width: 0;/);
     assert.doesNotMatch(html, /id="welcome-recents"[^>]*role="dialog"/);
   });
 
