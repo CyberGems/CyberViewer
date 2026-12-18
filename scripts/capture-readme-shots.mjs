@@ -1,8 +1,8 @@
 import { pathToFileURL } from 'node:url';
-// Captures the README screenshot pairs (main, settings search, adjust, audio,
-// video) from the real Electron app, in every requested language and the
-// default theme.
-// Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es]
+// Captures the README screenshot pairs (main, home, settings search, adjust,
+// audio, video) from the real Electron app, in every requested language and
+// the default theme, plus the main and home Light-theme twins.
+// Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es] [--views main,home,...]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,15 +33,20 @@ const NAMES = {
 
 const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
 const SETTINGS_SEARCH_QUERY = { en: 'tab', es: 'pestaña', de: 'Tab', fr: 'onglet', it: 'sched', pt: 'aba' };
+const ALL_VIEWS = ['main', 'home', 'settings-search', 'adjust', 'audio', 'video'];
 
 function parseArgs(argv) {
-  const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null };
+  const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null, views: ALL_VIEWS };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--out' && argv[i + 1]) opts.out = argv[++i];
     else if (arg === '--webp' && argv[i + 1]) opts.webp = argv[++i];
     else if (arg === '--langs' && argv[i + 1]) {
       opts.langs = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => SUPPORTED_LANGS.includes(s));
+    } else if (arg === '--views' && argv[i + 1]) {
+      const views = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => ALL_VIEWS.includes(s));
+      if (!views.length) throw new Error(`No valid views. Supported: ${ALL_VIEWS.join(', ')}`);
+      opts.views = views;
     }
   }
   if (!opts.langs.length) throw new Error(`No valid languages. Supported: ${SUPPORTED_LANGS.join(', ')}`);
@@ -450,7 +455,93 @@ async function captureSettingsSearch(win, outDir, lang, webpOut = null) {
   await win.waitForTimeout(200);
 }
 
-async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null) {
+async function captureHome(win, outDir, lang, theme, webpOut, images) {
+  await win.evaluate(async (items) => {
+    for (const item of [...items].reverse()) pushRecentFile(item.path);
+    window.electronAPI.saveSettings(state.settings.app);
+    setWelcomeRecentsCollapsed(false);
+    const welcome = window.CVWorkspace.model.tabs.find(tab => tab.welcome);
+    if (welcome) await window.CVWorkspace.activate(welcome.id, { force: true });
+    else await window.CVWorkspace.openWelcomeTab();
+    if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
+    await window.electronAPI.syncRecentThumbs(state.settings.app.recentFiles);
+    resetRecentThumbnailCache();
+  }, images);
+  await waitIdle(win);
+  await win.evaluate(() => {
+    const list = document.getElementById('image-tab-list');
+    const active = list?.querySelector('.image-tab-shell.active');
+    if (!list || !active) return;
+    const viewport = list.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    if (tab.left < viewport.left) list.scrollLeft -= viewport.left - tab.left + 4;
+    else if (tab.right > viewport.right) list.scrollLeft += tab.right - viewport.right + 4;
+    list.dispatchEvent(new Event('scroll'));
+  });
+  await win.waitForFunction((expected) => {
+    const active = window.CVWorkspace?.model?.active;
+    const panel = document.getElementById('welcome-recents');
+    const items = [...document.querySelectorAll('#welcome-recents-list .welcome-recents-item')];
+    const iconWraps = items.map(item => item.querySelector('.welcome-recents-item-icon'));
+    return !!active?.welcome && !!panel && !panel.hidden &&
+      items.length === expected &&
+      iconWraps.every(wrap => wrap?.classList.contains('has-thumb') &&
+        wrap.querySelector('.welcome-recents-thumb')?.naturalWidth > 0) &&
+      document.querySelectorAll('#drop-zone .drop-btn-icon .menu-ico').length === 2 &&
+      !state.sidebarOpen && !state.showingFavs;
+  }, images.length, { timeout: 45000 });
+  await assertScene(win, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) {
+      return { ok: false, why: `theme is ${document.documentElement.getAttribute('data-theme')}` };
+    }
+    if (!window.CVWorkspace?.model?.active?.welcome) return { ok: false, why: 'the Home tab is not active' };
+    if (state.sidebarOpen) return { ok: false, why: 'the sidebar is open on Home' };
+    if (state.showingFavs) return { ok: false, why: 'Favorites view is active on Home' };
+    const panel = document.getElementById('welcome-recents');
+    const list = document.getElementById('welcome-recents-list');
+    if (!panel || panel.hidden || !list) return { ok: false, why: 'the Recent panel is hidden' };
+    const items = [...list.querySelectorAll('.welcome-recents-item')];
+    if (items.length !== expected.count) return { ok: false, why: `the Recent list has ${items.length} items` };
+    if (items.some(item => !(item.querySelector('.welcome-recents-item-icon.has-thumb .welcome-recents-thumb')?.naturalWidth > 0))) {
+      return { ok: false, why: 'a Recent thumbnail is missing or not loaded' };
+    }
+    if (list.scrollWidth > list.clientWidth + 1) return { ok: false, why: 'the Recent list overflows horizontally' };
+    const strip = document.getElementById('image-tab-list');
+    const activeTab = strip?.querySelector('.image-tab-shell.active');
+    if (!strip || !activeTab) return { ok: false, why: 'the Home tab button is missing' };
+    const stripRect = strip.getBoundingClientRect();
+    const tabRect = activeTab.getBoundingClientRect();
+    if (tabRect.left < stripRect.left - 1 || tabRect.right > stripRect.right + 1) {
+      return { ok: false, why: 'the active Home tab is outside the visible tab strip' };
+    }
+    const paste = document.getElementById('btn-drop-paste');
+    const youtube = document.getElementById('btn-drop-youtube');
+    if (!paste?.querySelector('.drop-btn-icon .menu-ico') || !youtube?.querySelector('.drop-btn-icon .menu-ico')) {
+      return { ok: false, why: 'the Home action icons are missing' };
+    }
+    if (paste.querySelector('.drop-btn-label')?.textContent !== window.CVI18n.t('drop_paste')) {
+      return { ok: false, why: 'the Paste label is not localized' };
+    }
+    if (youtube.querySelector('.drop-btn-label')?.textContent !== window.CVI18n.t('drop_youtube')) {
+      return { ok: false, why: 'the YouTube label is not localized' };
+    }
+    return { ok: true };
+  }, 'Home scene', { lang, theme, count: images.length });
+  // Park the pointer and focus so no hover or focus ring is published.
+  await win.mouse.move(4, 4);
+  await win.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    if (typeof ttHide === 'function') ttHide();
+  });
+  await win.waitForTimeout(400);
+  const view = theme === LIGHT_THEME ? 'home-light' : 'home';
+  await capture(win, outDir, `${view}-${lang}.png`);
+  if (webpOut) await exportWebsiteWebp(outDir, webpOut, view, lang);
+}
+
+async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null, views = ALL_VIEWS) {
+  const selected = new Set(views);
   const ffmpeg = resolveFfmpeg();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-readme-'));
   // The sidebar header shows the folder name, so give the media folder the
@@ -485,111 +576,121 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
     await win.waitForTimeout(700);
     const originalTabs = await snapshotWorkspaceTabs(win);
     await prepareShowcaseTabs(win, images);
-    // The main shot shows the thumbnail sidebar, so reveal it first.
-    await win.evaluate(() => { if (!state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
-    await win.waitForFunction(() => state.sidebarOpen === true);
-    await win.waitForTimeout(700);
-    await assertScene(win, () => {
-      const img = document.getElementById('main-img');
-      const tabs = document.querySelectorAll('.image-tab-shell').length;
-      const star = document.querySelector('.image-tab-shell .image-tab-media-icon[data-media-type="star"]');
-      const list = document.getElementById('image-tab-list');
-      if (!document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
-      if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the featured image did not load' };
-      if (tabs < 7) return { ok: false, why: `only ${tabs} tabs are open` };
-      if (!star || star.hidden) return { ok: false, why: 'the Favorites tab star is missing' };
-      if (state.showingFavs) return { ok: false, why: 'the Favorites view is active instead of the folder view' };
-      if (!list || list.scrollWidth <= list.clientWidth + 1) return { ok: false, why: 'the tab strip does not overflow' };
-      if (!list.classList.contains('tab-fade-right')) return { ok: false, why: 'the clipped right edge is not faded' };
-      return { ok: true };
-    }, 'main viewer scene');
-    const mainView = theme === LIGHT_THEME ? 'main-light' : 'main';
-    await capture(win, outDir, `${mainView}-${lang}.png`);
-    if (webpOut) await exportWebsiteWebp(outDir, webpOut, mainView, lang);
+    if (selected.has('main')) {
+      // The main shot shows the thumbnail sidebar, so reveal it first.
+      await win.evaluate(() => { if (!state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
+      await win.waitForFunction(() => state.sidebarOpen === true);
+      await win.waitForTimeout(700);
+      await assertScene(win, () => {
+        const img = document.getElementById('main-img');
+        const tabs = document.querySelectorAll('.image-tab-shell').length;
+        const star = document.querySelector('.image-tab-shell .image-tab-media-icon[data-media-type="star"]');
+        const list = document.getElementById('image-tab-list');
+        if (!document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
+        if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the featured image did not load' };
+        if (tabs < 7) return { ok: false, why: `only ${tabs} tabs are open` };
+        if (!star || star.hidden) return { ok: false, why: 'the Favorites tab star is missing' };
+        if (state.showingFavs) return { ok: false, why: 'the Favorites view is active instead of the folder view' };
+        if (!list || list.scrollWidth <= list.clientWidth + 1) return { ok: false, why: 'the tab strip does not overflow' };
+        if (!list.classList.contains('tab-fade-right')) return { ok: false, why: 'the clipped right edge is not faded' };
+        return { ok: true };
+      }, 'main viewer scene');
+      const mainView = theme === LIGHT_THEME ? 'main-light' : 'main';
+      await capture(win, outDir, `${mainView}-${lang}.png`);
+      if (webpOut) await exportWebsiteWebp(outDir, webpOut, mainView, lang);
+    }
     await win.evaluate(() => { if (state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === false);
 
-    // The light twin only replaces the main pair; the media views are dark.
+    if (selected.has('home')) await captureHome(win, outDir, lang, theme, webpOut, images);
+
+    // The light run only publishes the main and Home twins; the media views are dark.
     if (theme !== THEME) return;
     await restoreShowcaseTabs(win, originalTabs);
 
     // Settings search across every tab with grouped results.
-    await captureSettingsSearch(win, outDir, lang, webpOut);
+    if (selected.has('settings-search')) await captureSettingsSearch(win, outDir, lang, webpOut);
 
-    // Adjustments panel with a live preview.
-    await win.locator('#btn-adjust').click();
-    await win.waitForFunction(() => document.getElementById('modal-adjust')?.classList.contains('active'));
-    await win.evaluate(() => {
-      const set = (id, value) => {
-        const el = document.getElementById(id);
-        el.value = String(value);
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      };
-      set('adj-brightness', 8);
-      set('adj-contrast', 14);
-      set('adj-saturation', 18);
-    });
-    await win.waitForTimeout(500);
-    await assertScene(win, () => {
-      const img = document.getElementById('main-img');
-      if (!document.getElementById('modal-adjust')?.classList.contains('active')) return { ok: false, why: 'the adjust modal is not open' };
-      if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the adjust preview image did not load' };
-      return { ok: true };
-    }, 'adjust scene');
-    await capture(win, outDir, `adjust-${lang}.png`);
-    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'adjust', lang);
-    await win.keyboard.press('Escape');
-    await win.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
+    if (selected.has('adjust')) {
+      // Adjustments panel with a live preview.
+      await win.locator('#btn-adjust').click();
+      await win.waitForFunction(() => document.getElementById('modal-adjust')?.classList.contains('active'));
+      await win.evaluate(() => {
+        const set = (id, value) => {
+          const el = document.getElementById(id);
+          el.value = String(value);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        set('adj-brightness', 8);
+        set('adj-contrast', 14);
+        set('adj-saturation', 18);
+      });
+      await win.waitForTimeout(500);
+      await assertScene(win, () => {
+        const img = document.getElementById('main-img');
+        if (!document.getElementById('modal-adjust')?.classList.contains('active')) return { ok: false, why: 'the adjust modal is not open' };
+        if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the adjust preview image did not load' };
+        return { ok: true };
+      }, 'adjust scene');
+      await capture(win, outDir, `adjust-${lang}.png`);
+      if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'adjust', lang);
+      await win.keyboard.press('Escape');
+      await win.waitForFunction(() => !document.getElementById('modal-adjust')?.classList.contains('active'));
+    }
 
-    // Audio player with the spectrum visualizer and the equalizer open.
-    const audioPath = path.join(mediaDir, NAMES[lang].audio);
-    const audioSize = writeSampleAudio(audioPath);
-    await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: audioPath, name: NAMES[lang].audio, size: audioSize });
-    await waitIdle(win);
-    await win.waitForFunction(() => !document.getElementById('audio-stage')?.hidden);
-    await win.waitForFunction(() => document.body.classList.contains('waveform-ready'), null, { timeout: 30000 });
-    await win.waitForTimeout(800);
-    await win.locator('#audio-equalizer-toggle').click();
-    await win.waitForFunction(() => !document.getElementById('audio-equalizer-panel')?.hidden);
-    await win.evaluate(() => {
-      const power = document.getElementById('audio-equalizer-power');
-      if (power.getAttribute('aria-checked') !== 'true') power.click();
-    });
-    await win.evaluate(() => {
-      const preset = document.getElementById('audio-equalizer-preset');
-      preset.value = 'electronic';
-      preset.dispatchEvent(new Event('input', { bubbles: true }));
-      preset.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await win.waitForTimeout(1200);
-    await assertScene(win, () => {
-      if (document.getElementById('audio-stage')?.hidden) return { ok: false, why: 'the audio stage is hidden' };
-      if (!document.body.classList.contains('waveform-ready')) return { ok: false, why: 'the waveform never became ready' };
-      if (document.getElementById('audio-equalizer-panel')?.hidden) return { ok: false, why: 'the equalizer panel is hidden' };
-      return { ok: true };
-    }, 'audio scene');
-    await capture(win, outDir, `audio-${lang}.png`);
-    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'audio', lang);
-    await win.locator('#audio-equalizer-close').click();
+    if (selected.has('audio')) {
+      // Audio player with the spectrum visualizer and the equalizer open.
+      const audioPath = path.join(mediaDir, NAMES[lang].audio);
+      const audioSize = writeSampleAudio(audioPath);
+      await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: audioPath, name: NAMES[lang].audio, size: audioSize });
+      await waitIdle(win);
+      await win.waitForFunction(() => !document.getElementById('audio-stage')?.hidden);
+      await win.waitForFunction(() => document.body.classList.contains('waveform-ready'), null, { timeout: 30000 });
+      await win.waitForTimeout(800);
+      await win.locator('#audio-equalizer-toggle').click();
+      await win.waitForFunction(() => !document.getElementById('audio-equalizer-panel')?.hidden);
+      await win.evaluate(() => {
+        const power = document.getElementById('audio-equalizer-power');
+        if (power.getAttribute('aria-checked') !== 'true') power.click();
+      });
+      await win.evaluate(() => {
+        const preset = document.getElementById('audio-equalizer-preset');
+        preset.value = 'electronic';
+        preset.dispatchEvent(new Event('input', { bubbles: true }));
+        preset.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await win.waitForTimeout(1200);
+      await assertScene(win, () => {
+        if (document.getElementById('audio-stage')?.hidden) return { ok: false, why: 'the audio stage is hidden' };
+        if (!document.body.classList.contains('waveform-ready')) return { ok: false, why: 'the waveform never became ready' };
+        if (document.getElementById('audio-equalizer-panel')?.hidden) return { ok: false, why: 'the equalizer panel is hidden' };
+        return { ok: true };
+      }, 'audio scene');
+      await capture(win, outDir, `audio-${lang}.png`);
+      if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'audio', lang);
+      await win.locator('#audio-equalizer-close').click();
+    }
 
-    // Video player.
-    const videoPath = path.join(mediaDir, NAMES[lang].video);
-    const videoSize = writeSampleVideo(ffmpeg, images[0].path, videoPath);
-    await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: videoPath, name: NAMES[lang].video, size: videoSize });
-    await waitIdle(win);
-    await win.waitForFunction(() => window.CVVideo?.element?.readyState >= 2, null, { timeout: 30000 });
-    await win.evaluate(() => window.CVVideo.element.play());
-    await win.waitForTimeout(2200);
-    // Hover inside the real viewport so the transport controls stay visible.
-    const viewport = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
-    await win.mouse.move(viewport.width / 2, viewport.height - 100);
-    await assertScene(win, () => {
-      if ((window.CVVideo?.element?.readyState ?? 0) < 2) return { ok: false, why: 'the video never became ready' };
-      if (window.CVVideo?.element?.paused) return { ok: false, why: 'the video is paused in the capture' };
-      return { ok: true };
-    }, 'video scene');
-    await capture(win, outDir, `video-${lang}.png`);
-    if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'video', lang);
+    if (selected.has('video')) {
+      // Video player.
+      const videoPath = path.join(mediaDir, NAMES[lang].video);
+      const videoSize = writeSampleVideo(ffmpeg, images[0].path, videoPath);
+      await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: videoPath, name: NAMES[lang].video, size: videoSize });
+      await waitIdle(win);
+      await win.waitForFunction(() => window.CVVideo?.element?.readyState >= 2, null, { timeout: 30000 });
+      await win.evaluate(() => window.CVVideo.element.play());
+      await win.waitForTimeout(2200);
+      // Hover inside the real viewport so the transport controls stay visible.
+      const viewport = await win.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+      await win.mouse.move(viewport.width / 2, viewport.height - 100);
+      await assertScene(win, () => {
+        if ((window.CVVideo?.element?.readyState ?? 0) < 2) return { ok: false, why: 'the video never became ready' };
+        if (window.CVVideo?.element?.paused) return { ok: false, why: 'the video is paused in the capture' };
+        return { ok: true };
+      }, 'video scene');
+      await capture(win, outDir, `video-${lang}.png`);
+      if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'video', lang);
+    }
   } finally {
     if (app) await app.close().catch(() => {});
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -607,7 +708,7 @@ async function main() {
   for (const lang of opts.langs) {
     console.log(`Capturing ${lang}...`);
     for (const theme of [THEME, LIGHT_THEME]) {
-      await captureLanguage(null, outDir, lang, theme, webpOut);
+      await captureLanguage(null, outDir, lang, theme, webpOut, opts.views);
     }
   }
   console.log(`Captured ${opts.langs.length} language(s) -> ${outDir}`);

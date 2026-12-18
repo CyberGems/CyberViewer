@@ -86,6 +86,11 @@ Open a photo, a video or an audio track and it appears in the same window, at fu
 <p align="center"><em>Multi-tab image viewer with a folder thumbnail strip, fit and 1:1 controls, quick editing icons and a status bar with zoom, dimensions and file size.</em></p>
 
 <p align="center">
+  <img src="./docs/screenshots/home-en.png" alt="CyberViewer Home screen with Open, Paste image and YouTube link buttons and a collapsible Recent list showing file thumbnails" />
+</p>
+<p align="center"><em>Home tab with quick Open, Paste image and YouTube link actions, shared action icons and a collapsible Recent list with file thumbnails.</em></p>
+
+<p align="center">
   <img src="./docs/screenshots/audio-en.png" alt="CyberViewer audio playback view with real-time spectrum bars, track waveform seek bar, and floating 10-band equalizer" />
 </p>
 <p align="center"><em>Built-in audio player with real-time spectrum visualizer, full-track waveform seek bar, and 10-band graphic equalizer.</em></p>
