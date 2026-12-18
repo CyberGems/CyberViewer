@@ -28,8 +28,22 @@ describe('tab bar ui', () => {
     assert.match(workspace, /mediaIcon\.hidden = state\.settings\.app\.showTabMediaIcons === false/);
     assert.match(tabsCss, /\.image-tab-media-icon\[hidden\] \{ display: none; \}/);
     assert.match(workspace, /title\.append\(icon, nameNode\)/);
-    assert.match(workspace, /icon\.append\(iconSvg\(mediaTypeForTab\(tab\)\)\)/);
+    assert.match(workspace, /icon\.append\(iconSvg\(mediaType\)\)/);
     assert.match(tabsCss, /\.tab-switcher-item-icon\[hidden\] \{ display: none; \}/);
+  });
+  it('marks the Favorites tab with a themed star that follows its view source', () => {
+    assert.match(workspace, /function mediaTypeForTab\(tab\) \{\s*if \(isWelcome\(tab\)\) return 'tab-new';\s*if \(tab\.source === 'favorites'\) return 'star';/);
+    assert.match(workspace, /mediaIcon\.hidden = state\.settings\.app\.showTabMediaIcons === false && mediaType !== 'star';/);
+    assert.match(workspace, /icon\.hidden = state\.settings\.app\.showTabMediaIcons === false && mediaType !== 'star';/);
+    assert.match(workspace, /icon: tab\.source === 'favorites' \? 'star' : 'file'/);
+    assert.match(tabsCss, /\.image-tab-media-icon\[data-media-type='star'\] \{ color: var\(--cyber-star-ink\); \}/);
+    assert.match(tabsCss, /\.image-tab-media-icon\[data-media-type='star'\] \.menu-ico \{ fill: currentColor; \}/);
+    assert.match(tabsCss, /\.image-tab-shell\.active \.image-tab-media-icon\[data-media-type='star'\] \{ color: var\(--cyber-star-ink\); \}/);
+    assert.match(tabsCss, /\.tab-switcher-item-icon\[data-media-type='star'\] \{ color: var\(--cyber-star-ink\); \}/);
+    assert.match(tabsCss, /\.tab-switcher-item\.active \.tab-switcher-item-icon\[data-media-type='star'\] \{ color: var\(--cyber-star-ink\); \}/);
+  });
+  it('closes the sidebar on Home without overwriting the outgoing tab state', () => {
+    assert.match(workspace, /if \(isWelcome\(tab\)\) \{\s*capture\(\);[\s\S]*?setSidebarOpen\(false, \{ persist: false, scan: false \}\);/);
   });
   it('renders the full tab path and each state on its own icon row', () => {
     assert.equal(ui.en.tabs_also_open, 'Duplicate tab');
@@ -38,7 +52,7 @@ describe('tab bar ui', () => {
     assert.match(appJs, /function ttRenderRows\(rows\)/);
     assert.match(appJs, /label\.textContent = row\.text;/);
     assert.match(appJs, /ttCard\.classList\.toggle\('is-rich'/);
-    assert.match(workspace, /const rows = \[\{ icon: 'file', text: tab\.image\.file\.path \|\| tab\.image\.file\.name \}\];/);
+    assert.match(workspace, /const rows = \[\{ icon: tab\.source === 'favorites' \? 'star' : 'file', text: tab\.image\.file\.path \|\| tab\.image\.file\.name \}\];/);
     assert.match(workspace, /if \(duplicate\) rows\.push\(\{ icon: 'copy', text: text\('tabs_also_open'\) \}\);/);
     assert.match(workspace, /if \(sidebarOpen\) rows\.push\(\{ icon: 'sidebar-dot', text: text\('tabs_sidebar_open'\) \}\);/);
     assert.match(workspace, /setCyberTooltipRows\(button, rows\);/);
@@ -185,13 +199,16 @@ describe('tab bar ui', () => {
     assert.match(workspace, /window\.toggleFavoritePath && window\.toggleFavoritePath\(filePath\)/);
   });
 
-  it('adds copy path, show in Explorer and close-left actions to the tab context menu', () => {
+  it('adds copy name, copy path, show in Explorer and close-left actions to the tab context menu', () => {
+    assert.match(workspace, /label: text\('menu_copy_file_name'\), icon: 'file', action: copyTabName/);
+    assert.match(workspace, /window\.copyFileName\(localPath\)/);
     assert.match(workspace, /label: text\('menu_copy_file_path'\), icon: 'copy', action: copyTabPath/);
     assert.match(workspace, /label: text\('menu_show'\), icon: 'folder-open', action: \(\) => window\.electronAPI\?\.showItemInFolder\?\.\(localPath\)/);
     assert.match(workspace, /label: text\('tabs_close_left'\), icon: 'x', enabled: index > 0,/);
     assert.match(workspace, /closeTabs\(model\.tabs\.slice\(0, index\)\.map\(tab => tab\.id\)\)/);
     for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
       assert.ok(ui[lang].tabs_close_left, `${lang}.tabs_close_left`);
+      assert.ok(ui[lang].menu_copy_file_name, `${lang}.menu_copy_file_name`);
     }
     assert.equal(ui.en.tabs_close_left, 'Close tabs to the left');
     assert.equal(ui.es.tabs_close_left, 'Cerrar pestañas a la izquierda');
@@ -221,13 +238,21 @@ describe('tab bar ui', () => {
     assert.doesNotMatch(html, /id="welcome-recents"[^>]*role="dialog"/);
   });
 
-  it('shows edge navigation only while the strip overflows', () => {
+  it('shows edge navigation and fade only while the strip overflows toward that side', () => {
     assert.match(html, /id="image-tabs-scroll-left"/);
     assert.match(html, /id="image-tabs-scroll-right"/);
     assert.match(workspace, /function syncTabOverflow\(\) \{/);
-    assert.match(workspace, /const overflowing = list\.scrollWidth > list\.clientWidth \+ 1;/);
+    assert.match(workspace, /const maxScroll = Math\.max\(0, list\.scrollWidth - list\.clientWidth\);/);
+    assert.match(workspace, /const overflowing = maxScroll > 1;/);
+    assert.match(workspace, /const atStart = list\.scrollLeft <= 1;/);
+    assert.match(workspace, /const atEnd = list\.scrollLeft >= maxScroll - 1;/);
+    assert.match(workspace, /list\.classList\.toggle\('tab-fade-left', overflowing && !atStart\);/);
+    assert.match(workspace, /list\.classList\.toggle\('tab-fade-right', overflowing && !atEnd\);/);
     assert.match(workspace, /tabList\.addEventListener\('scroll', syncTabOverflow, \{ passive: true \}\)/);
     assert.match(tabsCss, /\.tab-bar-nav-btn\[hidden\] \{ display: none; \}/);
+    assert.match(tabsCss, /#image-tab-list\.tab-fade-left \{[\s\S]*?mask-image: linear-gradient\(to right, transparent 0, #000 30px\);/);
+    assert.match(tabsCss, /#image-tab-list\.tab-fade-right \{[\s\S]*?mask-image: linear-gradient\(to left, transparent 0, #000 30px\);/);
+    assert.match(tabsCss, /#image-tab-list\.tab-fade-left\.tab-fade-right \{[\s\S]*?calc\(100% - 30px\)/);
   });
 
   it('scrolls the tab strip smoothly with normalized wheel deltas', () => {

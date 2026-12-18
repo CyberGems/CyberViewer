@@ -218,6 +218,10 @@ window.CVWorkspace = (() => {
     const activation = ++activationSeq;
     if (isWelcome(tab)) {
       capture();
+      // Home has no folder to browse, so the sidebar is never part of this
+      // view. The outgoing tab already captured its own state, and closing
+      // without persist keeps the current tab's saved answer intact.
+      if (typeof setSidebarOpen === 'function') setSidebarOpen(false, { persist: false, scan: false });
       if (model.active?.image) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
       model.activate(id);
       suspended = false;
@@ -625,11 +629,20 @@ window.CVWorkspace = (() => {
       if (typeof window.copyText === 'function') void window.copyText(localPath);
       else if (window.navigator?.clipboard?.writeText) void window.navigator.clipboard.writeText(localPath);
     };
+    const copyTabName = () => {
+      if (!localPath) return;
+      if (typeof window.copyFileName === 'function') { window.copyFileName(localPath); return; }
+      const name = localPath.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+      if (!name) return;
+      if (typeof window.copyText === 'function') void window.copyText(name, 'toast_name_copied', 'toast_copy_name_error');
+      else if (window.navigator?.clipboard?.writeText) void window.navigator.clipboard.writeText(name);
+    };
     return [
       ...(filePath ? [{
         label: text(favorite ? 'favorite_remove' : 'favorite_add'), icon: 'star',
         action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)
       }, ...(localPath ? [
+        { label: text('menu_copy_file_name'), icon: 'file', action: copyTabName },
         { label: text('menu_copy_file_path'), icon: 'copy', action: copyTabPath },
         { label: text('menu_show'), icon: 'folder-open', action: () => window.electronAPI?.showItemInFolder?.(localPath) }
       ] : []), { type: 'separator' }] : []),
@@ -667,13 +680,19 @@ window.CVWorkspace = (() => {
     const right = $('image-tabs-scroll-right');
     const list = $('image-tab-list');
     if (!left || !right || !list) return;
-    const overflowing = list.scrollWidth > list.clientWidth + 1;
+    const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+    const overflowing = maxScroll > 1;
+    const atStart = list.scrollLeft <= 1;
+    const atEnd = list.scrollLeft >= maxScroll - 1;
     // Always visible while overflowing; disabled at their end of the strip so
     // they cannot vanish mid-interaction and cause mis-clicks.
     left.hidden = !overflowing;
     right.hidden = !overflowing;
-    left.disabled = list.scrollLeft <= 1;
-    right.disabled = list.scrollLeft >= list.scrollWidth - list.clientWidth - 1;
+    left.disabled = atStart;
+    right.disabled = atEnd;
+    // Fade only the clipped side, matching the edge navigation state.
+    list.classList.toggle('tab-fade-left', overflowing && !atStart);
+    list.classList.toggle('tab-fade-right', overflowing && !atEnd);
   }
   function revealActiveTab() {
     const list = $('image-tab-list');
@@ -941,7 +960,9 @@ window.CVWorkspace = (() => {
         mediaIcon.replaceChildren(cachedMediaIcon(mediaType));
         mediaIcon.dataset.mediaType = mediaType;
       }
-      mediaIcon.hidden = state.settings.app.showTabMediaIcons === false;
+      // The Favorites star identifies the view, not a media type, so the
+      // media icon preference never hides it.
+      mediaIcon.hidden = state.settings.app.showTabMediaIcons === false && mediaType !== 'star';
       button.setAttribute('aria-label', name + (edited(tab) ? ` (${text('tabs_unsaved')})` : '') +
         (duplicate ? ` (${text('tabs_also_open')})` : '') +
         (sidebarOpen ? ` (${text('tabs_sidebar_open')})` : ''));
@@ -977,13 +998,14 @@ window.CVWorkspace = (() => {
     const shell = button.closest('.image-tab-shell');
     const duplicate = shell?.classList.contains('duplicate');
     const sidebarOpen = shell?.classList.contains('sidebar-open');
-    const rows = [{ icon: 'file', text: tab.image.file.path || tab.image.file.name }];
+    const rows = [{ icon: tab.source === 'favorites' ? 'star' : 'file', text: tab.image.file.path || tab.image.file.name }];
     if (duplicate) rows.push({ icon: 'copy', text: text('tabs_also_open') });
     if (sidebarOpen) rows.push({ icon: 'sidebar-dot', text: text('tabs_sidebar_open') });
     setCyberTooltipRows(button, rows);
   }
   function mediaTypeForTab(tab) {
     if (isWelcome(tab)) return 'tab-new';
+    if (tab.source === 'favorites') return 'star';
     return window.CVYouTubeSource.isYouTube(tab.image) ? 'youtube'
       : window.CVFormats.isAudio(tab.image) ? 'audio'
       : window.CVFormats.isVideo(tab.image) ? 'video' : 'image';
@@ -1063,10 +1085,12 @@ window.CVWorkspace = (() => {
       const open = document.createElement('button');
       open.type = 'button'; open.className = 'tab-switcher-item-open';
       const title = document.createElement('span'); title.className = 'tab-switcher-item-title';
+      const mediaType = mediaTypeForTab(tab);
       const icon = document.createElement('span'); icon.className = 'tab-switcher-item-icon';
       icon.setAttribute('aria-hidden', 'true');
-      icon.hidden = state.settings.app.showTabMediaIcons === false;
-      if (!icon.hidden) icon.append(iconSvg(mediaTypeForTab(tab)));
+      icon.dataset.mediaType = mediaType;
+      icon.hidden = state.settings.app.showTabMediaIcons === false && mediaType !== 'star';
+      if (!icon.hidden) icon.append(iconSvg(mediaType));
       const nameNode = document.createElement('span'); nameNode.className = 'tab-switcher-item-name'; nameNode.textContent = name;
       title.append(icon, nameNode);
       const filePath = document.createElement('small'); filePath.textContent = subline;

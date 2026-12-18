@@ -403,19 +403,52 @@ app.whenReady().then(async () => {
         applyAppearanceTheme(theme, '#00d4ff');
         await new Promise(resolve => setTimeout(resolve, 360));
         const style = getComputedStyle($('btn-toggle-favs'));
+        const tabStar = document.querySelector('.image-tab-shell.active .image-tab-media-icon[data-media-type="star"]');
         results[theme] = { color: style.color, background: style.backgroundColor,
-          fill: getComputedStyle(document.querySelector('#btn-toggle-favs .win-ico')).fill };
+          fill: getComputedStyle(document.querySelector('#btn-toggle-favs .win-ico')).fill,
+          tabStarColor: tabStar ? getComputedStyle(tabStar).color : '',
+          tabStarFill: tabStar?.querySelector('.menu-ico') ? getComputedStyle(tabStar.querySelector('.menu-ico')).fill : '' };
       }
       applyAppearanceTheme('cyberviewer', '#00d4ff');
       return results;`);
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       assert.equal(favToggleThemes[theme].fill, favToggleThemes[theme].color,
         `the active titlebar Favorites star fills with its themed ink (${theme})`);
+      assert.equal(favToggleThemes[theme].tabStarColor, favToggleThemes[theme].color,
+        `the Favorites tab star uses the themed star ink (${theme})`);
+      assert.equal(favToggleThemes[theme].tabStarFill, favToggleThemes[theme].color,
+        `the Favorites tab star fills with its themed ink (${theme})`);
       assert.notEqual(favToggleThemes[theme].background, 'rgba(0, 0, 0, 0)',
         `the active titlebar Favorites toggle has a themed background (${theme})`);
     }
     assert.notEqual(favToggleThemes.cyberviewer.color, favToggleThemes.gray.color);
     assert.notEqual(favToggleThemes.gray.color, favToggleThemes.light.color);
+    const favTabStar = await evaluate(`const active = window.CVWorkspace.model.active;
+      const icon = document.querySelector('.image-tab-shell[data-tab-id="' + active.id + '"] .image-tab-media-icon');
+      $('tab-switcher').hidden = true; $('image-tabs-list-btn').click();
+      const row = document.querySelector('.tab-switcher-item.active .tab-switcher-item-icon');
+      const result = {
+        tabType: icon?.dataset.mediaType, tabVisible: icon ? !icon.hidden : false, tabSvg: !!icon?.querySelector('svg'),
+        switcherType: row?.dataset.mediaType, switcherVisible: row ? !row.hidden : false, switcherSvg: !!row?.querySelector('svg')
+      };
+      window.CVWorkspace.closeSwitcher();
+      const beforeSetting = state.settings.app.showTabMediaIcons;
+      state.settings.app.showTabMediaIcons = false;
+      window.CVWorkspace.render();
+      const otherIcon = document.querySelector('.image-tab-shell:not(.active) .image-tab-media-icon');
+      $('image-tabs-list-btn').click();
+      const hiddenRow = document.querySelector('.tab-switcher-item.active .tab-switcher-item-icon');
+      result.hiddenSetting = { tabStar: icon.hidden, otherMedia: otherIcon?.hidden, switcherStar: hiddenRow?.hidden };
+      window.CVWorkspace.closeSwitcher();
+      state.settings.app.showTabMediaIcons = beforeSetting;
+      window.CVWorkspace.render();
+      return result;`);
+    assert.equal(favTabStar.tabType, 'star', 'the Favorites tab uses the star media type');
+    assert.equal(favTabStar.tabVisible && favTabStar.tabSvg, true, 'the Favorites tab renders a visible star icon');
+    assert.equal(favTabStar.switcherType, 'star', 'the tab switcher marks the Favorites tab with a star');
+    assert.equal(favTabStar.switcherVisible && favTabStar.switcherSvg, true, 'the tab switcher renders the Favorites star');
+    assert.deepEqual(favTabStar.hiddenSetting, { tabStar: false, otherMedia: true, switcherStar: false },
+      'the Favorites star stays visible when media type icons are hidden');
     await evaluate('await toggleFavoritesView();'); await loaded();
     assert.equal(await evaluate('return state.showingFavs;'), false);
     const favoriteExit = await evaluate(`return { tabs: window.CVWorkspace.model.tabs.length,
@@ -430,6 +463,25 @@ app.whenReady().then(async () => {
       tabs: 3, activeId: 'tab-3', activePath: files[2], favoritesTabs: 0,
       pressed: 'false', active: false, label: favoriteExit.expected, expected: favoriteExit.expected
     }, 'leaving Favorites returns to the same folder image and closes the temporary view tab');
+
+    // Opening Home after leaving Favorites never inherits the empty sidebar
+    // left by the panel; returning to the folder tab restores its own state.
+    await evaluate("setSidebarOpen(true, { scan: false });");
+    const originBeforeHome = await evaluate("return { tabId: window.CVWorkspace.model.activeId, saved: window.CVWorkspace.model.active.sidebarOpen };");
+    assert.equal(originBeforeHome.saved, true, 'the folder tab records its open sidebar before Home');
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.active?.welcome === true;'), 'plus opens Home for the sidebar check');
+    const homeId = await evaluate('return window.CVWorkspace.model.activeId;');
+    await waitFor(() => evaluate(`return !state.sidebarOpen && !document.body.classList.contains('sidebar-open') &&
+      $('sidebar').getBoundingClientRect().width < 1;`), 'Home collapses the sidebar completely');
+    assert.equal(await evaluate("return window.CVWorkspace.model.tabs.find(tab => tab.id === " + JSON.stringify(originBeforeHome.tabId) + ").sidebarOpen;"), true,
+      'Home leaves the outgoing tab saved sidebar state untouched');
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(originBeforeHome.tabId) + ');');
+    await loaded();
+    await waitFor(() => evaluate("return state.sidebarOpen && document.body.classList.contains('sidebar-open');"),
+      'returning from Home restores the folder sidebar state');
+    await evaluate('window.CVWorkspace.closeTabs([' + JSON.stringify(homeId) + ']);');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 3;'), 'Home tab closes after the sidebar check');
 
     await evaluate("openConfig(); $('cfg-restore-session').click();");
     await waitFor(() => evaluate('return state.settings.app.restoreSession === true;'), 'session preference autosave');
@@ -589,6 +641,20 @@ app.whenReady().then(async () => {
       return { scrollLeft: list.scrollLeft, viewport: viewport.toJSON(), tab: tab.toJSON() };`);
     assert.ok(afterResize.tab.left >= afterResize.viewport.left - 1 && afterResize.tab.right <= afterResize.viewport.right + 1,
       'active tab should be visible after the strip is laid out again: ' + JSON.stringify(afterResize));
+    await evaluate("const list = $('image-tab-list'); list.scrollLeft = 0; list.dispatchEvent(new Event('scroll'));");
+    await waitFor(() => evaluate(`const list = $('image-tab-list');
+      return !list.classList.contains('tab-fade-left') && list.classList.contains('tab-fade-right');`),
+      'right edge fades at the start of the overflowing strip');
+    await evaluate("const list = $('image-tab-list'); list.scrollLeft = 120; list.dispatchEvent(new Event('scroll'));");
+    await waitFor(() => evaluate(`const list = $('image-tab-list');
+      return list.classList.contains('tab-fade-left') && list.classList.contains('tab-fade-right');`),
+      'both edges fade while tabs are clipped on both sides');
+    const fadeMask = await evaluate("const list = $('image-tab-list'); return getComputedStyle(list).maskImage || getComputedStyle(list).webkitMaskImage;");
+    assert.match(String(fadeMask), /linear-gradient/, 'the fade uses a real CSS mask');
+    await evaluate("const list = $('image-tab-list'); list.scrollLeft = list.scrollWidth; list.dispatchEvent(new Event('scroll'));");
+    await waitFor(() => evaluate(`const list = $('image-tab-list');
+      return list.classList.contains('tab-fade-left') && !list.classList.contains('tab-fade-right');`),
+      'left edge fades at the end of the overflowing strip');
     console.log('PASS overflow: active tab remains visible after restoring 40 tabs and resizing');
 
     const wheelMotion = await evaluate(`return new Promise(resolve => {
@@ -1800,16 +1866,24 @@ app.whenReady().then(async () => {
       const active = model.active;
       const filePath = active.image.file.path;
       const menu = window.CVWorkspace.contextMenu(active.id);
+      const copyNameItem = menu.find(item => item.label === CVI18n.t('menu_copy_file_name'));
       const copyItem = menu.find(item => item.label === CVI18n.t('menu_copy_file_path'));
       const showItem = menu.find(item => item.label === CVI18n.t('menu_show'));
       const closeLeftItem = menu.find(item => item.label === CVI18n.t('tabs_close_left'));
       let copied = '';
+      let copiedName = '';
       const originalCopyText = window.copyText;
-      window.copyText = value => { copied = value; return Promise.resolve(true); };
+      window.copyText = value => {
+        if (value === filePath) copied = value;
+        else copiedName = value;
+        return Promise.resolve(true);
+      };
+      copyNameItem?.action();
       copyItem?.action();
       window.copyText = originalCopyText;
       return {
-        copied, filePath,
+        copied, copiedName, filePath,
+        copyNameIcon: copyNameItem?.icon,
         copyIcon: copyItem?.icon,
         showIcon: showItem?.icon,
         showLabel: showItem?.label,
@@ -1821,17 +1895,21 @@ app.whenReady().then(async () => {
       };`);
     assert.deepEqual({
       copied: tabMenuActions.copied,
+      copiedName: tabMenuActions.copiedName,
       filePath: tabMenuActions.filePath,
+      copyNameIcon: tabMenuActions.copyNameIcon,
       copyIcon: tabMenuActions.copyIcon,
       showIcon: tabMenuActions.showIcon,
       showLabel: tabMenuActions.showLabel
     }, {
       copied: tabMenuActions.filePath,
+      copiedName: 'welcome-file.png',
       filePath: tabMenuActions.filePath,
+      copyNameIcon: 'file',
       copyIcon: 'copy',
       showIcon: 'folder-open',
       showLabel: await evaluate("return CVI18n.t('menu_show');")
-    }, 'the tab context menu copies the file path and exposes Show in Explorer');
+    }, 'the tab context menu copies the file name and path and exposes Show in Explorer');
     assert.equal(tabMenuActions.closeLeftLabel, tabMenuActions.expectedCloseLeft);
     assert.equal(tabMenuActions.closeLeftEnabled, tabMenuActions.index > 0);
     await evaluate(`const model = window.CVWorkspace.model;
