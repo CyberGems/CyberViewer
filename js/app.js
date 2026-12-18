@@ -403,6 +403,7 @@ const state = {
       imageOutline: false,
       recentFiles: [],
       recentFolders: [],
+      recentLabels: {},
       // Slideshow
       slideshowIntervalMs: 3000,
       slideshowLoop: true,
@@ -1358,6 +1359,37 @@ function fileNameFromPath(filePath) {
   return parts[parts.length - 1] || filePath;
 }
 
+function recentIsYouTube(entry) {
+  return !!(window.CVYouTubeSource && window.CVYouTubeSource.isYouTube(entry));
+}
+
+function recentEntryKey(entry) {
+  const value = String(entry || '');
+  // YouTube video IDs are case-sensitive; filesystem paths are not.
+  return recentIsYouTube(value) ? value : value.toLowerCase();
+}
+
+function getRecentLabels() {
+  const labels = state.settings && state.settings.app && state.settings.app.recentLabels;
+  return labels && typeof labels === 'object' && !Array.isArray(labels) ? labels : {};
+}
+
+function recentEntryName(entry) {
+  if (recentIsYouTube(entry)) {
+    const label = getRecentLabels()[entry];
+    if (typeof label === 'string' && label.trim()) return label;
+    const source = window.CVYouTubeSource.from(entry);
+    return CVI18n.t(source?.playlistId ? 'props_youtube_playlist' : 'props_youtube_video');
+  }
+  return fileNameFromPath(entry);
+}
+
+function recentEntryIcon(entry) {
+  if (recentIsYouTube(entry)) return 'youtube';
+  const formats = window.CVFormats || {};
+  return formats.isAudio?.(entry) ? 'audio' : formats.isVideo?.(entry) ? 'video' : 'image';
+}
+
 // ── WELCOME SCREEN: COLLAPSIBLE RECENT FILES ──
 let welcomeRecentsCollapsed = false;
 try {
@@ -1387,7 +1419,8 @@ function renderWelcomeRecents() {
     welcomeRecentsSignature = '';
     return;
   }
-  const signature = entries.join('\n') + '\n' + (welcomeRecentsCollapsed ? 'collapsed' : 'expanded');
+  const signature = entries.map(entry => entry + '\t' + (getRecentLabels()[entry] || '')).join('\n') +
+    '\n' + (welcomeRecentsCollapsed ? 'collapsed' : 'expanded');
   if (signature === welcomeRecentsSignature) return;
   welcomeRecentsSignature = signature;
   panel.hidden = welcomeRecentsCollapsed;
@@ -1400,7 +1433,6 @@ function renderWelcomeRecents() {
   if ($('welcome-recents-expand-count')) $('welcome-recents-expand-count').textContent = count;
 
   const fragment = document.createDocumentFragment();
-  const formats = window.CVFormats || {};
   for (const entryPath of entries) {
     const entry = document.createElement('li');
     entry.className = 'welcome-recents-entry';
@@ -1411,7 +1443,8 @@ function renderWelcomeRecents() {
     const iconWrap = document.createElement('span');
     iconWrap.className = 'welcome-recents-item-icon';
     iconWrap.setAttribute('aria-hidden', 'true');
-    const iconName = formats.isAudio?.(entryPath) ? 'audio' : formats.isVideo?.(entryPath) ? 'video' : 'image';
+    const iconName = recentEntryIcon(entryPath);
+    iconWrap.dataset.mediaType = iconName;
     const icon = iconSvg(iconName);
     if (icon) iconWrap.append(icon);
 
@@ -1419,7 +1452,7 @@ function renderWelcomeRecents() {
     textWrap.className = 'welcome-recents-item-text';
     const nameNode = document.createElement('span');
     nameNode.className = 'welcome-recents-item-name';
-    nameNode.textContent = fileNameFromPath(entryPath);
+    nameNode.textContent = recentEntryName(entryPath);
     const pathNode = document.createElement('span');
     pathNode.className = 'welcome-recents-item-path';
     pathNode.textContent = entryPath;
@@ -1484,14 +1517,30 @@ function ensureSidebarOpen() {
   }
 }
 
-/** Record an opened image path (MRU). Skips blob/clipboard-only entries. */
-function pushRecentFile(filePath) {
+/** Record an opened image, local media or successfully played YouTube link (MRU).
+ *  Skips blob/clipboard-only entries. */
+function pushRecentFile(filePath, options = {}) {
   if (!filePath || typeof filePath !== 'string') return;
   if (filePath.startsWith('blob:') || filePath.startsWith('data:')) return;
   const app = ensureAppSettings();
-  const norm = filePath;
-  const prev = getRecentFiles().filter((p) => p && typeof p === 'string' && p.toLowerCase() !== norm.toLowerCase());
-  app.recentFiles = [norm, ...prev].slice(0, RECENT_MAX);
+  const youtube = recentIsYouTube(filePath);
+  const norm = youtube
+    ? (window.CVYouTubeSource.copyUrl(filePath) || window.CVYouTubeSource.from(filePath)?.url || filePath)
+    : filePath;
+  const key = recentEntryKey(norm);
+  const prev = getRecentFiles().filter((p) => p && typeof p === 'string' && recentEntryKey(p) !== key);
+  const entries = [norm, ...prev].slice(0, RECENT_MAX);
+  app.recentFiles = entries;
+  const labels = { ...getRecentLabels() };
+  const nextLabels = {};
+  for (const entry of entries) {
+    if (typeof labels[entry] === 'string' && labels[entry]) nextLabels[entry] = labels[entry];
+  }
+  if (youtube && typeof options.label === 'string') {
+    const label = options.label.trim().replace(/\s+/g, ' ').slice(0, 200);
+    if (label) nextLabels[norm] = label;
+  }
+  app.recentLabels = nextLabels;
   persistAppSettings();
   renderWelcomeRecents();
 }
@@ -1510,6 +1559,7 @@ function pushRecentFolder(dirPath) {
 function clearRecentFiles() {
   const app = ensureAppSettings();
   app.recentFiles = [];
+  app.recentLabels = {};
   persistAppSettings();
   renderWelcomeRecents();
   if (typeof showToast === 'function') {
@@ -1528,8 +1578,13 @@ function clearRecentFolders() {
 
 function removeRecentFile(filePath) {
   if (!filePath || !state.settings || !state.settings.app) return;
-  const key = String(filePath).toLowerCase();
-  state.settings.app.recentFiles = getRecentFiles().filter((p) => p && String(p).toLowerCase() !== key);
+  const key = recentEntryKey(filePath);
+  state.settings.app.recentFiles = getRecentFiles().filter((p) => p && recentEntryKey(p) !== key);
+  const labels = { ...getRecentLabels() };
+  for (const entry of Object.keys(labels)) {
+    if (recentEntryKey(entry) === key) delete labels[entry];
+  }
+  state.settings.app.recentLabels = labels;
   persistAppSettings();
   renderWelcomeRecents();
 }
@@ -1615,7 +1670,13 @@ async function openFolderDialog() {
 
 async function openRecentPath(filePath) {
   const t = CVI18n.pack();
-  if (!filePath || !isElectron) return;
+  if (!filePath) return;
+  if (recentIsYouTube(filePath)) {
+    if (window.CVYouTube && typeof window.CVYouTube.openUrl === 'function') await window.CVYouTube.openUrl(filePath);
+    else if (window.CVWorkspace && typeof window.CVWorkspace.openYouTube === 'function') await window.CVWorkspace.openYouTube(filePath);
+    return;
+  }
+  if (!isElectron) return;
 
   try {
     if (window.electronAPI.validatePaths) {
@@ -3498,15 +3559,15 @@ function buildRecentContextItems(kind, t) {
     return [{
       label: isFolder
         ? (t.menu_recent_folders_empty || 'No recent folders')
-        : (t.menu_recent_empty || 'No recent images'),
+        : (t.menu_recent_empty || 'No recent items'),
       icon: isFolder ? 'folder' : 'image',
       enabled: false
     }];
   }
   return list.map((entryPath) => ({
-    label: fileNameFromPath(entryPath),
+    label: isFolder ? fileNameFromPath(entryPath) : recentEntryName(entryPath),
     title: entryPath,
-    icon: isFolder ? 'folder' : 'image',
+    icon: isFolder ? 'folder' : recentEntryIcon(entryPath),
     recent: true,
     action: () => {
       if (isFolder) openRecentFolder(entryPath);
@@ -8227,6 +8288,8 @@ function syncSidebarHandleTooltip() {
 function setSidebarOpen(open, opts = {}) {
   const persist = opts.persist !== false;
   const scan = opts.scan !== false;
+  // Home has no folder to browse: the panel and its handle stay hidden there.
+  if (open && window.CVWorkspace?.model?.active?.welcome) open = false;
   document.body.classList.remove('sidebar-handle-hover');
 
   state.sidebarOpen = !!open;
@@ -11040,7 +11103,7 @@ function clearRecentHistory() {
   showCyberConfirm({
     title: t.cfg_recent_data_confirm_title || 'Clear Recent History',
     message: t.cfg_recent_data_confirm_message ||
-      'Clear the list of recently opened files and folders?',
+      'Clear the list of recently opened files, links and folders?',
     detail: t.cfg_recent_data_confirm_detail ||
       'Favorites and the actual files on disk will not be affected.',
     danger: false,
@@ -11048,6 +11111,7 @@ function clearRecentHistory() {
       const app = ensureAppSettings();
       app.recentFiles = [];
       app.recentFolders = [];
+      app.recentLabels = {};
       persistAppSettings();
       renderWelcomeRecents();
       showToast(t.toast_recent_history_cleared || 'RECENT HISTORY CLEARED', 'info');
@@ -11593,6 +11657,7 @@ if (isElectron) {
     window.electronAPI.onRecentFilesCleared(() => {
       const app = ensureAppSettings();
       app.recentFiles = [];
+      app.recentLabels = {};
       renderWelcomeRecents();
       if (typeof showToast === 'function') {
         showToast(CVI18n.t('toast_recent_cleared'), 'info');
@@ -11614,6 +11679,10 @@ if (isElectron) {
       }
       if (!Array.isArray(state.settings.app.recentFolders)) {
         state.settings.app.recentFolders = [];
+      }
+      if (!state.settings.app.recentLabels || typeof state.settings.app.recentLabels !== 'object' ||
+          Array.isArray(state.settings.app.recentLabels)) {
+        state.settings.app.recentLabels = {};
       }
       applySettings();
       await window.CVWorkspace.restore();
@@ -12498,8 +12567,9 @@ $('btn-config').addEventListener('click', openConfig);
       btn.className = 'menu-item menu-recent-item';
       btn.dataset.action = opts.action;
       btn.dataset.path = entryPath;
-      const name = fileNameFromPath(entryPath);
-      btn.innerHTML = iconHtml(opts.isFolder ? 'folder' : 'image') + `<span class="menu-label">${escapeHtmlMenu(name)}</span><span class="menu-shortcut">${idx + 1}</span>`;
+      const name = opts.isFolder ? fileNameFromPath(entryPath) : recentEntryName(entryPath);
+      const iconName = opts.isFolder ? 'folder' : recentEntryIcon(entryPath);
+      btn.innerHTML = iconHtml(iconName) + `<span class="menu-label">${escapeHtmlMenu(name)}</span><span class="menu-shortcut">${idx + 1}</span>`;
       setCyberTooltipWhenTruncated(btn, entryPath, btn.querySelector('.menu-label'));
       listEl.appendChild(btn);
     });
@@ -12520,7 +12590,7 @@ $('btn-config').addEventListener('click', openConfig);
       action: 'open-recent',
       clearAction: 'clear-recent',
       isFolder: false,
-      emptyLabel: t.menu_recent_empty || 'No recent images',
+      emptyLabel: t.menu_recent_empty || 'No recent items',
       clearLabel: t.menu_clear_recent || 'Clear recent'
     });
     fillRecentList(panel.querySelector('#menu-recent-folders-list'), getRecentFolders(), {

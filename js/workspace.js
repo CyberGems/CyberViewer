@@ -37,6 +37,9 @@ window.CVWorkspace = (() => {
   let pendingSuspend = false;
   let dialogDepth = 0;
   let activationSeq = 0;
+  // In global sidebar mode Home hides the panel without persisting; remember
+  // the outgoing answer so the next folder tab restores it.
+  let sidebarBeforeWelcome = null;
 
   // Forward the values as well: the counted strings need `{ count }` for the
   // runtime to pick the right plural form.
@@ -218,6 +221,7 @@ window.CVWorkspace = (() => {
     const activation = ++activationSeq;
     if (isWelcome(tab)) {
       capture();
+      if (!isWelcome(model.active) && !sidebarBeforeWelcome) sidebarBeforeWelcome = { open: !!state.sidebarOpen };
       // Home has no folder to browse, so the sidebar is never part of this
       // view. The outgoing tab already captured its own state, and closing
       // without persist keeps the current tab's saved answer intact.
@@ -239,6 +243,8 @@ window.CVWorkspace = (() => {
     if (fileCheck && typeof applyImageFileCheckResult === 'function') applyImageFileCheckResult(tab.image, fileCheck, tab, { activating: true });
     capture();
     if (model.active?.image) { delete model.active.image.staticUrl; model.active.image.loaded = false; }
+    model.activate(id);
+    if (source) tab.source = source;
     // Per-tab sidebar state: a tab that was collapsed comes back collapsed, so
     // switching to it never starts a folder scan the user did not ask for.
     // A tab that never recorded a state follows the active tab's current state.
@@ -247,11 +253,13 @@ window.CVWorkspace = (() => {
       else if (tab.sidebarOpen !== state.sidebarOpen && typeof setSidebarOpen === 'function') {
         setSidebarOpen(tab.sidebarOpen, { persist: false, scan: false });
       }
+    } else if (sidebarBeforeWelcome && typeof setSidebarOpen === 'function' &&
+      sidebarBeforeWelcome.open !== !!state.sidebarOpen) {
+      setSidebarOpen(sidebarBeforeWelcome.open, { persist: false, scan: false });
     }
+    sidebarBeforeWelcome = null;
     // Loading mode: straight to the spinner, never the welcome banner.
     clearViewer({ loading: true });
-    model.activate(id);
-    if (source) tab.source = source;
     suspended = false;
     tab.image.loaded = false; // Dimensions alone do not imply decoded pixels remain resident.
     pendingView = { tab, view: { ...tab.view } };

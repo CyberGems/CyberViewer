@@ -542,7 +542,13 @@ window.CVVideo = (() => {
       await window.CVAudioVisuals.prepare();
       if (token !== generation || !owner?.loaded) return;
       await element.play();
-      if (token === generation) delete owner.suppressAutoplayUntilPlayed;
+      if (token === generation) {
+        delete owner.suppressAutoplayUntilPlayed;
+        if (!owner.recentRecorded && owner.file?.path && typeof window.pushRecentFile === 'function') {
+          owner.recentRecorded = true;
+          window.pushRecentFile(owner.file.path);
+        }
+      }
     }
     catch (error) {
       if (error.name !== 'AbortError') { console.error('Video playback failed:', error); showToast(text(window.CVFormats.isAudio(owner) ? 'audio_play_error' : 'video_play_error'), 'error'); }

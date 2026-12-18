@@ -483,6 +483,21 @@ app.whenReady().then(async () => {
     await evaluate('window.CVWorkspace.closeTabs([' + JSON.stringify(homeId) + ']);');
     await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 3;'), 'Home tab closes after the sidebar check');
 
+    // With per-tab sidebar state off, Home still hides the panel and hands the
+    // previous global state back when a folder tab becomes active again.
+    await evaluate("state.settings.app.sidebarStatePerTab = false; setSidebarOpen(true, { scan: false });");
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate("return window.CVWorkspace.model.active?.welcome === true && !state.sidebarOpen && !document.body.classList.contains('sidebar-open');"),
+      'Home hides the global sidebar');
+    const globalHomeId = await evaluate('return window.CVWorkspace.model.activeId;');
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(originBeforeHome.tabId) + ');');
+    await loaded();
+    await waitFor(() => evaluate("return state.sidebarOpen && document.body.classList.contains('sidebar-open');"),
+      'leaving Home restores the global sidebar state');
+    await evaluate('window.CVWorkspace.closeTabs([' + JSON.stringify(globalHomeId) + ']);');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 3;'), 'global Home tab closes');
+    await evaluate("state.settings.app.sidebarStatePerTab = true; setSidebarOpen(true, { scan: false });");
+
     await evaluate("openConfig(); $('cfg-restore-session').click();");
     await waitFor(() => evaluate('return state.settings.app.restoreSession === true;'), 'session preference autosave');
     await evaluate("closeModal('modal-config');");
@@ -1919,6 +1934,51 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 1 && window.CVWorkspace.model.activeId;'),
       'close tabs to the left');
     assert.equal(await evaluate('return window.CVWorkspace.model.active.id;'), await evaluate('return window.CVWorkspace.model.tabs[0].id;'));
+
+    // Recent entries cover YouTube videos and playlists too, with their own
+    // icon, title, canonical link and a single "Recent" heading.
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.active?.welcome === true;'), 'welcome tab for recent YouTube checks');
+    await evaluate(`clearRecentFiles();
+      pushRecentFile(${JSON.stringify(welcomeFile)});
+      pushRecentFile('https://youtu.be/abcdefghijk', { label: 'CyberGems Demo Video' });
+      pushRecentFile('https://www.youtube.com/watch?v=M7lc1UVf-VE&list=PLC77007E23FF423C6');`);
+    const recentEntries = await evaluate(`return {
+      title: $('welcome-recents-title').textContent,
+      expectedTitle: CVI18n.t('menu_recent'),
+      items: [...$('welcome-recents-list').querySelectorAll('.welcome-recents-item')].map(item => ({
+        name: item.querySelector('.welcome-recents-item-name').textContent,
+        path: item.querySelector('.welcome-recents-item-path').textContent,
+        icon: item.querySelector('.welcome-recents-item-icon').dataset.mediaType
+      })),
+      expectedPlaylist: CVI18n.t('props_youtube_playlist')
+    };`);
+    assert.equal(recentEntries.title, 'Recent', 'the recent panel heading is just Recent');
+    assert.equal(recentEntries.title, recentEntries.expectedTitle);
+    assert.deepEqual(recentEntries.items, [
+      { name: recentEntries.expectedPlaylist, path: 'https://www.youtube.com/playlist?list=PLC77007E23FF423C6', icon: 'youtube' },
+      { name: 'CyberGems Demo Video', path: 'https://www.youtube.com/watch?v=abcdefghijk', icon: 'youtube' },
+      { name: 'welcome-file.png', path: welcomeFile, icon: 'image' }
+    ], 'recent entries list YouTube playlists, videos and local files with their own icons and names');
+    await waitFor(() => {
+      const disk = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+      return disk.app.recentFiles?.[0] === 'https://www.youtube.com/playlist?list=PLC77007E23FF423C6' &&
+        disk.app.recentLabels?.['https://www.youtube.com/watch?v=abcdefghijk'] === 'CyberGems Demo Video';
+    }, 'recent YouTube entries and labels persist to settings');
+    const openedRecent = await evaluate(`let opened = '';
+      const original = window.CVYouTube.openUrl;
+      window.CVYouTube.openUrl = async value => { opened = value; return true; };
+      $('welcome-recents-list').querySelectorAll('.welcome-recents-item')[1].click();
+      await Promise.resolve();
+      window.CVYouTube.openUrl = original;
+      return opened;`);
+    assert.equal(openedRecent, 'https://www.youtube.com/watch?v=abcdefghijk',
+      'clicking a recent YouTube entry sends its canonical link to the YouTube viewer');
+    await evaluate('clearRecentFiles();');
+    await waitFor(() => {
+      const disk = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+      return disk.app.recentFiles?.length === 0 && Object.keys(disk.app.recentLabels || {}).length === 0;
+    }, 'clearing recent entries also clears their YouTube labels');
     console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, recents collapse cleanly, and keyboard navigation keeps focus');
   } else if (phase === 'welcome-session') {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0,

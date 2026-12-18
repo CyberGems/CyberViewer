@@ -315,6 +315,73 @@ async function waitIdle(page) {
   await page.waitForFunction(() => window.CVWorkspace?.ready && !window.CVWorkspace.busy, null, { timeout: 30000 });
 }
 
+/** Saves the tabs and Favorites list so a capture can restore the workspace. */
+export async function snapshotWorkspaceTabs(page) {
+  return await page.evaluate(() => ({
+    ids: window.CVWorkspace.model.tabs.map(tab => tab.id),
+    activeId: window.CVWorkspace.model.activeId,
+    favorites: [...(state.settings.app.favorites || [])],
+  }));
+}
+
+/**
+ * Expands the three-tab workspace into the published showcase: a Favorites
+ * tab with its star, the remaining sample images and a Home tab. Seven tabs
+ * overflow the strip, so the clipped-edge fade is visible in the capture.
+ */
+export async function prepareShowcaseTabs(page, images) {
+  await page.waitForFunction(() => window.CVWorkspace?.ready && !window.CVWorkspace.busy && !window.CVWorkspace.isEditing(),
+    null, { timeout: 15000 });
+  await page.evaluate(async (items) => {
+    const previousNextToCurrent = state.settings.app.tabsOpenNextToCurrent;
+    state.settings.app.tabsOpenNextToCurrent = false;
+    try {
+      const origin = window.CVWorkspace.model.tabs.find(tab => tab.source !== 'favorites' && !tab.welcome);
+      state.settings.app.favorites = [items[1].path, items[2].path];
+      await toggleFavoritesView();
+      await window.CVWorkspace.activate(origin.id);
+      await window.CVWorkspace.openFiles(items.slice(3), 0, { insertAt: window.CVWorkspace.model.tabs.length });
+      await window.CVWorkspace.openWelcomeTab();
+      await window.CVWorkspace.activate(origin.id);
+      window.dispatchEvent(new Event('resize'));
+    } finally {
+      state.settings.app.tabsOpenNextToCurrent = previousNextToCurrent;
+    }
+  }, images);
+  await waitIdle(page);
+  // Show the start of the strip so only the right clipped edge fades.
+  await page.evaluate(() => {
+    const list = document.getElementById('image-tab-list');
+    if (!list) return;
+    list.scrollLeft = 0;
+    list.dispatchEvent(new Event('scroll'));
+  });
+  await page.waitForFunction(() => {
+    const list = document.getElementById('image-tab-list');
+    return document.querySelectorAll('.image-tab-shell').length >= 7 &&
+      !!list && list.scrollWidth > list.clientWidth + 1 && list.classList.contains('tab-fade-right');
+  }, null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+}
+
+export async function restoreShowcaseTabs(page, original) {
+  await page.evaluate(async (saved) => {
+    const workspace = window.CVWorkspace;
+    const keep = new Set(saved.ids);
+    if (saved.activeId) await workspace.activate(saved.activeId);
+    const extraIds = workspace.model.tabs.filter(tab => !keep.has(tab.id)).map(tab => tab.id);
+    if (extraIds.length) workspace.closeTabs(extraIds, { discard: true, remember: false });
+    state.settings.app.favorites = saved.favorites;
+    window.dispatchEvent(new Event('resize'));
+  }, original);
+  await waitIdle(page);
+  await page.waitForFunction((saved) => {
+    const tabs = window.CVWorkspace.model.tabs;
+    return tabs.length === saved.ids.length && tabs.every(tab => saved.ids.includes(tab.id));
+  }, original);
+  await page.waitForTimeout(250);
+}
+
 /**
  * Refuses to publish pixels whose content does not match the running app
  * (SUITE-CAPTURES "Verify before saving"). `check` runs in the renderer and
@@ -416,6 +483,8 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
     await win.evaluate(async (items) => { await window.CVWorkspace.openFiles(items); }, images.slice(0, 3));
     await waitIdle(win);
     await win.waitForTimeout(700);
+    const originalTabs = await snapshotWorkspaceTabs(win);
+    await prepareShowcaseTabs(win, images);
     // The main shot shows the thumbnail sidebar, so reveal it first.
     await win.evaluate(() => { if (!state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === true);
@@ -423,9 +492,15 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
     await assertScene(win, () => {
       const img = document.getElementById('main-img');
       const tabs = document.querySelectorAll('.image-tab-shell').length;
+      const star = document.querySelector('.image-tab-shell .image-tab-media-icon[data-media-type="star"]');
+      const list = document.getElementById('image-tab-list');
       if (!document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
       if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the featured image did not load' };
-      if (tabs < 1) return { ok: false, why: 'no image tab is open' };
+      if (tabs < 7) return { ok: false, why: `only ${tabs} tabs are open` };
+      if (!star || star.hidden) return { ok: false, why: 'the Favorites tab star is missing' };
+      if (state.showingFavs) return { ok: false, why: 'the Favorites view is active instead of the folder view' };
+      if (!list || list.scrollWidth <= list.clientWidth + 1) return { ok: false, why: 'the tab strip does not overflow' };
+      if (!list.classList.contains('tab-fade-right')) return { ok: false, why: 'the clipped right edge is not faded' };
       return { ok: true };
     }, 'main viewer scene');
     const mainView = theme === LIGHT_THEME ? 'main-light' : 'main';
@@ -436,6 +511,7 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null)
 
     // The light twin only replaces the main pair; the media views are dark.
     if (theme !== THEME) return;
+    await restoreShowcaseTabs(win, originalTabs);
 
     // Settings search across every tab with grouped results.
     await captureSettingsSearch(win, outDir, lang, webpOut);

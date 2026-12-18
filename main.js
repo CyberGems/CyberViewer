@@ -70,6 +70,7 @@ const {
   TRAY_HELP_URLS, taskbarSettingsLaunch
 } = require('./lib/tray-help');
 const CVMedia = require('./js/media-helpers');
+const { parse: parseYouTubeSource } = require('./js/youtube-source');
 
 // Test-only instrumentation. It stays inert unless CV_TEST_IPC_COUNTERS names
 // a file, which only the desktop E2E sets: it lets the test prove that one
@@ -246,6 +247,9 @@ function loadSettings() {
         data.app.modalOverlayOpacity = normalizeModalOverlayOpacity(data.app.modalOverlayOpacity);
         if (!Array.isArray(data.app.recentFiles)) data.app.recentFiles = [];
         if (!Array.isArray(data.app.recentFolders)) data.app.recentFolders = [];
+        if (!data.app.recentLabels || typeof data.app.recentLabels !== 'object' || Array.isArray(data.app.recentLabels)) {
+          data.app.recentLabels = {};
+        }
         if (data.app.slideshowIntervalMs === undefined) data.app.slideshowIntervalMs = 3000;
         if (data.app.slideshowLoop === undefined) data.app.slideshowLoop = true;
         if (data.app.slideshowEnterFullscreen === undefined) data.app.slideshowEnterFullscreen = true;
@@ -312,6 +316,7 @@ function loadSettings() {
       imageOutline: false,
       recentFiles: [],
       recentFolders: [],
+      recentLabels: {},
       slideshowIntervalMs: 3000,
       slideshowLoop: true,
       slideshowEnterFullscreen: true,
@@ -1157,7 +1162,8 @@ function buildTrayMenuState(resetView) {
   const lang = getUiLang();
   const recentFiles = Array.isArray(s.recentFiles) ? s.recentFiles : [];
   const recents = [];
-  for (const filePath of recentFiles.filter((p) => typeof p === 'string' && p).slice(0, 10)) {
+  // The tray list is image-only; YouTube links belong to the in-app recent panel.
+  for (const filePath of recentFiles.filter((p) => typeof p === 'string' && p && !parseYouTubeSource(p)).slice(0, 10)) {
     const entry = { name: path.basename(filePath) || filePath, path: filePath };
     // Image entries get a real thumbnail; the popup window may read the file
     // over cvlocal, so the same allowance the viewer itself uses is required.
@@ -1489,7 +1495,7 @@ function refreshTrayMenu() {
 
 function clearRecentFilesFromMain() {
   const current = loadSettings();
-  const appSettings = { ...(current.app || {}), recentFiles: [] };
+  const appSettings = { ...(current.app || {}), recentFiles: [], recentLabels: {} };
   saveSettings({ app: appSettings });
   updateCustomTrayMenuState();
   if (win && !win.isDestroyed()) {
