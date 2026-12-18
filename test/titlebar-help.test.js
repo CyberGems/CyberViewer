@@ -112,6 +112,12 @@ describe('title bar Help menu', () => {
     }
   });
 
+  it('opens the shortcut guide from the tray Help menu even when the title-bar button is hidden', () => {
+    assert.match(appJs, /const next = !!open;\s*popover\.hidden = !next;/);
+    assert.match(mainJs, /if \(action === 'help-shortcuts'\) \{\s*showFromTray\(\);\s*if \(win && !win\.isDestroyed\(\)\) win\.webContents\.send\('menu-action', \{ action: 'show-shortcuts' \}\);\s*return;\s*\}/);
+    assert.match(appJs, /case 'show-shortcuts':\s*setShortcutsPopoverOpen\(true\);\s*break;/);
+  });
+
   it('suppresses shortcuts button tooltip when open and provides an expanded 2-column shortcuts cheat sheet', () => {
     // Tooltip suppression when open (titlebar tooltip card guard, CyberNotes style)
     assert.match(appJs, /function ttSuppressedWhileOpen\(el\)[\s\S]*?btn-shortcuts[\s\S]*?shortcuts-popover/);

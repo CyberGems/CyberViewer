@@ -1618,6 +1618,11 @@ ipcMain.on('tray-menu-action', (_event, action, payload) => {
     if (win && !win.isDestroyed()) win.webContents.send('menu-action', { action: 'show-tray-pin-reminder' });
     return;
   }
+  if (action === 'help-shortcuts') {
+    showFromTray();
+    if (win && !win.isDestroyed()) win.webContents.send('menu-action', { action: 'show-shortcuts' });
+    return;
+  }
   if (action === 'help-star') { void starRepository().catch(console.error); return; }
   if (action === 'help-docs') { openTrayHelpUrl('docs'); return; }
   if (action === 'help-faq') { openTrayHelpUrl('faq'); return; }

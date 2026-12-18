@@ -9,7 +9,7 @@ if (!process.versions.electron) {
   const child = require('node:child_process').spawn(require('electron'), [__filename], { env, stdio: 'inherit', windowsHide: true });
   child.on('exit', code => process.exit(code ?? 1));
 } else {
-  const { app, BrowserWindow } = require('electron');
+  const { app, BrowserWindow, ipcMain } = require('electron');
   const { loadTrayMenuDocument } = require('../lib/tray-menu-load');
   const dir = process.env.CV_TRAY_LOAD_DIR;
   if (!dir || !path.basename(dir).startsWith('cyberviewer-tray-load-')) throw Error('Isolated profile required');
@@ -134,6 +134,18 @@ if (!process.versions.electron) {
       assert.equal(opened.hidden, 'false', `${flyout}: the flyout is announced as open`);
       assert.ok(opened.items > 0, `${flyout}: the flyout has entries`);
       await shoot(`tray-${flyout}.png`);
+      if (flyout === 'help') {
+        const shortcutAction = new Promise(resolve => ipcMain.once('tray-menu-action', (_event, action) => resolve(action)));
+        const clicked = await popupWin.webContents.executeJavaScript(`(() => {
+          const item = [...document.querySelectorAll('#flyoutHelp button.item')]
+            .find(button => button.textContent.includes('Atajos de teclado'));
+          if (!item) return false;
+          item.click();
+          return true;
+        })()`);
+        assert.equal(clicked, true, 'the Help flyout renders the localized Keyboard shortcuts item');
+        assert.equal(await shortcutAction, 'help-shortcuts');
+      }
     }
     popupWin.destroy();
     console.log(`PASS the tray popup renders its flyouts and empty state too (${path.join(dir, 'tray-*.png')})`);

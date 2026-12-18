@@ -19,12 +19,13 @@ const trayStrings = code => JSON.parse(
 ).tray;
 
 describe('tray Help view', () => {
-  it('lists pin, docs, faq, changelog, website, donate, about and updates in the help view', () => {
+  it('lists pin, shortcuts, docs, faq, changelog, website, donate, about and updates in the help view', () => {
     const helpStart = trayMenuJs.indexOf('function renderHelpView()');
     const suiteStart = trayMenuJs.indexOf('function renderSuiteView()');
     assert.ok(helpStart >= 0 && suiteStart > helpStart, 'help view should be present');
     const helpView = trayMenuJs.slice(helpStart, suiteStart);
     assert.match(helpView, /action: 'help-pin'/);
+    assert.match(helpView, /action: 'help-shortcuts', icon: 'keyboard', label: t\('shortcuts'\)/);
     assert.match(helpView, /action: 'help-docs'/);
     assert.match(helpView, /action: 'help-faq'/);
     assert.match(helpView, /action: 'help-changelog'/);
@@ -39,6 +40,7 @@ describe('tray Help view', () => {
     const es = trayStrings('es');
     const pairs = [
       ['pin', 'Pin icon to taskbar...', 'Anclar icono en la barra de tareas...'],
+      ['shortcuts', 'Keyboard shortcuts', 'Atajos de teclado'],
       ['docs', 'Documentation (Wiki)', 'Documentación (Wiki)'],
       ['faq', 'Frequently Asked Questions', 'Preguntas frecuentes (FAQ)'],
       ['about', 'About CyberViewer...', 'Acerca de CyberViewer...'],
