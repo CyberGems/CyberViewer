@@ -309,6 +309,19 @@ See [How Do You Use CyberViewer?](https://github.com/CyberGems/CyberViewer/wiki/
 
 ## 🛠️ Tech Stack & Architecture
 
+
+### System Requirements
+
+| Requirement | Minimum |
+|---|---|
+| **Operating system** | Windows 10 or Windows 11, 64-bit |
+| **Architecture** | x64 |
+| **Processor** | Dual-core 2 GHz or equivalent |
+| **Memory** | 4 GB |
+| **Disk space** | ~250 MB |
+| **Runtime** | None (Electron bundles all dependencies) |
+| **Privileges** | Standard user |
+
 - **Platform:** Windows 10 / 11 (x64)
 - **Framework:** Electron 45 + vanilla JavaScript
 - **Security:** `contextIsolation: true`, `nodeIntegration: false`, custom `cvlocal://` protocol with path allowlist, CSP headers
