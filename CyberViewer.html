@@ -754,6 +754,24 @@
             </div>
           </div>
         </div>
+        <aside id="welcome-recents" class="welcome-recents" aria-labelledby="welcome-recents-title" hidden>
+          <div class="welcome-recents-head">
+            <span class="welcome-recents-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+            <h2 class="welcome-recents-title" id="welcome-recents-title" data-i18n="menu_recent">Recientes</h2>
+            <span class="welcome-recents-count" id="welcome-recents-count" aria-hidden="true">0</span>
+            <button type="button" class="welcome-recents-toggle" id="btn-welcome-recents-collapse" data-i18n-aria="welcome_recent_collapse" data-i18n-tt="welcome_recent_collapse" aria-label="Ocultar archivos recientes" aria-expanded="true" aria-controls="welcome-recents-list">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <ul class="welcome-recents-list" id="welcome-recents-list"></ul>
+        </aside>
+        <button type="button" class="welcome-recents-expand" id="btn-welcome-recents-expand" data-i18n-aria="welcome_recent_expand" data-i18n-tt="welcome_recent_expand" aria-label="Mostrar archivos recientes" aria-expanded="false" aria-controls="welcome-recents" hidden>
+          <svg class="welcome-recents-expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          <span class="welcome-recents-expand-count" id="welcome-recents-expand-count" aria-hidden="true">0</span>
+          <svg class="welcome-recents-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
       </div>
 
       <!-- Invalid-file banner with a shared file-warning symbol. -->

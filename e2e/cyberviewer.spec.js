@@ -448,7 +448,7 @@ test('plus opens the welcome screen in a new tab and the tab bar buttons adverti
     await page.locator('#image-tabs-open').click();
     await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(true);
     await expect(page.locator('#drop-zone')).toBeVisible();
-    await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Welcome');
+    await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Home');
     await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(2);
 
     // Opening a file from the welcome tab replaces it in place.

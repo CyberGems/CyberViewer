@@ -2687,10 +2687,12 @@
     inset: 0;
     z-index: 10;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: 20px;
+    padding: 16px 24px;
+    box-sizing: border-box;
   }
 
   .drop-frame {
@@ -2739,9 +2741,218 @@
   }
 
   #drop-zone .drop-frame {
+    flex: 0 1 520px;
+    min-width: 0;
     padding: 32px 36px 28px;
     gap: 9px;
-    max-width: min(520px, 92vw);
+    max-width: min(520px, 100%);
+  }
+
+  /* Collapsible recent-files list beside the welcome card. The expand
+     affordance is absolutely positioned so collapsing the panel leaves the
+     card centered again. */
+  .welcome-recents {
+    position: relative;
+    flex: 0 0 300px;
+    width: 300px;
+    max-width: 34vw;
+    max-height: min(420px, 100%);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--cyber-border);
+    background: rgba(var(--cyber-modal-rgb), 0.92);
+    box-shadow: 0 16px 38px rgba(var(--cyber-scrim-rgb), 0.18);
+    overflow: hidden;
+  }
+  .welcome-recents[hidden], .welcome-recents-expand[hidden] { display: none !important; }
+  .welcome-recents::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(var(--cyber-accent-rgb), 0.55), transparent);
+    pointer-events: none;
+  }
+  .welcome-recents-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 9px 9px 12px;
+    border-bottom: 1px solid var(--cyber-border);
+    background: rgba(var(--cyber-tint-rgb), 0.03);
+    flex-shrink: 0;
+  }
+  .welcome-recents-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cyber-accent-ink);
+    flex-shrink: 0;
+  }
+  .welcome-recents-icon svg { width: 14px; height: 14px; display: block; }
+  .welcome-recents-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cyber-muted);
+  }
+  .welcome-recents-count {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border: 1px solid rgba(var(--cyber-accent-rgb), 0.22);
+    border-radius: var(--radius-pill);
+    background: rgba(var(--cyber-accent-rgb), 0.1);
+    color: var(--cyber-accent-ink);
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+  }
+  .welcome-recents-toggle {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--cyber-muted);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+  .welcome-recents-toggle svg { width: 14px; height: 14px; display: block; }
+  .welcome-recents-toggle:hover {
+    color: var(--cyber-accent-ink);
+    background: rgba(var(--cyber-accent-rgb), 0.1);
+  }
+  .welcome-recents-toggle:focus-visible {
+    outline: 1px solid var(--cyber-accent);
+    outline-offset: -2px;
+  }
+  .welcome-recents-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--cyber-accent-rgb), 0.25) transparent;
+  }
+  .welcome-recents-entry { min-width: 0; }
+  .welcome-recents-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--cyber-text);
+    font-family: var(--font-ui);
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .welcome-recents-item:hover {
+    background: rgba(var(--cyber-accent-rgb), 0.08);
+    border-color: rgba(var(--cyber-accent-rgb), 0.22);
+    color: var(--cyber-text-bright);
+  }
+  .welcome-recents-item:focus-visible {
+    outline: 1px solid var(--cyber-accent);
+    outline-offset: -2px;
+    background: rgba(var(--cyber-accent-rgb), 0.08);
+  }
+  .welcome-recents-item-icon {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--cyber-border);
+    border-radius: var(--radius-xs);
+    background: rgba(var(--cyber-tint-rgb), 0.04);
+    color: var(--cyber-accent-ink);
+  }
+  .welcome-recents-item-icon svg { width: 14px; height: 14px; display: block; }
+  .welcome-recents-item-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .welcome-recents-item-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .welcome-recents-item-path {
+    font-size: 10.5px;
+    color: var(--cyber-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .welcome-recents-expand {
+    position: absolute;
+    right: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 42px;
+    padding: 9px 0;
+    border: 1px solid var(--cyber-border);
+    border-radius: var(--radius-md);
+    background: rgba(var(--cyber-modal-rgb), 0.92);
+    color: var(--cyber-muted);
+    font-family: var(--font-ui);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .welcome-recents-expand:hover {
+    color: var(--cyber-accent-ink);
+    border-color: rgba(var(--cyber-accent-rgb), 0.45);
+    background: rgba(var(--cyber-modal-rgb), 0.98);
+    box-shadow: 0 0 18px rgba(var(--cyber-accent-rgb), 0.18);
+  }
+  .welcome-recents-expand:focus-visible {
+    outline: 1px solid var(--cyber-accent);
+    outline-offset: 2px;
+  }
+  .welcome-recents-expand svg { width: 15px; height: 15px; display: block; }
+  .welcome-recents-expand-chevron { width: 12px !important; height: 12px !important; opacity: 0.7; }
+  .welcome-recents-expand-count {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--cyber-accent-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   #drop-zone .drop-action-tile {
@@ -2982,8 +3193,16 @@
   }
 
   @media (max-width: 560px) {
+    #drop-zone { flex-direction: column; gap: 12px; overflow-y: auto; }
     #drop-zone .drop-frame { padding-left: 22px; padding-right: 22px; }
     #drop-zone .drop-title { font-size: 18px; }
+    .welcome-recents {
+      flex: 0 0 auto;
+      width: min(440px, 92vw);
+      max-width: 92vw;
+      max-height: 220px;
+    }
+    .welcome-recents-expand { right: 10px; }
   }
 
   /* drag over */
@@ -9492,6 +9711,20 @@ html[data-theme='light'] #main-img {
 }
 html[data-theme='light'] #viewer-wrap::before {
   opacity: 0.5;
+}
+/* In the light theme the accent fill is deepened, so the welcome CTA carries
+   white text on --cyber-accent-bright (5.11:1) instead of a dark label. */
+html[data-theme='light'] .drop-btn {
+  background: var(--cyber-accent-bright);
+  border-color: var(--cyber-accent-bright);
+  color: var(--cyber-on-accent-bright);
+  box-shadow: 0 0 18px rgba(var(--cyber-accent-rgb), 0.22);
+}
+html[data-theme='light'] .drop-btn:hover {
+  background: var(--cyber-accent-ink);
+  border-color: var(--cyber-accent-ink);
+  color: var(--cyber-on-accent-bright);
+  box-shadow: 0 0 24px rgba(var(--cyber-accent-rgb), 0.32);
 }
 html[data-theme='light'] #sidebar-edge-rail::after {
   background: linear-gradient(

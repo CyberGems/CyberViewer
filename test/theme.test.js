@@ -121,6 +121,11 @@ describe('Appearance themes', () => {
     assert.equal(pink.properties.get('--cyber-accent-rgb'), '244, 0, 87');
   });
 
+  it('paints the welcome CTA with the high-contrast light accent fill', () => {
+    assert.match(css, /html\[data-theme='light'\] \.drop-btn \{[^}]*background: var\(--cyber-accent-bright\);[^}]*color: var\(--cyber-on-accent-bright\);/);
+    assert.match(css, /html\[data-theme='light'\] \.drop-btn:hover \{[^}]*background: var\(--cyber-accent-ink\);[^}]*color: var\(--cyber-on-accent-bright\);/);
+  });
+
   it('defaults the appearance theme to CyberViewer in renderer and main', () => {
     assert.match(appJs, /appearanceTheme:\s*'cyberviewer'/);
     assert.match(mainJs, /appearanceTheme:\s*'cyberviewer'/);

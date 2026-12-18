@@ -135,6 +135,8 @@ describe('tab bar ui', () => {
         assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].length > 0, `${lang}.${key}`);
       }
     }
+    assert.equal(ui.en.tabs_welcome, 'Home');
+    assert.equal(ui.es.tabs_welcome, 'Inicio');
     const plus = html.match(/<button[^>]*id="image-tabs-open"[^>]*>/)?.[0];
     assert.ok(plus, 'the plus button is present');
     assert.match(plus, /data-i18n-tt="tabs_new"/);
@@ -167,11 +169,42 @@ describe('tab bar ui', () => {
     assert.match(tabsCss, /\.tab-bar-nav-btn:focus-visible/);
   });
 
-  it('builds a tab-bar menu with reopen and close all', () => {
+  it('builds a tab-bar menu with new/find tab, reopen and close all', () => {
     assert.match(workspace, /function barMenu\(\) \{/);
     assert.match(workspace, /barMenu, clearPreloads/);
     assert.match(appJs, /if \(type === 'tab-bar'\) return window\.CVWorkspace\.barMenu\(\);/);
+    assert.match(workspace, /\{ label: text\('tabs_new'\), shortcut: 'Ctrl\+T', icon: 'tab-new', action: \(\) => void openWelcomeTab\(\) \}/);
+    assert.match(workspace, /\{ label: text\('tabs_list_tip'\), shortcut: 'Ctrl\+K', icon: 'search', enabled: model\.tabs\.length > 0, action: toggleTabSwitcher \}/);
     assert.match(workspace, /\{ label: text\('tabs_reopen'\), shortcut: 'Ctrl\+Shift\+T', icon: 'restore', enabled: model\.closed\.length > 0, action: reopen \}/);
+    assert.match(appJs, /'search': '<circle cx="11" cy="11" r="7"\/><path d="m21 21-4\.3-4\.3"\/>'/);
+  });
+
+  it('adds a favorite toggle for file tabs to the tab context menu', () => {
+    assert.match(workspace, /const filePath = tab\?\.image\?\.file\?\.path \|\| null;/);
+    assert.match(workspace, /label: text\(favorite \? 'favorite_remove' : 'favorite_add'\), icon: 'star'/);
+    assert.match(workspace, /window\.toggleFavoritePath && window\.toggleFavoritePath\(filePath\)/);
+  });
+
+  it('offers a collapsible recent-files list beside the welcome card', () => {
+    for (const key of ['welcome_recent_collapse', 'welcome_recent_expand']) {
+      for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+        assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].length > 0, `${lang}.${key}`);
+      }
+    }
+    assert.match(html, /<aside id="welcome-recents" class="welcome-recents"[^>]*hidden>/);
+    assert.match(html, /id="btn-welcome-recents-collapse"[^>]*data-i18n-aria="welcome_recent_collapse"[^>]*data-i18n-tt="welcome_recent_collapse"/);
+    assert.match(html, /id="btn-welcome-recents-expand"[^>]*data-i18n-aria="welcome_recent_expand"[^>]*data-i18n-tt="welcome_recent_expand"/);
+    assert.match(html, /<ul class="welcome-recents-list" id="welcome-recents-list"><\/ul>/);
+    assert.match(appJs, /function renderWelcomeRecents\(\) \{/);
+    assert.match(appJs, /function setWelcomeRecentsCollapsed\(collapsed\) \{/);
+    assert.match(appJs, /window\.localStorage\.setItem\('cv_welcome_recents_collapsed', String\(welcomeRecentsCollapsed\)\)/);
+    assert.match(appJs, /setCyberTooltipWhenTruncated\(button, entryPath, pathNode\)/);
+    assert.match(appJs, /\$\('btn-welcome-recents-collapse'\)\.addEventListener\('click', \(\) => \{[\s\S]*?setWelcomeRecentsCollapsed\(true\);[\s\S]*?\$\('btn-welcome-recents-expand'\)\?\.focus\(\);/);
+    assert.match(appJs, /\$\('btn-welcome-recents-expand'\)\.addEventListener\('click', \(\) => \{[\s\S]*?setWelcomeRecentsCollapsed\(false\);[\s\S]*?\$\('btn-welcome-recents-collapse'\)\?\.focus\(\);/);
+    assert.match(appCss, /#drop-zone \{[^}]*flex-direction: row;[^}]*\}/);
+    assert.match(appCss, /\.welcome-recents\[hidden\], \.welcome-recents-expand\[hidden\] \{ display: none !important; \}/);
+    assert.match(appCss, /\.welcome-recents-expand \{[^}]*position: absolute;[^}]*right: 18px;[^}]*top: 50%;[^}]*transform: translateY\(-50%\);/);
+    assert.doesNotMatch(html, /id="welcome-recents"[^>]*role="dialog"/);
   });
 
   it('shows edge navigation only while the strip overflows', () => {

@@ -301,7 +301,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
   'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle',
   'youtube-previous', 'youtube-next', 'youtube-loop', 'youtube-copy', 'youtube-browser', 'youtube-fullscreen',
-  'audio-name-btn', 'audio-tags', 'audio-cover-btn'
+  'audio-name-btn', 'audio-tags', 'audio-cover-btn',
+  'btn-welcome-recents-collapse', 'btn-welcome-recents-expand'
 ].forEach(id => ttBind($(id)));
 
 const ZOOM_MIN = 0.05;
@@ -518,6 +519,7 @@ const MENU_ICONS = {
   'paste': '<path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 12h8M8 16h6"/>',
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><path d="m8 12 3 3 5-6"/>',
   'tab-new': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M12 11v6"/><path d="M9 14h6"/>',
+  'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   'link': '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
   'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
   'help-circle': '<circle cx="12" cy="12" r="9"/><path d="M9.2 9a3 3 0 0 1 5.6 1c0 2-3 2.5-3 4"/><path d="M12 18h.01"/>',
@@ -1353,6 +1355,84 @@ function fileNameFromPath(filePath) {
   return parts[parts.length - 1] || filePath;
 }
 
+// ── WELCOME SCREEN: COLLAPSIBLE RECENT FILES ──
+let welcomeRecentsCollapsed = false;
+try {
+  welcomeRecentsCollapsed = window.localStorage.getItem('cv_welcome_recents_collapsed') === 'true';
+} catch (_) { welcomeRecentsCollapsed = false; }
+let welcomeRecentsSignature = '';
+
+function setWelcomeRecentsCollapsed(collapsed) {
+  welcomeRecentsCollapsed = !!collapsed;
+  try {
+    window.localStorage.setItem('cv_welcome_recents_collapsed', String(welcomeRecentsCollapsed));
+  } catch (_) { /* optional persistence */ }
+  welcomeRecentsSignature = '';
+  renderWelcomeRecents();
+}
+
+function renderWelcomeRecents() {
+  const panel = $('welcome-recents');
+  const expand = $('btn-welcome-recents-expand');
+  const list = $('welcome-recents-list');
+  if (!panel || !expand || !list) return;
+  const entries = getRecentFiles().filter(item => typeof item === 'string' && item);
+  if (!entries.length) {
+    panel.hidden = true;
+    expand.hidden = true;
+    list.replaceChildren();
+    welcomeRecentsSignature = '';
+    return;
+  }
+  const signature = entries.join('\n') + '\n' + (welcomeRecentsCollapsed ? 'collapsed' : 'expanded');
+  if (signature === welcomeRecentsSignature) return;
+  welcomeRecentsSignature = signature;
+  panel.hidden = welcomeRecentsCollapsed;
+  expand.hidden = !welcomeRecentsCollapsed;
+  const collapse = $('btn-welcome-recents-collapse');
+  if (collapse) collapse.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
+  expand.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
+  const count = String(entries.length);
+  if ($('welcome-recents-count')) $('welcome-recents-count').textContent = count;
+  if ($('welcome-recents-expand-count')) $('welcome-recents-expand-count').textContent = count;
+
+  const fragment = document.createDocumentFragment();
+  const formats = window.CVFormats || {};
+  for (const entryPath of entries) {
+    const entry = document.createElement('li');
+    entry.className = 'welcome-recents-entry';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'welcome-recents-item';
+
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'welcome-recents-item-icon';
+    iconWrap.setAttribute('aria-hidden', 'true');
+    const iconName = formats.isAudio?.(entryPath) ? 'audio' : formats.isVideo?.(entryPath) ? 'video' : 'image';
+    const icon = iconSvg(iconName);
+    if (icon) iconWrap.append(icon);
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'welcome-recents-item-text';
+    const nameNode = document.createElement('span');
+    nameNode.className = 'welcome-recents-item-name';
+    nameNode.textContent = fileNameFromPath(entryPath);
+    const pathNode = document.createElement('span');
+    pathNode.className = 'welcome-recents-item-path';
+    pathNode.textContent = entryPath;
+    textWrap.append(nameNode, pathNode);
+    button.append(iconWrap, textWrap);
+    setCyberTooltipWhenTruncated(button, entryPath, pathNode);
+    button.addEventListener('click', () => {
+      if (typeof openRecentPath === 'function') void openRecentPath(entryPath);
+      else if (typeof openImagePath === 'function') void openImagePath(entryPath);
+    });
+    entry.append(button);
+    fragment.append(entry);
+  }
+  list.replaceChildren(fragment);
+}
+
 /** Copy text and report the real outcome. Awaiting the clipboard promise is
  *  the point: a rejected write must not look like a success. */
 async function copyText(value, successKey = 'toast_path_copied', errorKey = 'toast_copy_error') {
@@ -1407,6 +1487,7 @@ function pushRecentFile(filePath) {
   const prev = getRecentFiles().filter((p) => p && typeof p === 'string' && p.toLowerCase() !== norm.toLowerCase());
   app.recentFiles = [norm, ...prev].slice(0, RECENT_MAX);
   persistAppSettings();
+  renderWelcomeRecents();
 }
 
 /** Record an opened folder path (MRU). */
@@ -1424,6 +1505,7 @@ function clearRecentFiles() {
   const app = ensureAppSettings();
   app.recentFiles = [];
   persistAppSettings();
+  renderWelcomeRecents();
   if (typeof showToast === 'function') {
     showToast(CVI18n.t('toast_recent_cleared'), 'info');
   }
@@ -1443,6 +1525,7 @@ function removeRecentFile(filePath) {
   const key = String(filePath).toLowerCase();
   state.settings.app.recentFiles = getRecentFiles().filter((p) => p && String(p).toLowerCase() !== key);
   persistAppSettings();
+  renderWelcomeRecents();
 }
 
 function removeRecentFolder(dirPath) {
@@ -6853,6 +6936,7 @@ function syncEmptyState() {
     clearImageError();
   }
   document.body.classList.toggle('empty-state', empty);
+  renderWelcomeRecents();
   $('titlebar-properties-btn').hidden = !hasMedia;
 
   const needs = document.querySelectorAll('#kbd-hint .needs-image, #kbd-hint .needs-image .kbd-btn');
@@ -7842,6 +7926,18 @@ $('btn-drop-open').addEventListener('click', () => { openImageDialog(); });
 // The drop icon is the primary affordance on the welcome banner.
 if ($('btn-drop-icon')) $('btn-drop-icon').addEventListener('click', () => { openImageDialog(); });
 if ($('btn-error-open')) $('btn-error-open').addEventListener('click', () => { openImageDialog(); });
+if ($('btn-welcome-recents-collapse')) {
+  $('btn-welcome-recents-collapse').addEventListener('click', () => {
+    setWelcomeRecentsCollapsed(true);
+    $('btn-welcome-recents-expand')?.focus();
+  });
+}
+if ($('btn-welcome-recents-expand')) {
+  $('btn-welcome-recents-expand').addEventListener('click', () => {
+    setWelcomeRecentsCollapsed(false);
+    $('btn-welcome-recents-collapse')?.focus();
+  });
+}
 const btnDropPaste = $('btn-drop-paste');
 if (btnDropPaste) {
   btnDropPaste.addEventListener('click', () => {
@@ -10948,6 +11044,7 @@ function clearRecentHistory() {
       app.recentFiles = [];
       app.recentFolders = [];
       persistAppSettings();
+      renderWelcomeRecents();
       showToast(t.toast_recent_history_cleared || 'RECENT HISTORY CLEARED', 'info');
     }
   });
@@ -11491,6 +11588,7 @@ if (isElectron) {
     window.electronAPI.onRecentFilesCleared(() => {
       const app = ensureAppSettings();
       app.recentFiles = [];
+      renderWelcomeRecents();
       if (typeof showToast === 'function') {
         showToast(CVI18n.t('toast_recent_cleared'), 'info');
       }

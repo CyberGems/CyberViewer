@@ -43,6 +43,22 @@ describe('workspace session persistence', () => {
     assert.equal(result.ok, true);
     assert.deepEqual(result.session.tabs.map(tab => tab.sidebarOpen), [true, false, null, null, null]);
   });
+  it('round-trips welcome placeholders and keeps an active welcome tab', t => {
+    const { store } = fixture(t);
+    store.write({ version: 1, activeId: 'tab-2', tabs: [
+      { id: 'tab-1', path: 'C:/one.png', name: 'one.png' },
+      { id: 'tab-2', welcome: true, source: 'welcome', view: {}, hiddenPaths: [], scrollTop: 0, sidebarOpen: null }
+    ] });
+    const result = store.read();
+    assert.equal(result.ok, true);
+    assert.equal(result.session.activeId, 'tab-2');
+    assert.deepEqual(result.session.tabs.map(tab => ({
+      id: tab.id, welcome: tab.welcome === true, path: tab.path, draftId: tab.draftId, source: tab.source
+    })), [
+      { id: 'tab-1', welcome: false, path: 'C:/one.png', draftId: null, source: 'folder' },
+      { id: 'tab-2', welcome: true, path: null, draftId: null, source: 'welcome' }
+    ]);
+  });
   it('recovers the previous valid snapshot when the latest file is corrupt', t => {
     const { store } = fixture(t);
     store.write(snapshot('C:/first.png'));
