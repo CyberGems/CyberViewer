@@ -47,6 +47,11 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate("return !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1';"), label + ' restores the controls');
   };
   await waitFor(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace ready');
+  // Keep pointer input, menu blur handling and CSS transitions deterministic
+  // when another desktop window has the OS focus or covers this test window.
+  await win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+  win.webContents.setBackgroundThrottling(false);
   if (phase === 'restore') {
     await loaded();
     const restored = await evaluate('return {time:window.CVVideo.element.currentTime, paused:window.CVVideo.element.paused, view:window.CVWorkspace.model.active.view, source:window.CVVideo.element.src};');
