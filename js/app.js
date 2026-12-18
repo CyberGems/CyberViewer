@@ -1406,6 +1406,96 @@ try {
   welcomeRecentsCollapsed = window.localStorage.getItem('cv_welcome_recents_collapsed') === 'true';
 } catch (_) { welcomeRecentsCollapsed = false; }
 let welcomeRecentsSignature = '';
+const recentThumbUrls = new Map();
+const recentThumbPending = new Map();
+const recentThumbNodes = new Map();
+let recentThumbsSignature = null;
+
+function syncRecentThumbCache(entries) {
+  const keys = entries.map(entry => recentEntryKey(entry));
+  const active = new Set(keys);
+  for (const key of [...recentThumbUrls.keys()]) {
+    if (!active.has(key)) recentThumbUrls.delete(key);
+  }
+  for (const key of [...recentThumbPending.keys()]) {
+    if (!active.has(key)) recentThumbPending.delete(key);
+  }
+  const signature = keys.join('\n');
+  if (signature === recentThumbsSignature) return;
+  recentThumbsSignature = signature;
+  if (isElectron && window.electronAPI?.syncRecentThumbs) {
+    Promise.resolve(window.electronAPI.syncRecentThumbs(entries)).catch(() => {});
+  }
+}
+
+function applyRecentThumb(entryPath, key, url) {
+  const iconWrap = recentThumbNodes.get(key);
+  if (!iconWrap) return;
+  if (!url) {
+    iconWrap.classList.remove('has-thumb');
+    iconWrap.querySelector('.welcome-recents-thumb')?.remove();
+    return;
+  }
+  let img = iconWrap.querySelector('.welcome-recents-thumb');
+  if (!img) {
+    img = document.createElement('img');
+    img.className = 'welcome-recents-thumb';
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    img.addEventListener('load', () => {
+      if (img.isConnected && img.naturalWidth > 0) iconWrap.classList.add('has-thumb');
+    });
+    img.addEventListener('error', () => {
+      recentThumbUrls.set(key, '');
+      img.remove();
+      iconWrap.classList.remove('has-thumb');
+    });
+    iconWrap.append(img);
+  }
+  if (img.getAttribute('src') !== url) img.src = url;
+  else if (img.complete && img.naturalWidth > 0) iconWrap.classList.add('has-thumb');
+}
+
+function hydrateRecentThumbs(entries) {
+  if (!isElectron || !window.electronAPI?.getRecentThumbnail) return;
+  if (!document.body.classList.contains('empty-state') || welcomeRecentsCollapsed) return;
+  const active = new Set(entries.map(entry => recentEntryKey(entry)));
+  for (const entryPath of entries) {
+    const key = recentEntryKey(entryPath);
+    const cached = recentThumbUrls.get(key);
+    if (cached !== undefined) {
+      if (cached) applyRecentThumb(entryPath, key, cached);
+      continue;
+    }
+    if (recentThumbPending.has(key)) continue;
+    const request = Promise.resolve().then(() => window.electronAPI.getRecentThumbnail(entryPath)).then(url => {
+      if (recentThumbPending.get(key) !== request) return;
+      recentThumbPending.delete(key);
+      if (!active.has(key)) return;
+      if (typeof url === 'string' && url) {
+        recentThumbUrls.set(key, url);
+        applyRecentThumb(entryPath, key, url);
+      } else {
+        recentThumbUrls.set(key, '');
+      }
+    }).catch(() => {
+      if (recentThumbPending.get(key) === request) {
+        recentThumbPending.delete(key);
+        recentThumbUrls.set(key, '');
+      }
+    });
+    recentThumbPending.set(key, request);
+  }
+}
+
+function resetRecentThumbnailCache() {
+  recentThumbUrls.clear();
+  recentThumbPending.clear();
+  recentThumbNodes.clear();
+  welcomeRecentsSignature = '';
+  renderWelcomeRecents();
+}
 
 function setWelcomeRecentsCollapsed(collapsed) {
   welcomeRecentsCollapsed = !!collapsed;
@@ -1422,16 +1512,21 @@ function renderWelcomeRecents() {
   const list = $('welcome-recents-list');
   if (!panel || !expand || !list) return;
   const entries = getRecentFiles().filter(item => typeof item === 'string' && item);
+  syncRecentThumbCache(entries);
   if (!entries.length) {
     panel.hidden = true;
     expand.hidden = true;
+    recentThumbNodes.clear();
     list.replaceChildren();
     welcomeRecentsSignature = '';
     return;
   }
   const signature = entries.map(entry => entry + '\t' + (getRecentLabels()[entry] || '')).join('\n') +
     '\n' + (welcomeRecentsCollapsed ? 'collapsed' : 'expanded');
-  if (signature === welcomeRecentsSignature) return;
+  if (signature === welcomeRecentsSignature) {
+    hydrateRecentThumbs(entries);
+    return;
+  }
   welcomeRecentsSignature = signature;
   panel.hidden = welcomeRecentsCollapsed;
   expand.hidden = !welcomeRecentsCollapsed;
@@ -1442,6 +1537,7 @@ function renderWelcomeRecents() {
   if ($('welcome-recents-count')) $('welcome-recents-count').textContent = count;
   if ($('welcome-recents-expand-count')) $('welcome-recents-expand-count').textContent = count;
 
+  recentThumbNodes.clear();
   const fragment = document.createDocumentFragment();
   for (const entryPath of entries) {
     const entry = document.createElement('li');
@@ -1457,6 +1553,7 @@ function renderWelcomeRecents() {
     iconWrap.dataset.mediaType = iconName;
     const icon = iconSvg(iconName);
     if (icon) iconWrap.append(icon);
+    recentThumbNodes.set(recentEntryKey(entryPath), iconWrap);
 
     const textWrap = document.createElement('span');
     textWrap.className = 'welcome-recents-item-text';
@@ -1480,6 +1577,7 @@ function renderWelcomeRecents() {
     fragment.append(entry);
   }
   list.replaceChildren(fragment);
+  hydrateRecentThumbs(entries);
 }
 
 /** Copy text and report the real outcome. Awaiting the clipboard promise is
@@ -1538,6 +1636,8 @@ function pushRecentFile(filePath, options = {}) {
     ? (window.CVYouTubeSource.copyUrl(filePath) || window.CVYouTubeSource.from(filePath)?.url || filePath)
     : filePath;
   const key = recentEntryKey(norm);
+  recentThumbUrls.delete(key);
+  recentThumbPending.delete(key);
   const prev = getRecentFiles().filter((p) => p && typeof p === 'string' && recentEntryKey(p) !== key);
   const entries = [norm, ...prev].slice(0, RECENT_MAX);
   app.recentFiles = entries;
@@ -11172,6 +11272,7 @@ function requestClearThumbnailCache() {
           showToast(t.toast_cache_clear_error || 'COULD NOT CLEAR THUMBNAIL CACHE', 'error');
           return;
         }
+        resetRecentThumbnailCache();
         showToast(t.toast_cache_cleared || 'THUMBNAIL CACHE CLEARED', 'success');
       } catch (err) {
         console.error('Error clearing thumbnail cache:', err);

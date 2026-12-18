@@ -118,6 +118,26 @@ describe('media byte ranges', () => {
       }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
+  it('caches thumbnails served from the main and recent thumbnail directories', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-thumb-cache-headers-'));
+    try {
+      const allowlist = createPathAllowlist();
+      allowlist.allow(dir);
+      for (const folder of ['thumb_cache', 'recent_thumbs']) {
+        const thumbDir = path.join(dir, folder);
+        fs.mkdirSync(thumbDir, { recursive: true });
+        const thumb = path.join(thumbDir, 'thumb.jpg');
+        fs.writeFileSync(thumb, 'jpeg');
+        const response = await createMediaResponse({ method: 'GET', url: toMediaUrl(thumb), headers: new Map() }, allowlist);
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get('cache-control'), 'private, max-age=86400', folder);
+      }
+      const original = path.join(dir, 'original.jpg');
+      fs.writeFileSync(original, 'jpeg');
+      const response = await createMediaResponse({ method: 'GET', url: toMediaUrl(original), headers: new Map() }, allowlist);
+      assert.equal(response.headers.get('cache-control'), 'no-cache, must-revalidate');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
 });
 
 describe('mixed media tabs', () => {

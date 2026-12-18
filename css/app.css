@@ -2788,18 +2788,26 @@
     background: rgba(var(--cyber-accent-rgb), 0.08);
   }
   .welcome-recents-item-icon {
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 40px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
     border: 1px solid var(--cyber-border);
     border-radius: var(--radius-xs);
     background: rgba(var(--cyber-tint-rgb), 0.04);
     color: var(--cyber-accent-ink);
   }
-  .welcome-recents-item-icon svg { width: 14px; height: 14px; display: block; }
+  .welcome-recents-item-icon svg { width: 15px; height: 15px; display: block; }
+  .welcome-recents-thumb {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+  .welcome-recents-item-icon.has-thumb svg { display: none; }
   .welcome-recents-item-text {
     flex: 1;
     min-width: 0;

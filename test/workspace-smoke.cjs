@@ -1771,6 +1771,19 @@ app.whenReady().then(async () => {
     assert.ok(recentsState.cardCenter < recentsState.zoneCenter - 50,
       'the expanded recent list shifts the welcome card left');
 
+    // Recent rows hydrate real thumbnails from a pruned per-entry cache.
+    const recentThumbDir = path.join(dataDir, 'recent_thumbs');
+    const thumbLoaded = () => evaluate(`const img = $('welcome-recents-list').querySelector('.welcome-recents-item-icon .welcome-recents-thumb');
+      return !!img && img.complete && img.naturalWidth > 0 && img.closest('.welcome-recents-item-icon').classList.contains('has-thumb');`);
+    await waitFor(thumbLoaded, 'recent local thumbnail renders');
+    await waitFor(() => fs.existsSync(recentThumbDir) && fs.readdirSync(recentThumbDir).some(name => name.endsWith('.jpg')),
+      'recent thumbnail is cached on disk');
+    assert.equal(await evaluate('const r = await window.electronAPI.clearThumbnailCache(); return r.ok;'), true);
+    await waitFor(() => !fs.readdirSync(recentThumbDir).some(name => name.endsWith('.jpg')),
+      'thumbnail cache clear removes recent previews');
+    await evaluate('resetRecentThumbnailCache();');
+    await waitFor(thumbLoaded, 'recent thumbnail regenerates after clearing cache');
+
     await evaluate("$('welcome-recents-list').querySelector('.welcome-recents-item').focus();");
     await waitFor(() => evaluate(`const tip = $('titlebar-tooltip');
       return !!tip && !tip.hidden && tip.classList.contains('is-visible') &&
@@ -1990,11 +2003,15 @@ app.whenReady().then(async () => {
       return opened;`);
     assert.equal(openedRecent, 'https://www.youtube.com/watch?v=abcdefghijk',
       'clicking a recent YouTube entry sends its canonical link to the YouTube viewer');
+    fs.mkdirSync(recentThumbDir, { recursive: true });
+    fs.writeFileSync(path.join(recentThumbDir, 'stale-old.jpg'), Buffer.alloc(16));
     await evaluate('clearRecentFiles();');
     await waitFor(() => {
       const disk = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
       return disk.app.recentFiles?.length === 0 && Object.keys(disk.app.recentLabels || {}).length === 0;
     }, 'clearing recent entries also clears their YouTube labels');
+    await waitFor(() => !fs.existsSync(recentThumbDir) || !fs.readdirSync(recentThumbDir).some(name => name.endsWith('.jpg')),
+      'clearing recent entries removes cached thumbnails');
     console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, recents collapse cleanly, and keyboard navigation keeps focus');
   } else if (phase === 'welcome-session') {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0,
