@@ -86,6 +86,11 @@ Abre una foto, un video o una pista de audio y aparece en la misma ventana, a ta
 <p align="center"><em>Visor de imágenes multipestaña con tira de miniaturas de carpeta, controles de ajustar y 1:1, iconos de edición rápida y barra de estado con zoom, dimensiones y tamaño de archivo.</em></p>
 
 <p align="center">
+  <img src="./docs/screenshots/home-es.png" alt="Pantalla de Inicio de CyberViewer con los botones Abrir, Pegar imagen y Enlace de YouTube y una lista de Recientes colapsable con miniaturas de archivos" />
+</p>
+<p align="center"><em>Pestaña de Inicio con accesos rápidos para Abrir, Pegar imagen y Enlace de YouTube, iconos compartidos y una lista de Recientes colapsable con miniaturas de archivos.</em></p>
+
+<p align="center">
   <img src="./docs/screenshots/audio-es.png" alt="Reproductor de audio de CyberViewer con analizador espectral en vivo, forma de onda en la barra de progreso y ecualizador de 10 bandas" />
 </p>
 <p align="center"><em>Reproductor de audio integrado con espectro en tiempo real, forma de onda completa y ecualizador gráfico de 10 bandas.</em></p>
