@@ -179,6 +179,17 @@ window.CVYouTube = (() => {
         state.videoTime = value.time; state.youtubeIndex = value.index; state.youtubeVideoId = value.videoId;
       }
       if (value.title && owner.file.name !== value.title) { owner.file.name = value.title; syncFilenameDisplays(owner); window.CVWorkspace.render(); }
+      // Record a link only after real playback starts, so failed or unplayable
+      // entries never reach the Recent panel.
+      if (value.state === 1 && !owner.recentRecorded) {
+        const url = window.CVYouTubeSource.copyUrl(owner);
+        const playlist = isPlaylist();
+        const label = playlist ? '' : (value.title || '');
+        if (url && (playlist || label)) {
+          owner.recentRecorded = true;
+          if (typeof window.pushRecentFile === 'function') window.pushRecentFile(url, label ? { label } : undefined);
+        }
+      }
       window.CVWorkspace.changed();
     }
     if (onReady && (value.ready || value.error)) { const done = onReady; onReady = null; done(); }

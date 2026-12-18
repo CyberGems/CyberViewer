@@ -21,7 +21,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { _electron as electron } from '@playwright/test';
-import { writeSampleImages } from './capture-readme-shots.mjs';
+import { prepareShowcaseTabs, restoreShowcaseTabs, snapshotWorkspaceTabs, writeSampleImages } from './capture-readme-shots.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -323,11 +323,27 @@ async function captureEditingCrop(page, outDir, lang) {
   return shot;
 }
 
-async function captureViewingWorkspace(page, outDir, lang) {
+async function captureViewingWorkspace(page, outDir, lang, context) {
+  if (!context?.images?.length) throw new Error('The viewing workspace capture needs the sample images.');
+  const originalTabs = await snapshotWorkspaceTabs(page);
+  await prepareShowcaseTabs(page, context.images);
   await page.evaluate(() => {
     if (!state.sidebarOpen) document.getElementById('sidebar-handle').click();
   });
   await page.waitForFunction(() => state.sidebarOpen === true && document.body.classList.contains('sidebar-open'));
+  await page.waitForTimeout(350);
+  // Editing scenes can leave a custom zoom; return to Fit with the sidebar
+  // already open so the capture is identical whether scenes run alone or all.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.keyboard.press('b');
+  await page.waitForFunction(() => state.viewMode === 'fit');
+  await page.waitForFunction(() => {
+    const hud = document.getElementById('mode-hud');
+    return !hud || !hud.classList.contains('visible');
+  });
+  await page.waitForTimeout(300);
   await page.waitForFunction(() => {
     // Wait for every generated thumbnail URL, not the full-size image
     // fallback that is shown first; the two resample differently and the
@@ -344,15 +360,22 @@ async function captureViewingWorkspace(page, outDir, lang) {
     const thumbs = document.querySelectorAll('#sidebar .thumb-item');
     const activeTab = document.querySelector('.image-tab-shell.active');
     const activeThumb = document.querySelector('#sidebar .thumb-item.active');
+    const star = document.querySelector('.image-tab-shell .image-tab-media-icon[data-media-type="star"]');
+    const list = document.getElementById('image-tab-list');
     if (!state.sidebarOpen || !document.body.classList.contains('sidebar-open')) return { ok: false, why: 'the thumbnail sidebar is closed' };
     if (!img || !img.complete || img.naturalWidth === 0) return { ok: false, why: 'the image did not load' };
     if (!activeTab) return { ok: false, why: 'no active image tab is visible' };
     if (!activeThumb) return { ok: false, why: 'no active thumbnail is marked' };
-    if (tabs.length < 3) return { ok: false, why: `only ${tabs.length} image tab(s) are open` };
+    if (tabs.length < 7) return { ok: false, why: `only ${tabs.length} image tab(s) are open` };
+    if (!star || star.hidden) return { ok: false, why: 'the Favorites tab star is missing' };
+    if (state.showingFavs) return { ok: false, why: 'the Favorites view is active instead of the folder view' };
+    if (!list || list.scrollWidth <= list.clientWidth + 1) return { ok: false, why: 'the tab strip does not overflow' };
+    if (!list.classList.contains('tab-fade-right')) return { ok: false, why: 'the clipped right edge is not faded' };
     if (thumbs.length < 3) return { ok: false, why: `only ${thumbs.length} thumbnail(s) are rendered` };
     return { ok: true };
   }, 'viewing workspace scene', { lang, theme: DEFAULT_THEME });
   const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'viewing-workspace').file(lang));
+  await restoreShowcaseTabs(page, originalTabs);
   await page.evaluate(() => {
     if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
   });
@@ -764,7 +787,7 @@ async function captureLanguage(outDir, lang, selectedScenes) {
 
     // The MP3 sample is created only when its scene runs so earlier scenes do
     // not see an extra file in the folder.
-    const context = { mediaDir };
+    const context = { mediaDir, images };
     const items = [];
     for (const scene of selectedScenes) {
       const shot = await RUNNERS[scene.id](page, outDir, lang, context);
