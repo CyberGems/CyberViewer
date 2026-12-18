@@ -30,6 +30,7 @@ app.whenReady().then(async () => {
   const errors = [];
   win.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message); });
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
+  const nextPaint = () => evaluate('await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));');
   const open = async name => { await evaluate('await openImagePath(' + JSON.stringify(path.join(dataDir,name)) + ');'); };
   const loaded = () => waitFor(() => evaluate('return window.CVWorkspace.ready && !state.transitioning && window.CVVideo.element.readyState >= 2 && window.CVVideo.element.videoWidth === 320;'), 'video ready');
   const openMoreMenu = async () => {
@@ -52,6 +53,7 @@ app.whenReady().then(async () => {
   await win.webContents.debugger.attach('1.3');
   await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
   win.webContents.setBackgroundThrottling(false);
+  await evaluate(`window.__testAnimationsSettled = root => [root, ...root.querySelectorAll('*')].every(node => node.getAnimations().every(animation => animation.playState !== 'running'));`);
   if (phase === 'restore') {
     await loaded();
     const restored = await evaluate('return {time:window.CVVideo.element.currentTime, paused:window.CVVideo.element.paused, view:window.CVWorkspace.model.active.view, source:window.CVVideo.element.src};');
@@ -107,12 +109,12 @@ app.whenReady().then(async () => {
     await evaluate("$('video-loop').click();");
     await evaluate(`const wrap=$('viewer-wrap'); wrap.style.flex='none'; wrap.style.height='260px';
       window.dispatchEvent(new Event('resize'));`);
-    await delay(50);
+    await waitFor(() => evaluate("const wrap=$('viewer-wrap'), menu=$('video-menu'); return wrap.clientHeight <= 260 && menu.scrollHeight > menu.clientHeight;"), 'constrained More menu overflows');
     const constrained = await evaluate(`const menu=$('video-menu');
       return {scrollHeight:menu.scrollHeight,clientHeight:menu.clientHeight};`);
     assert.ok(constrained.scrollHeight > constrained.clientHeight, JSON.stringify(constrained));
     await evaluate("applyAppearanceTheme('cyberviewer', '#00d4ff'); $('video-menu').scrollTop=$('video-menu').scrollHeight;");
-    await delay(150);
+    await waitFor(() => evaluate("return document.documentElement.getAttribute('data-theme') === 'cyberviewer' && $('video-menu').scrollTop > 0;"), 'More menu scrolled after theme switch');
     assert.equal(await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
       const last=menu.querySelector('#video-sibling-tabs').getBoundingClientRect();
       return last.bottom <= rect.bottom && last.top >= rect.top;`), true, 'The last More action is reachable by scrolling');
@@ -143,7 +145,8 @@ app.whenReady().then(async () => {
         image.complete && image.naturalWidth>0 && $('props-video-preview').hidden &&
         getComputedStyle(stageElement).backgroundImage==='none' && rect.width>=stage.width-4 && rect.height>=stage.height-4;`),
     'video frame fills the solid properties preview area');
-    await delay(350);
+    await waitFor(() => evaluate("const box=$('modal-properties').querySelector('.modal-box'); return $('modal-properties').classList.contains('active') && window.__testAnimationsSettled(box);"), 'properties preview modal settles');
+    await nextPaint();
     fs.writeFileSync(path.join(dataDir, 'video-properties.png'), (await win.webContents.capturePage()).toPNG());
     await evaluate("closeModal('modal-properties');");
     console.log('PASS playback, audio, seeking, exact byte range, edit guards and thumbnail');
@@ -227,9 +230,12 @@ app.whenReady().then(async () => {
     const panFrom = await evaluate('return {x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2)};');
     win.webContents.sendInputEvent({ type:'mouseDown', x:panFrom.x, y:panFrom.y, button:'left', clickCount:1 });
     win.webContents.sendInputEvent({ type:'mouseMove', x:panFrom.x+90, y:panFrom.y+60, button:'left' });
-    await delay(120);
+    await waitFor(() => evaluate('return state.dragging && Math.abs(state.panX) > 20 && Math.abs(state.panY) > 10;'), 'zoomed frame pans with the pointer');
+    await evaluate("window.__panClickSeen=false; window.addEventListener('click', () => { window.__panClickSeen=true; }, { once:true });");
     win.webContents.sendInputEvent({ type:'mouseUp', x:panFrom.x+90, y:panFrom.y+60, button:'left', clickCount:1 });
-    await delay(400);
+    await waitFor(() => evaluate('return !state.dragging && window.__panClickSeen;'), 'pan release click handled');
+    const panReleaseTime = await evaluate('return window.CVVideo.element.currentTime;');
+    await waitFor(() => evaluate(`const video=window.CVVideo.element; return !video.paused && video.currentTime > ${panReleaseTime + .35};`), 'pan release keeps playback running without toggling');
     assert.ok(await evaluate('return Math.abs(state.panX) > 20 && Math.abs(state.panY) > 10;'), 'The drag panned the zoomed frame');
     assert.equal(await evaluate('return window.CVVideo.element.paused;'), false, 'Releasing a pan must not toggle playback');
     await evaluate("$('btn-fit-hud').click();");
@@ -246,9 +252,12 @@ app.whenReady().then(async () => {
     const panToBar = await evaluate("return (() => { const r = $('video-time').getBoundingClientRect(); return { x: Math.round(r.left + r.width/2), y: Math.round(r.top + r.height/2) }; })();");
     win.webContents.sendInputEvent({ type:'mouseDown', x:panFrom.x, y:panFrom.y, button:'left', clickCount:1 });
     win.webContents.sendInputEvent({ type:'mouseMove', x:panToBar.x, y:panToBar.y, button:'left' });
-    await delay(120);
+    await waitFor(() => evaluate('return state.dragging && Math.abs(state.panY) > 20;'), 'zoomed frame pans toward the toolbar');
+    await evaluate("window.__barPanClickSeen=false; window.addEventListener('click', () => { window.__barPanClickSeen=true; }, { once:true });");
     win.webContents.sendInputEvent({ type:'mouseUp', x:panToBar.x, y:panToBar.y, button:'left', clickCount:1 });
-    await delay(400);
+    await waitFor(() => evaluate('return !state.dragging && window.__barPanClickSeen;'), 'toolbar pan release click handled');
+    const barPanReleaseTime = await evaluate('return window.CVVideo.element.currentTime;');
+    await waitFor(() => evaluate(`const video=window.CVVideo.element; return !video.paused && !video.seeking && video.currentTime > ${barPanReleaseTime + .35} && video.currentTime < ${barPanReleaseTime + 2};`), 'toolbar pan release keeps playback running without seeking');
     assert.ok(await evaluate('return Math.abs(state.panY) > 20;'), 'The drag toward the toolbar panned the frame');
     assert.equal(await evaluate('return window.CVVideo.element.paused;'), false, 'Releasing a pan over the toolbar must not toggle playback');
     assert.ok(await evaluate(`return window.CVVideo.element.currentTime > ${beforeBarPan} && window.CVVideo.element.currentTime < ${beforeBarPan + 2};`), 'The toolbar release did not seek the video');
@@ -256,7 +265,7 @@ app.whenReady().then(async () => {
     // Leave the toolbar so its hover keeps it awake; the idle checks below
     // require the pointer over the frame.
     win.webContents.sendInputEvent({ type:'mouseMove', x: panFrom.x, y: panFrom.y });
-    await delay(100);
+    await waitFor(() => evaluate("return !document.querySelector('.video-transport:hover');"), 'pointer leaves the transport bar');
     console.log('PASS releasing a pan over the toolbar neither pauses nor seeks');
 
     // QHD and above must not decode a frame on every sweep step; the preview
@@ -265,8 +274,12 @@ app.whenReady().then(async () => {
     await evaluate("Object.defineProperty(window.CVVideo.element,'videoWidth',{configurable:true,value:3840}); Object.defineProperty(window.CVVideo.element,'videoHeight',{configurable:true,value:2160}); $('video-preview').removeAttribute('src'); $('video-preview').load(); window.CVVideo.reveal();");
     const sweepBar = await evaluate("return (() => { const r=$('video-seek').getBoundingClientRect(); return { left:r.left, top:r.top + r.height/2, width:r.width }; })();");
     for (const ratio of [0.2, 0.4, 0.6]) {
-      await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${sweepBar.left} + ${sweepBar.width} * ${ratio},clientY:${sweepBar.top}})); })()`);
-      await delay(60);
+      assert.equal(await evaluate(`return (() => {
+        const s=$('video-seek');
+        s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${sweepBar.left} + ${sweepBar.width} * ${ratio},clientY:${sweepBar.top}}));
+        return $('video-seek-preview').classList.contains('preview-pending') &&
+          getComputedStyle($('video-preview')).opacity === '0' && getComputedStyle($('video-preview-frame')).opacity === '0';
+      })()`), true, 'A high-quality thumb stays hidden while the pointer sweeps');
     }
     assert.equal(await evaluate("return !$('video-preview').hasAttribute('src') && !$('video-preview-frame').hasAttribute('src');"), true, 'A high-quality thumb is not decoded while the pointer sweeps');
     assert.equal(await evaluate("return $('video-seek-preview').classList.contains('preview-pending') && getComputedStyle($('video-preview')).opacity === '0' && getComputedStyle($('video-preview-frame')).opacity === '0';"), true, 'The stale thumb hides while the pointer sweeps');
@@ -331,11 +344,22 @@ app.whenReady().then(async () => {
     fs.writeFileSync(path.join(dataDir,'video-fullscreen-clean.png'), (await win.webContents.capturePage()).toPNG());
     win.webContents.sendInputEvent({type:'mouseMove',x:center.x+5,y:center.y+5});
     await waitFor(() => evaluate("return !document.body.classList.contains('video-idle');"), 'pointer reveals controls');
+    // Shorten the idle timer to zero so its callback runs deterministically on
+    // the next task; an open More menu must make it return without hiding.
+    await evaluate('state.settings.app.hudAutoHideDelay=0;');
     await openMoreMenu();
-    await delay(500);
+    await waitFor(() => evaluate("return getComputedStyle($('video-controls')).opacity === '1' && window.__testAnimationsSettled($('video-controls'));"), 'fullscreen controls reveal before idle check');
+    await evaluate('await new Promise(resolve => setTimeout(resolve, 0));');
+    assert.equal(await evaluate("return !$('video-menu').hidden && !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1';"), true, 'The open More menu keeps fullscreen controls awake past the idle timer');
+    await evaluate('state.settings.app.hudAutoHideDelay=350;');
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ", state.settings.app.accentColor);");
-      await delay(200);
+      await nextPaint();
+      await waitFor(() => evaluate(`return document.documentElement.getAttribute('data-theme') === ${JSON.stringify(theme)} &&
+        !$('video-menu').hidden && !document.body.classList.contains('video-idle') &&
+        getComputedStyle($('video-controls')).opacity === '1' &&
+        window.__testAnimationsSettled($('video-controls'));`),
+        'fullscreen More styling settles in ' + theme);
       const geometry = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
         const stage=$('viewer-wrap').getBoundingClientRect();
         return {top:rect.top,bottom:rect.bottom,stageTop:stage.top,stageBottom:stage.bottom,
@@ -347,6 +371,7 @@ app.whenReady().then(async () => {
       assert.equal(geometry.idle, false, 'More controls remain visible in fullscreen ' + theme);
       assert.equal(geometry.opacity, '1', 'More controls stay opaque in fullscreen ' + theme);
       assert.equal(geometry.overflow, 'auto', 'Fullscreen More retains scrolling for smaller viewports');
+      await nextPaint();
       fs.writeFileSync(path.join(dataDir,'video-playback-menu-' + theme + '.png'), (await win.webContents.capturePage()).toPNG());
     }
     await evaluate("applyAppearanceTheme('cyberviewer', state.settings.app.accentColor);");
@@ -358,18 +383,20 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return document.body.classList.contains('video-idle');"), false, 'Keyboard reveals controls');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true})); $('video-play').focus();");
     await waitFor(() => evaluate("return !document.body.classList.contains('video-idle') && document.activeElement === $('video-play');"), 'Keyboard focus keeps playback controls available');
+    await evaluate("state.settings.app.hudAutoHideDelay=0;");
     await evaluate("$('video-seek').dispatchEvent(new Event('pointerdown',{bubbles:true}));");
-    await delay(500);
-    assert.equal(await evaluate("return document.body.classList.contains('video-idle');"), false, 'Seeking gestures keep playback controls available');
+    await evaluate('await new Promise(resolve => setTimeout(resolve, 0));');
+    assert.equal(await evaluate("return document.body.classList.contains('video-idle');"), false, 'Seeking gestures keep playback controls available past the idle timer');
+    await evaluate('state.settings.app.hudAutoHideDelay=350;');
     await evaluate("window.dispatchEvent(new Event('pointerup')); $('video-play').blur();");
-    await delay(150);
+    await waitFor(() => evaluate("return document.activeElement !== $('video-play') && !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1' && window.__testAnimationsSettled($('video-controls'));"), 'fullscreen controls settle after seek release');
+    await nextPaint();
     fs.writeFileSync(path.join(dataDir,'video-fullscreen-controls.png'), (await win.webContents.capturePage()).toPNG());
     await evaluate("window.CVVideo.element.pause(); if (window.CVVideo.element.loop) $('video-loop').click();");
     await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0' && getComputedStyle($('video-overlay-flash')).opacity === '0';"), 'paused fullscreen controls and badge fade out');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));");
     await waitFor(() => !win.isFullScreen(), 'Escape leaves native fullscreen');
-    await waitFor(() => evaluate("return !state.isGhost && getComputedStyle($('topbar')).opacity === '1';"), 'normal window restored');
-    await delay(250);
+    await waitFor(() => evaluate("return !state.isGhost && !document.body.classList.contains('no-hud-transition') && getComputedStyle($('topbar')).opacity === '1';"), 'normal window restored');
     await evaluate('state.settings.app.hudAutoHideDelay=2000;');
     console.log('PASS native fullscreen, complete frame, controls/cursor idle hide, pointer/keyboard reveal, menus and Escape');
 
@@ -379,7 +406,7 @@ app.whenReady().then(async () => {
     win.setSize(960, 320);
     await waitFor(() => evaluate('return innerHeight <= 340;'), 'very short window');
     await evaluate("window.CVVideo.reveal();"); await openMoreMenu();
-    await delay(150);
+    await waitFor(() => evaluate("return !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1' && window.__testAnimationsSettled($('video-controls'));"), 'short window More menu settles');
     const shortMenu = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
       const stage=$('viewer-wrap').getBoundingClientRect();
       return {top:rect.top,bottom:rect.bottom,stageTop:stage.top,stageBottom:stage.bottom,
@@ -389,11 +416,12 @@ app.whenReady().then(async () => {
     assert.equal(shortMenu.overflow, 'auto', 'Very short More menu keeps vertical scrolling');
     assert.equal(shortMenu.hidden, false, 'Very short More menu remains open');
     await evaluate("$('video-menu').scrollTop=$('video-menu').scrollHeight;");
-    await delay(50);
+    await waitFor(() => evaluate("return $('video-menu').scrollTop > 0;"), 'short More menu scrolls to its last actions');
     assert.equal(await evaluate(`const menu=$('video-menu'), last=$('video-menu-main').lastElementChild;
       const menuRect=menu.getBoundingClientRect(), lastRect=last.getBoundingClientRect();
       return menu.scrollTop>0 && lastRect.top>=menuRect.top-1 && lastRect.bottom<=menuRect.bottom+1;`), true,
     'The last More action is reachable by scrolling in a very short window');
+    await nextPaint();
     fs.writeFileSync(path.join(dataDir,'video-playback-menu-short.png'), (await win.webContents.capturePage()).toPNG());
     await openMoreMenu();
     win.setMinimumSize(normalMinimum[0], normalMinimum[1]);
@@ -450,7 +478,11 @@ app.whenReady().then(async () => {
       assert.equal(Number(disabledStyle.opacity), .38, theme + ' disabled equalizer glyph is dimmed');
       assert.equal(Number(disabledStyle.volumeOpacity), .38, theme + ' unavailable volume glyph is dimmed');
       win.webContents.sendInputEvent({type:'mouseMove',x:1,y:1});
-      await delay(150);
+      await nextPaint();
+      await waitFor(() => evaluate(`return document.documentElement.getAttribute('data-theme') === ${JSON.stringify(theme)} &&
+        !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1' &&
+        window.__testAnimationsSettled($('video-controls'));`), 'silent controls settle in ' + theme);
+      await nextPaint();
       fs.writeFileSync(path.join(dataDir,'silent-controls-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
     }
     await evaluate('applyAppearanceTheme(' + JSON.stringify(originalTheme) + ', state.settings.app.accentColor);');
@@ -561,9 +593,12 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('video-auto-advance').getAttribute('aria-disabled');"), 'false');
     await evaluate("$('video-auto-advance').click();");
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === false, 'video autoplay-next off saved');
-    await evaluate("if (window.CVVideo.element.loop) $('video-loop').click(); await window.CVVideo.toggle(); window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;");
-    await waitFor(() => evaluate('return window.CVVideo.element.ended;'), 'video ends with autoplay-next off');
-    await delay(250);
+    await evaluate(`window.__videoEnded=false;
+      window.CVVideo.element.addEventListener('ended', () => { window.__videoEnded=true; }, { once:true });
+      if (window.CVVideo.element.loop) $('video-loop').click();
+      await window.CVVideo.toggle();
+      window.CVVideo.element.currentTime=window.CVVideo.element.duration-.12;`);
+    await waitFor(() => evaluate('return window.__videoEnded && window.CVVideo.element.ended;'), 'video ends with autoplay-next off');
     assert.equal(await evaluate("return state.images[state.current].file.name;"), 'a.mp4', 'Autoplay-next off keeps the ended video open');
     await evaluate("window.CVVideo.element.currentTime=0; await new Promise(resolve => { if (!window.CVVideo.element.seeking) resolve(); else window.CVVideo.element.addEventListener('seeked', resolve, {once:true}); }); $('video-auto-advance').click();");
     await waitFor(() => JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.mediaAutoAdvance === true, 'video autoplay-next on saved');
@@ -618,7 +653,8 @@ app.whenReady().then(async () => {
     await evaluate("state.settings.app.language='es'; CVI18n.setLanguage('es'); updateLanguage('es'); window.CVVideo.element.currentTime=6;");
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'final seek');
     await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
-    await delay(150);
+    await waitFor(() => evaluate("return $('video-play-label').textContent === 'Reproducir' && !document.body.classList.contains('video-idle') && getComputedStyle($('video-controls')).opacity === '1' && window.__testAnimationsSettled($('video-controls'));"), 'final player UI settles in Spanish');
+    await nextPaint();
     fs.writeFileSync(path.join(dataDir,'video-player.png'), (await win.webContents.capturePage()).toPNG());
     // updateLanguage() re-reads the active code from the engine, so the engine has
     // to change first; the app does the same in applyAppSettings.
