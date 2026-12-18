@@ -1509,6 +1509,41 @@ app.whenReady().then(async () => {
     await loaded();
     const fileTabId = await evaluate('return window.CVWorkspace.model.activeId;');
 
+    // The tab menu toggles Favorites for file tabs, while the empty-strip menu
+    // exposes the new-tab and find-tab actions first.
+    const favoriteMenu = await evaluate(`const id = ${JSON.stringify(fileTabId)};
+      const filePath = ${JSON.stringify(welcomeFile)};
+      const beforeFav = (state.settings.app.favorites || []).includes(filePath);
+      const first = window.CVWorkspace.contextMenu(id);
+      const item = first.find(entry => entry.icon === 'star');
+      const labelBefore = item?.label;
+      item?.action();
+      const toggled = (state.settings.app.favorites || []).includes(filePath);
+      const second = window.CVWorkspace.contextMenu(id);
+      const labelAfter = second.find(entry => entry.icon === 'star')?.label;
+      item?.action();
+      return {
+        hasItem: !!item,
+        labelBefore,
+        expectedBefore: CVI18n.t(beforeFav ? 'favorite_remove' : 'favorite_add'),
+        toggled: toggled !== beforeFav,
+        labelAfter,
+        expectedAfter: CVI18n.t(toggled ? 'favorite_remove' : 'favorite_add'),
+        restored: ((state.settings.app.favorites || []).includes(filePath)) === beforeFav
+      };`);
+    assert.equal(favoriteMenu.hasItem, true, 'file tabs expose a Favorites item in the tab context menu');
+    assert.equal(favoriteMenu.labelBefore, favoriteMenu.expectedBefore);
+    assert.equal(favoriteMenu.toggled, true, 'the Favorites action toggles the file path');
+    assert.equal(favoriteMenu.labelAfter, favoriteMenu.expectedAfter, 'the label flips after toggling');
+    assert.equal(favoriteMenu.restored, true, 'the test restores the original Favorites state');
+    const emptyStripMenu = await evaluate(`return {
+      labels: window.CVWorkspace.barMenu().map(entry => entry.label || entry.type),
+      expectedNew: CVI18n.t('tabs_new'),
+      expectedFind: CVI18n.t('tabs_list_tip')
+    };`);
+    assert.deepEqual(emptyStripMenu.labels.slice(0, 2), [emptyStripMenu.expectedNew, emptyStripMenu.expectedFind],
+      'the empty tab-strip menu starts with new-tab and find-tab actions');
+
     // The restore pointer guard drops tooltips while the window is shown until
     // the pointer moves or its short deadline expires.
     await waitFor(() => evaluate('return !restorePointerPending && Date.now() >= ttRestoreSuppressUntil;'),
@@ -1535,9 +1570,12 @@ app.whenReady().then(async () => {
     }, 'the tab list button advertises Ctrl+K in its tooltip');
 
     // The plus button opens the welcome screen in a new tab.
+    await evaluate('clearRecentFiles(); pushRecentFile(' + JSON.stringify(welcomeFile) + ');');
     await evaluate("$('image-tabs-open').click();");
     await waitFor(() => evaluate('return window.CVWorkspace.model.active?.welcome === true;'), 'plus opens a welcome tab');
     const welcomeId = await evaluate('return window.CVWorkspace.model.activeId;');
+    assert.equal(await evaluate('return window.CVWorkspace.contextMenu(' + JSON.stringify(welcomeId) + ').some(entry => entry.icon === \'star\');'), false,
+      'welcome tabs have no file Favorites action in their context menu');
     const welcomeState = await evaluate(`return {
       count: window.CVWorkspace.model.tabs.length,
       index: window.CVWorkspace.model.tabs.findIndex(tab => tab.id === window.CVWorkspace.model.activeId),
@@ -1560,6 +1598,69 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('image-tabs-list-btn').getAttribute('aria-label');"),
       await evaluate("return CVI18n.t('tabs_list', { count: window.CVWorkspace.model.tabs.length });"),
       'the tab list accessible name resolves its plural label with the count');
+
+    // The welcome screen lists recent files in a collapsible panel; collapsing
+    // it leaves the welcome card centered again.
+    await waitFor(() => evaluate("return !$('welcome-recents').hidden && $('welcome-recents-list').querySelectorAll('.welcome-recents-item').length === 1;"),
+      'welcome recent list rendered');
+    const recentsState = await evaluate(`const zone = $('drop-zone').getBoundingClientRect();
+      const card = document.querySelector('#drop-zone .drop-frame').getBoundingClientRect();
+      const button = $('welcome-recents-list').querySelector('.welcome-recents-item');
+      return {
+        items: [...$('welcome-recents-list').querySelectorAll('.welcome-recents-item')].map(item => ({
+          name: item.querySelector('.welcome-recents-item-name').textContent,
+          path: item.querySelector('.welcome-recents-item-path').textContent
+        })),
+        title: $('welcome-recents-title').textContent,
+        expectedTitle: CVI18n.t('menu_recent'),
+        count: $('welcome-recents-count').textContent,
+        collapseLabel: $('btn-welcome-recents-collapse').getAttribute('aria-label'),
+        expectedCollapse: CVI18n.t('welcome_recent_collapse'),
+        collapseExpanded: $('btn-welcome-recents-collapse').getAttribute('aria-expanded'),
+        expandHidden: $('btn-welcome-recents-expand').hidden,
+        cardCenter: card.left + card.width / 2,
+        zoneCenter: zone.left + zone.width / 2,
+        icon: !!button?.querySelector('.welcome-recents-item-icon svg')
+      };`);
+    assert.deepEqual(recentsState.items, [{ name: 'welcome-file.png', path: welcomeFile }]);
+    assert.equal(recentsState.title, recentsState.expectedTitle);
+    assert.equal(recentsState.count, '1');
+    assert.equal(recentsState.collapseLabel, recentsState.expectedCollapse);
+    assert.equal(recentsState.collapseExpanded, 'true');
+    assert.equal(recentsState.expandHidden, true);
+    assert.equal(recentsState.icon, true);
+    assert.ok(recentsState.cardCenter < recentsState.zoneCenter - 50,
+      'the expanded recent list shifts the welcome card left');
+
+    await evaluate("$('btn-welcome-recents-collapse').click();");
+    await waitFor(() => evaluate("return $('welcome-recents').hidden && !$('btn-welcome-recents-expand').hidden && document.activeElement?.id === 'btn-welcome-recents-expand';"),
+      'collapsing the recent list moves focus to the expand control');
+    const collapsedState = await evaluate(`const zone = $('drop-zone').getBoundingClientRect();
+      const card = document.querySelector('#drop-zone .drop-frame').getBoundingClientRect();
+      return {
+        centerDelta: Math.abs((card.left + card.width / 2) - (zone.left + zone.width / 2)),
+        expandLabel: $('btn-welcome-recents-expand').getAttribute('aria-label'),
+        expectedExpand: CVI18n.t('welcome_recent_expand'),
+        expanded: $('btn-welcome-recents-expand').getAttribute('aria-expanded')
+      };`);
+    assert.ok(collapsedState.centerDelta <= 1.5,
+      `collapsing the recent list centers the card again (delta ${collapsedState.centerDelta})`);
+    assert.equal(collapsedState.expandLabel, collapsedState.expectedExpand);
+    assert.equal(collapsedState.expanded, 'false');
+
+    await evaluate("$('btn-welcome-recents-expand').click();");
+    await waitFor(() => evaluate("return !$('welcome-recents').hidden && $('btn-welcome-recents-expand').hidden && document.activeElement?.id === 'btn-welcome-recents-collapse';"),
+      'expanding the recent list moves focus to the collapse control');
+
+    // The welcome CTA uses the deeper light fill with a white label.
+    await evaluate("applyAppearanceTheme('light', '#00d4ff');");
+    await delay(420);
+    const lightCta = await evaluate(`const style = getComputedStyle($('btn-drop-open'));
+      const result = { background: style.backgroundColor, color: style.color };
+      applyAppearanceTheme('cyberviewer', '#00d4ff');
+      return result;`);
+    assert.deepEqual(lightCta, { background: 'rgb(0, 121, 139)', color: 'rgb(255, 255, 255)' },
+      'the light theme Open button has white text on the deeper accent fill');
 
     // Ctrl+T creates another welcome tab, focuses its tab button and ArrowLeft
     // moves activation and focus to the previous tab.
@@ -1602,11 +1703,88 @@ app.whenReady().then(async () => {
     assert.equal(afterReplace.path, welcomeFile);
     assert.equal(afterReplace.remains, true, 'other welcome tabs stay open');
 
+    // Clicking a recent row opens the file in the active welcome slot.
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(secondWelcome) + ');');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.activeId === ' + JSON.stringify(secondWelcome) + ' && !$(\'welcome-recents\').hidden;'),
+      'second welcome active with recent list visible');
+    await evaluate("$('welcome-recents-list').querySelector('.welcome-recents-item').click();");
+    await loaded();
+    await waitFor(() => evaluate('return !window.CVWorkspace.model.active?.welcome && window.CVWorkspace.model.active?.image?.file?.path === ' + JSON.stringify(welcomeFile) + ';'),
+      'recent row opens the file in the welcome slot');
+    assert.equal(await evaluate('return window.CVWorkspace.model.tabs.some(tab => tab.welcome);'), false,
+      'clicking the recent row replaced the active welcome placeholder');
+
     await evaluate('window.CVWorkspace.closeTabs(window.CVWorkspace.model.tabs.filter(tab => tab.welcome).map(tab => tab.id));');
     await waitFor(() => evaluate('return !window.CVWorkspace.model.tabs.some(tab => tab.welcome);'), 'welcome tabs close cleanly');
     assert.equal(await evaluate('return window.CVWorkspace.model.closed.some(tab => tab.welcome);'), false,
       'closing a welcome tab never enters the reopen history');
-    console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, and keyboard navigation keeps focus');
+    console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, recents collapse cleanly, and keyboard navigation keeps focus');
+  } else if (phase === 'welcome-session') {
+    assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0,
+      'fresh workspace starts empty for welcome session setup');
+    const welcomeFile = path.join(dataDir, 'welcome-file.png');
+    await evaluate('await window.CVWorkspace.openPath(' + JSON.stringify(welcomeFile) + ');');
+    await loaded();
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.active?.welcome === true;'), 'first welcome tab for session');
+    const firstWelcome = await evaluate('return window.CVWorkspace.model.activeId;');
+    await evaluate("$('image-tabs-open').click();");
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.filter(tab => tab.welcome).length === 2;'), 'second welcome tab for session');
+    const secondWelcome = await evaluate('return window.CVWorkspace.model.activeId;');
+    await evaluate('await window.CVWorkspace.activate(' + JSON.stringify(firstWelcome) + ');');
+    await waitFor(() => evaluate('return window.CVWorkspace.model.activeId === ' + JSON.stringify(firstWelcome) + ';'), 'first welcome tab active');
+    assert.equal(await evaluate('return await window.CVWorkspace.flush();'), true, 'flushes welcome tabs to the session');
+    const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'session.json'), 'utf8'));
+    assert.equal(saved.tabs.length, 3);
+    assert.equal(saved.tabs.filter(tab => tab.welcome).length, 2);
+    assert.equal(saved.activeId, firstWelcome);
+    fs.writeFileSync(path.join(dataDir, 'welcome-session-expected.json'), JSON.stringify({
+      ids: saved.tabs.map(tab => tab.id),
+      welcomeIds: saved.tabs.filter(tab => tab.welcome).map(tab => tab.id),
+      activeId: saved.activeId
+    }));
+    console.log('PASS welcome-session: welcome placeholders save with their order and active tab');
+  } else if (phase === 'welcome-restore') {
+    const expected = JSON.parse(fs.readFileSync(path.join(dataDir, 'welcome-session-expected.json'), 'utf8'));
+    const restored = await evaluate(`const active = window.CVWorkspace.model.active;
+      return {
+        ids: window.CVWorkspace.model.tabs.map(tab => tab.id),
+        welcomeIds: window.CVWorkspace.model.tabs.filter(tab => tab.welcome).map(tab => tab.id),
+        activeId: window.CVWorkspace.model.activeId,
+        activeWelcome: !!active?.welcome,
+        activeWelcomeImage: active ? active.image : 'missing',
+        empty: document.body.classList.contains('empty-state'),
+        drop: getComputedStyle($('drop-zone')).display !== 'none' && !$('drop-zone').hidden,
+        tabsVisible: !$('image-tabs').hidden,
+        label: document.querySelector('.image-tab-shell.active .image-tab-name')?.textContent,
+        expectedLabel: CVI18n.t('tabs_welcome'),
+        spinner: $('spinner').classList.contains('active')
+      };`);
+    assert.deepEqual(restored.ids, expected.ids);
+    assert.deepEqual(restored.welcomeIds, expected.welcomeIds);
+    assert.equal(restored.activeId, expected.activeId);
+    assert.equal(restored.activeWelcome, true, 'the saved active welcome tab is restored as active');
+    assert.equal(restored.activeWelcomeImage, null);
+    assert.equal(restored.empty, true);
+    assert.equal(restored.drop, true);
+    assert.equal(restored.tabsVisible, true);
+    assert.equal(restored.label, restored.expectedLabel);
+    assert.equal(restored.spinner, false);
+
+    const welcomeFile = path.join(dataDir, 'welcome-file.png');
+    await evaluate('await window.CVWorkspace.openPath(' + JSON.stringify(welcomeFile) + ');');
+    await loaded();
+    const afterOpen = await evaluate(`return {
+      count: window.CVWorkspace.model.tabs.length,
+      welcomes: window.CVWorkspace.model.tabs.filter(tab => tab.welcome).map(tab => tab.id),
+      activeWelcome: !!window.CVWorkspace.model.active?.welcome,
+      activePath: window.CVWorkspace.model.active?.image?.file?.path
+    };`);
+    assert.equal(afterOpen.count, expected.ids.length);
+    assert.equal(afterOpen.activeWelcome, false);
+    assert.equal(afterOpen.activePath, welcomeFile);
+    assert.deepEqual(afterOpen.welcomes, expected.welcomeIds.filter(id => id !== expected.activeId));
+    console.log('PASS welcome-restore: restored welcome tabs keep order, active state and placeholder behavior after restart');
   }
   app.exit(0);
 }).catch(error => { fs.writeSync(2, (error.stack || error) + '\n'); app.exit(1); });

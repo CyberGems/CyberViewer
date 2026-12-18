@@ -574,8 +574,15 @@ window.CVWorkspace = (() => {
   }
   function contextMenu(id) {
     const index = model.tabs.findIndex(tab => tab.id === id);
+    const tab = model.tabs[index];
+    const filePath = tab?.image?.file?.path || null;
+    const favorite = !!filePath && (state.settings.app.favorites || []).includes(filePath);
     const duplicates = duplicateTabsToClose();
     return [
+      ...(filePath ? [{
+        label: text(favorite ? 'favorite_remove' : 'favorite_add'), icon: 'star',
+        action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)
+      }, { type: 'separator' }] : []),
       { label: text('tabs_close'), shortcut: 'Ctrl+W', icon: 'x', action: () => closeTabs([id]) },
       { label: text('tabs_close_others'), icon: 'x', enabled: model.tabs.length > 1,
         action: () => closeTabs(model.tabs.filter(tab => tab.id !== id).map(tab => tab.id)) },
@@ -591,6 +598,9 @@ window.CVWorkspace = (() => {
   // Menu for right-clicks on the tab bar's empty strip (CyberFeeds pattern).
   function barMenu() {
     return [
+      { label: text('tabs_new'), shortcut: 'Ctrl+T', icon: 'tab-new', action: () => void openWelcomeTab() },
+      { label: text('tabs_list_tip'), shortcut: 'Ctrl+K', icon: 'search', enabled: model.tabs.length > 0, action: toggleTabSwitcher },
+      { type: 'separator' },
       { label: text('menu_open'), shortcut: 'Ctrl+O', icon: 'image', action: () => window.openImageDialog && window.openImageDialog() },
       { label: text('menu_open_folder'), shortcut: 'Alt+O', icon: 'folder', action: () => window.openFolderDialog && window.openFolderDialog() },
       { type: 'separator' },
@@ -1117,6 +1127,11 @@ window.CVWorkspace = (() => {
         if (!result.ok) showToast(text('tabs_session_load_error'), 'warning', 5000);
         if (result.recovered) showToast(text('tabs_session_recovered'), 'warning', 5000);
         for (const item of result.session.tabs) {
+          if (item.welcome) {
+            const welcomeTab = model.openWelcome({ activate: false });
+            welcomeTab.id = item.id;
+            continue;
+          }
           // Restored media must stay quiet until the user explicitly plays it.
           // This runtime flag is intentionally absent from the saved session.
           const image = { file: { name: item.name || item.path?.split(/[\\/]/).pop() || text('tabs_clipboard'), path: item.path, size: 0 },
@@ -1131,7 +1146,7 @@ window.CVWorkspace = (() => {
         model.nextId = Math.max(0, ...model.tabs.map(tab => Number(tab.id.slice(4)))) + 1;
         const target = model.tabs.find(tab => tab.id === result.session.activeId) || model.tabs[0];
         if (target) {
-          if (sidebarStatePerTab()) {
+          if (!isWelcome(target) && sidebarStatePerTab()) {
             if (result.forceSidebarClosed) {
               target.sidebarOpen = false;
               setSidebarOpen(false, { persist: false, scan: false });

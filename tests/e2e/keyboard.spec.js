@@ -383,7 +383,7 @@ test.describe('keyboard contract', () => {
       await page.keyboard.press('Control+t');
       await expect.poll(() => page.evaluate(() => Boolean(window.CVWorkspace.model.active?.welcome))).toBe(true);
       await expect(page.locator('#drop-zone')).toBeVisible();
-      await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Welcome');
+      await expect(page.locator('#image-tab-list .image-tab-shell.active .image-tab-name')).toHaveText('Home');
       await expect.poll(() => page.evaluate(() => document.activeElement?.id === window.CVWorkspace.model.activeId)).toBe(true);
       console.log('[keyboard-e2e] Ctrl+T opened a focused welcome tab');
 
@@ -393,7 +393,7 @@ test.describe('keyboard contract', () => {
       await expect(page.locator('#tab-switcher')).toBeVisible();
       await expect(page.locator('#tab-search')).toBeFocused();
       await expect(page.locator('#image-tabs-list-btn')).toHaveAttribute('aria-expanded', 'true');
-      await page.keyboard.type('Welcome');
+      await page.keyboard.type('Home');
       await expect(page.locator('.tab-switcher-item-open')).toHaveCount(1);
       await page.keyboard.press('ArrowDown');
       await expect(page.locator('.tab-switcher-item-open').first()).toBeFocused();

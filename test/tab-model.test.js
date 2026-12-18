@@ -91,7 +91,7 @@ describe('image tab model', () => {
     assert.equal(model.tabs.length, MAX_TABS);
     assert.equal(model.open(image('C:/1.png')).image.file.path, 'C:/1.png');
   });
-  it('opens welcome tabs as clean placeholders that stay out of history and sessions', () => {
+  it('opens welcome tabs as clean placeholders that stay out of history and persist in sessions', () => {
     const model = new TabModel();
     const file = model.open(image('C:/one.png'));
     const welcome = model.openWelcome();
@@ -100,8 +100,12 @@ describe('image tab model', () => {
     assert.equal(model.active, welcome);
     assert.equal(model.findPath(''), null);
     const snapshot = model.snapshot();
-    assert.deepEqual(snapshot.tabs.map(tab => tab.id), [file.id]);
-    assert.equal(snapshot.activeId, file.id, 'a welcome active tab falls back to the first file tab');
+    assert.deepEqual(snapshot.tabs.map(tab => tab.id), [file.id, welcome.id]);
+    assert.equal(snapshot.activeId, welcome.id, 'the active welcome tab is preserved in the snapshot');
+    assert.equal(snapshot.tabs[0].welcome, undefined);
+    assert.equal(snapshot.tabs[1].welcome, true);
+    assert.equal('path' in snapshot.tabs[1], false, 'a welcome placeholder stores no file path');
+    assert.equal(snapshot.tabs[1].source, 'welcome');
     assert.equal(model.close(welcome.id), welcome);
     assert.equal(model.closed.length, 0, 'closing a welcome tab never enters closed history');
     assert.equal(model.active, file);

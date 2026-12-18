@@ -78,7 +78,8 @@
       return tab;
     }
     // A welcome tab is an empty placeholder that shows the welcome screen.
-    // It has no image and never enters closed history or session snapshots.
+    // It has no image, stays out of closed history, and persists in session
+    // snapshots like any other open tab.
     openWelcome({ activate = true } = {}) {
       if (this.tabs.length >= MAX_TABS) throw new Error('TAB_LIMIT');
       const tab = { id: `tab-${this.nextId++}`, image: null, welcome: true, view: cleanView(),
@@ -133,14 +134,15 @@
       return true;
     }
     snapshot() {
-      const tabs = this.tabs.filter(tab => !tab.welcome);
+      const tabs = this.tabs.map(tab => tab.welcome
+        ? { id: tab.id, welcome: true, view: cleanView(tab.view), source: 'welcome',
+          hiddenPaths: [], scrollTop: 0, sidebarOpen: null }
+        : { id: tab.id, path: tab.image.file.path || null, draftId: tab.image.draftId || null,
+          name: tab.image.file.name, view: cleanView(tab.view), source: tab.source,
+          hiddenPaths: tab.hiddenPaths, scrollTop: tab.scrollTop,
+          sidebarOpen: typeof tab.sidebarOpen === 'boolean' ? tab.sidebarOpen : null });
       const activeId = tabs.some(tab => tab.id === this.activeId) ? this.activeId : (tabs[0]?.id || null);
-      return { version: 1, activeId, tabs: tabs.map(tab => ({
-        id: tab.id, path: tab.image.file.path || null, draftId: tab.image.draftId || null,
-        name: tab.image.file.name, view: cleanView(tab.view), source: tab.source,
-        hiddenPaths: tab.hiddenPaths, scrollTop: tab.scrollTop,
-        sidebarOpen: typeof tab.sidebarOpen === 'boolean' ? tab.sidebarOpen : null
-      })) };
+      return { version: 1, activeId, tabs };
     }
   }
   return {
