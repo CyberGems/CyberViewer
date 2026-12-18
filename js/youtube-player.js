@@ -188,6 +188,15 @@ window.CVYouTube = (() => {
         if (url && (playlist || label)) {
           owner.recentRecorded = true;
           if (typeof window.pushRecentFile === 'function') window.pushRecentFile(url, label ? { label } : undefined);
+          // Playlist iframes only report the current video title, so ask
+          // oEmbed for the playlist's own title and replace the generic label
+          // once it arrives. The entry is already stored if metadata fails.
+          if (playlist && typeof window.setRecentLabel === 'function' &&
+              window.electronAPI?.youtube?.metadata) {
+            window.electronAPI.youtube.metadata(url).then(meta => {
+              if (meta?.ok && meta.title) window.setRecentLabel(url, meta.title);
+            }).catch(() => {});
+          }
         }
       }
       window.CVWorkspace.changed();

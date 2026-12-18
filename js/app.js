@@ -1555,6 +1555,29 @@ function pushRecentFile(filePath, options = {}) {
   renderWelcomeRecents();
 }
 
+/** Update the stored title of an existing recent entry without changing its
+ *  order, used when YouTube metadata resolves after playback starts. */
+function setRecentLabel(filePath, label) {
+  if (!filePath || typeof filePath !== 'string') return;
+  const app = ensureAppSettings();
+  const youtube = recentIsYouTube(filePath);
+  const norm = youtube
+    ? (window.CVYouTubeSource.copyUrl(filePath) || window.CVYouTubeSource.from(filePath)?.url || filePath)
+    : filePath;
+  const key = recentEntryKey(norm);
+  const entry = getRecentFiles().find(item => item && typeof item === 'string' && recentEntryKey(item) === key);
+  if (!entry) return;
+  const cleaned = typeof label === 'string' ? label.trim().replace(/\s+/g, ' ').slice(0, 200) : '';
+  if (!cleaned) return;
+  const labels = { ...getRecentLabels() };
+  if (labels[entry] === cleaned) return;
+  labels[entry] = cleaned;
+  app.recentLabels = labels;
+  persistAppSettings();
+  renderWelcomeRecents();
+}
+window.setRecentLabel = setRecentLabel;
+
 /** Record an opened folder path (MRU). */
 function pushRecentFolder(dirPath) {
   if (!dirPath || typeof dirPath !== 'string') return;

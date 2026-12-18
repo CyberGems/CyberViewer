@@ -13,6 +13,7 @@ const mainJs = read('main.js');
 const workspaceJs = read('js/workspace.js');
 const youtubePlayer = read('js/youtube-player.js');
 const videoPlayer = read('js/video-player.js');
+const preloadJs = read('preload.js');
 const html = read('CyberViewer.html');
 const ui = JSON.parse(read('i18n/ui.json'));
 
@@ -57,6 +58,15 @@ describe('recent media entries', () => {
     assert.match(youtubePlayer, /const label = playlist \? '' : \(value\.title \|\| ''\);/);
     assert.match(youtubePlayer, /owner\.recentRecorded = true;/);
     assert.match(youtubePlayer, /window\.pushRecentFile\(url, label \? \{ label \} : undefined\)/);
+    assert.match(youtubePlayer, /window\.electronAPI\.youtube\.metadata\(url\)/);
+    assert.match(youtubePlayer, /window\.setRecentLabel\(url, meta\.title\)/);
+    assert.match(appJs, /function setRecentLabel\(filePath, label\) \{/);
+    assert.match(appJs, /const entry = getRecentFiles\(\)\.find\(/);
+    assert.match(appJs, /labels\[entry\] = cleaned;/);
+    assert.match(preloadJs, /metadata: value => ipcRenderer\.invoke\('youtube:metadata', value\)/);
+    assert.match(mainJs, /ipcMain\.handle\('youtube:metadata', async \(event, value\) => \{/);
+    assert.match(mainJs, /const source = parseYouTubeSource\(typeof value === 'string' \? value : value\?\.url\);/);
+    assert.match(mainJs, /const metadata = await youtubeMetadata\.get\(source\);/);
     assert.doesNotMatch(youtubePlayer, /pushRecentFile[^;]*value\.error/);
   });
 

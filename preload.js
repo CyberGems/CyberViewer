@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     resizeNow: (id, bounds) => ipcRenderer.sendSync('youtube:resize', id, bounds),
     command: (id, value) => ipcRenderer.send('youtube:command', id, value),
     close: id => ipcRenderer.send('youtube:close', id),
+    metadata: value => ipcRenderer.invoke('youtube:metadata', value),
     onState: callback => {
       const handler = (_event, value) => callback(value);
       ipcRenderer.on('youtube:state', handler);
