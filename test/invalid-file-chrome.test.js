@@ -126,17 +126,27 @@ describe('welcome screen', () => {
   });
 
   it('offers a YouTube link entry point wired to the dialog', () => {
-    assert.match(html, /id="btn-drop-youtube"[^>]*>\s*<span class="drop-btn-label" data-i18n="drop_youtube"/);
+    assert.match(html, /id="btn-drop-youtube"[^>]*>\s*<span class="drop-btn-icon" data-button-icon="youtube"/);
+    assert.match(html, /data-button-icon="youtube"[\s\S]*?<span class="drop-btn-label" data-i18n="drop_youtube"/);
     assert.match(appJs, /const btnDropYoutube = \$\('btn-drop-youtube'\);/);
     assert.match(appJs, /window\.CVYouTube\.openDialog\(\)/);
   });
 
   it('labels Paste as images-only, in both languages', () => {
-    assert.match(html, /id="btn-drop-paste"[^>]*>\s*<span class="drop-btn-label" data-i18n="drop_paste">Pegar imagen<\/span>/);
+    assert.match(html, /id="btn-drop-paste"[^>]*>\s*<span class="drop-btn-icon" data-button-icon="clipboard"/);
+    assert.match(html, /data-button-icon="clipboard"[\s\S]*?<span class="drop-btn-label" data-i18n="drop_paste">Pegar imagen<\/span>/);
     for (const lang of ['en', 'es']) {
       assert.match(ui[lang].drop_paste, /image|imagen/i);
       assert.ok(typeof ui[lang].drop_youtube === 'string' && ui[lang].drop_youtube.length > 0);
     }
+  });
+
+  it('reuses the shared menu icon catalog for the Home button icons', () => {
+    assert.match(appJs, /function decorateButtonIcons\(root = document\) \{/);
+    assert.match(appJs, /const icon = iconSvg\(slot\.dataset\.buttonIcon\);\s*if \(icon\) slot\.append\(icon\);/);
+    assert.match(appJs, /'clipboard': '<rect /);
+    assert.match(appJs, /'youtube': '<rect /);
+    assert.match(flat(appCss), /\.drop-btn-icon \.menu-ico \{ width: 14px; height: 14px; display: block; \}/);
   });
 
   it('uses one hint mechanism for all three welcome buttons', () => {
