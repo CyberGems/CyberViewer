@@ -93,6 +93,12 @@
     --cyber-raise-hex: #12161c;
     --cyber-ink-deep: #0b0f16;
 
+    /* Component surfaces: the dark themes layer night overlays, while the
+       Light block swaps in cool panel tones and a softer slate shadow. */
+    --cyber-config-nav-bg: rgba(0, 0, 0, 0.2);
+    --cyber-config-footer-bg: rgba(0, 0, 0, 0.16);
+    --cyber-welcome-recents-shadow: 0 16px 38px rgba(var(--cyber-scrim-rgb), 0.18);
+
     /* Semantic accents: user accent, its partners, and status colours. Gray
        neutralises the whole family; light keeps them and darkens the ink. */
     --cyber-accent-ink: var(--cyber-accent);
@@ -2663,7 +2669,7 @@
     flex-direction: column;
     border: 1px solid var(--cyber-border);
     background: rgba(var(--cyber-modal-rgb), 0.92);
-    box-shadow: 0 16px 38px rgba(var(--cyber-scrim-rgb), 0.18);
+    box-shadow: var(--cyber-welcome-recents-shadow);
     overflow: hidden;
   }
   .welcome-recents[hidden], .welcome-recents-expand[hidden] { display: none !important; }
@@ -6685,7 +6691,7 @@
     padding: 7px 28px;
     box-sizing: border-box;
     border-top: 1px solid var(--cyber-border);
-    background: rgba(0, 0, 0, 0.16);
+    background: var(--cyber-config-footer-bg);
     color: var(--cyber-text-soft-7);
     font-family: var(--font-ui);
     font-size: 11px;
@@ -6748,7 +6754,7 @@
     display: flex;
     flex-direction: column;
     border-right: 1px solid var(--cyber-border);
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--cyber-config-nav-bg);
     padding: 24px 14px 18px;
   }
 
@@ -9634,6 +9640,13 @@ html[data-theme='light'] {
   --cyber-switch-off: #cbd5e1;
   --cyber-media-switch-knob: #ffffff;
   --cyber-media-switch-on: var(--cyber-accent);
+
+  /* Dark overlay layers turn into muddy neutral grays on pale panels. Keep the
+     Light surfaces in the same cool slate family as the rest of the theme and
+     soften the Recent panel shadow so it reads as elevation, not a smudge. */
+  --cyber-config-nav-bg: var(--cyber-panel-dark);
+  --cyber-config-footer-bg: var(--cyber-inset);
+  --cyber-welcome-recents-shadow: 0 6px 18px rgba(15, 23, 42, 0.08), 0 1px 4px rgba(15, 23, 42, 0.05);
 }
 
 /* The viewer canvas keeps a light backdrop, so the drop shadow around the

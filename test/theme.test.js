@@ -126,6 +126,17 @@ describe('Appearance themes', () => {
     assert.match(css, /html\[data-theme='light'\] \.drop-btn:hover \{[^}]*background: var\(--cyber-accent-ink\);[^}]*color: var\(--cyber-on-accent-bright\);/);
   });
 
+  it('uses cool slate surfaces and a softer shadow in the light theme', () => {
+    const light = css.match(/html\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/);
+    assert.ok(light, 'light block not found');
+    assert.match(light[1], /--cyber-config-nav-bg:\s*var\(--cyber-panel-dark\);/);
+    assert.match(light[1], /--cyber-config-footer-bg:\s*var\(--cyber-inset\);/);
+    assert.match(light[1], /--cyber-welcome-recents-shadow:\s*0 6px 18px rgba\(15, 23, 42, 0\.08\), 0 1px 4px rgba\(15, 23, 42, 0\.05\);/);
+    assert.match(css, /\.welcome-recents \{[^}]*box-shadow: var\(--cyber-welcome-recents-shadow\);/);
+    assert.match(css, /#modal-config \.config-nav \{[^}]*background: var\(--cyber-config-nav-bg\);/);
+    assert.match(css, /#modal-config \.config-brand-footer \{[^}]*background: var\(--cyber-config-footer-bg\);/);
+  });
+
   it('defaults the appearance theme to CyberViewer in renderer and main', () => {
     assert.match(appJs, /appearanceTheme:\s*'cyberviewer'/);
     assert.match(mainJs, /appearanceTheme:\s*'cyberviewer'/);
