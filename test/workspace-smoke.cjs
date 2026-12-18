@@ -1819,9 +1819,42 @@ app.whenReady().then(async () => {
     assert.equal(collapsedState.expandLabel, collapsedState.expectedExpand);
     assert.equal(collapsedState.expanded, 'false');
 
-    await evaluate("$('btn-welcome-recents-expand').click();");
+    const expandCentering = await evaluate(`
+      const deltas = {};
+      for (const theme of ['cyberviewer', 'gray', 'light']) {
+        applyAppearanceTheme(theme, '#00d4ff');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const button = $('btn-welcome-recents-expand').getBoundingClientRect();
+        const zone = $('drop-zone').getBoundingClientRect();
+        deltas[theme] = Math.abs((button.top + button.height / 2) - (zone.top + zone.height / 2));
+      }
+      applyAppearanceTheme('cyberviewer', '#00d4ff');
+      return deltas;
+    `);
+    for (const [theme, delta] of Object.entries(expandCentering)) {
+      assert.ok(delta <= 1.5, `the expand control stays vertically centered in ${theme} (delta ${delta})`);
+    }
+    const expandPoint = await evaluate(`const rect = $('btn-welcome-recents-expand').getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };`);
+    win.webContents.sendInputEvent({ type: 'mouseMove', ...expandPoint });
+    await waitFor(() => evaluate('return $("btn-welcome-recents-expand").matches(":hover");'), 'expand control hover');
+    win.webContents.sendInputEvent({ type: 'mouseDown', x: expandPoint.x, y: expandPoint.y, button: 'left', clickCount: 1 });
+    await waitFor(() => evaluate('return $("btn-welcome-recents-expand").matches(":active");'), 'expand control pressed');
+    const pressedExpand = await evaluate(`const button = $('btn-welcome-recents-expand');
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(${expandPoint.x}, ${expandPoint.y});
+      return {
+        hitInside: !!hit?.closest('#btn-welcome-recents-expand'),
+        centerDelta: Math.abs((rect.top + rect.height / 2) - ${expandPoint.y}),
+        translate: getComputedStyle(button).translate
+      };`);
+    assert.equal(pressedExpand.hitInside, true, 'pressing the expand control keeps the pointer inside it');
+    assert.ok(pressedExpand.centerDelta <= 2,
+      `pressing the expand control does not jump (delta ${pressedExpand.centerDelta})`);
+    assert.notEqual(pressedExpand.translate, 'none', 'pressing the expand control keeps its centering translate');
+    win.webContents.sendInputEvent({ type: 'mouseUp', x: expandPoint.x, y: expandPoint.y, button: 'left', clickCount: 1 });
     await waitFor(() => evaluate("return !$('welcome-recents').hidden && $('btn-welcome-recents-expand').hidden && document.activeElement?.id === 'btn-welcome-recents-collapse';"),
-      'expanding the recent list moves focus to the collapse control');
+      'a real click expands the recent list and moves focus to the collapse control');
 
     // The welcome CTA uses the deeper light fill with a white label.
     await evaluate("applyAppearanceTheme('light', '#00d4ff');");
