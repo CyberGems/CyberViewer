@@ -78,7 +78,11 @@ app.whenReady().then(async () => {
     await evaluate("if (!window.CVVideo.element.loop) $('video-loop').click();");
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       await evaluate('applyAppearanceTheme(' + JSON.stringify(theme) + ", '#00d4ff');");
-      await delay(250);
+      await waitFor(() => evaluate(`const loop=$('video-loop');
+        return document.documentElement.getAttribute('data-theme') === ${JSON.stringify(theme)} &&
+          getComputedStyle(loop).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          loop.getAnimations().every(animation => animation.playState !== 'running');`),
+        'active Loop styling settles in ' + theme);
       const geometry = await evaluate(`const menu=$('video-menu'), rect=menu.getBoundingClientRect();
         const auto=$('video-auto-advance'), track=auto.querySelector('.video-auto-advance-track'), icon=auto.querySelector('svg');
         const loop=$('video-loop'), loopIcon=loop.querySelector('svg');
