@@ -232,7 +232,8 @@ describe('tab bar ui', () => {
     assert.match(appJs, /\$\('btn-welcome-recents-expand'\)\.addEventListener\('click', \(\) => \{[\s\S]*?setWelcomeRecentsCollapsed\(false\);[\s\S]*?\$\('btn-welcome-recents-collapse'\)\?\.focus\(\);/);
     assert.match(appCss, /#drop-zone \{[^}]*flex-direction: row;[^}]*\}/);
     assert.match(appCss, /\.welcome-recents\[hidden\], \.welcome-recents-expand\[hidden\] \{ display: none !important; \}/);
-    assert.match(appCss, /\.welcome-recents-expand \{[^}]*position: absolute;[^}]*right: 18px;[^}]*top: 50%;[^}]*transform: translateY\(-50%\);/);
+    assert.match(appCss, /\.welcome-recents-expand \{[^}]*position: absolute;[^}]*right: 18px;[^}]*top: 50%;[^}]*translate: 0 -50%;/);
+    assert.doesNotMatch(appCss, /\.welcome-recents-expand \{[^}]*transform: translateY\(-50%\);/);
     assert.match(appCss, /\.welcome-recents-list \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
     assert.match(appCss, /\.welcome-recents-item \{[^}]*max-width: 100%;[^}]*min-width: 0;/);
     assert.doesNotMatch(html, /id="welcome-recents"[^>]*role="dialog"/);
