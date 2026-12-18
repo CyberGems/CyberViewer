@@ -455,7 +455,12 @@ async function captureSettingsSearch(win, outDir, lang, webpOut = null) {
   await win.waitForTimeout(200);
 }
 
-async function captureHome(win, outDir, lang, theme, webpOut, images) {
+/**
+ * Seeds the Home tab and its Recent panel with the sample media. The README
+ * `--views home` captures and the wiki Home scene share this state so both
+ * stay in sync with the real welcome screen.
+ */
+export async function prepareHomeScene(win, images, lang, theme) {
   await win.evaluate(async (items) => {
     for (const item of [...items].reverse()) pushRecentFile(item.path);
     window.electronAPI.saveSettings(state.settings.app);
@@ -528,6 +533,10 @@ async function captureHome(win, outDir, lang, theme, webpOut, images) {
     }
     return { ok: true };
   }, 'Home scene', { lang, theme, count: images.length });
+}
+
+async function captureHome(win, outDir, lang, theme, webpOut, images) {
+  await prepareHomeScene(win, images, lang, theme);
   // Park the pointer and focus so no hover or focus ring is published.
   await win.mouse.move(4, 4);
   await win.evaluate(() => {

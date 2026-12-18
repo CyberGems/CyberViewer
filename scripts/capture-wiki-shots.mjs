@@ -2,6 +2,7 @@
 //   - wiki-editing-adjust: Color Adjustments drawer with a live preview
 //   - wiki-editing-rotate: pending rotation with the Save/Discard controls
 //   - wiki-editing-crop: crop frame with handles and Apply/Cancel
+//   - wiki-viewing-home: Home tab with its action buttons and Recent thumbnails
 //   - wiki-viewing-workspace: main viewer with the thumbnail sidebar open
 //   - wiki-how-do-you-use: image context menu with the wallpaper styles submenu
 //   - wiki-slideshow: windowed slideshow paused with the presentation bar visible
@@ -21,7 +22,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { _electron as electron } from '@playwright/test';
-import { prepareShowcaseTabs, restoreShowcaseTabs, snapshotWorkspaceTabs, writeSampleImages } from './capture-readme-shots.mjs';
+import { prepareHomeScene, prepareShowcaseTabs, restoreShowcaseTabs, snapshotWorkspaceTabs, writeSampleImages } from './capture-readme-shots.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -71,6 +72,12 @@ export const SCENES = [
   {
     id: 'editing-crop',
     file: (lang) => `wiki-editing-crop-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'viewing-home',
+    file: (lang) => `wiki-viewing-home-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -320,6 +327,15 @@ async function captureEditingCrop(page, outDir, lang) {
   await page.locator('#btn-crop-cancel').click();
   await page.waitForFunction(() => !document.getElementById('crop-overlay')?.classList.contains('active'));
   await page.waitForTimeout(200);
+  return shot;
+}
+
+async function captureViewingHome(page, outDir, lang, context) {
+  if (!context?.images?.length) throw new Error('The viewing Home capture needs the sample images.');
+  const originalTabs = await snapshotWorkspaceTabs(page);
+  await prepareHomeScene(page, context.images, lang, DEFAULT_THEME);
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'viewing-home').file(lang));
+  await restoreShowcaseTabs(page, originalTabs);
   return shot;
 }
 
@@ -731,6 +747,7 @@ const RUNNERS = {
   'editing-adjust': captureEditingAdjust,
   'editing-rotate': captureEditingRotate,
   'editing-crop': captureEditingCrop,
+  'viewing-home': captureViewingHome,
   'viewing-workspace': captureViewingWorkspace,
   'how-do-you-use': captureHowDoYouUse,
   'slideshow': captureSlideshow,
