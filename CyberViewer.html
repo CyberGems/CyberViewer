@@ -758,13 +758,13 @@
             </span>
             <h2 class="welcome-recents-title" id="welcome-recents-title" data-i18n="menu_recent">Recientes</h2>
             <span class="welcome-recents-count" id="welcome-recents-count" aria-hidden="true">0</span>
-            <button type="button" class="welcome-recents-toggle" id="btn-welcome-recents-collapse" data-i18n-aria="welcome_recent_collapse" data-i18n-tt="welcome_recent_collapse" aria-label="Ocultar archivos recientes" aria-expanded="true" aria-controls="welcome-recents-list">
+            <button type="button" class="welcome-recents-toggle" id="btn-welcome-recents-collapse" data-i18n-aria="welcome_recent_collapse" data-i18n-tt="welcome_recent_collapse" aria-label="Ocultar lista de recientes" aria-expanded="true" aria-controls="welcome-recents-list">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
             </button>
           </div>
           <ul class="welcome-recents-list" id="welcome-recents-list"></ul>
         </aside>
-        <button type="button" class="welcome-recents-expand" id="btn-welcome-recents-expand" data-i18n-aria="welcome_recent_expand" data-i18n-tt="welcome_recent_expand" aria-label="Mostrar archivos recientes" aria-expanded="false" aria-controls="welcome-recents" hidden>
+        <button type="button" class="welcome-recents-expand" id="btn-welcome-recents-expand" data-i18n-aria="welcome_recent_expand" data-i18n-tt="welcome_recent_expand" aria-label="Mostrar lista de recientes" aria-expanded="false" aria-controls="welcome-recents" hidden>
           <svg class="welcome-recents-expand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           <span class="welcome-recents-expand-count" id="welcome-recents-expand-count" aria-hidden="true">0</span>
           <svg class="welcome-recents-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
@@ -1713,6 +1713,7 @@
             </div>
             <div class="config-section">
               <label class="config-label" data-i18n="cfg_theme_section">Tema</label>
+              <p class="config-desc" data-i18n="cfg_theme_section_desc">Choose the palette used across the interface.</p>
               <div class="theme-grid" role="radiogroup" data-i18n-aria="cfg_theme_section" id="cfg-theme-group">
                 <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
                   <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -1733,6 +1734,7 @@
             </div>
             <div class="config-section">
               <label class="config-label" data-i18n="personalization">Personalización</label>
+              <p class="config-desc" data-i18n="personalization_desc">Accent color and background transparency.</p>
               <div class="config-row" id="cfg-accent-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="accent_color">Color de Acento</div>
@@ -2127,6 +2129,7 @@
 
             <div class="config-section">
               <label class="config-label" data-i18n="cfg_autobackup_section">Automatic Backup</label>
+              <p class="config-desc" data-i18n="cfg_autobackup_section_desc">Copies taken in the background on the schedule you choose.</p>
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_autobackup">Scheduled backups</div>
@@ -2196,6 +2199,7 @@
 
             <div class="config-section">
               <label class="config-label" data-i18n="cfg_backup_section">Backups</label>
+              <p class="config-desc" data-i18n="cfg_backup_section_desc">Move your configuration between machines.</p>
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_backup">Export / Import</div>
@@ -2210,6 +2214,7 @@
 
             <div class="config-section">
               <label class="config-label" data-i18n="cfg_data_section">Data &amp; Diagnostics</label>
+              <p class="config-desc" data-i18n="cfg_data_section_desc">Where your data lives, plus cache and history controls.</p>
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_data_folder">Data Folder</div>
@@ -2240,7 +2245,7 @@
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_recent_data">Recent History</div>
-                  <div class="config-desc" data-i18n="cfg_recent_data_desc">Clear recent files and folders without affecting favorites.</div>
+                  <div class="config-desc" data-i18n="cfg_recent_data_desc">Clear recent files, links and folders without affecting favorites.</div>
                 </div>
                 <button type="button" id="cfg-clear-recent-history" class="top-btn config-data-btn" data-i18n="cfg_recent_data_clear">Clear History</button>
               </div>
@@ -2248,6 +2253,7 @@
 
             <div class="config-section">
               <label class="config-label" data-i18n="cfg_recovery_section">Recovery</label>
+              <p class="config-desc" data-i18n="cfg_recovery_section_desc">Start over from the shipped defaults.</p>
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_reset_factory">Restore Factory Settings</div>
