@@ -26,6 +26,20 @@ body.ghost-mode #image-tabs, body.ghost-mode #tab-switcher { display: none; }
   scrollbar-width: none;
 }
 #image-tab-list::-webkit-scrollbar { display: none; }
+/* Fade only clipped edges into the strip background, like CyberNotes. The
+   mask uses transparency so every theme picks up its own panel tone. */
+#image-tab-list.tab-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30px);
+  mask-image: linear-gradient(to right, transparent 0, #000 30px);
+}
+#image-tab-list.tab-fade-right {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 30px);
+  mask-image: linear-gradient(to left, transparent 0, #000 30px);
+}
+#image-tab-list.tab-fade-left.tab-fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+}
 #tab-file-drop-marker {
   display: none;
   position: absolute;
@@ -105,7 +119,10 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
 .image-tab-media-icon { display: inline-flex; flex: 0 0 15px; align-items: center; justify-content: center; color: var(--cyber-muted); }
 .image-tab-media-icon[hidden] { display: none; }
 .image-tab-media-icon .menu-ico { width: 15px; height: 15px; }
+.image-tab-media-icon[data-media-type='star'] { color: var(--cyber-star-ink); }
+.image-tab-media-icon[data-media-type='star'] .menu-ico { fill: currentColor; }
 .image-tab-shell.active .image-tab-media-icon { color: var(--cyber-accent); }
+.image-tab-shell.active .image-tab-media-icon[data-media-type='star'] { color: var(--cyber-star-ink); }
 .image-tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .image-tab-duplicate { display: none; width: 12px; height: 12px; flex-shrink: 0; color: var(--cyber-accent-ink); opacity: .7; }
 .image-tab-shell.duplicate .image-tab-duplicate { display: inline-flex; }
@@ -276,7 +293,10 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
 .tab-switcher-item-icon { display: inline-flex; flex: 0 0 15px; color: var(--cyber-muted); }
 .tab-switcher-item-icon[hidden] { display: none; }
 .tab-switcher-item-icon .menu-ico { width: 15px; height: 15px; }
+.tab-switcher-item-icon[data-media-type='star'] { color: var(--cyber-star-ink); }
+.tab-switcher-item-icon[data-media-type='star'] .menu-ico { fill: currentColor; }
 .tab-switcher-item.active .tab-switcher-item-icon { color: var(--cyber-accent); }
+.tab-switcher-item.active .tab-switcher-item-icon[data-media-type='star'] { color: var(--cyber-star-ink); }
 .tab-switcher-item-name, .tab-switcher-item small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-switcher-item small { color: var(--cyber-muted); font-size: 11px; }
 .tab-switcher-empty { font-size: 12px; color: var(--cyber-text); padding: 15px 9px; }
