@@ -1965,6 +1965,22 @@ app.whenReady().then(async () => {
       return disk.app.recentFiles?.[0] === 'https://www.youtube.com/playlist?list=PLC77007E23FF423C6' &&
         disk.app.recentLabels?.['https://www.youtube.com/watch?v=abcdefghijk'] === 'CyberGems Demo Video';
     }, 'recent YouTube entries and labels persist to settings');
+    const playlistUrl = 'https://www.youtube.com/playlist?list=PLC77007E23FF423C6';
+    await evaluate('setRecentLabel(' + JSON.stringify(playlistUrl) + ', "  CyberGems   Playlist  ");');
+    const labeledRecent = await evaluate(`return [...$('welcome-recents-list').querySelectorAll('.welcome-recents-item')].map(item => ({
+      name: item.querySelector('.welcome-recents-item-name').textContent,
+      path: item.querySelector('.welcome-recents-item-path').textContent
+    }));`);
+    assert.deepEqual(labeledRecent.map(item => item.path), [
+      playlistUrl,
+      'https://www.youtube.com/watch?v=abcdefghijk',
+      welcomeFile
+    ], 'metadata updates the playlist label without changing recent order');
+    assert.equal(labeledRecent[0].name, 'CyberGems Playlist');
+    await waitFor(() => {
+      const disk = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+      return disk.app.recentLabels?.[playlistUrl] === 'CyberGems Playlist';
+    }, 'resolved playlist title persists to settings');
     const openedRecent = await evaluate(`let opened = '';
       const original = window.CVYouTube.openUrl;
       window.CVYouTube.openUrl = async value => { opened = value; return true; };

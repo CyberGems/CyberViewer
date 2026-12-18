@@ -3,7 +3,7 @@
 
 const {
   app, BrowserWindow, shell, ipcMain, screen, Tray, Menu,
-  protocol, nativeImage, clipboard, dialog, globalShortcut, ClipboardItem
+  protocol, nativeImage, clipboard, dialog, globalShortcut, ClipboardItem, net
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -71,6 +71,8 @@ const {
 } = require('./lib/tray-help');
 const CVMedia = require('./js/media-helpers');
 const { parse: parseYouTubeSource } = require('./js/youtube-source');
+const { createYouTubeMetadataService } = require('./lib/youtube-metadata');
+const youtubeMetadata = createYouTubeMetadataService({ fetchImpl: (url, init) => net.fetch(url, init) });
 
 // Test-only instrumentation. It stays inert unless CV_TEST_IPC_COUNTERS names
 // a file, which only the desktop E2E sets: it lets the test prove that one
@@ -1844,6 +1846,16 @@ ipcMain.on('youtube:resize', (event, id, bounds) => {
 ipcMain.on('youtube:command', (event, id, value) => { if (youtubePlayer?.accepts(event)) youtubePlayer.command(id, value); });
 ipcMain.on('youtube:close', (event, id) => { if (youtubePlayer?.accepts(event)) youtubePlayer.close(id); });
 ipcMain.on('youtube:state', (event, value) => youtubePlayer?.report(event, value));
+
+ipcMain.handle('youtube:metadata', async (event, value) => {
+  if (!win || win.isDestroyed() || event.sender !== win.webContents ||
+      event.senderFrame !== win.webContents.mainFrame) return { ok: false };
+  const source = parseYouTubeSource(typeof value === 'string' ? value : value?.url);
+  if (!source) return { ok: false };
+  const metadata = await youtubeMetadata.get(source);
+  if (!metadata) return { ok: false };
+  return { ok: true, title: metadata.title, thumbnailUrl: metadata.thumbnailUrl || '' };
+});
 
 ipcMain.handle('tabs:native-context-menu', (event, items) => {
   if (!youtubePlayer?.accepts(event) || !Array.isArray(items) ||
