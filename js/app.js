@@ -1031,7 +1031,7 @@ function setShortcutsPopoverOpen(open) {
   const button = $('btn-shortcuts');
   const popover = $('shortcuts-popover');
   if (!button || !popover) return false;
-  const next = !!open && !button.classList.contains('hidden');
+  const next = !!open;
   popover.hidden = !next;
   button.classList.toggle('open', next);
   button.setAttribute('aria-expanded', String(next));
@@ -3875,6 +3875,9 @@ function executeAction(data) {
       break;
     case 'show-about':
       btnAbout.click();
+      break;
+    case 'show-shortcuts':
+      setShortcutsPopoverOpen(true);
       break;
     case 'show-tray-pin-reminder':
       openTrayPinReminder();
