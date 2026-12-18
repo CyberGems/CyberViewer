@@ -1,5 +1,5 @@
 'use strict';
-/* global AbortController */
+/* global AbortController, AbortSignal */
 
 const {
   app, BrowserWindow, shell, ipcMain, screen, Tray, Menu,
@@ -73,6 +73,9 @@ const CVMedia = require('./js/media-helpers');
 const { parse: parseYouTubeSource } = require('./js/youtube-source');
 const { createYouTubeMetadataService } = require('./lib/youtube-metadata');
 const youtubeMetadata = createYouTubeMetadataService({ fetchImpl: (url, init) => net.fetch(url, init) });
+const {
+  recentThumbEntryKey, recentThumbPath, youtubeThumbnailUrl, pruneRecentThumbs
+} = require('./lib/recent-thumbs');
 
 // Test-only instrumentation. It stays inert unless CV_TEST_IPC_COUNTERS names
 // a file, which only the desktop E2E sets: it lets the test prove that one
@@ -1499,6 +1502,7 @@ function clearRecentFilesFromMain() {
   const current = loadSettings();
   const appSettings = { ...(current.app || {}), recentFiles: [], recentLabels: {} };
   saveSettings({ app: appSettings });
+  syncRecentThumbEntries([]);
   updateCustomTrayMenuState();
   if (win && !win.isDestroyed()) {
     win.webContents.send('recent-files-cleared');
@@ -2654,14 +2658,140 @@ const thumbCachePath = path.join(app.getPath('userData'), 'thumb_cache');
 if (!fs.existsSync(thumbCachePath)) fs.mkdirSync(thumbCachePath, { recursive: true });
 pathAllowlist.allow(thumbCachePath);
 
+// Recent thumbnails live in their own small directory, pruned to the active
+// recent entries so old previews can never accumulate beside the main cache.
+const recentThumbsPath = path.join(app.getPath('userData'), 'recent_thumbs');
+if (!fs.existsSync(recentThumbsPath)) fs.mkdirSync(recentThumbsPath, { recursive: true });
+pathAllowlist.allow(recentThumbsPath);
+let recentThumbActiveKeys = new Set();
+const recentThumbJobs = new Map();
+
+function syncRecentThumbEntries(entries) {
+  const list = (Array.isArray(entries) ? entries : [])
+    .filter((entry) => typeof entry === 'string' && entry)
+    .slice(0, 50);
+  recentThumbActiveKeys = new Set(list.map(recentThumbEntryKey).filter(Boolean));
+  return pruneRecentThumbs(recentThumbsPath, list);
+}
+
+function isMainRenderer(event) {
+  return !!(win && !win.isDestroyed() && event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame);
+}
+
+function isKnownRecentEntry(entry) {
+  const key = recentThumbEntryKey(entry);
+  if (!key) return false;
+  if (recentThumbActiveKeys.has(key)) return true;
+  const recent = loadSettings().app && loadSettings().app.recentFiles;
+  return Array.isArray(recent) && recent.some((item) => recentThumbEntryKey(item) === key);
+}
+
+function startRecentThumbJob(key, task) {
+  const running = recentThumbJobs.get(key);
+  if (running) return running;
+  const job = Promise.resolve().then(task).finally(() => {
+    if (recentThumbJobs.get(key) === job) recentThumbJobs.delete(key);
+  });
+  recentThumbJobs.set(key, job);
+  return job;
+}
+
+async function generateRecentYouTubeThumb(source, cacheFile) {
+  const metadata = await youtubeMetadata.get(source);
+  const url = youtubeThumbnailUrl(source, metadata);
+  if (!url) return false;
+  const response = await net.fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!response || !response.ok) return false;
+  const type = response.headers.get('content-type') || '';
+  if (type && !/^image\//i.test(type)) return false;
+  const declared = Number(response.headers.get('content-length') || 0);
+  if (declared > 2 * 1024 * 1024) return false;
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > 2 * 1024 * 1024) return false;
+  let image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) return false;
+  const { width } = image.getSize();
+  if (width > 320) image = image.resize({ width: 320, quality: 'good' });
+  const tmpFile = cacheFile + '.tmp';
+  await fs.promises.writeFile(tmpFile, image.toJPEG(78));
+  try {
+    await fs.promises.rename(tmpFile, cacheFile);
+  } catch (error) {
+    await fs.promises.unlink(tmpFile).catch(() => {});
+    throw error;
+  }
+  return true;
+}
+
+ipcMain.handle('recent-thumbs:sync', (event, entries) => {
+  if (!isMainRenderer(event) || !Array.isArray(entries)) return { ok: false };
+  try { return { ok: true, ...syncRecentThumbEntries(entries) }; }
+  catch (error) { return { ok: false, error: error.message || 'RECENT_THUMBS_SYNC_FAILED' }; }
+});
+
+ipcMain.handle('get-recent-thumbnail', async (event, entry) => {
+  if (!isMainRenderer(event) || typeof entry !== 'string' || entry.length > 4096) return null;
+  if (!isKnownRecentEntry(entry)) return null;
+  const cacheFile = recentThumbPath(recentThumbsPath, entry);
+  if (!cacheFile) return null;
+  const key = recentThumbEntryKey(entry);
+  return startRecentThumbJob(key, async () => {
+    try {
+      const source = parseYouTubeSource(entry);
+      if (source) {
+        const cached = await fs.promises.stat(cacheFile).catch(() => null);
+        if (cached && cached.size > 0) return toMediaUrl(cacheFile, Math.floor(cached.mtimeMs));
+        if (!await generateRecentYouTubeThumb(source, cacheFile)) return null;
+        if (!isKnownRecentEntry(entry)) {
+          await fs.promises.unlink(cacheFile).catch(() => {});
+          return null;
+        }
+        const generated = await fs.promises.stat(cacheFile).catch(() => null);
+        return generated ? toMediaUrl(cacheFile, Math.floor(generated.mtimeMs)) : null;
+      }
+      if (!path.isAbsolute(entry)) return null;
+      const abs = cleanFsPath(entry);
+      if (!pathAllowlist.allowMediaFile(abs)) return null;
+      const sourceStat = await fs.promises.stat(abs);
+      const cached = await fs.promises.stat(cacheFile).catch(() => null);
+      if (cached && cached.size > 0 && cached.mtimeMs >= sourceStat.mtimeMs) {
+        return toMediaUrl(cacheFile, Math.floor(cached.mtimeMs));
+      }
+      const ok = await renderLocalThumb(abs, cacheFile, {
+        coverArt: isAudioPath(abs), priority: true, force: true, evict: false
+      });
+      if (!ok) return null;
+      if (!isKnownRecentEntry(entry)) {
+        await fs.promises.unlink(cacheFile).catch(() => {});
+        return null;
+      }
+      const generated = await fs.promises.stat(cacheFile).catch(() => null);
+      return generated ? toMediaUrl(cacheFile, Math.floor(generated.mtimeMs)) : null;
+    } catch (_) {
+      return null;
+    }
+  });
+});
+
 ipcMain.handle('thumbnail-cache:stats', async () => {
-  try { return { ok: true, ...await thumbCacheStats(thumbCachePath) }; }
-  catch (error) { console.warn('Thumbnail cache size unavailable:', error.message); return { ok: false }; }
+  try {
+    const [mainStats, recentStats] = await Promise.all([
+      thumbCacheStats(thumbCachePath), thumbCacheStats(recentThumbsPath)
+    ]);
+    return { ok: true, bytes: (mainStats.bytes || 0) + (recentStats.bytes || 0) };
+  } catch (error) { console.warn('Thumbnail cache size unavailable:', error.message); return { ok: false }; }
 });
 
 ipcMain.handle('clear-thumbnail-cache', () => {
   try {
-    return { ok: true, ...clearThumbCache(thumbCachePath) };
+    const mainCache = clearThumbCache(thumbCachePath);
+    const recentCache = pruneRecentThumbs(recentThumbsPath, []);
+    return {
+      ok: true,
+      removed: mainCache.removed + recentCache.removed,
+      freedBytes: mainCache.freedBytes + recentCache.freedBytes
+    };
   } catch (e) {
     console.error('Error limpiando la caché de miniaturas:', e);
     return { ok: false, error: e.message || 'CLEAR_THUMB_CACHE_FAILED' };
@@ -2887,6 +3017,73 @@ async function renderVideoThumb(abs, cacheFile) {
   } finally { if (!frameWin.isDestroyed()) frameWin.destroy(); }
 }
 
+async function renderLocalThumb(abs, cacheFile, opts = {}) {
+  const isAudio = isAudioPath(abs);
+  const wantsAudioCover = isAudio && !!opts.coverArt;
+  if (isAudio && !wantsAudioCover) return false;
+  const priority = !!opts.priority;
+  const ext = path.extname(abs).toLowerCase();
+  const isGif = ext === '.gif';
+  const isAvif = ext === '.avif';
+  const isVideo = isVideoPath(abs);
+  const slotQueue = isVideo ? videoThumbSlots : thumbSlots;
+  await slotQueue.acquire(priority);
+  const tmpFile = cacheFile + '.tmp';
+  try {
+    if (!opts.force && fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 0) return true;
+    try { fs.unlinkSync(tmpFile); } catch (_) { /* no partial file from an earlier crash */ }
+    let ok = false;
+    if (isVideo) {
+      ok = await renderVideoThumb(abs, tmpFile);
+    } else if (wantsAudioCover) {
+      const cover = await renderAudioCoverThumb(abs);
+      if (cover) {
+        await fs.promises.writeFile(tmpFile, cover);
+        ok = true;
+      }
+    } else if ((isGif || isAvif) && await renderBrowserImageThumb(abs, tmpFile)) {
+      // Browser-decoded formats use a static thumbnail so animated sources
+      // do not keep repainting the sidebar. Chromium also provides the AVIF
+      // decoder that nativeImage does not guarantee across platforms.
+      ok = true;
+    } else {
+      let thumb = null;
+      if (typeof nativeImage.createThumbnailFromPath === 'function') {
+        try {
+          thumb = await nativeImage.createThumbnailFromPath(abs, { width: 160, height: 100 });
+        } catch (_) {
+          thumb = null;
+        }
+      }
+      if (!thumb || thumb.isEmpty()) {
+        const img = nativeImage.createFromPath(abs);
+        if (img.isEmpty()) return false;
+        thumb = img.resize({ height: 100, quality: 'good' });
+      }
+      await fs.promises.writeFile(tmpFile, thumb.toJPEG(80));
+      ok = true;
+    }
+    if (!ok) {
+      await fs.promises.unlink(tmpFile).catch(() => {});
+      return false;
+    }
+    try {
+      await fs.promises.rename(tmpFile, cacheFile);
+    } catch (error) {
+      if (!['EEXIST', 'EPERM'].includes(error.code)) throw error;
+      await fs.promises.unlink(cacheFile).catch(() => {});
+      await fs.promises.rename(tmpFile, cacheFile);
+    }
+    if (opts.evict !== false) scheduleThumbCacheEviction();
+    return true;
+  } catch (_) {
+    await fs.promises.unlink(tmpFile).catch(() => {});
+    return false;
+  } finally {
+    slotQueue.release();
+  }
+}
+
 ipcMain.handle('get-thumbnail', async (event, filePath, opts) => {
   try {
     const abs = resolveAllowedPath(filePath);
@@ -2909,43 +3106,8 @@ ipcMain.handle('get-thumbnail', async (event, filePath, opts) => {
       return toMediaUrl(cacheFile);
     }
 
-    const slotQueue = isVideo ? videoThumbSlots : thumbSlots;
-    await slotQueue.acquire(priority);
-    try {
-      if (fs.existsSync(cacheFile)) {
-        return toMediaUrl(cacheFile);
-      }
-      if (isVideo) {
-        if (!await renderVideoThumb(abs, cacheFile)) return null;
-      } else if (wantsAudioCover) {
-        const cover = await renderAudioCoverThumb(abs);
-        if (!cover) return null;
-        await fs.promises.writeFile(cacheFile, cover);
-      } else if ((isGif || isAvif) && await renderBrowserImageThumb(abs, cacheFile)) {
-        // Browser-decoded formats use a static thumbnail so animated sources
-        // do not keep repainting the sidebar. Chromium also provides the AVIF
-        // decoder that nativeImage does not guarantee across platforms.
-      } else {
-        let thumb = null;
-        if (typeof nativeImage.createThumbnailFromPath === 'function') {
-          try {
-            thumb = await nativeImage.createThumbnailFromPath(abs, { width: 160, height: 100 });
-          } catch (_) {
-            thumb = null;
-          }
-        }
-        if (!thumb || thumb.isEmpty()) {
-          const img = nativeImage.createFromPath(abs);
-          if (img.isEmpty()) return null;
-          thumb = img.resize({ height: 100, quality: 'good' });
-        }
-        await fs.promises.writeFile(cacheFile, thumb.toJPEG(80));
-      }
-      scheduleThumbCacheEviction();
-      return toMediaUrl(cacheFile);
-    } finally {
-      slotQueue.release();
-    }
+    const ok = await renderLocalThumb(abs, cacheFile, { coverArt: wantsAudioCover, priority });
+    return ok ? toMediaUrl(cacheFile) : null;
   } catch (e) {
     return null;
   }
@@ -3840,6 +4002,7 @@ ipcMain.on('save-settings', (event, newSettings) => {
   ipcCounters.count('save-settings');
   const currentSettings = loadSettings();
   saveSettings({ app: newSettings });
+  if (Array.isArray(newSettings?.recentFiles)) syncRecentThumbEntries(newSettings.recentFiles);
   void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));
 
   // The tray popup is a separate document with its own palette: drop the
@@ -4169,7 +4332,10 @@ if (!gotTheLock) {
     });
     registerMediaProtocol();
     pathAllowlist.allow(thumbCachePath);
+    pathAllowlist.allow(recentThumbsPath);
     scheduleThumbCacheEviction();
+    const startupSettings = loadSettings();
+    syncRecentThumbEntries(startupSettings.app && startupSettings.app.recentFiles);
 
     createWindow();
     win.webContents.setBackgroundThrottling(false);

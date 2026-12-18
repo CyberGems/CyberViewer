@@ -15,6 +15,8 @@ const youtubePlayer = read('js/youtube-player.js');
 const videoPlayer = read('js/video-player.js');
 const preloadJs = read('preload.js');
 const html = read('CyberViewer.html');
+const mediaProtocol = read('lib/media-protocol.js');
+const appCss = read('css/app.css');
 const ui = JSON.parse(read('i18n/ui.json'));
 
 describe('recent media entries', () => {
@@ -81,6 +83,28 @@ describe('recent media entries', () => {
     assert.match(mainJs, /recentFiles\.filter\(\(p\) => typeof p === 'string' && p && !parseYouTubeSource\(p\)\)/);
     assert.match(mainJs, /if \(!data\.app\.recentLabels \|\| typeof data\.app\.recentLabels !== 'object' \|\| Array\.isArray\(data\.app\.recentLabels\)\) \{/);
     assert.match(mainJs, /recentFiles: \[\], recentLabels: \{\}/);
+  });
+
+  it('hydrates recent thumbnails lazily and prunes stale cache files', () => {
+    assert.match(appJs, /function syncRecentThumbCache\(entries\) \{/);
+    assert.match(appJs, /window\.electronAPI\.syncRecentThumbs\(entries\)/);
+    assert.match(appJs, /function hydrateRecentThumbs\(entries\) \{/);
+    assert.match(appJs, /window\.electronAPI\.getRecentThumbnail\(entryPath\)/);
+    assert.match(appJs, /!document\.body\.classList\.contains\('empty-state'\) \|\| welcomeRecentsCollapsed/);
+    assert.match(appJs, /recentThumbNodes\.set\(recentEntryKey\(entryPath\), iconWrap\)/);
+    assert.match(appJs, /function resetRecentThumbnailCache\(\) \{/);
+    assert.match(appJs, /resetRecentThumbnailCache\(\);/);
+    assert.match(preloadJs, /getRecentThumbnail: \(entry\) => ipcRenderer\.invoke\('get-recent-thumbnail', entry\)/);
+    assert.match(preloadJs, /syncRecentThumbs: \(entries\) => ipcRenderer\.invoke\('recent-thumbs:sync', entries\)/);
+    assert.match(mainJs, /const recentThumbsPath = path\.join\(app\.getPath\('userData'\), 'recent_thumbs'\);/);
+    assert.match(mainJs, /ipcMain\.handle\('recent-thumbs:sync'/);
+    assert.match(mainJs, /ipcMain\.handle\('get-recent-thumbnail'/);
+    assert.match(mainJs, /pruneRecentThumbs\(recentThumbsPath, \[\]\)/);
+    assert.match(mainJs, /syncRecentThumbEntries\(startupSettings\.app && startupSettings\.app\.recentFiles\)/);
+    assert.match(mainJs, /pathAllowlist\.allow\(recentThumbsPath\)/);
+    assert.ok(mediaProtocol.includes('thumb_cache|recent_thumbs'));
+    assert.match(appCss, /\.welcome-recents-thumb \{[^}]*object-fit: cover;/);
+    assert.match(appCss, /\.welcome-recents-item-icon\.has-thumb svg \{ display: none; \}/);
   });
 
   it('restores global sidebar state after Home when per-tab state is disabled', () => {
