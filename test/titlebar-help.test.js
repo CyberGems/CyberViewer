@@ -287,6 +287,30 @@ describe('title bar Help menu', () => {
     assert.match(html, /id="btn-menu"[^>]*data-i18n-tt="menu"[^>]*data-tooltip-kbd="Alt\+M"/);
   });
 
+  it('replaces the titlebar Properties button with the Favorites view toggle', () => {
+    assert.doesNotMatch(html, /id="titlebar-properties-btn"/);
+    assert.doesNotMatch(appJs, /titlebar-properties-btn/);
+    const toggle = html.match(/<button[^>]*id="btn-toggle-favs"[^>]*>[\s\S]*?<\/button>/);
+    assert.ok(toggle, 'the Favorites toggle should be present');
+    assert.match(toggle[0], /class="win-btn titlebar-favs-toggle"/);
+    assert.match(toggle[0], /data-i18n-tt="sidebar_show_favorites"/);
+    assert.match(toggle[0], /data-i18n-aria="aria_show_favs"/);
+    assert.match(toggle[0], /aria-pressed="false"/);
+    assert.match(toggle[0], /<svg class="win-ico"[\s\S]*m12 3 2\.8 5\.7/);
+    const toggleIndex = html.indexOf('id="btn-toggle-favs"');
+    const shortcutsIndex = html.indexOf('id="btn-shortcuts"');
+    assert.ok(toggleIndex > html.indexOf('id="titlebar-update-btn"') && toggleIndex < shortcutsIndex);
+    const sidebar = html.slice(html.indexOf('<div id="sidebar">'), html.indexOf('<div id="sidebar-scroll">'));
+    assert.doesNotMatch(sidebar, /id="btn-toggle-favs"/);
+    assert.match(appJs, /\['logo-trigger', 'titlebar-update-btn', 'btn-toggle-favs', 'btn-shortcuts'/);
+    assert.match(appJs, /CVI18n\.t\(showing \? 'sidebar_show_full_gallery' : 'sidebar_show_favorites'\)/);
+    assert.match(appJs, /btn\.classList\.toggle\('active', showing\)/);
+    assert.match(appJs, /\$\('btn-toggle-favs'\)\.addEventListener\('click', toggleFavoritesView\)/);
+    assert.match(css, /\.win-btn\.titlebar-favs-toggle\.active\s*\{[\s\S]*?color: var\(--cyber-star-ink\);[\s\S]*?background: rgba\(var\(--cyber-star-rgb\), 0\.14\);/);
+    assert.match(css, /\.win-btn\.titlebar-favs-toggle\.active \.win-ico \{ fill: currentColor; \}/);
+    assert.doesNotMatch(css, /#sidebar-folder #btn-toggle-favs/);
+  });
+
   it('provides CyberPaste-style square titlebar update button and removes obsolete burger badge', () => {
     // Titlebar markup placement: icon-only square button preceding the shortcuts button
     const updateBtnIdx = html.indexOf('id="titlebar-update-btn"');

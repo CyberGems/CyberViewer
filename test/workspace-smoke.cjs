@@ -391,10 +391,45 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate(`return window.CVWorkspace.model.tabs.length === 4 &&
       window.CVWorkspace.model.active.image !== window.CVWorkspace.model.tabs.find(tab => tab.id === 'tab-2').image;`), true,
       'opening the first favorite creates an independent tab when that file is already open');
+    const favToggleOn = await evaluate(`return { pressed: $('btn-toggle-favs').getAttribute('aria-pressed'),
+      active: $('btn-toggle-favs').classList.contains('active'),
+      label: $('btn-toggle-favs').getAttribute('aria-label'),
+      expected: CVI18n.t('sidebar_show_full_gallery') };`);
+    assert.deepEqual(favToggleOn, {
+      pressed: 'true', active: true, label: favToggleOn.expected, expected: favToggleOn.expected
+    }, 'the titlebar Favorites toggle reflects the active favorites view');
+    const favToggleThemes = await evaluate(`const results = {};
+      for (const theme of ['cyberviewer', 'gray', 'light']) {
+        applyAppearanceTheme(theme, '#00d4ff');
+        await new Promise(resolve => setTimeout(resolve, 360));
+        const style = getComputedStyle($('btn-toggle-favs'));
+        results[theme] = { color: style.color, background: style.backgroundColor,
+          fill: getComputedStyle(document.querySelector('#btn-toggle-favs .win-ico')).fill };
+      }
+      applyAppearanceTheme('cyberviewer', '#00d4ff');
+      return results;`);
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      assert.equal(favToggleThemes[theme].fill, favToggleThemes[theme].color,
+        `the active titlebar Favorites star fills with its themed ink (${theme})`);
+      assert.notEqual(favToggleThemes[theme].background, 'rgba(0, 0, 0, 0)',
+        `the active titlebar Favorites toggle has a themed background (${theme})`);
+    }
+    assert.notEqual(favToggleThemes.cyberviewer.color, favToggleThemes.gray.color);
+    assert.notEqual(favToggleThemes.gray.color, favToggleThemes.light.color);
     await evaluate('await toggleFavoritesView();'); await loaded();
     assert.equal(await evaluate('return state.showingFavs;'), false);
-    await evaluate('window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId], { discard: true });');
-    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 3 && !window.CVWorkspace.busy;'), 'favorite duplicate cleanup');
+    const favoriteExit = await evaluate(`return { tabs: window.CVWorkspace.model.tabs.length,
+      activeId: window.CVWorkspace.model.activeId,
+      activePath: window.CVWorkspace.model.active?.image?.file?.path,
+      favoritesTabs: window.CVWorkspace.model.tabs.filter(tab => tab.source === 'favorites').length,
+      pressed: $('btn-toggle-favs').getAttribute('aria-pressed'),
+      active: $('btn-toggle-favs').classList.contains('active'),
+      label: $('btn-toggle-favs').getAttribute('aria-label'),
+      expected: CVI18n.t('sidebar_show_favorites') };`);
+    assert.deepEqual(favoriteExit, {
+      tabs: 3, activeId: 'tab-3', activePath: files[2], favoritesTabs: 0,
+      pressed: 'false', active: false, label: favoriteExit.expected, expected: favoriteExit.expected
+    }, 'leaving Favorites returns to the same folder image and closes the temporary view tab');
 
     await evaluate("openConfig(); $('cfg-restore-session').click();");
     await waitFor(() => evaluate('return state.settings.app.restoreSession === true;'), 'session preference autosave');
@@ -638,7 +673,9 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("const button = $('props-close-btn'); return !button.hasAttribute('data-tooltip') && !button.hasAttribute('title');"), true,
       'Properties Close has no redundant tooltip');
     await evaluate("closeModal('modal-properties');");
-    console.log('PASS title bar: document title uses the native drag region; Properties remain accessible from the footer');
+    assert.equal(await evaluate("return !$('titlebar-properties-btn') && !!$('btn-toggle-favs') && $('btn-toggle-favs').closest('#topbar') !== null && !$('sidebar-folder').contains($('btn-toggle-favs'));"), true,
+      'the titlebar Properties button is gone and the Favorites toggle lives in the titlebar');
+    console.log('PASS title bar: document title uses the native drag region; Properties remain accessible from the footer and the Favorites toggle replaces Properties in the titlebar');
 
     const mediaProperties = await evaluate(`const previousImages = state.images;
       const previousCurrent = state.current;
@@ -656,9 +693,9 @@ app.whenReady().then(async () => {
           state.current = 0;
           state.currentIdx = 0;
           syncEmptyState();
-          $('titlebar-properties-btn').click();
+          $('btn-props').click();
           results.push({ kind: sample.kind,
-            buttonVisible: !$('titlebar-properties-btn').hidden,
+            buttonEnabled: !$('btn-props').disabled,
             modalOpen: $('modal-properties').classList.contains('active'),
             name: $('props-name').textContent,
             path: $('props-path').textContent,
@@ -675,19 +712,19 @@ app.whenReady().then(async () => {
         syncEmptyState();
       }
       return results;`);
-    assert.equal(mediaProperties.every(item => item.buttonVisible && item.modalOpen && item.name), true,
-      'the title bar opens Properties for every media type');
+    assert.equal(mediaProperties.every(item => item.buttonEnabled && item.modalOpen && item.name), true,
+      'the toolbar opens Properties for every media type');
     assert.equal(mediaProperties.slice(0, 3).every(item => item.source === 'file' && !item.fileSizeHidden && !item.nativeHidden && !item.youtubePreviewVisible), true,
       'local media retain file properties and native actions');
     assert.deepEqual(mediaProperties[3], {
-      kind: 'youtube', buttonVisible: true, modalOpen: true, name: 'Playlist video',
+      kind: 'youtube', buttonEnabled: true, modalOpen: true, name: 'Playlist video',
       path: 'https://www.youtube.com/playlist?list=UU_x5XG1OV2P6uZZ5FSM9Ttw',
       source: 'youtube', fileSizeHidden: true, nativeHidden: true, youtubePreviewVisible: true
     }, 'YouTube Properties show the playlist link and hide file-only actions');
     await delay(350);
     fs.writeFileSync(path.join(dataDir, 'youtube-properties.png'), (await win.webContents.capturePage()).toPNG());
     await evaluate("closeModal('modal-properties');");
-    console.log('PASS title bar Properties: image, video, audio and YouTube use relevant details');
+    console.log('PASS toolbar Properties: image, video, audio and YouTube use relevant details');
 
     assert.equal(await evaluate("return state.settings.app.centerDropAction;"), 'new-tab');
     const centerLabel = await evaluate(`const rect = $('viewer-wrap').getBoundingClientRect();
@@ -1550,8 +1587,12 @@ app.whenReady().then(async () => {
       'restore pointer guard and tooltip suppression finished (welcome tooltips)');
 
     // Tooltips advertise the shortcut chips on the two tab-bar controls.
-    const plusTip = await evaluate(`$('image-tabs-open').focus();
-      const card = $('titlebar-tooltip');
+    await evaluate("$('image-tabs-open').focus();");
+    await waitFor(() => evaluate(`const card = $('titlebar-tooltip');
+      return card?.querySelector('.tt-label')?.textContent === CVI18n.t('tabs_new') &&
+        [...card.querySelectorAll('.tooltip-shortcut-key')].map(node => node.textContent).join('+') === 'Ctrl+T';`),
+      'plus button tooltip');
+    const plusTip = await evaluate(`const card = $('titlebar-tooltip');
       return { label: $('image-tabs-open').getAttribute('aria-label'),
         text: card?.querySelector('.tt-label')?.textContent || '',
         kbd: [...(card?.querySelectorAll('.tooltip-shortcut-key') || [])].map(node => node.textContent).join('+') };`);
@@ -1560,8 +1601,12 @@ app.whenReady().then(async () => {
       text: await evaluate("return CVI18n.t('tabs_new');"),
       kbd: 'Ctrl+T'
     }, 'the plus button advertises Ctrl+T in its tooltip and accessible name');
-    const listTip = await evaluate(`$('image-tabs-list-btn').focus();
-      const card = $('titlebar-tooltip');
+    await evaluate("$('image-tabs-open').blur(); $('image-tabs-list-btn').focus();");
+    await waitFor(() => evaluate(`const card = $('titlebar-tooltip');
+      return card?.querySelector('.tt-label')?.textContent === CVI18n.t('tabs_list_tip') &&
+        [...card.querySelectorAll('.tooltip-shortcut-key')].map(node => node.textContent).join('+') === 'Ctrl+K';`),
+      'tab list button tooltip');
+    const listTip = await evaluate(`const card = $('titlebar-tooltip');
       return { text: card?.querySelector('.tt-label')?.textContent || '',
         kbd: [...(card?.querySelectorAll('.tooltip-shortcut-key') || [])].map(node => node.textContent).join('+') };`);
     assert.deepEqual(listTip, {
@@ -1603,11 +1648,15 @@ app.whenReady().then(async () => {
     // it leaves the welcome card centered again.
     await waitFor(() => evaluate("return !$('welcome-recents').hidden && $('welcome-recents-list').querySelectorAll('.welcome-recents-item').length === 1;"),
       'welcome recent list rendered');
+    await waitFor(() => evaluate("const button = $('welcome-recents-list').querySelector('.welcome-recents-item'); return !!button?.classList.contains('tt-portaled') && !!button?.classList.contains('cyber-tooltip');"),
+      'recent row tooltip is portaled');
     const recentsState = await evaluate(`const zone = $('drop-zone').getBoundingClientRect();
       const card = document.querySelector('#drop-zone .drop-frame').getBoundingClientRect();
-      const button = $('welcome-recents-list').querySelector('.welcome-recents-item');
+      const list = $('welcome-recents-list');
+      const button = list.querySelector('.welcome-recents-item');
+      const pathNode = button.querySelector('.welcome-recents-item-path');
       return {
-        items: [...$('welcome-recents-list').querySelectorAll('.welcome-recents-item')].map(item => ({
+        items: [...list.querySelectorAll('.welcome-recents-item')].map(item => ({
           name: item.querySelector('.welcome-recents-item-name').textContent,
           path: item.querySelector('.welcome-recents-item-path').textContent
         })),
@@ -1620,7 +1669,11 @@ app.whenReady().then(async () => {
         expandHidden: $('btn-welcome-recents-expand').hidden,
         cardCenter: card.left + card.width / 2,
         zoneCenter: zone.left + zone.width / 2,
-        icon: !!button?.querySelector('.welcome-recents-item-icon svg')
+        icon: !!button?.querySelector('.welcome-recents-item-icon svg'),
+        pathTruncated: pathNode.scrollWidth > pathNode.clientWidth + 1,
+        portaled: button.classList.contains('cyber-tooltip') && button.classList.contains('tt-portaled'),
+        pseudoDisplay: getComputedStyle(button, '::after').display,
+        horizontalOverflow: list.scrollWidth - list.clientWidth
       };`);
     assert.deepEqual(recentsState.items, [{ name: 'welcome-file.png', path: welcomeFile }]);
     assert.equal(recentsState.title, recentsState.expectedTitle);
@@ -1629,8 +1682,32 @@ app.whenReady().then(async () => {
     assert.equal(recentsState.collapseExpanded, 'true');
     assert.equal(recentsState.expandHidden, true);
     assert.equal(recentsState.icon, true);
+    assert.equal(recentsState.pathTruncated, true, 'the long recent path is truncated and owns a tooltip');
+    assert.equal(recentsState.portaled, true, 'the recent row uses the portaled tooltip');
+    assert.equal(recentsState.pseudoDisplay, 'none', 'the clipped CSS bubble is disabled for the recent row');
+    assert.ok(recentsState.horizontalOverflow <= 0,
+      `the recent list has no horizontal scrollbar (overflow ${recentsState.horizontalOverflow})`);
     assert.ok(recentsState.cardCenter < recentsState.zoneCenter - 50,
       'the expanded recent list shifts the welcome card left');
+
+    await evaluate("$('welcome-recents-list').querySelector('.welcome-recents-item').focus();");
+    await waitFor(() => evaluate(`const tip = $('titlebar-tooltip');
+      return !!tip && !tip.hidden && tip.classList.contains('is-visible') &&
+        tip.querySelector('.tt-label')?.textContent === ${JSON.stringify(welcomeFile)};`),
+      'recent row tooltip escapes the panel');
+    const recentTooltip = await evaluate(`const tip = $('titlebar-tooltip');
+      const rect = tip.getBoundingClientRect();
+      const item = $('welcome-recents-list').querySelector('.welcome-recents-item');
+      const result = { parentBody: tip.parentElement === document.body,
+        position: getComputedStyle(tip).position,
+        inViewport: rect.left >= 0 && rect.right <= window.innerWidth && rect.top >= 0 && rect.bottom <= window.innerHeight,
+        width: rect.width };
+      item.blur();
+      result.hiddenAfterBlur = tip.hidden;
+      return result;`);
+    assert.deepEqual(recentTooltip, {
+      parentBody: true, position: 'fixed', inViewport: true, width: recentTooltip.width, hiddenAfterBlur: true
+    }, 'the recent row tooltip is portaled to the viewport and hides on blur');
 
     await evaluate("$('btn-welcome-recents-collapse').click();");
     await waitFor(() => evaluate("return $('welcome-recents').hidden && !$('btn-welcome-recents-expand').hidden && document.activeElement?.id === 'btn-welcome-recents-expand';"),
@@ -1718,6 +1795,52 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return !window.CVWorkspace.model.tabs.some(tab => tab.welcome);'), 'welcome tabs close cleanly');
     assert.equal(await evaluate('return window.CVWorkspace.model.closed.some(tab => tab.welcome);'), false,
       'closing a welcome tab never enters the reopen history');
+
+    const tabMenuActions = await evaluate(`const model = window.CVWorkspace.model;
+      const active = model.active;
+      const filePath = active.image.file.path;
+      const menu = window.CVWorkspace.contextMenu(active.id);
+      const copyItem = menu.find(item => item.label === CVI18n.t('menu_copy_file_path'));
+      const showItem = menu.find(item => item.label === CVI18n.t('menu_show'));
+      const closeLeftItem = menu.find(item => item.label === CVI18n.t('tabs_close_left'));
+      let copied = '';
+      const originalCopyText = window.copyText;
+      window.copyText = value => { copied = value; return Promise.resolve(true); };
+      copyItem?.action();
+      window.copyText = originalCopyText;
+      return {
+        copied, filePath,
+        copyIcon: copyItem?.icon,
+        showIcon: showItem?.icon,
+        showLabel: showItem?.label,
+        closeLeftEnabled: closeLeftItem?.enabled,
+        closeLeftLabel: closeLeftItem?.label,
+        expectedCloseLeft: CVI18n.t('tabs_close_left'),
+        index: model.tabs.indexOf(active),
+        count: model.tabs.length
+      };`);
+    assert.deepEqual({
+      copied: tabMenuActions.copied,
+      filePath: tabMenuActions.filePath,
+      copyIcon: tabMenuActions.copyIcon,
+      showIcon: tabMenuActions.showIcon,
+      showLabel: tabMenuActions.showLabel
+    }, {
+      copied: tabMenuActions.filePath,
+      filePath: tabMenuActions.filePath,
+      copyIcon: 'copy',
+      showIcon: 'folder-open',
+      showLabel: await evaluate("return CVI18n.t('menu_show');")
+    }, 'the tab context menu copies the file path and exposes Show in Explorer');
+    assert.equal(tabMenuActions.closeLeftLabel, tabMenuActions.expectedCloseLeft);
+    assert.equal(tabMenuActions.closeLeftEnabled, tabMenuActions.index > 0);
+    await evaluate(`const model = window.CVWorkspace.model;
+      const active = model.active;
+      const item = window.CVWorkspace.contextMenu(active.id).find(entry => entry.label === CVI18n.t('tabs_close_left'));
+      item.action();`);
+    await waitFor(() => evaluate('return window.CVWorkspace.model.tabs.length === 1 && window.CVWorkspace.model.activeId;'),
+      'close tabs to the left');
+    assert.equal(await evaluate('return window.CVWorkspace.model.active.id;'), await evaluate('return window.CVWorkspace.model.tabs[0].id;'));
     console.log('PASS welcome: plus and Ctrl+T open the welcome screen in a new tab, Ctrl+K drives the switcher, recents collapse cleanly, and keyboard navigation keeps focus');
   } else if (phase === 'welcome-session') {
     assert.equal(await evaluate('return window.CVWorkspace.model.tabs.length;'), 0,

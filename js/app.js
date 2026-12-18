@@ -85,7 +85,7 @@ function applyHudHotkeyBadge(el) {
 }
 
 const overflowTooltipObservers = new WeakMap();
-function setCyberTooltipWhenTruncated(el, text, measureEl = el) {
+function setCyberTooltipWhenTruncated(el, text, measureEl = el, { portaled = false } = {}) {
   if (typeof el === 'string') el = $(el);
   if (typeof measureEl === 'string') measureEl = $(measureEl);
   if (!el || !measureEl) return;
@@ -93,7 +93,10 @@ function setCyberTooltipWhenTruncated(el, text, measureEl = el) {
   const refresh = () => {
     const fullText = el.dataset.tooltipCandidate;
     if (fullText && measureEl.clientWidth > 0 && measureEl.scrollWidth > measureEl.clientWidth + 1) {
-      setCyberTooltip(el, fullText);
+      if (portaled) setCyberTooltipRows(el, [{ text: fullText }]);
+      else setCyberTooltip(el, fullText);
+    } else if (portaled) {
+      setCyberTooltipRows(el, []);
     } else {
       el.removeAttribute('data-tooltip');
       el.removeAttribute('title');
@@ -295,7 +298,7 @@ window.addEventListener('blur', ttHide);
 document.addEventListener('visibilitychange', () => { if (document.hidden) ttHide(); });
 
 // Bind controls that use the shared tooltip. Labels update via data-tooltip / data-i18n-tt.
-['logo-trigger', 'titlebar-update-btn', 'titlebar-properties-btn', 'btn-shortcuts',
+['logo-trigger', 'titlebar-update-btn', 'btn-toggle-favs', 'btn-shortcuts',
   'btn-config', 'btn-menu', 'btn-about', 'win-min', 'win-max', 'win-close',
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
@@ -1422,7 +1425,10 @@ function renderWelcomeRecents() {
     pathNode.textContent = entryPath;
     textWrap.append(nameNode, pathNode);
     button.append(iconWrap, textWrap);
-    setCyberTooltipWhenTruncated(button, entryPath, pathNode);
+    // Portaled so the tooltip escapes the scrollable panel instead of being
+    // clipped by it or widening its horizontal scroll area.
+    ttBind(button);
+    setCyberTooltipWhenTruncated(button, entryPath, pathNode, { portaled: true });
     button.addEventListener('click', () => {
       if (typeof openRecentPath === 'function') void openRecentPath(entryPath);
       else if (typeof openImagePath === 'function') void openImagePath(entryPath);
@@ -6937,7 +6943,6 @@ function syncEmptyState() {
   }
   document.body.classList.toggle('empty-state', empty);
   renderWelcomeRecents();
-  $('titlebar-properties-btn').hidden = !hasMedia;
 
   const needs = document.querySelectorAll('#kbd-hint .needs-image, #kbd-hint .needs-image .kbd-btn');
   needs.forEach((el) => {
@@ -11636,7 +11641,7 @@ if (isElectron) {
 function syncRotationPendingState(pending) {
   document.body.classList.toggle('rotation-pending', pending);
   const allowed = new Set(['btn-rot-l', 'btn-rot-r', 'btn-commit', 'btn-discard', 'btn-history-undo', 'btn-history-redo']);
-  document.querySelectorAll('#kbd-hint button, #nav-container button, #sidebar-controls button, #btn-menu, #btn-config, #btn-shortcuts, #titlebar-update-btn, #titlebar-properties-btn').forEach((el) => {
+  document.querySelectorAll('#kbd-hint button, #nav-container button, #sidebar-controls button, #btn-menu, #btn-config, #btn-shortcuts, #titlebar-update-btn, #btn-toggle-favs').forEach((el) => {
     if (allowed.has(el.id)) return;
     if (pending) {
       if (!el.dataset.rotationWasDisabled) el.dataset.rotationWasDisabled = el.disabled ? '1' : '0';
@@ -13242,38 +13247,23 @@ function updateFavButtonState() {
   btn.setAttribute('aria-pressed', String(isFav));
 }
 
-function syncFavoritesToggleButtonState(lang) {
+function syncFavoritesToggleButtonState() {
   const btn = $('btn-toggle-favs');
   if (!btn) return;
-  if (!lang) {
-    lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
-  }
-  const favLbl = btn.querySelector('.fav-lbl');
-  const favStar = btn.querySelector('.fav-star');
-  const tooltip = state.showingFavs
-    ? (CVI18n.t('sidebar_show_full_gallery'))
-    : (CVI18n.t('sidebar_show_favorites'));
-
-  setCyberTooltip(btn, tooltip);
+  const showing = !!state.showingFavs;
+  const tooltip = CVI18n.t(showing ? 'sidebar_show_full_gallery' : 'sidebar_show_favorites');
+  btn.setAttribute('data-tooltip', tooltip);
+  btn.removeAttribute('title');
   btn.setAttribute('aria-label', tooltip);
-  btn.setAttribute('aria-pressed', String(!!state.showingFavs));
-  
-  if (state.showingFavs) {
-    btn.classList.add('active');
-    if (favLbl) favLbl.textContent = CVI18n.t('show_all_lbl');
-    if (favStar) favStar.innerHTML = '&#9734;';
-  } else {
-    btn.classList.remove('active');
-    if (favLbl) favLbl.textContent = CVI18n.t('show_favorites_lbl');
-    if (favStar) favStar.innerHTML = '&#9733;';
-  }
+  btn.setAttribute('aria-pressed', String(showing));
+  btn.classList.toggle('active', showing);
+  if (ttAnchor === btn && ttCard && !ttCard.hidden) ttShow(btn);
 }
 
 async function toggleFavoritesView() {
   if (window.CVWorkspace.isEditing()) return;
-  const active = window.CVWorkspace.model.active;
-  if (state.showingFavs && active) {
-    await window.CVWorkspace.activate(active.id, { force: true, source: 'folder' });
+  if (state.showingFavs) {
+    await window.CVWorkspace.leaveFavoritesView();
     return;
   }
   const favorites = state.settings.app.favorites || [];
@@ -13283,7 +13273,13 @@ async function toggleFavoritesView() {
     return;
   }
   if (isElectron) await window.electronAPI.registerPaths(valid);
-  await openImagePath(valid[0], { source: 'favorites' });
+  const model = window.CVWorkspace.model;
+  const validKeys = new Set(valid.map(filePath => window.CVTabs.pathKey(filePath)));
+  const existing = model.tabs.find(tab => tab.source === 'favorites' && tab.image?.file?.path &&
+    validKeys.has(window.CVTabs.pathKey(tab.image.file.path)));
+  if (existing) await window.CVWorkspace.activate(existing.id, { force: true });
+  else await openImagePath(valid[0], { source: 'favorites', reusePath: false, keepWelcome: true });
+  if (state.showingFavs && !state.sidebarOpen) ensureSidebarOpen();
 }
 
 $('btn-fav').addEventListener('click', toggleFavorite);
@@ -13964,7 +13960,6 @@ if ($('props-show-folder')) {
 if ($('btn-props')) {
   $('btn-props').addEventListener('click', openPropertiesForCurrent);
 }
-$('titlebar-properties-btn').addEventListener('click', openPropertiesForCurrent);
 
 function wireFooterPropsHit(id) {
   const el = $(id);

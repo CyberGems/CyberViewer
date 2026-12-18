@@ -133,6 +133,17 @@ describe('image tab model', () => {
     second.sidebarOpen = false;
     assert.deepEqual(model.snapshot().tabs.map(tab => tab.sidebarOpen), [true, false, null]);
   });
+  it('serializes Favorites return context only for favorites tabs', () => {
+    const model = new TabModel();
+    const origin = model.open(image('C:/one.png'));
+    const favorites = model.open(image('C:/two.png'), { source: 'favorites', reusePath: false });
+    favorites.favoritesReturnId = origin.id;
+    favorites.favoritesReturnPath = 'C:/one.png';
+    const snapshot = model.snapshot();
+    assert.equal(snapshot.tabs[0].favoritesReturnId, undefined);
+    assert.equal(snapshot.tabs[1].favoritesReturnId, origin.id);
+    assert.equal(snapshot.tabs[1].favoritesReturnPath, 'C:/one.png');
+  });
   it('sanitizes untrusted view values', () => {
     const result = cleanView({ zoom: Infinity, panX: NaN, panY: -Infinity, currentRotation: 91,
       hasChanges: true, viewMode: 'execute', selectedViewMode: 'invalid' });

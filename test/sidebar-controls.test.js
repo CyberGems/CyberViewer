@@ -20,7 +20,7 @@ describe('sidebar navigation controls', () => {
     assert.deepEqual(ids, ['btn-go-start', 'btn-center', 'btn-go-end']);
     assert.match(controls, /id="btn-go-start"[\s\S]*?<path d="M5 5h14"\/>[\s\S]*?<path d="M12 19V7"\/>[\s\S]*?<path d="m8 11 4-4 4 4"\/>/);
     assert.match(controls, /id="btn-go-end"[\s\S]*?<path d="M5 19h14"\/>[\s\S]*?<path d="M12 5v12"\/>[\s\S]*?<path d="m8 13 4 4 4-4"\/>/);
-    assert.match(header, /class="kbd-btn sidebar-favs-toggle cyber-tooltip tooltip-bottom tooltip-align-right"[^>]*id="btn-toggle-favs"[\s\S]*?data-i18n="show_favorites_lbl"/);
+    assert.doesNotMatch(header, /id="btn-toggle-favs"/, 'the favorites toggle lives in the title bar, not the sidebar');
     assert.doesNotMatch(controls, /id="btn-toggle-favs"/);
   });
 

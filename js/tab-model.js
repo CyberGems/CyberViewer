@@ -140,7 +140,11 @@
         : { id: tab.id, path: tab.image.file.path || null, draftId: tab.image.draftId || null,
           name: tab.image.file.name, view: cleanView(tab.view), source: tab.source,
           hiddenPaths: tab.hiddenPaths, scrollTop: tab.scrollTop,
-          sidebarOpen: typeof tab.sidebarOpen === 'boolean' ? tab.sidebarOpen : null });
+          sidebarOpen: typeof tab.sidebarOpen === 'boolean' ? tab.sidebarOpen : null,
+          ...(tab.source === 'favorites' ? {
+            favoritesReturnId: typeof tab.favoritesReturnId === 'string' ? tab.favoritesReturnId : null,
+            favoritesReturnPath: typeof tab.favoritesReturnPath === 'string' ? tab.favoritesReturnPath : null
+          } : {}) });
       const activeId = tabs.some(tab => tab.id === this.activeId) ? this.activeId : (tabs[0]?.id || null);
       return { version: 1, activeId, tabs };
     }
