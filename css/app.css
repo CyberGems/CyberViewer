@@ -3085,6 +3085,10 @@
     padding: 9px 20px;
   }
   #drop-zone .drop-paste {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     margin-top: 0;
     background: rgba(var(--cyber-raise-2-rgb), 0.62);
     border: 1px solid var(--cyber-border);
@@ -3095,6 +3099,21 @@
   }
   #drop-zone .drop-paste:hover {
     border-color: rgba(var(--cyber-accent-rgb), 0.55);
+  }
+  #drop-zone .drop-paste[hidden] { display: none !important; }
+  .drop-btn-icon {
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cyber-accent-ink);
+  }
+  .drop-btn-icon .menu-ico {
+    width: 14px;
+    height: 14px;
+    display: block;
   }
 
   @media (max-width: 560px) {

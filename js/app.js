@@ -749,6 +749,16 @@ function decorateModalHeaderIcons() {
   });
 }
 decorateModalHeaderIcons();
+// Reuse the same shared icon catalog as the menus and tabs for the Home
+// screen buttons, so their glyphs stay identical to the rest of the app.
+function decorateButtonIcons(root = document) {
+  root.querySelectorAll('[data-button-icon]').forEach(slot => {
+    if (slot.querySelector('.menu-ico')) return;
+    const icon = iconSvg(slot.dataset.buttonIcon);
+    if (icon) slot.append(icon);
+  });
+}
+decorateButtonIcons();
 
 function renderTrayPinDescription() {
   const description = $('tray-pin-desc');
