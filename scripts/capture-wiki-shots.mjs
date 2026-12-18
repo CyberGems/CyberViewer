@@ -9,6 +9,7 @@
 //   - wiki-settings-search: Settings search results across General and Interface
 //   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
+//   - wiki-settings-light: Settings > Appearance with Light + Cyan
 // Every scene is captured in English and Spanish in the same session and
 // seeded state. Usage:
 //   node scripts/capture-wiki-shots.mjs [--out <dir>] [--langs en,es]
@@ -35,6 +36,7 @@ const DEFAULT_THEME = 'cyberviewer';
 const DEFAULT_ACCENT = '#00d4ff';
 const GRAY_THEME = 'gray';
 const SILVER_ACCENT = '#c9c9c9';
+const LIGHT_THEME = 'light';
 const SEARCH_QUERIES = { en: 'tab', es: 'pestaña' };
 
 const MP3_SAMPLES = {
@@ -116,6 +118,12 @@ export const SCENES = [
     file: (lang) => `wiki-appearance-gray-silver-${lang}.png`,
     theme: GRAY_THEME,
     accent: SILVER_ACCENT,
+  },
+  {
+    id: 'settings-light',
+    file: (lang) => `wiki-settings-light-${lang}.png`,
+    theme: LIGHT_THEME,
+    accent: DEFAULT_ACCENT,
   },
 ];
 
@@ -743,6 +751,55 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
   return shot;
 }
 
+async function captureSettingsLight(page, outDir, lang) {
+  await page.locator('#btn-config').click();
+  await page.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
+  await page.locator('#modal-config [data-config-tab="appearance"]').click();
+  await page.waitForFunction(() => {
+    const panel = document.getElementById('config-tab-appearance');
+    return !!panel && panel.offsetParent !== null;
+  });
+  await page.locator('#cfg-theme-group .theme-card[data-theme-opt="light"]').click();
+  await page.locator('#cfg-accent-row .color-opt[data-color="#00d4ff"]').click();
+  await assertScene(page, (expected) => {
+    const root = document.documentElement;
+    const modal = document.getElementById('modal-config');
+    const tab = document.querySelector('#modal-config [data-config-tab="appearance"]');
+    const panel = document.getElementById('config-tab-appearance');
+    const light = document.querySelector('#cfg-theme-group .theme-card[data-theme-opt="light"]');
+    const cyan = document.querySelector('#cfg-accent-row .color-opt[data-color="#00d4ff"]');
+    const search = document.getElementById('cfg-search');
+    const clear = document.getElementById('cfg-search-clear');
+    const status = document.getElementById('cfg-search-status');
+    const accent = getComputedStyle(root).getPropertyValue('--cyber-accent').trim().toLowerCase();
+    const ink = getComputedStyle(root).getPropertyValue('--cyber-accent-ink').trim().toLowerCase();
+    const settings = state?.settings?.app || {};
+    const lightBase = (window.CVThemeBoot?.lightAccentBase?.(expected.accent) || expected.accent).toLowerCase();
+    const lightInk = (window.CVThemeBoot?.lightAccentInk?.(expected.accent) || expected.accent).toLowerCase();
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (root.getAttribute('data-theme') !== expected.theme) return { ok: false, why: `theme is ${root.getAttribute('data-theme')}` };
+    if (settings.appearanceTheme !== expected.theme) return { ok: false, why: `saved theme is ${settings.appearanceTheme}` };
+    if ((settings.accentColor || '').toLowerCase() !== expected.accent) return { ok: false, why: `saved accent is ${settings.accentColor}` };
+    if (accent !== lightBase) return { ok: false, why: `computed accent is ${accent}, expected ${lightBase}` };
+    if (ink !== lightInk) return { ok: false, why: `computed accent ink is ${ink}, expected ${lightInk}` };
+    if (!modal?.classList.contains('active')) return { ok: false, why: 'Settings is not open' };
+    if (tab?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'Appearance tab is not selected' };
+    if (!panel || panel.offsetParent === null) return { ok: false, why: 'Appearance panel is not visible' };
+    if (light?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Light theme card is not checked' };
+    if (cyan?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Cyan accent is not pressed' };
+    if (!cyan?.classList.contains('active')) return { ok: false, why: 'Cyan accent is not active' };
+    if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
+    if (search.value !== '') return { ok: false, why: 'the search field is not empty' };
+    if (search.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
+    if (search.getAttribute('aria-label') !== search.placeholder) return { ok: false, why: 'the accessible name does not match the placeholder' };
+    if (!clear?.hidden || !status?.hidden) return { ok: false, why: 'search controls are visible with an empty query' };
+    return { ok: true };
+  }, 'Light theme with the Cyan accent', { lang, theme: LIGHT_THEME, accent: DEFAULT_ACCENT });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'settings-light').file(lang));
+  await closeSettingsModal(page);
+  return shot;
+}
+
 const RUNNERS = {
   'editing-adjust': captureEditingAdjust,
   'editing-rotate': captureEditingRotate,
@@ -754,6 +811,7 @@ const RUNNERS = {
   'settings-search': captureSettingsSearch,
   'mp3-tag-editor': captureMp3TagEditor,
   'appearance-gray-silver': captureAppearanceGraySilver,
+  'settings-light': captureSettingsLight,
 };
 
 async function captureLanguage(outDir, lang, selectedScenes) {
