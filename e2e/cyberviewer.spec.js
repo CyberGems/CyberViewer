@@ -779,10 +779,24 @@ test('sidebar controls keep one height and their tooltips stay inside the window
     const count = await controls.count();
     expect(count).toBeGreaterThanOrEqual(4);
     const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    await page.bringToFront();
     for (let i = 0; i < count; i++) {
       const control = controls.nth(i);
       await control.hover();
-      await expect.poll(async () => (await tooltipBox(control)).opacity, { timeout: 5000 }).toBe('1');
+      try {
+        await expect.poll(async () => (await tooltipBox(control)).opacity, { timeout: 5000 }).toBe('1');
+      } catch (error) {
+        console.log('TOOLTIP STATE', JSON.stringify(await control.evaluate(el => ({
+          id: el.id,
+          disabled: el.disabled,
+          hover: el.matches(':hover'),
+          documentFocused: document.hasFocus(),
+          opacity: window.getComputedStyle(el, '::after').opacity,
+          content: window.getComputedStyle(el, '::after').content,
+          body: document.body.className
+        }))));
+        throw error;
+      }
       const box = await tooltipBox(control);
       const label = await control.getAttribute('data-tooltip');
       expect(box.content, `tooltip ${label}`).not.toBe('none');
@@ -1026,6 +1040,7 @@ test('window chrome tooltips stay inside the window', async () => {
     expect(count).toBeGreaterThan(5);
     const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     let measured = 0;
+    await page.bringToFront();
     for (let i = 0; i < count; i++) {
       const control = controls.nth(i);
       const name = await control.evaluate(el => el.id || el.getAttribute('aria-label') || el.dataset.tooltip || el.tagName);
