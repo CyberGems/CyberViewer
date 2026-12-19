@@ -428,6 +428,7 @@
     "ctx_action_resume": "Reanudar",
     "ctx_action_stop": "Detener",
     "ctx_action_close": "Cerrar",
+    "ctx_action_close_all": "Cerrar todo",
     "menu_trash": "Mover a papelera",
     "menu_rotate_l": "Rotar izquierda",
     "menu_rotate_r": "Rotar derecha",

@@ -3740,7 +3740,19 @@ function renderMenuTemplate(container, template) {
 
       const tag = document.createElement('span');
       tag.className = 'menu-header-tag';
-      tag.textContent = item.label;
+      // A long file name shrinks on its base while the extension stays visible.
+      const tagParts = item.labelFilename ? splitFilenameExtension(item.labelFilename) : null;
+      if (tagParts && tagParts.extension) {
+        const tagBase = document.createElement('span');
+        tagBase.className = 'menu-header-tag-base';
+        tagBase.textContent = tagParts.base;
+        const tagExt = document.createElement('span');
+        tagExt.className = 'menu-header-tag-ext';
+        tagExt.textContent = tagParts.extension;
+        tag.append(tagBase, tagExt);
+      } else {
+        tag.textContent = item.label;
+      }
       main.appendChild(tag);
 
       hdr.appendChild(main);

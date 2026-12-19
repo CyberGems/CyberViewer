@@ -1299,6 +1299,11 @@
     color: var(--cyber-accent-ink);
   }
   .menu-header-tag {
+    display: inline-flex;
+    align-items: baseline;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1.2px;
@@ -1309,6 +1314,17 @@
     background: rgba(var(--cyber-accent-rgb), 0.12);
     border: 1px solid rgba(var(--cyber-accent-rgb), 0.28);
     line-height: 1.35;
+  }
+  /* The base shrinks with an ellipsis, the extension never does. */
+  .menu-header-tag-base {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu-header-tag-ext {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
   .menu-header-sub {
     font-size: 12px;
@@ -1379,6 +1395,17 @@
   }
   .menu-header-thumb .menu-header-tag {
     color: var(--cyber-accent-ink);
+  }
+
+  /* Tab menu: the file name is the title, so it shrinks with an ellipsis
+     instead of pushing the path out of the panel. */
+  .menu-header-tab .menu-header-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .menu-header-tab .menu-header-sub {
+    flex: 0 1 auto;
+    max-width: 45%;
   }
 
   /* Header action row: short file operations, one segmented strip under the
@@ -2274,14 +2301,14 @@
     transform: translateY(0) !important;
   }
   /* The direction toggle sits at the right edge of a narrow panel: growing the
-     bubble leftwards from it pushed the text off the window. Anchor its left
-     edge to the button instead, so it opens over the viewer, and keep the arrow
-     under the button. */
+     bubble leftwards from it pushed the text off the window, and growing it
+     rightwards crossed the panel divider. Keep the bubble inside the panel,
+     right-aligned with the button, and keep the arrow under the button. */
   #sidebar-controls #btn-sort-dir.cyber-tooltip::after {
-    left: 0;
-    right: auto;
+    left: auto;
+    right: 0;
     width: max-content;
-    max-width: min(200px, calc(100vw - 24px));
+    max-width: calc(var(--panel-w) - 16px);
     transform: translateY(6px) !important;
     white-space: normal;
   }
@@ -2293,6 +2320,27 @@
   #sidebar-controls #btn-sort-dir.cyber-tooltip:hover::after,
   #sidebar-controls #btn-sort-dir.cyber-tooltip:hover::before {
     transform: translateY(0) !important;
+  }
+  /* The image counter is centered in the same narrow panel: a centered
+     max-content bubble would hang off the left edge, so it wraps inside the
+     panel like the sort tooltip. */
+  #sidebar-controls #img-counter.cyber-tooltip::after {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: calc(var(--panel-w) - 16px);
+    transform: translateY(6px) !important;
+    white-space: normal;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip::before {
+    left: 50%;
+    transform: translateX(-50%) translateY(6px) !important;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip:hover::after {
+    transform: translateY(0) !important;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip:hover::before {
+    transform: translateX(-50%) translateY(0) !important;
   }
 
   .thumb-item {

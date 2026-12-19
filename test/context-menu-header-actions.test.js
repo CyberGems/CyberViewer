@@ -23,7 +23,8 @@ const ACTION_KEYS = [
   'ctx_action_pause',
   'ctx_action_resume',
   'ctx_action_stop',
-  'ctx_action_close'
+  'ctx_action_close',
+  'ctx_action_close_all'
 ];
 
 test('context menu header actions', async (t) => {
@@ -79,6 +80,27 @@ test('context menu header actions', async (t) => {
     assert.match(menu, /label: text\('menu_props'\)/);
     assert.match(menu, /label: text\('ctx_action_favorite'\)/);
     assert.match(menu, /label: text\('ctx_action_close'\)/);
+  });
+
+  await t.test('the empty tab strip has an action header', () => {
+    const start = workspaceJs.indexOf('function barMenu()');
+    const menu = workspaceJs.slice(start, workspaceJs.indexOf('// Show the edge navigation buttons', start));
+    assert.match(menu, /type: 'header'/);
+    assert.match(menu, /actions: \[/);
+    for (const id of ['new', 'open', 'paste', 'close-all']) {
+      assert.match(menu, new RegExp(`id: '${id}'`), `bar menu action ${id}`);
+    }
+  });
+
+  await t.test('a long tab title truncates on its base and keeps the extension', () => {
+    assert.match(appJs, /const tagParts = item\.labelFilename \? splitFilenameExtension\(item\.labelFilename\) : null;/);
+    assert.match(appJs, /tagBase\.className = 'menu-header-tag-base';/);
+    assert.match(appJs, /tagExt\.className = 'menu-header-tag-ext';/);
+    assert.match(workspaceJs, /labelFilename: tabName,/);
+    assert.match(workspaceJs, /variant: 'tab',/);
+    assert.match(appCss, /\.menu-header-tag-base\s*\{[\s\S]*?text-overflow: ellipsis;[\s\S]*?white-space: nowrap;/);
+    assert.match(appCss, /\.menu-header-tag-ext\s*\{[\s\S]*?flex: 0 0 auto;/);
+    assert.match(appCss, /\.menu-header-tab \.menu-header-main\s*\{[\s\S]*?min-width: 0;/);
   });
 
   await t.test('action styles use theme tokens only', () => {

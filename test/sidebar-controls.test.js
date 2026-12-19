@@ -37,6 +37,13 @@ describe('sidebar navigation controls', () => {
     assert.match(css, /#sidebar-controls #btn-center\.cyber-tooltip::after\s*\{[\s\S]*?width:\s*min\(220px, calc\(100vw - 24px\)\);[\s\S]*?text-align:\s*left;/);
   });
 
+  it('keeps the right-edge tooltips inside the panel', () => {
+    // The sort toggle and the counter sit in a 132px panel: their bubbles
+    // wrap inside it instead of crossing the divider or the window edge.
+    assert.match(css, /#sidebar-controls #btn-sort-dir\.cyber-tooltip::after\s*\{[\s\S]*?max-width:\s*calc\(var\(--panel-w\) - 16px\);/);
+    assert.match(css, /#sidebar-controls #img-counter\.cyber-tooltip::after\s*\{[\s\S]*?max-width:\s*calc\(var\(--panel-w\) - 16px\);[\s\S]*?white-space:\s*normal;/);
+  });
+
   it('highlights the right-clicked card with the active tint instead of the partner accent', () => {
     const rule = css.match(/\.thumb-item\.context-active\s*\{[\s\S]*?\}/);
     assert.ok(rule, 'context-active rule exists');

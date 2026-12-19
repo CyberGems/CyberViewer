@@ -1654,13 +1654,18 @@ app.whenReady().then(async () => {
     assert.equal(favoriteMenu.toggled, true, 'the Favorites action toggles the file path');
     assert.equal(favoriteMenu.labelAfter, favoriteMenu.expectedAfter, 'the label flips after toggling');
     assert.equal(favoriteMenu.restored, true, 'the test restores the original Favorites state');
-    const emptyStripMenu = await evaluate(`return {
-      labels: window.CVWorkspace.barMenu().map(entry => entry.label || entry.type),
+    const emptyStripMenu = await evaluate(`const entries = window.CVWorkspace.barMenu(); return {
+      first: entries[0].type,
+      actions: (entries[0].actions || []).map(action => action.id),
+      labels: entries.slice(1).map(entry => entry.label || entry.type),
       expectedNew: CVI18n.t('tabs_new'),
       expectedFind: CVI18n.t('tabs_list_tip')
     };`);
+    assert.equal(emptyStripMenu.first, 'header', 'the empty tab-strip menu starts with its action header');
+    assert.deepEqual(emptyStripMenu.actions, ['new', 'open', 'paste', 'close-all'],
+      'the strip header offers new, open, paste and close-all');
     assert.deepEqual(emptyStripMenu.labels.slice(0, 2), [emptyStripMenu.expectedNew, emptyStripMenu.expectedFind],
-      'the empty tab-strip menu starts with new-tab and find-tab actions');
+      'the entries after the header start with new-tab and find-tab actions');
 
     // The restore pointer guard drops tooltips while the window is shown until
     // the pointer moves or its short deadline expires.
