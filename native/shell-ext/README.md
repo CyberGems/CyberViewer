@@ -66,10 +66,10 @@ test-harness.exe CyberViewerShellExt.dll <path-to-an-image> [out.png] [invoke]
 
 The harness checks class registration, `IShellExtInit` with a real file, that
 `QueryContextMenu` adds exactly one owner-drawn item, that the measure and draw
-messages produce a non-empty item with visible pixels, that a missing file adds
-nothing, and (with the `invoke` argument) that `InvokeCommand` actually launches
-the app. The optional PNG path saves the rendered item so a human can look at
-the layout.
+messages produce a non-empty item with visible pixels, that the preview widens
+when the menu has a longer entry, that a missing file adds nothing, and (with
+the `invoke` argument) that `InvokeCommand` actually launches the app. The
+optional PNG path saves the rendered item so a human can look at the layout.
 
 The `invoke` check is the one that was missing when a click silently did
 nothing: the handler returned `E_FAIL` because it could not locate
@@ -115,14 +115,17 @@ top, the thumbnail below filling the full item width. The thumbnail gets the
 whole width because a wide image reads far better than one squeezed into a
 column beside text.
 
-The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI) and
-takes its height from the image's aspect ratio, capped at 240 px for very tall
-images. Sizing the item to the drawn image instead of a fixed box is what keeps
-a panoramic image from leaving an empty band above and below it.
+The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI). It
+widens up to 480 px when the menu contains a longer entry, and takes its height
+from the image's aspect ratio, capped at 200 px so a square or tall image stays
+proportional. Sizing the item to the drawn image instead of a fixed box is what
+keeps a panoramic image from leaving an empty band above and below it.
 
-The label follows the Windows UI language, not the app's language setting:
-Explorer has no reliable way to know the app's choice, and a menu that disagrees
-with the rest of the shell reads as a bug.
+The preview is loaded on the first `WM_MEASUREITEM`, not while the menu is being
+built: only then is the whole menu known, so the thumbnail can be sized to it.
+Measure always precedes draw, so the item is never painted empty.
+
+The label follows the app's language setting; see [Label language](#label-language).
 
 ## Finding the app executable
 

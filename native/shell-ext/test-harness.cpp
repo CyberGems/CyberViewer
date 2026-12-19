@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 static const GUID CLSID_CyberViewerShellExt =
     { 0x7F3C9A21, 0x5D84, 0x4E6B, { 0x9A, 0x17, 0xC2, 0xD8, 0xE4, 0xF6, 0x01, 0x23 } };
@@ -102,6 +103,51 @@ private:
     LONG m_refs;
     std::wstring m_path;
 };
+
+// Writes a wide gradient BMP. The layout depends on the image aspect, and the
+// repo has no wide sample image, so the harness makes one instead of relying on
+// a local file that CI would not have.
+static bool WriteWideBmp(const std::wstring& path, int w, int h)
+{
+    BITMAPFILEHEADER fh = { 0 };
+    BITMAPINFOHEADER ih = { 0 };
+    const int stride = (w * 3 + 3) & ~3;
+    const DWORD imageSize = (DWORD)(stride * h);
+
+    fh.bfType = 0x4D42; // "BM"
+    fh.bfOffBits = sizeof(fh) + sizeof(ih);
+    fh.bfSize = fh.bfOffBits + imageSize;
+    ih.biSize = sizeof(ih);
+    ih.biWidth = w;
+    ih.biHeight = h; // bottom-up rows
+    ih.biPlanes = 1;
+    ih.biBitCount = 24;
+    ih.biCompression = BI_RGB;
+    ih.biSizeImage = imageSize;
+
+    std::vector<BYTE> rows(imageSize, 0);
+    for (int y = 0; y < h; y++)
+    {
+        for (int x = 0; x < w; x++)
+        {
+            BYTE* p = &rows[y * stride + x * 3];
+            p[0] = (BYTE)(x * 255 / w);
+            p[1] = (BYTE)(y * 255 / h);
+            p[2] = 128;
+        }
+    }
+
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+
+    DWORD written = 0;
+    bool ok = WriteFile(f, &fh, sizeof(fh), &written, nullptr) && written == sizeof(fh) &&
+              WriteFile(f, &ih, sizeof(ih), &written, nullptr) && written == sizeof(ih) &&
+              WriteFile(f, rows.data(), imageSize, &written, nullptr) && written == imageSize;
+    CloseHandle(f);
+    return ok;
+}
 
 int wmain(int argc, wchar_t** argv)
 {
@@ -425,6 +471,75 @@ int wmain(int argc, wchar_t** argv)
                 menuLang->Release();
             }
         }
+    }
+
+    // Preview width must follow the menu: with a wide image and a long entry,
+    // the item has to measure wider than with the default 320 px preview. A
+    // square image cannot show this (its height cap fixes the width), which is
+    // why the harness writes its own wide BMP.
+    wchar_t tempDir[MAX_PATH] = { 0 };
+    if (GetTempPathW(MAX_PATH, tempDir))
+    {
+        std::wstring widePath = std::wstring(tempDir) + L"cv-harness-wide.bmp";
+        if (WriteWideBmp(widePath, 900, 200))
+        {
+            IContextMenu3* menuWide = nullptr;
+            if (SUCCEEDED(getClassObject(CLSID_CyberViewerShellExt, IID_PPV_ARGS(&factory))) && factory)
+            {
+                factory->CreateInstance(nullptr, IID_PPV_ARGS(&menuWide));
+                factory->Release();
+            }
+            if (menuWide)
+            {
+                IShellExtInit* initWide = nullptr;
+                if (SUCCEEDED(menuWide->QueryInterface(IID_PPV_ARGS(&initWide))) && initWide)
+                {
+                    SingleFileDataObject* data = new SingleFileDataObject(widePath);
+                    hr = initWide->Initialize(nullptr, data, nullptr);
+                    data->Release();
+                    Check(SUCCEEDED(hr), "Wide BMP accepted");
+
+                    HMENU hmenuWide = CreatePopupMenu();
+                    hr = menuWide->QueryContextMenu(hmenuWide, 0, 1, 1000, CMF_NORMAL);
+                    Check(HRESULT_CODE(hr) == 1, "Wide BMP: item added");
+
+                    MENUITEMINFOW miiWide = { 0 };
+                    miiWide.cbSize = sizeof(miiWide);
+                    miiWide.fMask = MIIM_DATA;
+                    GetMenuItemInfoW(hmenuWide, 0, TRUE, &miiWide);
+
+                    auto measure = [&](MEASUREITEMSTRUCT& misWide) {
+                        misWide.CtlType = ODT_MENU;
+                        misWide.itemID = 1;
+                        misWide.itemData = miiWide.dwItemData;
+                        LRESULT r = 0;
+                        menuWide->HandleMenuMsg2(WM_MEASUREITEM, 0, (LPARAM)&misWide, &r);
+                    };
+
+                    MEASUREITEMSTRUCT misDefault = { 0 };
+                    measure(misDefault);
+                    printf("       wide BMP default -> %ux%u px\n",
+                           misDefault.itemWidth, misDefault.itemHeight);
+
+                    // Items added after the handler still count: the preview is
+                    // measured when the menu is shown, not when it is built.
+                    AppendMenuW(hmenuWide, MF_STRING, 60000,
+                                L"A menu entry long enough to be wider than the default preview width, "
+                                L"added after the handler ran");
+                    MEASUREITEMSTRUCT misLong = { 0 };
+                    measure(misLong);
+                    printf("       wide BMP with a long entry -> %ux%u px\n",
+                           misLong.itemWidth, misLong.itemHeight);
+                    Check(misLong.itemWidth > misDefault.itemWidth,
+                          "Preview widens to a longer menu entry");
+
+                    DestroyMenu(hmenuWide);
+                    initWide->Release();
+                }
+                menuWide->Release();
+            }
+        }
+        DeleteFileW(widePath.c_str());
     }
 
     menu->Release();
