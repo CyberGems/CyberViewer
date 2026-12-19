@@ -122,9 +122,10 @@ column beside text.
 
 The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI). It
 widens up to 480 px when the menu contains a longer entry, and takes its height
-from the image's aspect ratio, capped at 200 px so a square or tall image stays
-proportional. Sizing the item to the drawn image instead of a fixed box is what
-keeps a panoramic image from leaving an empty band above and below it.
+from the image's aspect ratio, capped at 120 px: a square or tall image is never
+taller than the wide ones already look. Sizing the item to the drawn image
+instead of a fixed box is what keeps a panoramic image from leaving an empty
+band above and below it.
 
 The preview is loaded on the first `WM_MEASUREITEM`, not while the menu is being
 built: only then is the whole menu known, so the thumbnail can be sized to it.

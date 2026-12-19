@@ -36,12 +36,13 @@ static const wchar_t* kAppExeName = L"CyberViewer.exe";
 
 // Preview size in device-independent pixels (96 DPI reference). The width is
 // the target, widened to match a longer menu entry up to kThumbMaxW; the height
-// follows the image's aspect ratio, capped so a very tall or square image
-// cannot make the item taller than the screen. The label sits above the
-// thumbnail, so the thumbnail gets the full width.
+// follows the image's aspect ratio, capped at the height a typical wide image
+// already uses, so a square or tall image never makes the item taller than a
+// panoramic one. The label sits above the thumbnail, so the thumbnail gets the
+// full width.
 static const int kThumbW = 320;
 static const int kThumbMaxW = 480;
-static const int kThumbMaxH = 200;
+static const int kThumbMaxH = 120;
 static const int kPad = 8;
 static const int kIconSize = 16;
 static const int kIconGap = 6;   // between the icon and the label text
