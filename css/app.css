@@ -6483,7 +6483,6 @@
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--cyber-muted);
     min-width: 66px;
   }
@@ -6672,6 +6671,10 @@
     --preview-accent-rgb: var(--cyber-accent-rgb);
     /* JS sets a per-theme mid tone for small fills/borders; vivid by default. */
     --preview-accent-mid: var(--cyber-accent);
+  }
+  /* Settings labels read in normal case; the keycap hints keep their own. */
+  #modal-config .top-btn {
+    text-transform: none;
   }
   #modal-config input:checked + .slider {
     background: var(--preview-accent-mid);
@@ -7060,7 +7063,6 @@
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   #modal-config .config-search-tab-heading[hidden] {
@@ -7201,7 +7203,6 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-align: center;
-    text-transform: uppercase;
   }
 
   #modal-config .config-autosave-pill.is-hidden {
