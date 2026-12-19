@@ -2,6 +2,13 @@
 // ── Media / format helpers (from js/media-helpers.js) ──
 /* exported clearViewer, mergeNeighbors, ttBind, cropSelectionSnapshot, setCyberTooltipRows */
 const CVMedia = (typeof window !== 'undefined' && window.CVMedia) ? window.CVMedia : {};
+// Folder ordering rules (js/folder-sort.js). The fallback keeps the app on the
+// default name order if the module failed to load.
+const CVFolderSort = (typeof window !== 'undefined' && window.CVFolderSort) ? window.CVFolderSort : {
+  normalizeKey: value => (value === 'modified' || value === 'created' || value === 'size' || value === 'type' ? value : 'name'),
+  normalizeDir: value => (value === 'desc' ? 'desc' : 'asc'),
+  sortItems: items => (Array.isArray(items) ? items.slice() : [])
+};
 // The global show/hide chord lives in lib/hotkey.js, shared with the main
 // process and the tray popup. The fallback keeps the window alive if the
 // module is missing, the same way the CVMedia shims above behave.
@@ -388,6 +395,8 @@ const state = {
       animateGifs: true,
       autoSaveRotation: false,
       compactSidebarCards: false,
+      folderSortBy: 'name',
+      folderSortDir: 'asc',
       sidebarStatePerTab: true,
       showShortcutGuide: true,
       checkUpdatesOnStartup: true,
@@ -872,6 +881,9 @@ function updateLanguage(lang = CVI18n.language()) {
   if (typeof updateSidebarFolderHeader === 'function') {
     updateSidebarFolderHeader();
   }
+  if (typeof syncFolderSortControls === 'function') {
+    syncFolderSortControls();
+  }
   if (typeof syncSidebarHandleTooltip === 'function') {
     syncSidebarHandleTooltip();
   }
@@ -1278,17 +1290,101 @@ function recordCachedThumb(filePath, thumbUrl) {
   entry.thumbs.set(filePath.toLowerCase(), thumbUrl);
 }
 
+// ── FOLDER SORT ORDER ──
+// The folder scan keeps its raw order in the cache; every merge and every
+// preference change applies this comparator, so switching the order on the fly
+// never needs another scan or a reload of the active file.
+let appliedFolderSort = '';
+
+function folderSortPrefs() {
+  const app = (state.settings && state.settings.app) || {};
+  return {
+    key: CVFolderSort.normalizeKey(app.folderSortBy),
+    dir: CVFolderSort.normalizeDir(app.folderSortDir)
+  };
+}
+
+function sortFolderEntries(files) {
+  const { key, dir } = folderSortPrefs();
+  return CVFolderSort.sortItems(files, key, dir);
+}
+
+function sortFolderImages(images) {
+  const { key, dir } = folderSortPrefs();
+  return CVFolderSort.sortItems(images, key, dir, { toEntry: image => (image && image.file) || {} });
+}
+
+/** Mirror the stored folder order into both selects and the direction button. */
+function syncFolderSortControls() {
+  const { key, dir } = folderSortPrefs();
+  for (const id of ['sidebar-sort-key', 'cfg-folder-sort']) {
+    const select = $(id);
+    if (select && select.value !== key) select.value = key;
+  }
+  const toggle = $('cfg-folder-sort-desc');
+  if (toggle) toggle.checked = dir === 'desc';
+  const button = $('btn-sort-dir');
+  if (button) {
+    const tip = CVI18n.t(dir === 'desc' ? 'folder_sort_desc_tip' : 'folder_sort_asc_tip');
+    button.dataset.dir = dir;
+    button.setAttribute('aria-pressed', String(dir === 'desc'));
+    button.setAttribute('aria-label', tip);
+    setCyberTooltip(button, tip);
+  }
+  if (window.CVConfigSelects) window.CVConfigSelects.sync();
+}
+
+/** Reorder the open folder in place, keeping the current file selected. */
+function applyFolderSort() {
+  if (state.showingFavs) return false;
+  const list = state.images;
+  if (!Array.isArray(list) || list.length < 2) return false;
+  const sorted = sortFolderImages(list);
+  if (sorted.every((image, index) => image === list[index])) return false;
+  const current = list[state.current] || list[state.currentIdx] || null;
+  state.images = sorted;
+  const nextIdx = current ? sorted.indexOf(current) : -1;
+  if (nextIdx >= 0) {
+    syncCurrentIndex(nextIdx);
+    if (state.mainImageReadyIdx >= 0) state.mainImageReadyIdx = nextIdx;
+  }
+  buildSidebar();
+  updateSidebarActive();
+  updateCounter();
+  updateFileStats();
+  if (nextIdx >= 0) schedulePriorityThumb(nextIdx);
+  if (window.CVVideo && window.CVVideo.active()) window.CVVideo.sync();
+  return true;
+}
+
+/** Persist a folder order change and apply it to the folder on screen. */
+function setFolderSort(next = {}) {
+  const app = ensureAppSettings();
+  const prefs = folderSortPrefs();
+  const key = next.key !== undefined ? CVFolderSort.normalizeKey(next.key) : prefs.key;
+  const dir = next.dir !== undefined ? CVFolderSort.normalizeDir(next.dir) : prefs.dir;
+  if (app.folderSortBy === key && app.folderSortDir === dir) {
+    syncFolderSortControls();
+    return;
+  }
+  app.folderSortBy = key;
+  app.folderSortDir = dir;
+  appliedFolderSort = `${key}:${dir}`;
+  syncFolderSortControls();
+  persistAppSettings();
+  applyFolderSort();
+}
+
 function mergeNeighbors(neighbors, filePath, seq) {
   if (!Array.isArray(neighbors) || !neighbors.length) return;
 
   const files = neighbors.map(p => {
     const name = p.path.split(/[\\/]/).pop();
-    return { name, path: p.path, size: p.size, type: '' };
+    return { name, path: p.path, size: p.size, mtimeMs: p.mtimeMs, birthtimeMs: p.birthtimeMs, type: '' };
   });
 
   const norm = String(filePath).toLowerCase();
-  const targetIdx = neighbors.findIndex(p => p.path.toLowerCase() === norm);
-  if (targetIdx === -1) return; // opened file no longer in folder — keep provisional view
+  if (!files.some(f => f.path.toLowerCase() === norm)) return; // opened file no longer in folder — keep provisional view
 
   // Reuse the live entry for the opened image so the in-flight onload closure still
   // updates the same object (loaded/w/h land on the entry that ends up in state.images).
@@ -1297,6 +1393,8 @@ function mergeNeighbors(neighbors, filePath, seq) {
     cur.file.path.toLowerCase() === norm;
 
   const dir = folderDirFromPath(filePath).toLowerCase();
+  // Signature stays on the scan order so changing the sort never resets the
+  // thumbnail cache for the folder.
   const sig = computeFolderSignature(files);
   let cachedFolder = folderScanCache.get(dir);
   if (!cachedFolder) {
@@ -1307,7 +1405,10 @@ function mergeNeighbors(neighbors, filePath, seq) {
     cachedFolder.completed = false;
   }
 
-  state.images = files.map(f => {
+  const ordered = sortFolderEntries(files);
+  const targetIdx = ordered.findIndex(f => f.path.toLowerCase() === norm);
+
+  state.images = ordered.map(f => {
     const pLower = f.path ? f.path.toLowerCase() : '';
     const cachedThumb = cachedFolder.thumbs.get(pLower) || null;
     if (keepLoaded && pLower === norm) {
@@ -2103,6 +2204,14 @@ function updateCenterBtnVisibility() {
   const hasNavigation = count > 1;
   if (navRow) navRow.style.display = hasNavigation ? '' : 'none';
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
+  // Folder order applies to folder-backed views only: favorites keep their own
+  // order and a lone YouTube tab has no folder to sort.
+  const sortRow = $('sidebar-sort-row');
+  if (sortRow) {
+    const hasFolder = !state.showingFavs && (state.images || []).some(im =>
+      im && im.file && im.file.path && !window.CVYouTubeSource.isYouTube(im));
+    sortRow.style.display = hasFolder ? '' : 'none';
+  }
 }
 
 /** One reusable sidebar card. Its listeners read the index from the dataset,
@@ -10400,6 +10509,8 @@ function openConfig() {
   $('cfg-waveform-cache-limit').value = String(s.waveformCacheLimitMiB || 16);
   $('cfg-sidebar').checked = s.sidebarOpen;
   if ($('cfg-sidebar-per-tab')) $('cfg-sidebar-per-tab').checked = s.sidebarStatePerTab !== false;
+  if ($('cfg-folder-sort')) $('cfg-folder-sort').value = CVFolderSort.normalizeKey(s.folderSortBy);
+  if ($('cfg-folder-sort-desc')) $('cfg-folder-sort-desc').checked = CVFolderSort.normalizeDir(s.folderSortDir) === 'desc';
   $('cfg-statusbar').checked = s.statusbarVisible;
   $('cfg-tray').checked = s.closeToTray;
   if ($('cfg-close-image-tray')) $('cfg-close-image-tray').checked = s.closeImageOnTray !== false;
@@ -10575,6 +10686,8 @@ function collectConfigSettings() {
     animateGifs: !!($('cfg-animated-gifs') && $('cfg-animated-gifs').checked),
     autoSaveRotation: !!($('cfg-auto-save-rotation') && $('cfg-auto-save-rotation').checked),
     compactSidebarCards: !!($('cfg-compact-cards') && $('cfg-compact-cards').checked),
+    folderSortBy: CVFolderSort.normalizeKey($('cfg-folder-sort') && $('cfg-folder-sort').value),
+    folderSortDir: ($('cfg-folder-sort-desc') && $('cfg-folder-sort-desc').checked) ? 'desc' : 'asc',
     showFileName: $('cfg-show-filename').checked,
     toggleHotkey: $('cfg-hotkey') ? ($('cfg-hotkey').value.trim() || 'disabled') : 'disabled',
     bannerAutoHide: $('cfg-banner-autohide').checked,
@@ -10641,6 +10754,8 @@ function getFactoryAppSettings() {
     keepMediaPausedOnTabReturn: true,
     showTabMediaIcons: true,
     reuseOpenPath: false,
+    folderSortBy: 'name',
+    folderSortDir: 'asc',
     centerDropAction: 'new-tab',
     mediaSiblingsNewTab: false,
     videoLoop: false,
@@ -10774,6 +10889,15 @@ $('cfg-modal-overlay-opacity').addEventListener('input', (e) => {
 document.querySelectorAll('#modal-config input, #modal-config select').forEach(ctrl => {
   if (ctrl.id === 'cfg-hud-delay' || ctrl.id === 'cfg-modal-overlay-opacity' || ctrl.id === 'cfg-hotkey') return;
   ctrl.addEventListener('change', () => scheduleConfigAutosave({ immediate: true }));
+});
+
+// Folder order controls: the sidebar switches it on the fly; the config rows
+// persist through the shared autosave path (collectConfigSettings + applySettings).
+$('sidebar-sort-key')?.addEventListener('change', (event) => {
+  setFolderSort({ key: event.target.value });
+});
+$('btn-sort-dir')?.addEventListener('click', () => {
+  setFolderSort({ dir: folderSortPrefs().dir === 'desc' ? 'asc' : 'desc' });
 });
 
 // ── File association status (System tab) ──
@@ -11546,6 +11670,15 @@ function applySettings() {
 
   // Compact sidebar cards (captions hidden, shorter previews)
   applyCompactThumbs(s.compactSidebarCards === true);
+
+  // Folder sort order: apply a changed preference to the open folder. Config
+  // autosave, backup import and factory reset all pass through here.
+  const folderSort = folderSortPrefs();
+  const folderSortStamp = `${folderSort.key}:${folderSort.dir}`;
+  if (folderSortStamp !== appliedFolderSort) {
+    appliedFolderSort = folderSortStamp;
+    applyFolderSort();
+  }
 
   // Language: the runtime owns resolution ('auto' follows the system) and every
   // module reads its active code from there.
