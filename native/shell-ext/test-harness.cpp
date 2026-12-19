@@ -104,48 +104,60 @@ private:
     std::wstring m_path;
 };
 
-// Writes a wide gradient BMP. The layout depends on the image aspect, and the
+// Writes a wide gradient PNG. The layout depends on the image aspect, and the
 // repo has no wide sample image, so the harness makes one instead of relying on
-// a local file that CI would not have.
-static bool WriteWideBmp(const std::wstring& path, int w, int h)
+// a local file that CI would not have. PNG, not BMP: on some Windows images the
+// shell hands back a generic square icon for a BMP, which would hide the
+// width-dependent layout.
+static bool WriteWidePng(const std::wstring& path, int w, int h)
 {
-    BITMAPFILEHEADER fh = { 0 };
-    BITMAPINFOHEADER ih = { 0 };
-    const int stride = (w * 3 + 3) & ~3;
-    const DWORD imageSize = (DWORD)(stride * h);
+    IWICImagingFactory* wic = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                               IID_PPV_ARGS(&wic))) || !wic)
+        return false;
 
-    fh.bfType = 0x4D42; // "BM"
-    fh.bfOffBits = sizeof(fh) + sizeof(ih);
-    fh.bfSize = fh.bfOffBits + imageSize;
-    ih.biSize = sizeof(ih);
-    ih.biWidth = w;
-    ih.biHeight = h; // bottom-up rows
-    ih.biPlanes = 1;
-    ih.biBitCount = 24;
-    ih.biCompression = BI_RGB;
-    ih.biSizeImage = imageSize;
-
-    std::vector<BYTE> rows(imageSize, 0);
-    for (int y = 0; y < h; y++)
+    bool ok = false;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    IPropertyBag2* props = nullptr;
+    if (SUCCEEDED(wic->CreateStream(&stream)) && stream &&
+        SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) && encoder &&
+        SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(encoder->CreateNewFrame(&frame, &props)) && frame &&
+        SUCCEEDED(frame->Initialize(props)))
     {
-        for (int x = 0; x < w; x++)
+        frame->SetSize(w, h);
+        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+        frame->SetPixelFormat(&fmt);
+
+        std::vector<BYTE> pixels((size_t)w * h * 4);
+        for (int y = 0; y < h; y++)
         {
-            BYTE* p = &rows[y * stride + x * 3];
-            p[0] = (BYTE)(x * 255 / w);
-            p[1] = (BYTE)(y * 255 / h);
-            p[2] = 128;
+            for (int x = 0; x < w; x++)
+            {
+                BYTE* p = &pixels[((size_t)y * w + x) * 4];
+                p[0] = (BYTE)(x * 255 / w);
+                p[1] = (BYTE)(y * 255 / h);
+                p[2] = 128;
+                p[3] = 255;
+            }
+        }
+
+        if (SUCCEEDED(frame->WritePixels(h, w * 4, (UINT)pixels.size(), pixels.data())))
+        {
+            frame->Commit();
+            encoder->Commit();
+            ok = true;
         }
     }
 
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
-                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return false;
-
-    DWORD written = 0;
-    bool ok = WriteFile(f, &fh, sizeof(fh), &written, nullptr) && written == sizeof(fh) &&
-              WriteFile(f, &ih, sizeof(ih), &written, nullptr) && written == sizeof(ih) &&
-              WriteFile(f, rows.data(), imageSize, &written, nullptr) && written == imageSize;
-    CloseHandle(f);
+    if (props) props->Release();
+    if (frame) frame->Release();
+    if (encoder) encoder->Release();
+    if (stream) stream->Release();
+    wic->Release();
     return ok;
 }
 
@@ -476,12 +488,12 @@ int wmain(int argc, wchar_t** argv)
     // Preview width must follow the menu: with a wide image and a long entry,
     // the item has to measure wider than with the default 320 px preview. A
     // square image cannot show this (its height cap fixes the width), which is
-    // why the harness writes its own wide BMP.
+    // why the harness writes its own wide PNG.
     wchar_t tempDir[MAX_PATH] = { 0 };
     if (GetTempPathW(MAX_PATH, tempDir))
     {
-        std::wstring widePath = std::wstring(tempDir) + L"cv-harness-wide.bmp";
-        if (WriteWideBmp(widePath, 900, 200))
+        std::wstring widePath = std::wstring(tempDir) + L"cv-harness-wide.png";
+        if (WriteWidePng(widePath, 900, 200))
         {
             IContextMenu3* menuWide = nullptr;
             if (SUCCEEDED(getClassObject(CLSID_CyberViewerShellExt, IID_PPV_ARGS(&factory))) && factory)
@@ -497,11 +509,11 @@ int wmain(int argc, wchar_t** argv)
                     SingleFileDataObject* data = new SingleFileDataObject(widePath);
                     hr = initWide->Initialize(nullptr, data, nullptr);
                     data->Release();
-                    Check(SUCCEEDED(hr), "Wide BMP accepted");
+                    Check(SUCCEEDED(hr), "Wide PNG accepted");
 
                     HMENU hmenuWide = CreatePopupMenu();
                     hr = menuWide->QueryContextMenu(hmenuWide, 0, 1, 1000, CMF_NORMAL);
-                    Check(HRESULT_CODE(hr) == 1, "Wide BMP: item added");
+                    Check(HRESULT_CODE(hr) == 1, "Wide PNG: item added");
 
                     MENUITEMINFOW miiWide = { 0 };
                     miiWide.cbSize = sizeof(miiWide);
@@ -518,7 +530,7 @@ int wmain(int argc, wchar_t** argv)
 
                     MEASUREITEMSTRUCT misDefault = { 0 };
                     measure(misDefault);
-                    printf("       wide BMP default -> %ux%u px\n",
+                    printf("       wide PNG default -> %ux%u px\n",
                            misDefault.itemWidth, misDefault.itemHeight);
 
                     // Items added after the handler still count: the preview is
@@ -528,7 +540,7 @@ int wmain(int argc, wchar_t** argv)
                                 L"added after the handler ran");
                     MEASUREITEMSTRUCT misLong = { 0 };
                     measure(misLong);
-                    printf("       wide BMP with a long entry -> %ux%u px\n",
+                    printf("       wide PNG with a long entry -> %ux%u px\n",
                            misLong.itemWidth, misLong.itemHeight);
                     Check(misLong.itemWidth > misDefault.itemWidth,
                           "Preview widens to a longer menu entry");
