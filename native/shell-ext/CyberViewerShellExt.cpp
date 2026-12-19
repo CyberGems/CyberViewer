@@ -35,11 +35,13 @@ static const wchar_t* kHandlerName = L"CyberViewer";
 static const wchar_t* kAppExeName = L"CyberViewer.exe";
 
 // Preview size in device-independent pixels (96 DPI reference). The width is
-// the target; the height follows the image's aspect ratio, capped so a very
-// tall image cannot make the item taller than the screen. The label sits above
-// the thumbnail, so the thumbnail gets the full width.
+// the target, widened to match a longer menu entry up to kThumbMaxW; the height
+// follows the image's aspect ratio, capped so a very tall or square image
+// cannot make the item taller than the screen. The label sits above the
+// thumbnail, so the thumbnail gets the full width.
 static const int kThumbW = 320;
-static const int kThumbMaxH = 240;
+static const int kThumbMaxW = 480;
+static const int kThumbMaxH = 200;
 static const int kPad = 8;
 static const int kIconSize = 16;
 static const int kIconGap = 6;   // between the icon and the label text
@@ -448,21 +450,23 @@ public:
         m_cmdFirst = idCmdFirst;
         if (idCmdFirst >= idCmdLast) return MAKE_HRESULT(SEVERITY_SUCCESS, 0, 0);
 
-        // Load the preview now, while the menu is being built. Doing it later
-        // would mean drawing on an empty item during the first paint.
+        // The preview is loaded on the first WM_MEASUREITEM, not here: only then
+        // is the whole menu known, so the thumbnail can be sized to it. Measure
+        // always precedes draw, so the item is never painted empty.
         int dpi = 96;
         HDC screen = GetDC(nullptr);
         if (screen) { dpi = GetDeviceCaps(screen, LOGPIXELSX); ReleaseDC(nullptr, screen); }
         double scale = dpi > 0 ? dpi / 96.0 : 1.0;
 
+        m_hmenu = hmenu;
         m_boxW = (int)(kThumbW * scale);
+        m_maxW = (int)(kThumbMaxW * scale);
         m_maxH = (int)(kThumbMaxH * scale);
         m_pad = (int)(kPad * scale);
         m_iconSize = (int)(kIconSize * scale);
         m_iconGap = (int)(kIconGap * scale);
         m_textGap = (int)(kTextGap * scale);
 
-        m_item.thumb = LoadPreview(m_path, m_boxW, m_maxH);
         m_item.icon = LoadAppIcon(m_iconSize);
         m_item.label = MenuLabel();
 
@@ -573,6 +577,9 @@ public:
             // vertical arrangement: a wide image is far more readable than one
             // squeezed beside a column of text. Its height follows the image
             // aspect, so a wide image does not leave an empty band below it.
+            m_boxW = max(m_boxW, PreviewTargetWidth());
+            EnsurePreview();
+
             int thumbW = 0, thumbH = 0;
             ThumbDisplaySize(m_item.thumb, m_boxW, m_maxH, thumbW, thumbH);
 
@@ -609,6 +616,48 @@ private:
         if (m_item.thumb) { DeleteObject(m_item.thumb); m_item.thumb = nullptr; }
         if (m_item.icon) { DestroyIcon(m_item.icon); m_item.icon = nullptr; }
         m_item.label.clear();
+        m_loadedW = 0;
+    }
+
+    // Width the preview should use: the default, widened to the longest text
+    // in the menu so the thumbnail does not look lost inside a wide menu.
+    // The menu is complete when WM_MEASUREITEM arrives, which is why this is
+    // read here and not in QueryContextMenu.
+    int PreviewTargetWidth() const
+    {
+        int widest = 0;
+        HDC dc = GetDC(nullptr);
+        if (dc && m_hmenu)
+        {
+            HGDIOBJ old = SelectObject(dc, GetMenuFont());
+            int count = GetMenuItemCount(m_hmenu);
+            for (int i = 0; i < count; i++)
+            {
+                wchar_t text[256] = { 0 };
+                int len = GetMenuStringW(m_hmenu, i, text, ARRAYSIZE(text), MF_BYPOSITION);
+                if (len <= 0) continue;
+                SIZE sz = { 0 };
+                if (GetTextExtentPoint32W(dc, text, len, &sz))
+                    widest = max(widest, (int)sz.cx);
+            }
+            SelectObject(dc, old);
+            ReleaseDC(nullptr, dc);
+        }
+        return min(max(m_boxW, widest), m_maxW);
+    }
+
+    // Load the thumbnail once, at the current target width. A later measure can
+    // ask for a wider preview, so the loaded width is tracked and the bitmap is
+    // replaced only when it was requested smaller.
+    void EnsurePreview()
+    {
+        if (m_path.empty() || (m_item.thumb && m_loadedW >= m_boxW)) return;
+
+        HBITMAP fresh = LoadPreview(m_path, m_boxW, m_maxH);
+        if (!fresh) return;
+        if (m_item.thumb) DeleteObject(m_item.thumb);
+        m_item.thumb = fresh;
+        m_loadedW = m_boxW;
     }
 
     static HFONT GetMenuFont()
@@ -647,6 +696,7 @@ private:
 
         int labelRowW = m_iconSize + m_iconGap + textSz.cx;
         int labelRowH = max(m_iconSize, (int)textSz.cy);
+        EnsurePreview();
         int thumbW = 0, thumbH = 0;
         ThumbDisplaySize(m_item.thumb, m_boxW, m_maxH, thumbW, thumbH);
         int contentW = max(thumbW, labelRowW);
@@ -699,9 +749,12 @@ private:
     LONG m_refs;
     UINT m_cmdFirst;
     bool m_itemAdded;
+    HMENU m_hmenu = nullptr;
     std::wstring m_path;
     MenuItemData m_item;
+    int m_loadedW = 0;
     int m_boxW = kThumbW;
+    int m_maxW = kThumbMaxW;
     int m_maxH = kThumbMaxH;
     int m_pad = kPad;
     int m_iconSize = kIconSize;

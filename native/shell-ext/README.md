@@ -71,6 +71,11 @@ nothing, and (with the `invoke` argument) that `InvokeCommand` actually launches
 the app. The optional PNG path saves the rendered item so a human can look at
 the layout.
 
+The harness cannot check the aspect-dependent preview size: on some Windows
+images (the CI runners among them) the shell returns a generic square icon for
+any file, so the measured item is the same whatever the image. Check the layout
+by eye with the optional PNG path on a real desktop instead.
+
 The `invoke` check is the one that was missing when a click silently did
 nothing: the handler returned `E_FAIL` because it could not locate
 `CyberViewer.exe`. Always run it after touching the resolution logic.
@@ -115,14 +120,17 @@ top, the thumbnail below filling the full item width. The thumbnail gets the
 whole width because a wide image reads far better than one squeezed into a
 column beside text.
 
-The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI) and
-takes its height from the image's aspect ratio, capped at 240 px for very tall
-images. Sizing the item to the drawn image instead of a fixed box is what keeps
-a panoramic image from leaving an empty band above and below it.
+The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI). It
+widens up to 480 px when the menu contains a longer entry, and takes its height
+from the image's aspect ratio, capped at 200 px so a square or tall image stays
+proportional. Sizing the item to the drawn image instead of a fixed box is what
+keeps a panoramic image from leaving an empty band above and below it.
 
-The label follows the Windows UI language, not the app's language setting:
-Explorer has no reliable way to know the app's choice, and a menu that disagrees
-with the rest of the shell reads as a bug.
+The preview is loaded on the first `WM_MEASUREITEM`, not while the menu is being
+built: only then is the whole menu known, so the thumbnail can be sized to it.
+Measure always precedes draw, so the item is never painted empty.
+
+The label follows the app's language setting; see [Label language](#label-language).
 
 ## Finding the app executable
 
