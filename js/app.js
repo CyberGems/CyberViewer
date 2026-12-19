@@ -1296,6 +1296,7 @@ function recordCachedThumb(filePath, thumbUrl) {
 // preference change applies this comparator, so switching the order on the fly
 // never needs another scan or a reload of the active file.
 let appliedFolderSort = '';
+let appliedSidebarPreference;
 
 function folderSortPrefs() {
   const app = (state.settings && state.settings.app) || {};
@@ -11630,14 +11631,21 @@ function applySettings() {
   // its own neutral accent, so the user accent is ignored there.
   applyAppearanceTheme(s.appearanceTheme, s.accentColor);
 
-  // Visibility
-  state.sidebarOpen = !!s.sidebarOpen;
+  // Visibility. The panel can also be opened per tab or automatically when a
+  // folder opens, so re-applying an unchanged preference after any settings
+  // save (a theme switch, for example) must not close what the user has open.
+  // Only a real change of the stored preference moves the panel.
+  const sidebarPreference = !!s.sidebarOpen;
+  if (sidebarPreference !== appliedSidebarPreference) {
+    appliedSidebarPreference = sidebarPreference;
+    state.sidebarOpen = sidebarPreference;
+    document.body.classList.toggle('sidebar-open', state.sidebarOpen);
+    const arrow = $('sidebar-handle-arrow');
+    if (arrow) arrow.textContent = state.sidebarOpen ? '◂' : '▸';
+  }
   if (s.preferredDisplayId) $('cfg-monitor').value = s.preferredDisplayId;
-  document.body.classList.toggle('sidebar-open', state.sidebarOpen);
   const handle = $('sidebar-handle');
   if (handle) handle.style.left = '';
-  const arrow = $('sidebar-handle-arrow');
-  if (arrow) arrow.textContent = state.sidebarOpen ? '◂' : '▸';
   syncSidebarHandleTooltip();
   // Action bar (default open)
   state.toolbarOpen = s.toolbarOpen !== false;

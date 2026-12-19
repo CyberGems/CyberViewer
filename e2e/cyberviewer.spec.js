@@ -21,6 +21,52 @@ async function waitForMainPage(app) {
   return await app.firstWindow();
 }
 
+/**
+ * Layout box of a tooltip pseudo-element, including its translate transform.
+ * Pseudo-elements have no DOM node, so the box is rebuilt from the anchor rect
+ * plus the resolved left/right/top/bottom and width/height the browser reports.
+ */
+async function tooltipBox(locator, pseudo = '::after') {
+  return locator.evaluate((el, pseudoSelector) => {
+    const cs = window.getComputedStyle(el, pseudoSelector);
+    const r = el.getBoundingClientRect();
+    const width = parseFloat(cs.width) || 0;
+    const height = parseFloat(cs.height) || 0;
+    const px = value => (value === 'auto' ? null : parseFloat(value));
+    const left = px(cs.left);
+    const right = px(cs.right);
+    const top = px(cs.top);
+    const bottom = px(cs.bottom);
+    const x = left != null ? r.left + left : right != null ? r.right - right - width : r.left + (r.width - width) / 2;
+    const y = top != null ? r.top + top : bottom != null ? r.bottom - bottom - height : r.top + (r.height - height) / 2;
+    const m = new window.DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform);
+    return {
+      left: x + m.e,
+      top: y + m.f,
+      right: x + m.e + width,
+      bottom: y + m.f + height,
+      width,
+      height,
+      opacity: cs.opacity,
+      content: cs.content
+    };
+  }, pseudo);
+}
+
+/** Opens the first image of a seeded folder through the recent-folders menu. */
+async function openRecentFolder(page, folder) {
+  await page.locator('#btn-menu').click();
+  await expect(page.locator('#main-menu')).toHaveClass(/\bopen\b/);
+  await page.locator('#main-menu .menu-cat[data-sub]')
+    .filter({ has: page.locator('[data-action="open-image"]') })
+    .hover();
+  await page.locator('#menu-recent-folders-cat').hover();
+  await page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first().click();
+  await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.path))
+    .toBe(path.join(folder, 'one.png'));
+}
+
 async function launchCyberViewer(seedSettings = null) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-pw-'));
   // A function seed can prepare files inside the profile before the app starts.
@@ -684,6 +730,108 @@ test('settings search surface adapts to all three themes', async () => {
     }
     expect(snapshots.light.inputBackground).not.toBe(snapshots.cyberviewer.inputBackground);
     expect(new Set(Object.values(snapshots).map(s => `${s.inputColor}|${s.emptyColor}`)).size).toBeGreaterThan(1);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('sidebar controls keep one height and their tooltips stay inside the window', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'tooltip-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'es',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'tooltip-folder'));
+    await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
+
+    // The sort direction button shares the row with the sort dropdown, so both
+    // must be exactly as tall.
+    const heights = await page.evaluate(() => ({
+      button: document.getElementById('btn-sort-dir').getBoundingClientRect().height,
+      trigger: document.querySelector('#sidebar-sort-row .cfg-select-trigger').getBoundingClientRect().height
+    }));
+    expect(heights.button).toBe(heights.trigger);
+
+    // Every tooltip in the panel must render fully inside the window, including
+    // the ones anchored right next to the left edge.
+    const controls = page.locator('#sidebar-controls .cyber-tooltip');
+    const count = await controls.count();
+    expect(count).toBeGreaterThanOrEqual(4);
+    const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    for (let i = 0; i < count; i++) {
+      const control = controls.nth(i);
+      await control.hover();
+      await expect.poll(async () => (await tooltipBox(control)).opacity, { timeout: 5000 }).toBe('1');
+      const box = await tooltipBox(control);
+      const label = await control.getAttribute('data-tooltip');
+      expect(box.content, `tooltip ${label}`).not.toBe('none');
+      expect(box.left, `tooltip "${label}" left edge`).toBeGreaterThanOrEqual(0);
+      expect(box.right, `tooltip "${label}" right edge`).toBeLessThanOrEqual(viewport.width);
+      expect(box.top, `tooltip "${label}" top edge`).toBeGreaterThanOrEqual(0);
+      expect(box.bottom, `tooltip "${label}" bottom edge`).toBeLessThanOrEqual(viewport.height);
+    }
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('switching the theme keeps the open sidebar', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'theme-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'en',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'theme-folder'));
+    await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
+
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await page.locator('#modal-config [data-config-tab="appearance"]').click();
+    const current = await page.locator('#cfg-theme-group .theme-card.active').getAttribute('data-theme-opt');
+    const next = current === 'light' ? 'cyberviewer' : 'light';
+    await page.locator(`#cfg-theme-group .theme-card[data-theme-opt="${next}"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', next);
+
+    // The autosave that follows the theme click re-applies every setting; an
+    // unchanged sidebar preference must not close the panel.
+    await page.waitForTimeout(800);
+    await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
+    expect(await page.evaluate(() => window.CVWorkspace.model.active?.sidebarOpen ?? null)).not.toBe(false);
+
     expect(pageErrors).toEqual([]);
   } finally {
     await ctx.close();

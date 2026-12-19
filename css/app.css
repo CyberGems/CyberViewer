@@ -1978,6 +1978,9 @@
     width: 100%;
     box-sizing: border-box;
     height: 28px;
+    /* The shared .kbd-btn face sets min-height: 36px, which would win over the
+       height above and leave this button taller than the sort dropdown. */
+    min-height: 28px;
     padding: 4px 6px;
     font-size: 10px;
     font-weight: 500;
@@ -2195,10 +2198,13 @@
   #sidebar-controls #btn-go-end.cyber-tooltip:hover::before {
     transform: translateY(0) !important;
   }
-  /* The direction toggle sits at the right edge, so its tooltip grows leftwards. */
+  /* The direction toggle sits at the right edge of a narrow panel: growing the
+     bubble leftwards from it pushed the text off the window. Anchor its left
+     edge to the button instead, so it opens over the viewer, and keep the arrow
+     under the button. */
   #sidebar-controls #btn-sort-dir.cyber-tooltip::after {
-    left: auto;
-    right: 0;
+    left: 0;
+    right: auto;
     width: max-content;
     max-width: min(200px, calc(100vw - 24px));
     transform: translateY(6px) !important;

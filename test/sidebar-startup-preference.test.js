@@ -99,7 +99,12 @@ describe('sidebar startup preference (manual vs external open)', () => {
 
   it('applySettings applies the sidebar state from settings at startup', () => {
     const code = extractFunction(appJs, 'applySettings');
-    assert.match(code, /state\.sidebarOpen = !!s\.sidebarOpen;/);
+    assert.match(code, /const sidebarPreference = !!s\.sidebarOpen;/);
+    // Only a changed preference moves the panel: the autosave triggered by any
+    // other setting (a theme switch, for example) must not close it.
+    assert.match(code, /if \(sidebarPreference !== appliedSidebarPreference\) \{/);
+    assert.match(code, /appliedSidebarPreference = sidebarPreference;/);
+    assert.match(code, /state\.sidebarOpen = sidebarPreference;/);
     // The panel is hidden through the body class, not an inline display, so
     // the width/opacity transition can run when it opens or closes.
     assert.match(code, /document\.body\.classList\.toggle\('sidebar-open', state\.sidebarOpen\);/);
