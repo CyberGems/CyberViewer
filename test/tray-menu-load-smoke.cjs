@@ -56,10 +56,14 @@ if (!process.versions.electron) {
         const card = document.getElementById('card');
         const title = document.querySelector('.head-title');
         const cs = getComputedStyle(card);
+        const tip = document.querySelector('.item[data-tooltip]');
+        const tipStyle = tip ? getComputedStyle(tip, '::after') : null;
         return {
           revealed: !document.getElementById('stage').classList.contains('is-offscreen'),
           titleColor: title ? getComputedStyle(title).color : '',
           cardBg: cs.backgroundImage,
+          tooltipBg: tipStyle ? tipStyle.backgroundColor : '',
+          tooltipColor: tipStyle ? tipStyle.color : '',
           items: document.querySelectorAll('.item').length
         };
       })()`);
@@ -87,6 +91,17 @@ if (!process.versions.electron) {
     assert.ok(luminance(themes.gray.titleColor) > 0.6, `gray text is light: ${themes.gray.titleColor}`);
     assert.ok(themes.light.cardBg.includes('255, 255, 255'), 'the light card is pale');
     assert.ok(!themes.cyberviewer.cardBg.includes('255, 255, 255'), 'the dark card is not pale');
+    // Tooltip bubbles follow the theme too: dark ink on a pale bubble in light,
+    // the reverse on both dark appearances.
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      assert.ok(themes[theme].tooltipBg && themes[theme].tooltipColor, `${theme}: tooltip bubble resolves its colors`);
+    }
+    assert.ok(luminance(themes.light.tooltipBg) > 0.7, `light tooltip surface is pale: ${themes.light.tooltipBg}`);
+    assert.ok(luminance(themes.light.tooltipColor) < 0.5, `light tooltip ink is dark: ${themes.light.tooltipColor}`);
+    for (const theme of ['cyberviewer', 'gray']) {
+      assert.ok(luminance(themes[theme].tooltipBg) < 0.2, `${theme} tooltip surface is dark: ${themes[theme].tooltipBg}`);
+      assert.ok(luminance(themes[theme].tooltipColor) > 0.6, `${theme} tooltip ink is light: ${themes[theme].tooltipColor}`);
+    }
     console.log(`PASS the tray popup renders in all three appearances (${path.join(dir, 'tray-*.png')})`);
 
     // The flyouts and the empty recent list are separate render paths: capture
@@ -109,6 +124,23 @@ if (!process.versions.electron) {
     };
     popupWin.webContents.send('tray-menu-state', { ...sample, recents: [] });
     popupWin.webContents.send('tray-menu-show');
+    await settle();
+    // The main card lists only the three most recent files; the rest stay in
+    // the flyout behind the view-all row.
+    const manyRecents = Array.from({ length: 6 }, (_, i) => ({
+      path: `C:\\Fotos\\reciente ${i + 1}.png`, name: `reciente ${i + 1}.png`
+    }));
+    popupWin.webContents.send('tray-menu-state', { ...sample, recents: manyRecents });
+    await settle();
+    const limited = await popupWin.webContents.executeJavaScript(`(() => {
+      const labels = [...document.querySelectorAll('#group .item-label')].map(el => el.textContent);
+      return { recents: labels.filter(label => label.startsWith('reciente ')), labels };
+    })()`);
+    assert.deepEqual(limited.recents, ['reciente 1.png', 'reciente 2.png', 'reciente 3.png'],
+      'the main card shows only the three most recent files: ' + JSON.stringify(limited.labels));
+    assert.ok(limited.labels.some(label => label.includes('Ver todos (6)')),
+      'the view-all row remains for the remaining recents: ' + JSON.stringify(limited.labels));
+    popupWin.webContents.send('tray-menu-state', { ...sample, recents: [] });
     await settle();
     const empty = await popupWin.webContents.executeJavaScript(`(() => ({
       visible: !document.getElementById('stage').classList.contains('is-offscreen'),

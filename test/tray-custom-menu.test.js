@@ -100,6 +100,14 @@ describe('suite-standard tray popup wiring', () => {
     assert.ok(uiI18n.es.suite_recommendations_desc);
   });
 
+  it('shows the three most recent files in the main card and folds the rest into the flyout', () => {
+    assert.match(trayMenuJs, /const MAIN_RECENTS_LIMIT = 3;/);
+    assert.match(trayMenuJs, /recents\.slice\(0, MAIN_RECENTS_LIMIT\)/);
+    assert.match(trayMenuJs, /if \(recents\.length > MAIN_RECENTS_LIMIT\)/);
+    assert.match(trayMenuJs, /recents\.length <= MAIN_RECENTS_LIMIT/);
+    assert.match(trayMenuJs, /recents\.length > MAIN_RECENTS_LIMIT\) \? measureCardHeight/);
+  });
+
   it('renders app-style tooltip bubbles instead of native titles', () => {
     assert.doesNotMatch(trayMenuJs, /btn\.title =/);
     assert.match(trayMenuJs, /dataset\.tooltip = def\.title/);
