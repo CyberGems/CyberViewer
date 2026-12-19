@@ -107,14 +107,15 @@ test('context menu headers and canvas close-image', async (t) => {
   await t.test('thumbnail Properties opens the modal for that card file without switching the open image', () => {
     assert.match(appJs, /function findImageEntryByPath\(filePath\)/);
     assert.match(appJs, /let im = requestedPath \? findImageEntryByPath\(requestedPath\) : null;/);
-    assert.match(appJs, /label: getTxt\('menu_props'\),\s*enabled: !!data\.path,\s*visible: !!data\.path,\s*action: \(\) => showPropertiesPanel\(data\.path\)/);
-    assert.match(appJs, /\{ label: getTxt\('menu_props'\), action: \(\) => \{ void showPropertiesPanel\(filePath\); \} \},/);
+    assert.match(appJs, /\{ id: 'props', icon: 'info', label: getTxt\('menu_props'\), enabled: !!data\.path, action: \(\) => \{ if \(data\.path\) void showPropertiesPanel\(data\.path\); \} \}/);
+    assert.match(appJs, /\{ id: 'props', icon: 'info', label: getTxt\('menu_props'\), enabled: !!filePath, action: \(\) => \{ if \(filePath\) void showPropertiesPanel\(filePath\); \} \}/);
     assert.doesNotMatch(appJs, /label: getTxt\('menu_props'\), action: async \(\) => \{ await openImagePath/,
       'Properties must not open the file first when it was requested from another card');
   });
 
   await t.test('preserves filename extension when rendering menu-header-sub', () => {
     assert.ok(appJs.includes('subtitleFilename: imgName'), 'image context menu passes subtitleFilename');
+    assert.ok(appJs.includes("subtitleFilename: fileNameFromPath(filePath || '')"), 'media context menu passes subtitleFilename');
     assert.ok(appJs.includes('splitFilenameExtension(item.subtitleFilename)'), 'renderMenuTemplate uses splitFilenameExtension');
     assert.ok(appJs.includes('menu-header-sub-base'), 'renderMenuTemplate outputs menu-header-sub-base');
     assert.ok(appJs.includes('menu-header-sub-ext'), 'renderMenuTemplate outputs menu-header-sub-ext');

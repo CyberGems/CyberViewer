@@ -118,7 +118,6 @@ window.CVWorkspace = (() => {
     // here. In-memory only: snapshot() serializes named fields and cleanView
     // drops this, keeping session files free of ephemeral selections.
     tab.source = window.CVYouTubeSource.isYouTube(tab.image) ? 'youtube' : state.showingFavs ? 'favorites' : 'folder';
-    tab.hiddenPaths = state.images.filter(image => image.hidden && image.file.path).map(image => image.file.path);
     tab.scrollTop = $('sidebar-scroll')?.scrollTop || 0;
     // Recorded only while the feature is on: turning it off must not overwrite
     // the answers already stored for the other tabs.
@@ -193,14 +192,7 @@ window.CVWorkspace = (() => {
     }
   }
   function restoreSidebar(tab, { alreadyBuilt = false } = {}) {
-    const hidden = new Set(tab.hiddenPaths.map(pathKey));
-    let changedHidden = false;
-    state.images.forEach(image => {
-      const nextHidden = hidden.has(pathKey(image.file.path)) && image !== tab.image;
-      if (!!image.hidden !== nextHidden) changedHidden = true;
-      image.hidden = nextHidden;
-    });
-    if (!alreadyBuilt || changedHidden) buildSidebar();
+    if (!alreadyBuilt) buildSidebar();
     if ($('sidebar-scroll')) $('sidebar-scroll').scrollTop = tab.scrollTop;
   }
   async function activate(id, { force = false, source } = {}) {
@@ -609,12 +601,16 @@ window.CVWorkspace = (() => {
     return model.tabs.includes(tab) ? tab : null;
   }
   function reopen() {
+    return reopenClosed(model.closed.length - 1);
+  }
+  // Reopen one entry of the closed-tab history, keeping the usual placement.
+  function reopenClosed(index) {
     if (!canSwitch()) return;
     capture();
     try {
       const known = new Set(model.tabs);
       const anchor = model.active;
-      const tab = model.reopen();
+      const tab = model.reopenAt(index);
       if (tab && !known.has(tab) && anchor && state.settings.app.tabsOpenNextToCurrent !== false) {
         model.moveTo(tab.id, model.tabs.indexOf(anchor) + 1);
       }
@@ -652,8 +648,7 @@ window.CVWorkspace = (() => {
         icon: 'image',
         label: tabName || text('tabs_label'),
         labelFilename: tabName,
-        subtitle: filePath || '',
-        subTitleAttr: filePath || '',
+        labelTitleAttr: filePath || '',
         variant: 'tab',
         actions: [
           {
@@ -684,20 +679,14 @@ window.CVWorkspace = (() => {
             id: 'close',
             icon: 'x',
             label: text('ctx_action_close'),
-            danger: true,
             action: () => closeTabs([id])
           }
         ]
       },
-      ...(filePath ? [{
-        label: text(favorite ? 'favorite_remove' : 'favorite_add'), icon: 'star',
-        action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)
-      }, ...(localPath ? [
+      ...(filePath ? [...(localPath ? [
         { label: text('menu_copy_file_name'), icon: 'file', action: copyTabName },
-        { label: text('menu_copy_file_path'), icon: 'copy', action: copyTabPath },
         { label: text('menu_show'), icon: 'folder-open', action: () => window.electronAPI?.showItemInFolder?.(localPath) }
       ] : []), { type: 'separator' }] : []),
-      { label: text('tabs_close'), shortcut: 'Ctrl+W', icon: 'x', action: () => closeTabs([id]) },
       { label: text('tabs_close_others'), icon: 'x', enabled: model.tabs.length > 1,
         action: () => closeTabs(model.tabs.filter(tab => tab.id !== id).map(tab => tab.id)) },
       { label: text('tabs_close_left'), icon: 'x', enabled: index > 0,
@@ -747,14 +736,11 @@ window.CVWorkspace = (() => {
           }
         ]
       },
-      { label: text('tabs_new'), shortcut: 'Ctrl+T', icon: 'tab-new', action: () => void openWelcomeTab() },
       { label: text('tabs_list_tip'), shortcut: 'Ctrl+K', icon: 'search', enabled: model.tabs.length > 0, action: toggleTabSwitcher },
       { type: 'separator' },
-      { label: text('menu_open'), shortcut: 'Ctrl+O', icon: 'image', action: () => window.openImageDialog && window.openImageDialog() },
       { label: text('menu_open_folder'), shortcut: 'Alt+O', icon: 'folder', action: () => window.openFolderDialog && window.openFolderDialog() },
       { type: 'separator' },
-      { label: text('tabs_reopen'), shortcut: 'Ctrl+Shift+T', icon: 'restore', enabled: model.closed.length > 0, action: reopen },
-      { label: text('tabs_close_all'), icon: 'x', enabled: model.tabs.length > 0, action: () => closeTabs(model.tabs.map(tab => tab.id)) }
+      { label: text('tabs_reopen'), shortcut: 'Ctrl+Shift+T', icon: 'restore', enabled: model.closed.length > 0, action: reopen }
     ];
   }
   // Show the edge navigation buttons only when the strip actually overflows,
@@ -1227,6 +1213,8 @@ window.CVWorkspace = (() => {
   }
   function changed() {
     syncTitle();
+    // The welcome panel lists closed tabs, so it follows every tab change.
+    window.renderWelcomeRecents?.();
     if (!ready || !isElectron || !state.settings.app.restoreSession) return;
     clearTimeout(sessionTimer);
     sessionTimer = setTimeout(() => void flush(), 400);
@@ -1300,7 +1288,7 @@ window.CVWorkspace = (() => {
             suppressAutoplayUntilPlayed: true };
           ownedImages.add(image);
           const tab = model.open(image, { activate: false, view: item.view, source: item.source, reusePath: false });
-          tab.id = item.id; tab.hiddenPaths = item.hiddenPaths; tab.scrollTop = item.scrollTop;
+          tab.id = item.id; tab.scrollTop = item.scrollTop;
           tab.sidebarOpen = typeof item.sidebarOpen === 'boolean' ? item.sidebarOpen : null;
           if (item.source === 'favorites') {
             tab.favoritesReturnId = item.favoritesReturnId || null;
@@ -1807,7 +1795,7 @@ window.CVWorkspace = (() => {
     render();
   }
   return { model, history: imageHistory, get busy() { return busy; }, get ready() { return ready; }, capture, render,
-    activate, leaveFavoritesView, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen,
+    activate, leaveFavoritesView, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen, reopenClosed,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
     suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
     setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher, openWelcomeTab };

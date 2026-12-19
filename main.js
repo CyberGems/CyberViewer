@@ -4178,14 +4178,6 @@ ipcMain.on('show-context-menu', (event, props) => {
         }
       },
       { type: 'separator' },
-      { label: t.hide_session, click: () => event.sender.send('menu-action', { action: 'remove-from-list', index: props.index }) },
-      {
-        label: t.restore_hidden.replace('{count}', props.hiddenCount || 0),
-        enabled: !!props.hiddenCount,
-        visible: !!props.hiddenCount,
-        click: () => event.sender.send('menu-action', { action: 'restore-hidden' })
-      },
-      { type: 'separator' },
       { label: t.quit, click: () => browserWin.close() }
     ];
   } else if (props.type === 'thumb') {
@@ -4222,14 +4214,6 @@ ipcMain.on('show-context-menu', (event, props) => {
         ]
       },
       { type: 'separator' },
-      { label: t.hide_session, click: () => event.sender.send('menu-action', { action: 'remove-from-list', index: props.index }) },
-      {
-        label: t.restore_hidden.replace('{count}', props.hiddenCount || 0),
-        enabled: !!props.hiddenCount,
-        visible: !!props.hiddenCount,
-        click: () => event.sender.send('menu-action', { action: 'restore-hidden' })
-      },
-      { type: 'separator' },
       {
         label: t.move_trash,
         click: () => {
@@ -4240,7 +4224,7 @@ ipcMain.on('show-context-menu', (event, props) => {
       { label: t.quit, click: () => browserWin.close() }
     ];
   } else {
-    const hasImages = !!props.hiddenCount || (props.type === 'canvas' && props.hasImages);
+    const hasImages = props.type === 'canvas' && props.hasImages;
     template = [
       {
         label: t.file,

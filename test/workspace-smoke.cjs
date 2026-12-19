@@ -1627,45 +1627,49 @@ app.whenReady().then(async () => {
     await loaded();
     const fileTabId = await evaluate('return window.CVWorkspace.model.activeId;');
 
-    // The tab menu toggles Favorites for file tabs, while the empty-strip menu
-    // exposes the new-tab and find-tab actions first.
+    // The tab menu toggles Favorites for file tabs from its header actions,
+    // while the empty-strip menu exposes its own action header.
     const favoriteMenu = await evaluate(`const id = ${JSON.stringify(fileTabId)};
       const filePath = ${JSON.stringify(welcomeFile)};
       const beforeFav = (state.settings.app.favorites || []).includes(filePath);
+      const headerOf = entries => entries.find(entry => entry.type === 'header');
+      const favOf = entries => (headerOf(entries)?.actions || []).find(action => action.id === 'favorite');
       const first = window.CVWorkspace.contextMenu(id);
-      const item = first.find(entry => entry.icon === 'star');
+      const item = favOf(first);
       const labelBefore = item?.label;
       item?.action();
       const toggled = (state.settings.app.favorites || []).includes(filePath);
       const second = window.CVWorkspace.contextMenu(id);
-      const labelAfter = second.find(entry => entry.icon === 'star')?.label;
+      const after = favOf(second);
+      const labelAfter = after?.label;
+      const activeAfter = !!after?.active;
       item?.action();
       return {
         hasItem: !!item,
         labelBefore,
-        expectedBefore: CVI18n.t(beforeFav ? 'favorite_remove' : 'favorite_add'),
-        toggled: toggled !== beforeFav,
         labelAfter,
-        expectedAfter: CVI18n.t(toggled ? 'favorite_remove' : 'favorite_add'),
+        expected: CVI18n.t('ctx_action_favorite'),
+        toggled: toggled !== beforeFav,
+        activeAfter,
         restored: ((state.settings.app.favorites || []).includes(filePath)) === beforeFav
       };`);
-    assert.equal(favoriteMenu.hasItem, true, 'file tabs expose a Favorites item in the tab context menu');
-    assert.equal(favoriteMenu.labelBefore, favoriteMenu.expectedBefore);
+    assert.equal(favoriteMenu.hasItem, true, 'file tabs expose a Favorites action in the tab menu header');
+    assert.equal(favoriteMenu.labelBefore, favoriteMenu.expected);
+    assert.equal(favoriteMenu.labelAfter, favoriteMenu.expected);
     assert.equal(favoriteMenu.toggled, true, 'the Favorites action toggles the file path');
-    assert.equal(favoriteMenu.labelAfter, favoriteMenu.expectedAfter, 'the label flips after toggling');
+    assert.equal(favoriteMenu.activeAfter, true, 'the action reports the active state after toggling');
     assert.equal(favoriteMenu.restored, true, 'the test restores the original Favorites state');
     const emptyStripMenu = await evaluate(`const entries = window.CVWorkspace.barMenu(); return {
       first: entries[0].type,
       actions: (entries[0].actions || []).map(action => action.id),
       labels: entries.slice(1).map(entry => entry.label || entry.type),
-      expectedNew: CVI18n.t('tabs_new'),
       expectedFind: CVI18n.t('tabs_list_tip')
     };`);
     assert.equal(emptyStripMenu.first, 'header', 'the empty tab-strip menu starts with its action header');
     assert.deepEqual(emptyStripMenu.actions, ['new', 'open', 'paste', 'close-all'],
       'the strip header offers new, open, paste and close-all');
-    assert.deepEqual(emptyStripMenu.labels.slice(0, 2), [emptyStripMenu.expectedNew, emptyStripMenu.expectedFind],
-      'the entries after the header start with new-tab and find-tab actions');
+    assert.equal(emptyStripMenu.labels[0], emptyStripMenu.expectedFind,
+      'the entries after the header start with the find-tab action, without repeating the header actions');
 
     // The restore pointer guard drops tooltips while the window is shown until
     // the pointer moves or its short deadline expires.
@@ -1933,7 +1937,7 @@ app.whenReady().then(async () => {
       const filePath = active.image.file.path;
       const menu = window.CVWorkspace.contextMenu(active.id);
       const copyNameItem = menu.find(item => item.label === CVI18n.t('menu_copy_file_name'));
-      const copyItem = menu.find(item => item.label === CVI18n.t('menu_copy_file_path'));
+      const copyItem = (menu.find(item => item.type === 'header')?.actions || []).find(action => action.id === 'copy');
       const showItem = menu.find(item => item.label === CVI18n.t('menu_show'));
       const closeLeftItem = menu.find(item => item.label === CVI18n.t('tabs_close_left'));
       let copied = '';

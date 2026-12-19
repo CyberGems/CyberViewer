@@ -67,7 +67,7 @@ describe('video open performance pipeline', () => {
     const restoreSidebarStart = workspaceJs.indexOf('function restoreSidebar');
     const restoreSidebarEnd = workspaceJs.indexOf('async function activate', restoreSidebarStart);
     const restoreSidebarBody = workspaceJs.slice(restoreSidebarStart, restoreSidebarEnd);
-    assert.match(restoreSidebarBody, /if \(!alreadyBuilt \|\| changedHidden\) buildSidebar\(\);/);
+    assert.match(restoreSidebarBody, /if \(!alreadyBuilt\) buildSidebar\(\);/);
 
     const restoreStart = workspaceJs.indexOf('async function restore()');
     const restoreEnd = workspaceJs.indexOf('async function edit(', restoreStart);

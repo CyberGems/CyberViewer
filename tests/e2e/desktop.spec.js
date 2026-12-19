@@ -267,24 +267,10 @@ test.describe('desktop lifecycle', () => {
       await expect(menu).toHaveClass(/\bopen\b/);
       await expect(menu).toBeVisible();
 
-      // The image menu holds an Edit submenu; the favorite action lives there.
-      // Opening the submenu moves it to <body> (the portal keeps the flyout
-      // from sampling the already-composited parent), so it is located by its
-      // own class, not as a descendant of the root panel.
-      const editCategory = menu.locator('.menu-cat[data-sub]').filter({ hasText: 'Edit' });
-      await expect(editCategory).toHaveCount(1);
-      await editCategory.hover();
-      const favoriteItem = page.locator('.menu-sub.submenu-portal-open .menu-item')
-        .filter({ hasText: 'Add to Favorites' });
-      await expect(favoriteItem).toBeVisible();
-      // The flyout is portaled and re-positioned while it animates, so Playwright
-      // refuses the actionability check. Click where the user would instead.
-      const favoriteBox = await favoriteItem.boundingBox();
-      expect(favoriteBox, 'the favorite entry must be laid out').toBeTruthy();
-      await page.mouse.click(
-        favoriteBox.x + favoriteBox.width / 2,
-        favoriteBox.y + favoriteBox.height / 2
-      );
+      // The favorite action lives in the menu's header strip now.
+      const favoriteAction = menu.locator('.menu-header-action[data-action-id="favorite"]');
+      await expect(favoriteAction).toBeVisible();
+      await favoriteAction.click();
       await expect(menu).not.toHaveClass(/\bopen\b/);
 
       // Provenance: the change must reach settings.json, not just the DOM.

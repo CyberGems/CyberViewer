@@ -427,15 +427,17 @@ app.whenReady().then(async () => {
     await new Promise(r => setTimeout(r, 80));
     const buttons = [...document.querySelectorAll('#custom-ctx-menu .menu-item')];
     const labels = buttons.map(b => (b.textContent || '').trim()).filter(Boolean);
-    return { labels,
+    const headerActions = [...document.querySelectorAll('#custom-ctx-menu .menu-header-action')]
+      .map(b => b.dataset.actionId);
+    return { labels, headerActions,
              compact: labels.some(l => l.includes('Compact cards')),
-             hasFileLabel: labels.some(l => l.includes('Copy File Path')),
+             hasFileLabel: headerActions.includes('copy'),
              hasImageLabel: labels.some(l => l.includes('Copy Image Path')) };
   `);
   console.log('audio menu: ' + JSON.stringify(audioCard));
   assert.ok(audioCard, 'the audio card is in the sidebar');
   assert.equal(audioCard.compact, true, 'an audio card menu lists the compact toggle');
-  assert.equal(audioCard.hasFileLabel, true, 'the audio card copies a file path');
+  assert.equal(audioCard.hasFileLabel, true, 'the audio card header copies the file');
   assert.equal(audioCard.hasImageLabel, false, 'the audio card no longer mentions an image path');
   await evaluate('hideCustomContextMenu();');
 
@@ -454,15 +456,9 @@ app.whenReady().then(async () => {
     card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
       clientX: rect.left + 20, clientY: rect.top + 20 }));
     await new Promise(r => setTimeout(r, 80));
-    const fileCat = [...document.querySelectorAll('#custom-ctx-menu .menu-cat[data-sub]')]
-      .find(cat => (cat.querySelector(':scope > .menu-label')?.textContent || '').trim() === 'File');
-    if (!fileCat) return { error: 'no File submenu' };
-    fileCat.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 120));
-    const propItem = [...document.querySelectorAll('.menu-item')]
-      .find(btn => btn.offsetParent !== null &&
-        (btn.querySelector('.menu-label')?.textContent || '').trim() === 'Properties');
-    if (!propItem) return { error: 'no Properties item' };
+    // Properties lives in the menu's header action strip.
+    const propItem = document.querySelector('#custom-ctx-menu .menu-header-action[data-action-id="props"]');
+    if (!propItem) return { error: 'no Properties action' };
     propItem.click();
     const start = Date.now();
     while (Date.now() - start < 5000) {
@@ -511,10 +507,8 @@ app.whenReady().then(async () => {
     card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
       clientX: rect.left + 20, clientY: rect.top + 20 }));
     await new Promise(r => setTimeout(r, 80));
-    const propItem = [...document.querySelectorAll('#custom-ctx-menu .menu-item')]
-      .find(btn => btn.offsetParent !== null &&
-        (btn.querySelector('.menu-label')?.textContent || '').trim() === 'Properties');
-    if (!propItem) return { error: 'no Properties item' };
+    const propItem = document.querySelector('#custom-ctx-menu .menu-header-action[data-action-id="props"]');
+    if (!propItem) return { error: 'no Properties action' };
     propItem.click();
     const start = Date.now();
     while (Date.now() - start < 5000) {
