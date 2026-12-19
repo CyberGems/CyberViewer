@@ -34,10 +34,12 @@ static const GUID CLSID_CyberViewerShellExt =
 static const wchar_t* kHandlerName = L"CyberViewer";
 static const wchar_t* kAppExeName = L"CyberViewer.exe";
 
-// Thumbnail box in device-independent pixels (96 DPI reference). The thumbnail
-// gets the full menu width because the label sits above it, not beside it.
-static const int kThumbBoxW = 160;
-static const int kThumbBoxH = 120;
+// Preview size in device-independent pixels (96 DPI reference). The width is
+// the target; the height follows the image's aspect ratio, capped so a very
+// tall image cannot make the item taller than the screen. The label sits above
+// the thumbnail, so the thumbnail gets the full width.
+static const int kThumbW = 320;
+static const int kThumbMaxH = 240;
 static const int kPad = 8;
 static const int kIconSize = 16;
 static const int kIconGap = 6;   // between the icon and the label text
@@ -307,6 +309,23 @@ static HBITMAP LoadPreview(const std::wstring& path, int cx, int cy)
     return bmp;
 }
 
+// Size the thumbnail is actually drawn at: full preview width for a wide image,
+// height capped for a tall one, and never upscaled past its own resolution.
+// The menu item is measured from this, so no space is reserved for letterboxing.
+static void ThumbDisplaySize(HBITMAP bmp, int boxW, int maxH, int& outW, int& outH)
+{
+    outW = 0;
+    outH = 0;
+    BITMAP bm = { 0 };
+    if (!bmp || !GetObjectW(bmp, sizeof(bm), &bm) || bm.bmWidth <= 0 || bm.bmHeight <= 0)
+        return;
+
+    double s = min((double)boxW / bm.bmWidth, (double)maxH / bm.bmHeight);
+    s = min(s, 1.0);
+    outW = (int)max(1.0, bm.bmWidth * s);
+    outH = (int)max(1.0, bm.bmHeight * s);
+}
+
 // The app's own icon, taken from the executable so the menu item always matches
 // the installed build. Falls back to the DLL's icon, which is the app icon too.
 static HICON LoadAppIcon(int size)
@@ -436,14 +455,14 @@ public:
         if (screen) { dpi = GetDeviceCaps(screen, LOGPIXELSX); ReleaseDC(nullptr, screen); }
         double scale = dpi > 0 ? dpi / 96.0 : 1.0;
 
-        m_boxW = (int)(kThumbBoxW * scale);
-        m_boxH = (int)(kThumbBoxH * scale);
+        m_boxW = (int)(kThumbW * scale);
+        m_maxH = (int)(kThumbMaxH * scale);
         m_pad = (int)(kPad * scale);
         m_iconSize = (int)(kIconSize * scale);
         m_iconGap = (int)(kIconGap * scale);
         m_textGap = (int)(kTextGap * scale);
 
-        m_item.thumb = LoadPreview(m_path, m_boxW, m_boxH);
+        m_item.thumb = LoadPreview(m_path, m_boxW, m_maxH);
         m_item.icon = LoadAppIcon(m_iconSize);
         m_item.label = MenuLabel();
 
@@ -552,13 +571,17 @@ public:
             // Layout: a label row (icon + text) on top, the thumbnail below it.
             // The thumbnail gets the full width, which is the point of the
             // vertical arrangement: a wide image is far more readable than one
-            // squeezed beside a column of text.
+            // squeezed beside a column of text. Its height follows the image
+            // aspect, so a wide image does not leave an empty band below it.
+            int thumbW = 0, thumbH = 0;
+            ThumbDisplaySize(m_item.thumb, m_boxW, m_maxH, thumbW, thumbH);
+
             int labelRowW = m_iconSize + m_iconGap + textW;
             int labelRowH = max(m_iconSize, textH);
-            int contentW = max(m_boxW, labelRowW);
+            int contentW = max(thumbW, labelRowW);
 
             mis->itemWidth = contentW + m_pad * 2;
-            mis->itemHeight = m_pad + labelRowH + m_textGap + m_boxH + m_pad;
+            mis->itemHeight = m_pad + labelRowH + (thumbH ? m_textGap + thumbH : 0) + m_pad;
             if (plResult) *plResult = TRUE;
             return S_OK;
         }
@@ -624,7 +647,9 @@ private:
 
         int labelRowW = m_iconSize + m_iconGap + textSz.cx;
         int labelRowH = max(m_iconSize, (int)textSz.cy);
-        int contentW = max(m_boxW, labelRowW);
+        int thumbW = 0, thumbH = 0;
+        ThumbDisplaySize(m_item.thumb, m_boxW, m_maxH, thumbW, thumbH);
+        int contentW = max(thumbW, labelRowW);
 
         int contentX = rc.left + (rc.right - rc.left - contentW) / 2;
         int labelY = rc.top + m_pad;
@@ -644,17 +669,14 @@ private:
                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
         SelectObject(dc, oldFont);
 
-        // Thumbnail below the label, filling the width it was given.
-        if (m_item.thumb)
+        // Thumbnail below the label, at the size the item was measured for.
+        if (m_item.thumb && thumbW && thumbH)
         {
             BITMAP bm = { 0 };
             if (GetObjectW(m_item.thumb, sizeof(bm), &bm) && bm.bmWidth && bm.bmHeight)
             {
-                double s = min((double)m_boxW / bm.bmWidth, (double)m_boxH / bm.bmHeight);
-                int dw = (int)max(1.0, bm.bmWidth * s);
-                int dh = (int)max(1.0, bm.bmHeight * s);
-                int dx = contentX + (contentW - dw) / 2;
-                int dy = thumbY + (m_boxH - dh) / 2;
+                int dx = contentX + (contentW - thumbW) / 2;
+                int dy = thumbY;
 
                 HDC mem = CreateCompatibleDC(dc);
                 if (mem)
@@ -662,7 +684,7 @@ private:
                     HGDIOBJ old = SelectObject(mem, m_item.thumb);
                     SetStretchBltMode(dc, HALFTONE);
                     SetBrushOrgEx(dc, 0, 0, nullptr);
-                    StretchBlt(dc, dx, dy, dw, dh, mem, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
+                    StretchBlt(dc, dx, dy, thumbW, thumbH, mem, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
                     SelectObject(mem, old);
                     DeleteDC(mem);
                 }
@@ -679,8 +701,8 @@ private:
     bool m_itemAdded;
     std::wstring m_path;
     MenuItemData m_item;
-    int m_boxW = kThumbBoxW;
-    int m_boxH = kThumbBoxH;
+    int m_boxW = kThumbW;
+    int m_maxH = kThumbMaxH;
     int m_pad = kPad;
     int m_iconSize = kIconSize;
     int m_iconGap = kIconGap;

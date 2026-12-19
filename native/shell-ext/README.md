@@ -115,6 +115,11 @@ top, the thumbnail below filling the full item width. The thumbnail gets the
 whole width because a wide image reads far better than one squeezed into a
 column beside text.
 
+The preview targets 320 px of width at 96 DPI (scaled with the monitor DPI) and
+takes its height from the image's aspect ratio, capped at 240 px for very tall
+images. Sizing the item to the drawn image instead of a fixed box is what keeps
+a panoramic image from leaving an empty band above and below it.
+
 The label follows the Windows UI language, not the app's language setting:
 Explorer has no reliable way to know the app's choice, and a menu that disagrees
 with the rest of the shell reads as a bug.
