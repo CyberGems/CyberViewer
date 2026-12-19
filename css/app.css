@@ -1381,6 +1381,78 @@
     color: var(--cyber-accent-ink);
   }
 
+  /* Header action row: short file operations, one segmented strip under the
+     header. Icons and labels stay on one theme-driven palette, so the same
+     markup reads in the default, gray and light themes. */
+  .menu-header-actions {
+    display: flex;
+    align-items: stretch;
+    gap: 1px;
+    margin: 0 6px 5px;
+    padding: 2px;
+    border: 1px solid var(--cyber-border);
+    border-radius: var(--radius-sm);
+    background: rgba(var(--cyber-tint-rgb), 0.03);
+  }
+  .menu-header-action {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 3px 4px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: none;
+    color: var(--cyber-menu-text);
+    font: 600 9.5px/1.15 var(--font-ui);
+    letter-spacing: 0.2px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .menu-header-action + .menu-header-action {
+    box-shadow: inset 1px 0 0 var(--cyber-border);
+  }
+  .menu-header-action-icon {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    color: var(--cyber-accent-ink);
+  }
+  .menu-header-action-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu-header-action:hover:not(:disabled),
+  .menu-header-action:focus-visible {
+    background: rgba(var(--cyber-accent-rgb), 0.12);
+    color: var(--cyber-accent-ink);
+    outline: none;
+  }
+  .menu-header-action:focus-visible {
+    outline: 1px solid var(--cyber-accent);
+    outline-offset: -1px;
+  }
+  .menu-header-action.is-active {
+    color: var(--cyber-accent-ink);
+    background: rgba(var(--cyber-accent-rgb), 0.1);
+  }
+  .menu-header-action.is-danger:hover:not(:disabled) {
+    background: rgba(var(--cyber-accent2-rgb), 0.14);
+    color: var(--cyber-accent2-ink);
+  }
+  .menu-header-action.is-danger:hover:not(:disabled) .menu-header-action-icon {
+    color: currentColor;
+  }
+  .menu-header-action:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
   /* flyout submenu opens to the LEFT (button sits on the right edge).
      Visibility is driven only by .sub-open (JS). :hover cannot start a CSS
      transition because the panel jumps to the open style in the same frame. */
@@ -2113,7 +2185,10 @@
     line-height: 1.35;
     letter-spacing: 0.2px;
     padding: 5px 6px;
-    background: rgba(var(--cyber-shell-rgb), 0.98) !important;
+    /* Solid, never translucent: this bubble sits over the viewer image, and a
+       see-through fill made its text hard to read on bright pictures. */
+    background: rgb(var(--cyber-shell-rgb)) !important;
+    backdrop-filter: none;
     border: 1px solid var(--cyber-tip-edge);
     box-shadow: var(--cyber-tip-shadow);
     z-index: 40;

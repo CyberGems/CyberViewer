@@ -32,7 +32,8 @@ describe('sidebar navigation controls', () => {
   });
 
   it('keeps the center tooltip opaque and inside the available width', () => {
-    assert.match(css, /#sidebar-controls \.cyber-tooltip::after\s*\{[\s\S]*?background:\s*rgba\(var\(--cyber-shell-rgb\), 0\.98\) !important;/);
+    // Fully opaque: a translucent bubble washes out over a bright image.
+    assert.match(css, /#sidebar-controls \.cyber-tooltip::after\s*\{[\s\S]*?background:\s*rgb\(var\(--cyber-shell-rgb\)\) !important;[\s\S]*?backdrop-filter:\s*none;/);
     assert.match(css, /#sidebar-controls #btn-center\.cyber-tooltip::after\s*\{[\s\S]*?width:\s*min\(220px, calc\(100vw - 24px\)\);[\s\S]*?text-align:\s*left;/);
   });
 
