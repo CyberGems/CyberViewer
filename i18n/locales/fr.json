@@ -428,6 +428,7 @@
     "ctx_action_resume": "Reprendre",
     "ctx_action_stop": "Arrêter",
     "ctx_action_close": "Fermer",
+    "ctx_action_close_all": "Tout fermer",
     "menu_trash": "Mettre à la corbeille",
     "menu_rotate_l": "Tourner à gauche",
     "menu_rotate_r": "Tourner à droite",

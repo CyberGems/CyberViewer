@@ -651,8 +651,10 @@ window.CVWorkspace = (() => {
         type: 'header',
         icon: 'image',
         label: tabName || text('tabs_label'),
+        labelFilename: tabName,
         subtitle: filePath || '',
         subTitleAttr: filePath || '',
+        variant: 'tab',
         actions: [
           {
             id: 'copy',
@@ -712,6 +714,39 @@ window.CVWorkspace = (() => {
   // Menu for right-clicks on the tab bar's empty strip (CyberFeeds pattern).
   function barMenu() {
     return [
+      {
+        type: 'header',
+        icon: 'tab-new',
+        label: text('tabs_label'),
+        actions: [
+          {
+            id: 'new',
+            icon: 'tab-new',
+            label: text('tabs_new'),
+            action: () => void openWelcomeTab()
+          },
+          {
+            id: 'open',
+            icon: 'image',
+            label: text('ctx_action_open'),
+            action: () => window.openImageDialog && window.openImageDialog()
+          },
+          {
+            id: 'paste',
+            icon: 'paste',
+            label: text('ctx_action_paste'),
+            action: () => window.pasteFromClipboard && window.pasteFromClipboard()
+          },
+          {
+            id: 'close-all',
+            icon: 'x',
+            label: text('ctx_action_close_all'),
+            enabled: model.tabs.length > 0,
+            danger: true,
+            action: () => closeTabs(model.tabs.map(tab => tab.id))
+          }
+        ]
+      },
       { label: text('tabs_new'), shortcut: 'Ctrl+T', icon: 'tab-new', action: () => void openWelcomeTab() },
       { label: text('tabs_list_tip'), shortcut: 'Ctrl+K', icon: 'search', enabled: model.tabs.length > 0, action: toggleTabSwitcher },
       { type: 'separator' },

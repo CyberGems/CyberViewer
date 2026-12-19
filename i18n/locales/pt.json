@@ -428,6 +428,7 @@
     "ctx_action_resume": "Retomar",
     "ctx_action_stop": "Parar",
     "ctx_action_close": "Fechar",
+    "ctx_action_close_all": "Fechar tudo",
     "menu_trash": "Mover para a lixeira",
     "menu_rotate_l": "Girar à esquerda",
     "menu_rotate_r": "Girar à direita",

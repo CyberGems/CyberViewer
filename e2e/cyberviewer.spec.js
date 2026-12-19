@@ -54,28 +54,12 @@ async function tooltipBox(locator, pseudo = '::after') {
   }, pseudo);
 }
 
-/** Opens the first image of a seeded folder through the recent-folders menu. */
-async function openRecentFolder(page, folder) {
-  const fileCategory = page.locator('#main-menu .menu-cat[data-sub]')
-    .filter({ has: page.locator('[data-action="open-image"]') });
-  // The portaled menu can lose its layout right after a previous Electron
-  // instance closed, so reopen it instead of waiting on an invisible row.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await page.locator('#btn-menu').click();
-    await expect(page.locator('#main-menu')).toHaveClass(/\bopen\b/);
-    try {
-      await fileCategory.hover({ timeout: 4000 });
-      await page.locator('#menu-recent-folders-cat').hover({ timeout: 4000 });
-      await page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first().click({ timeout: 4000 });
-      break;
-    } catch (error) {
-      await page.keyboard.press('Escape').catch(() => {});
-      if (attempt === 2) throw error;
-    }
-  }
+/** Opens the first image of a seeded folder through the same entry the recent-folders menu uses. */
+async function openRecentFolder(page, folder, firstFile = 'one.png') {
+  await page.evaluate(folderPath => window.openRecentFolder(folderPath), folder);
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.path))
-    .toBe(path.join(folder, 'one.png'));
+    .toBe(path.join(folder, firstFile));
 }
 
 async function launchCyberViewer(seedSettings = null) {
@@ -114,7 +98,9 @@ async function launchCyberViewer(seedSettings = null) {
       try {
         await app.close();
       } finally {
-        fs.rmSync(dataDir, { recursive: true, force: true });
+        // Windows can still hold a profile file for a moment after Electron
+        // exits, so retry the cleanup instead of failing the test with EPERM.
+        fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       }
     }
   };
@@ -800,6 +786,12 @@ test('sidebar controls keep one height and their tooltips stay inside the window
       expect(box.right, `tooltip "${label}" right edge`).toBeLessThanOrEqual(viewport.width);
       expect(box.top, `tooltip "${label}" top edge`).toBeGreaterThanOrEqual(0);
       expect(box.bottom, `tooltip "${label}" bottom edge`).toBeLessThanOrEqual(viewport.height);
+      // The direction toggle sits next to the panel divider: its bubble must
+      // not cross into the viewer.
+      if (await control.evaluate(el => el.id === 'btn-sort-dir')) {
+        const sidebarRight = await page.locator('#sidebar').evaluate(el => el.getBoundingClientRect().right);
+        expect(box.right, 'sort tooltip stays inside the panel').toBeLessThanOrEqual(sidebarRight);
+      }
     }
 
     expect(pageErrors).toEqual([]);
@@ -853,11 +845,11 @@ test('switching the theme keeps the open sidebar', async () => {
 });
 
 test('context menu header actions follow the theme and run from the keyboard', async () => {
+  const longName = 'Incredible Bongo Band - Apache (Grandmaster Flash Remix).png';
   const ctx = await launchCyberViewer((dataDir) => {
     const folder = path.join(dataDir, 'actions-folder');
     fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
-    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, longName), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
     return {
       app: {
         language: 'es',
@@ -874,7 +866,7 @@ test('context menu header actions follow the theme and run from the keyboard', a
   });
   try {
     const { page, dataDir, pageErrors } = ctx;
-    await openRecentFolder(page, path.join(dataDir, 'actions-folder'));
+    await openRecentFolder(page, path.join(dataDir, 'actions-folder'), longName);
     await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
 
     const thumb = page.locator('#sidebar-inner .thumb-item').first();
@@ -925,12 +917,120 @@ test('context menu header actions follow the theme and run from the keyboard', a
     await expect(page.locator('#modal-properties')).toHaveClass(/\bactive\b/);
     await page.locator('#props-close-btn').click();
 
-    // The tab menu exposes the same action strip.
-    await page.locator('#image-tab-list .image-tab-shell').first().click({ button: 'right' });
+    // The tab menu exposes the same action strip. Right-click the long-named
+    // tab itself: a thumbnail right-click may activate a different card.
+    await page.locator('#image-tab-list .image-tab-shell')
+      .filter({ hasText: 'Incredible Bongo' })
+      .click({ button: 'right' });
     await expect(menu).toHaveClass(/\bopen\b/);
     await expect(menu.locator('.menu-header-action')).toHaveCount(4);
     await expect(menu.locator('.menu-header-action[data-action-id="props"]')).toBeEnabled();
+
+    // A long file name shrinks on its base, never on the extension, and never
+    // pushes the path out of the header.
+    const title = await menu.locator('.menu-header-tag').evaluate(el => {
+      const base = el.querySelector('.menu-header-tag-base');
+      const ext = el.querySelector('.menu-header-tag-ext');
+      const header = el.closest('.menu-header');
+      const sub = el.closest('.menu-header').querySelector('.menu-header-sub');
+      return {
+        truncated: !!base && base.scrollWidth > base.clientWidth,
+        baseWidth: base ? base.getBoundingClientRect().width : null,
+        baseScroll: base ? base.scrollWidth : null,
+        baseText: base ? base.textContent : null,
+        extension: ext ? ext.textContent : null,
+        extensionWidth: ext ? ext.getBoundingClientRect().width : 0,
+        tagWidth: el.getBoundingClientRect().width,
+        tagRight: el.getBoundingClientRect().right,
+        headerRight: header.getBoundingClientRect().right,
+        subWidth: sub ? sub.getBoundingClientRect().width : null,
+        menuWidth: el.closest('#custom-ctx-menu').getBoundingClientRect().width
+      };
+    });
+    expect(title.truncated).toBe(true);
+    expect(title.extension).toBe('.png');
+    expect(title.extensionWidth).toBeGreaterThan(0);
+    expect(title.tagRight).toBeLessThanOrEqual(title.headerRight);
+
+    // The empty tab strip gets its own action header too.
     await page.keyboard.press('Escape');
+    await page.locator('#image-tab-list').click({ button: 'right', position: { x: 400, y: 10 } });
+    await expect(menu).toHaveClass(/\bopen\b/);
+    await expect(menu.locator('.menu-header-action')).toHaveCount(4);
+    await expect(menu.locator('.menu-header-action[data-action-id="paste"]')).toBeEnabled();
+    await page.keyboard.press('Escape');
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('window chrome tooltips stay inside the window', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'chrome-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'es',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'chrome-folder'));
+    await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
+
+    const portaled = page.locator('#titlebar-tooltip');
+    const measure = async (control) => {
+      // Leave the previous tooltip before hovering the next control.
+      await page.mouse.move(600, 300);
+      await page.waitForTimeout(120);
+      await control.hover();
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if (await portaled.isVisible().catch(() => false)) {
+          return portaled.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          });
+        }
+        const pseudo = await tooltipBox(control);
+        if (pseudo.opacity === '1' && pseudo.content !== 'none') return pseudo;
+        await page.waitForTimeout(100);
+      }
+      return null;
+    };
+
+    const controls = page.locator(
+      '#topbar [data-tooltip]:visible, #sidebar-controls [data-tooltip]:visible, ' +
+      '#statusbar [data-tooltip]:visible, #sidebar-handle[data-tooltip]:visible'
+    );
+    const count = await controls.count();
+    expect(count).toBeGreaterThan(5);
+    const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+    let measured = 0;
+    for (let i = 0; i < count; i++) {
+      const control = controls.nth(i);
+      const name = await control.evaluate(el => el.id || el.getAttribute('aria-label') || el.dataset.tooltip || el.tagName);
+      const box = await measure(control);
+      if (!box) continue;
+      measured++;
+      expect(box.left, `"${name}" tooltip left edge`).toBeGreaterThanOrEqual(0);
+      expect(box.right, `"${name}" tooltip right edge`).toBeLessThanOrEqual(viewport.width);
+      expect(box.top, `"${name}" tooltip top edge`).toBeGreaterThanOrEqual(0);
+      expect(box.bottom, `"${name}" tooltip bottom edge`).toBeLessThanOrEqual(viewport.height);
+    }
+    expect(measured).toBeGreaterThan(5);
 
     expect(pageErrors).toEqual([]);
   } finally {

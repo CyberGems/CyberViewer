@@ -428,6 +428,7 @@
     "ctx_action_resume": "Resume",
     "ctx_action_stop": "Stop",
     "ctx_action_close": "Close",
+    "ctx_action_close_all": "Close all",
     "menu_trash": "Move to Trash",
     "menu_rotate_l": "Rotate Left",
     "menu_rotate_r": "Rotate Right",
