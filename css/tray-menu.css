@@ -12,6 +12,8 @@
      tray palette below only decides surfaces and text. */
   --accent: var(--cyber-accent-ink, #22d3ee);
   --tint-rgb: 255, 255, 255;
+  --tooltip-rgb: 2, 6, 17;
+  --tooltip-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
   --accent-glow: color-mix(in srgb, var(--accent) 20%, transparent);
   --border: color-mix(in srgb, var(--accent) 22%, transparent);
   --border-subtle: rgba(var(--tint-rgb), 0.08);
@@ -36,6 +38,8 @@ html[data-theme='gray'] {
 
 html[data-theme='light'] {
   --tint-rgb: 15, 23, 42;
+  --tooltip-rgb: 250, 251, 253;
+  --tooltip-shadow: 0 8px 20px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.12);
   --text-main: #1f2733;
   --text-muted: #55657a;
   --text-dim: #7b8a9e;
@@ -648,7 +652,9 @@ html, body {
   max-width: 250px;
   padding: 5px 9px;
   border-radius: var(--radius-md);
-  background: rgba(2, 6, 17, 0.96);
+  /* The bubble follows the theme like the viewer tooltips: a dark surface with
+     light ink on the dark appearances, a pale one with dark ink on light. */
+  background: rgba(var(--tooltip-rgb), 0.97);
   border: 1px solid var(--border);
   color: var(--text-main);
   font-size: 11px;
@@ -657,7 +663,7 @@ html, body {
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--tooltip-shadow);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.1s ease 0s;
