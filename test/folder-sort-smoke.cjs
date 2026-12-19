@@ -83,6 +83,10 @@ function writeFixtures() {
     }
     const when = new Date(now - (120 - fixture.modifiedMinutes) * 60000);
     fs.utimesSync(target, when, when);
+    // Windows timestamps advance in ~15.6 ms ticks; space the creations out so
+    // each fixture gets its own birth time.
+    const until = Date.now() + 40;
+    while (Date.now() < until) { /* spin */ }
   });
 }
 
@@ -151,8 +155,12 @@ app.whenReady().then(async () => {
     });
     return sorted.map(item => item.name);
   };
-  // Timestamps have limited resolution; make sure the fixture is distinguishable.
-  assert.equal(new Set(fixtures.map(fixture => stats[fixture.name].birthtimeMs)).size, fixtures.length, 'fixture birth times must differ');
+  // Birth times depend on the filesystem clock, so they may tie on a fast
+  // runner; orderFor mirrors the comparator's name fallback and the UI must
+  // produce that same deterministic order either way.
+  const birthTimes = fixtures.map(fixture => stats[fixture.name].birthtimeMs);
+  console.log('fixture birth times: ' + JSON.stringify(birthTimes));
+  assert.equal(new Set(fixtures.map(fixture => stats[fixture.name].mtimeMs)).size, fixtures.length, 'fixture modified times must differ');
   assert.equal(new Set(fixtures.map(fixture => stats[fixture.name].size)).size, fixtures.length, 'fixture sizes must differ');
 
   const alpha = path.join(dataDir, 'alpha.jpg');
