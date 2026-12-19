@@ -36,6 +36,14 @@ describe('sidebar navigation controls', () => {
     assert.match(css, /#sidebar-controls #btn-center\.cyber-tooltip::after\s*\{[\s\S]*?width:\s*min\(220px, calc\(100vw - 24px\)\);[\s\S]*?text-align:\s*left;/);
   });
 
+  it('highlights the right-clicked card with the active tint instead of the partner accent', () => {
+    const rule = css.match(/\.thumb-item\.context-active\s*\{[\s\S]*?\}/);
+    assert.ok(rule, 'context-active rule exists');
+    assert.match(rule[0], /border:\s*2px solid var\(--cyber-accent\) !important;/);
+    assert.match(rule[0], /box-shadow:\s*0 0 16px rgba\(var\(--cyber-accent-rgb\), 0\.45\), inset 0 0 8px rgba\(var\(--cyber-accent-rgb\), 0\.15\) !important;/);
+    assert.doesNotMatch(rule[0], /accent2/);
+  });
+
   it('uses a tapered hover beam centered around the sidebar toggle handle', () => {
     assert.match(css, /#sidebar-edge-rail::before\s*\{[\s\S]*?width:\s*3px;[\s\S]*?filter:\s*blur\(2px\);/);
     assert.match(css, /#sidebar-edge-rail::after\s*\{[\s\S]*?height:\s*216px;[\s\S]*?linear-gradient\(\s*to bottom,\s*transparent 0%,[\s\S]*?transparent 100%\s*\);/);

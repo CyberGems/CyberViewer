@@ -2359,9 +2359,11 @@
     border-radius: 2px 0 0 2px;
   }
 
+  /* The right-clicked card uses the active accent, not the partner accent, so
+     the highlight follows the chosen tint in every theme (silver on gray too). */
   .thumb-item.context-active {
-    border: 2px solid var(--cyber-accent2) !important;
-    box-shadow: 0 0 14px rgba(var(--cyber-accent2-rgb), 0.55) !important;
+    border: 2px solid var(--cyber-accent) !important;
+    box-shadow: 0 0 16px rgba(var(--cyber-accent-rgb), 0.45), inset 0 0 8px rgba(var(--cyber-accent-rgb), 0.15) !important;
     opacity: 1 !important;
     transform: scale(1.02) !important;
     z-index: 5 !important;
