@@ -60,6 +60,13 @@ async function openRecentFolder(page, folder, firstFile = 'one.png') {
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.path))
     .toBe(path.join(folder, firstFile));
+  // The panel slides open: hovering its controls mid-transition lands the
+  // pointer where the button no longer is, so wait for the width to settle.
+  await expect.poll(() => page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    const target = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--panel-w')) || 132;
+    return Math.abs(sidebar.getBoundingClientRect().width - target) < 1;
+  })).toBe(true);
 }
 
 async function launchCyberViewer(seedSettings = null) {
