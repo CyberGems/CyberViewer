@@ -43,8 +43,8 @@
     "music-metadata": "^12.8.5"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "electron": "^45.6.2",
+    "@playwright/test": "^1.66.0",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "eslint": "^9.0.0",
     "sharp": "^0.35.6"
