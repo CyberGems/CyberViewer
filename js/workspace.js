@@ -661,7 +661,7 @@ window.CVWorkspace = (() => {
         action: () => closeTabs(model.tabs.slice(0, index).map(tab => tab.id)) },
       { label: text('tabs_close_right'), icon: 'x', enabled: index < model.tabs.length - 1,
         action: () => closeTabs(model.tabs.slice(index + 1).map(tab => tab.id)) },
-      { label: text('tabs_close_duplicates'), icon: 'copy', enabled: duplicates.length > 0,
+      { label: text('tabs_close_duplicates'), icon: 'tab-duplicate', enabled: duplicates.length > 0,
         action: () => closeTabs(duplicateTabsToClose()) },
       { label: text('tabs_close_all'), icon: 'x', action: () => closeTabs(model.tabs.map(tab => tab.id)) },
       { type: 'separator' },
@@ -930,7 +930,7 @@ window.CVWorkspace = (() => {
         const mediaIcon = document.createElement('span'); mediaIcon.className = 'image-tab-media-icon'; mediaIcon.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span'); label.className = 'image-tab-name';
         const duplicateIcon = document.createElement('span'); duplicateIcon.className = 'image-tab-duplicate'; duplicateIcon.setAttribute('aria-hidden', 'true');
-        duplicateIcon.append(cachedMediaIcon('copy'));
+        duplicateIcon.append(cachedMediaIcon('tab-duplicate'));
         // Per-tab sidebar state: a small dot marks tabs whose sidebar is open.
         const sidebarDot = document.createElement('span'); sidebarDot.className = 'image-tab-sidebar-open'; sidebarDot.setAttribute('aria-hidden', 'true');
         button.append(dot, mediaIcon, label, duplicateIcon, sidebarDot);
@@ -1007,7 +1007,7 @@ window.CVWorkspace = (() => {
     const duplicate = shell?.classList.contains('duplicate');
     const sidebarOpen = shell?.classList.contains('sidebar-open');
     const rows = [{ icon: tab.source === 'favorites' ? 'star' : 'file', text: tab.image.file.path || tab.image.file.name }];
-    if (duplicate) rows.push({ icon: 'copy', text: text('tabs_also_open') });
+    if (duplicate) rows.push({ icon: 'tab-duplicate', text: text('tabs_also_open') });
     if (sidebarOpen) rows.push({ icon: 'sidebar-dot', text: text('tabs_sidebar_open') });
     setCyberTooltipRows(button, rows);
   }

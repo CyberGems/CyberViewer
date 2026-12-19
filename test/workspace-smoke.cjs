@@ -1146,7 +1146,7 @@ app.whenReady().then(async () => {
     assert.equal(tabTooltip.rich, true, 'tab tooltips use the shared rich card');
     assert.deepEqual(tabTooltip.rows, [
       { icon: 'file', text: tabTooltip.path, glyph: true, dot: false },
-      { icon: 'copy', text: 'Pestaña duplicada', glyph: true, dot: false },
+      { icon: 'tab-duplicate', text: 'Pestaña duplicada', glyph: true, dot: false },
       { icon: 'sidebar-dot', text: 'Panel lateral abierto', glyph: false, dot: true }
     ], 'the full path and each tab state render on separate icon rows');
     await evaluate("state.settings.app.language='en'; CVI18n.setLanguage('en'); updateLanguage('en');");

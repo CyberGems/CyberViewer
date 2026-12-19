@@ -53,7 +53,7 @@ describe('tab bar ui', () => {
     assert.match(appJs, /label\.textContent = row\.text;/);
     assert.match(appJs, /ttCard\.classList\.toggle\('is-rich'/);
     assert.match(workspace, /const rows = \[\{ icon: tab\.source === 'favorites' \? 'star' : 'file', text: tab\.image\.file\.path \|\| tab\.image\.file\.name \}\];/);
-    assert.match(workspace, /if \(duplicate\) rows\.push\(\{ icon: 'copy', text: text\('tabs_also_open'\) \}\);/);
+    assert.match(workspace, /if \(duplicate\) rows\.push\(\{ icon: 'tab-duplicate', text: text\('tabs_also_open'\) \}\);/);
     assert.match(workspace, /if \(sidebarOpen\) rows\.push\(\{ icon: 'sidebar-dot', text: text\('tabs_sidebar_open'\) \}\);/);
     assert.match(workspace, /setCyberTooltipRows\(button, rows\);/);
     assert.match(workspace, /button === document\.activeElement \|\| button\.matches\(':hover'\)\) prepareTooltip\(button\);/);
@@ -272,9 +272,13 @@ describe('tab bar ui', () => {
     assert.match(workspace, /function duplicateTabsToClose\(\) \{/);
     assert.match(workspace, /if \(tabs\.length < 2\) continue;\s*ids\.push\(tabs\[0\]\.id\);/);
     assert.doesNotMatch(workspace, /const keep = tabs\.includes\(model\.active\)/);
-    assert.match(workspace, /\{ label: text\('tabs_close_duplicates'\), icon: 'copy', enabled: duplicates\.length > 0,/);
+    assert.match(workspace, /\{ label: text\('tabs_close_duplicates'\), icon: 'tab-duplicate', enabled: duplicates\.length > 0,/);
     assert.match(workspace, /\$\('tab-switcher-close-duplicates'\)\.disabled = duplicateTabsToClose\(\)\.length === 0;/);
     assert.match(workspace, /\$\('tab-switcher-close-duplicates'\)\.addEventListener\('click', \(\) => \{[\s\S]*?closeTabs\(duplicateTabsToClose\(\)\);/);
+    assert.match(workspace, /duplicateIcon\.append\(cachedMediaIcon\('tab-duplicate'\)\);/);
+    assert.match(appJs, /'tab-duplicate': '<path d="M7\.5 19H4\.5A2\.5 2\.5 0 0 1 2 16\.5v-9A2\.5 2\.5 0 0 1 4\.5 5H7\.5"\/><rect x="10" y="5" width="12" height="14" rx="2\.5" fill="currentColor"\/>'/);
+    assert.match(html, /id="tab-switcher-close-duplicates"[\s\S]*?<path d="M7\.5 19H4\.5A2\.5 2\.5 0 0 1 2 16\.5v-9A2\.5 2\.5 0 0 1 4\.5 5H7\.5"\/><rect x="10" y="5" width="12" height="14" rx="2\.5" fill="currentColor"\/>/);
+    assert.doesNotMatch(workspace, /tabs_close_duplicates'\), icon: 'copy'/);
   });
 
   it('gives the switcher a header with count and a close-all footer', () => {
