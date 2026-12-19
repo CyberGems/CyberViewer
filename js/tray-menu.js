@@ -43,6 +43,10 @@ const flyoutRecentsEl = document.getElementById('flyoutRecents');
 const flyoutHelpEl = document.getElementById('flyoutHelp');
 const flyoutSuiteEl = document.getElementById('flyoutSuite');
 
+// Recent files shown inline in the main card for one-click open; the full list
+// lives in the side-by-side flyout.
+const MAIN_RECENTS_LIMIT = 3;
+
 let currentState = {
   version: '',
   lang: 'en',
@@ -374,7 +378,7 @@ function renderMainView() {
     })
   );
 
-  // Recent files (top 4 for one-click open; full list in side-by-side flyout)
+  // Recent files (top few for one-click open; full list in side-by-side flyout)
   if (showRecents) {
     items.push(makeSeparator());
 
@@ -384,11 +388,11 @@ function renderMainView() {
     items.push(labelRow);
 
     if (recents.length > 0) {
-      for (const r of recents.slice(0, 4)) {
+      for (const r of recents.slice(0, MAIN_RECENTS_LIMIT)) {
         items.push(makeItem(recentItemDef(r, true)));
       }
 
-      if (recents.length > 4) {
+      if (recents.length > MAIN_RECENTS_LIMIT) {
         items.push(
           makeItem({
             localAction: 'recents',
@@ -562,7 +566,7 @@ function renderView(prepared = false) {
   const showRecents = currentState ? currentState.showTrayRecents !== false : true;
   const showSuite = currentState ? currentState.showSuiteRecommendations !== false : true;
   const recents = (currentState && Array.isArray(currentState.recents)) ? currentState.recents : [];
-  if (activeFlyout === 'recents' && (!showRecents || recents.length <= 4)) {
+  if (activeFlyout === 'recents' && (!showRecents || recents.length <= MAIN_RECENTS_LIMIT)) {
     activeFlyout = null;
   } else if (activeFlyout === 'suite' && !showSuite) {
     activeFlyout = null;
@@ -595,7 +599,7 @@ function sendMeasuredSize(prepared) {
     measureCardHeight(cardEl),
     measureCardHeight(flyoutHelpEl),
     showSuite ? measureCardHeight(flyoutSuiteEl) : 0,
-    (showRecents && recents.length > 4) ? measureCardHeight(flyoutRecentsEl) : 0
+    (showRecents && recents.length > MAIN_RECENTS_LIMIT) ? measureCardHeight(flyoutRecentsEl) : 0
   );
   const h = Math.ceil(cardH + 2 * pad);
   const w = Math.ceil(cardEl.offsetWidth + 2 * pad);

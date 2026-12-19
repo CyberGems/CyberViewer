@@ -44,6 +44,16 @@ test('the tray palette follows the accent and the theme tint', () => {
   assert.equal((trayCss.match(/rgba\(255, 255, 255/g) || []).length, 1);
 });
 
+test('the tray tooltip bubble follows the theme surface', () => {
+  // The bubble used to be hardcoded dark, so light theme drew dark ink on it.
+  assert.match(trayCss, /--tooltip-rgb: 2, 6, 17;/);
+  assert.match(trayCss, /html\[data-theme='light'\] \{[\s\S]*?--tooltip-rgb: 250, 251, 253;/);
+  assert.match(trayCss, /\[data-tooltip\]::after \{[\s\S]*?background: rgba\(var\(--tooltip-rgb\), 0\.97\);/);
+  assert.match(trayCss, /\[data-tooltip\]::after \{[\s\S]*?color: var\(--text-main\);/);
+  assert.match(trayCss, /\[data-tooltip\]::after \{[\s\S]*?box-shadow: var\(--tooltip-shadow\);/);
+  assert.doesNotMatch(trayCss, /\[data-tooltip\]::after \{[\s\S]*?rgba\(2, 6, 17/);
+});
+
 test('the tray document carries the shape tokens it uses', () => {
   // It does not load app.css, so the scale has to be declared here too.
   assert.match(trayCss, /--radius-sm: 6px;/);
