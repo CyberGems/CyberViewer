@@ -18,6 +18,7 @@ const { formatTrayTooltip } = require('./lib/tray-tooltip');
 const { loadTrayMenuDocument } = require('./lib/tray-menu-load');
 const { DEFAULT_HOTKEY, resolveToggleHotkey } = require('./lib/hotkey');
 const { isPortableDataBuild, portableExecutableFile, portableUserDataPath } = require('./lib/portable-data');
+const FolderSort = require('./js/folder-sort.js');
 
 // Dev isolation: automated verification runs must never touch the user's saved
 // session/settings. Launching with --cv-dev-session redirects userData into a
@@ -278,6 +279,8 @@ function loadSettings() {
         if (data.app.onboardingDone === undefined) data.app.onboardingDone = true;
         if (data.app.showSuiteRecommendations === undefined) data.app.showSuiteRecommendations = true;
         if (data.app.dblClickAction === undefined) data.app.dblClickAction = 'fullscreen';
+        data.app.folderSortBy = FolderSort.normalizeKey(data.app.folderSortBy);
+        data.app.folderSortDir = FolderSort.normalizeDir(data.app.folderSortDir);
         if (data.app.toggleHotkey === undefined || data.app.toggleHotkey === '') {
           data.app.toggleHotkey = DEFAULT_HOTKEY;
         }
@@ -336,6 +339,8 @@ function loadSettings() {
       showFileName: true,
       animateGifs: true,
       compactSidebarCards: false,
+      folderSortBy: 'name',
+      folderSortDir: 'asc',
       dblClickAction: 'fullscreen',
       navZoomMode: 'reset',
       onboardingDone: false
@@ -2647,7 +2652,14 @@ ipcMain.handle('scan-folder', async (event, filePath) => {
       try {
         const stats = await fs.promises.stat(fullPath); // follows symlinks
         if (!stats.isFile()) return null;
-        return { path: fullPath, size: stats.size };
+        // The renderer orders these neighbors on its own (name, modified,
+        // created, size, type), so ship the timestamps with the size.
+        return {
+          path: fullPath,
+          size: stats.size,
+          mtimeMs: stats.mtimeMs,
+          birthtimeMs: stats.birthtimeMs
+        };
       } catch (_) {
         return null; // skip unreadable
       }

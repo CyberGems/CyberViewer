@@ -26,6 +26,7 @@ const SUITES = [
   { file: 'test/media-ended-resume-smoke.cjs' },
   { file: 'test/mp3-window-smoke.cjs' },
   { file: 'test/sidebar-caption-smoke.cjs' },
+  { file: 'test/folder-sort-smoke.cjs' },
   { file: 'test/waveform-cache-smoke.cjs' },
   { file: 'test/waveform-settings-smoke.cjs' },
   { file: 'test/waveform-full-smoke.cjs' },

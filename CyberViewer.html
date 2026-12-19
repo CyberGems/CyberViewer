@@ -370,6 +370,28 @@
             </svg>
           </button>
         </div>
+        <div id="sidebar-sort-row">
+          <select id="sidebar-sort-key" class="cfg-select" data-i18n-aria="folder_sort_by" aria-label="Ordenar por">
+            <option value="name" data-i18n="folder_sort_name">Nombre</option>
+            <option value="modified" data-i18n="folder_sort_modified">Modificado</option>
+            <option value="created" data-i18n="folder_sort_created">Creado</option>
+            <option value="size" data-i18n="folder_sort_size">Tamaño</option>
+            <option value="type" data-i18n="folder_sort_type">Tipo</option>
+          </select>
+          <button
+            type="button"
+            class="kbd-btn"
+            id="btn-sort-dir"
+            data-i18n-aria="folder_sort_asc_tip"
+            aria-label="Orden ascendente. Clic para descendente."
+            aria-pressed="false"
+          >
+            <svg class="sidebar-sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5"/>
+              <path d="m7 10 5-5 5 5"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1813,6 +1835,29 @@
               </div>
               <div class="config-row">
                 <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_folder_sort">Orden de archivos en la carpeta</div>
+                  <div class="config-desc" data-i18n="cfg_folder_sort_desc">Cómo se ordenan los archivos en la barra lateral y al avanzar por la carpeta con anterior y siguiente.</div>
+                </div>
+                <select id="cfg-folder-sort" class="cfg-select" data-i18n-aria="cfg_folder_sort" aria-label="Orden de archivos en la carpeta">
+                  <option value="name" data-i18n="folder_sort_name">Nombre</option>
+                  <option value="modified" data-i18n="folder_sort_modified">Modificado</option>
+                  <option value="created" data-i18n="folder_sort_created">Creado</option>
+                  <option value="size" data-i18n="folder_sort_size">Tamaño</option>
+                  <option value="type" data-i18n="folder_sort_type">Tipo</option>
+                </select>
+              </div>
+              <div class="config-row">
+                <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_folder_sort_descending">Orden descendente</div>
+                  <div class="config-desc" data-i18n="cfg_folder_sort_descending_desc">Invierte el orden: de Z a A, del más reciente al más antiguo o del archivo más grande al más pequeño.</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cfg-folder-sort-desc" data-i18n-aria="cfg_folder_sort_descending" aria-label="Orden descendente">
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="config-row">
+                <div class="config-info">
                   <div class="config-name" data-i18n="statusbar">Barra de Estado</div>
                   <div class="config-desc" data-i18n="statusbar_desc">Mostrar información técnica inferior.</div>
                 </div>
@@ -2544,6 +2589,7 @@
 <script src="js/audio-visualizer.js"></script>
 <script src="js/audio-waveform.js"></script>
 <script src="js/youtube-player.js"></script>
+<script src="js/folder-sort.js"></script>
 <script src="js/config-selects.js"></script>
 <script src="js/settings-search.js"></script>
 <script src="js/mp3-tag-editor.js"></script>
