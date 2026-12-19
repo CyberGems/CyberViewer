@@ -439,6 +439,148 @@ app.whenReady().then(async () => {
   assert.equal(audioCard.hasImageLabel, false, 'the audio card no longer mentions an image path');
   await evaluate('hideCustomContextMenu();');
 
+  // ── Properties on a sidebar card opens for that card's file, not the open one ──
+  await evaluate('hideCustomContextMenu();');
+  const propsFromThumb = await evaluate(`
+    const currentBefore = state.images[state.current];
+    const currentIdx = state.currentIdx;
+    const card = [...document.querySelectorAll('#sidebar .thumb-item')]
+      .find(item => parseInt(item.dataset.index, 10) !== currentIdx &&
+        !window.CVFormats.isPlayable(state.images[parseInt(item.dataset.index, 10)]));
+    if (!card) return null;
+    const targetIdx = parseInt(card.dataset.index, 10);
+    const targetIm = state.images[targetIdx];
+    const rect = card.getBoundingClientRect();
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
+      clientX: rect.left + 20, clientY: rect.top + 20 }));
+    await new Promise(r => setTimeout(r, 80));
+    const fileCat = [...document.querySelectorAll('#custom-ctx-menu .menu-cat[data-sub]')]
+      .find(cat => (cat.querySelector(':scope > .menu-label')?.textContent || '').trim() === 'File');
+    if (!fileCat) return { error: 'no File submenu' };
+    fileCat.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 120));
+    const propItem = [...document.querySelectorAll('.menu-item')]
+      .find(btn => btn.offsetParent !== null &&
+        (btn.querySelector('.menu-label')?.textContent || '').trim() === 'Properties');
+    if (!propItem) return { error: 'no Properties item' };
+    propItem.click();
+    const start = Date.now();
+    while (Date.now() - start < 5000) {
+      if ($('modal-properties').classList.contains('active') &&
+          $('props-dims').textContent !== '-' && $('props-size').textContent !== '…') break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    await new Promise(r => setTimeout(r, 200));
+    const preview = $('props-preview');
+    const result = {
+      targetIdx, targetName: targetIm.file.name, targetPath: targetIm.file.path,
+      currentUnchanged: state.images[state.current] === currentBefore && state.current === currentIdx,
+      modalOpen: $('modal-properties').classList.contains('active'),
+      name: $('props-name').textContent,
+      path: $('props-path-base').textContent + $('props-path-extension').textContent,
+      dims: $('props-dims').textContent,
+      index: $('props-index').textContent,
+      size: $('props-size').textContent,
+      previewSrc: preview.getAttribute('src') || '',
+      previewLoaded: preview.complete && preview.naturalWidth > 0
+    };
+    closeModal('modal-properties');
+    await new Promise(r => setTimeout(r, 120));
+    return result;
+  `);
+  console.log('properties from thumb: ' + JSON.stringify(propsFromThumb));
+  assert.ok(propsFromThumb && !propsFromThumb.error, 'the sidebar card menu opens Properties: ' + JSON.stringify(propsFromThumb));
+  assert.equal(propsFromThumb.modalOpen, true, 'Properties modal opens from the sidebar card');
+  assert.equal(propsFromThumb.name, propsFromThumb.targetName, 'Properties shows the right-clicked card file');
+  assert.equal(propsFromThumb.path, propsFromThumb.targetPath, 'Properties shows the card file path');
+  assert.equal(propsFromThumb.dims, '240 × 160 px', 'Properties measures the card image dimensions');
+  assert.equal(propsFromThumb.index, (propsFromThumb.targetIdx + 1) + ' / ' + (await evaluate('return state.images.length;')),
+    'Properties shows the card position in the folder');
+  assert.equal(propsFromThumb.currentUnchanged, true, 'opening Properties from a card does not switch the open image');
+  assert.ok(propsFromThumb.previewLoaded && propsFromThumb.previewSrc.includes('cvlocal://media/'),
+    'the card preview loads from that file: ' + propsFromThumb.previewSrc);
+
+  // ── Properties on an audio card also targets that card's file ──
+  await evaluate('hideCustomContextMenu();');
+  const propsFromAudioCard = await evaluate(`
+    const currentBefore = state.images[state.current];
+    const card = [...document.querySelectorAll('#sidebar .thumb-item')]
+      .find(item => window.CVFormats.isAudio(state.images[parseInt(item.dataset.index, 10)]));
+    if (!card) return null;
+    const rect = card.getBoundingClientRect();
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
+      clientX: rect.left + 20, clientY: rect.top + 20 }));
+    await new Promise(r => setTimeout(r, 80));
+    const propItem = [...document.querySelectorAll('#custom-ctx-menu .menu-item')]
+      .find(btn => btn.offsetParent !== null &&
+        (btn.querySelector('.menu-label')?.textContent || '').trim() === 'Properties');
+    if (!propItem) return { error: 'no Properties item' };
+    propItem.click();
+    const start = Date.now();
+    while (Date.now() - start < 5000) {
+      if ($('modal-properties').classList.contains('active') && $('props-size').textContent !== '…') break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    await new Promise(r => setTimeout(r, 250));
+    const result = {
+      modalOpen: $('modal-properties').classList.contains('active'),
+      name: $('props-name').textContent,
+      previewKind: $('modal-properties').dataset.previewKind,
+      currentUnchanged: state.images[state.current] === currentBefore
+    };
+    closeModal('modal-properties');
+    await new Promise(r => setTimeout(r, 120));
+    return result;
+  `);
+  console.log('properties from audio card: ' + JSON.stringify(propsFromAudioCard));
+  assert.ok(propsFromAudioCard && !propsFromAudioCard.error, 'the audio card menu opens Properties: ' + JSON.stringify(propsFromAudioCard));
+  assert.equal(propsFromAudioCard.modalOpen, true, 'Properties opens from the audio card');
+  assert.equal(propsFromAudioCard.name, 'Track.mp3', 'Properties shows the audio card file');
+  assert.equal(propsFromAudioCard.previewKind, 'audio', 'the audio card opens the audio properties view');
+  assert.equal(propsFromAudioCard.currentUnchanged, true, 'opening audio Properties does not switch the open image');
+
+  // ── The right-clicked card highlight follows the chosen tint ──
+  for (const [theme, accent] of [['cyberviewer', '#a8ff3e'], ['gray', '#c9c9c9'], ['light', '#00d4ff']]) {
+    const highlight = await evaluate(`
+      applyAppearanceTheme('${theme}', '${accent}');
+      hideCustomContextMenu();
+      const card = document.querySelector('#sidebar .thumb-item');
+      const rect = card.getBoundingClientRect();
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
+        clientX: rect.left + 20, clientY: rect.top + 20 }));
+      // The card transitions border and shadow for 200ms; wait for it to settle.
+      await new Promise(r => setTimeout(r, 360));
+      const active = document.querySelector('#sidebar .thumb-item.context-active');
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--cyber-accent)';
+      document.body.appendChild(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      const cs = active ? getComputedStyle(active) : null;
+      const other = [...document.querySelectorAll('#sidebar .thumb-item')].find(el => el !== card);
+      const rgbKey = (color) => (String(color).match(/[\\d.]+/g) || []).slice(0, 3).map(Number).join(',');
+      return { themed: document.documentElement.getAttribute('data-theme'),
+        isCard: active === card,
+        baseWidth: other ? getComputedStyle(other).borderTopWidth : '0px',
+        activeWidth: cs && cs.borderTopWidth,
+        accentVar: cs && cs.getPropertyValue('--cyber-accent').trim(),
+        borderColor: cs && rgbKey(cs.borderColor),
+        boxShadow: cs && cs.boxShadow,
+        expected: rgbKey(expected) };
+    `);
+    console.log('highlight: ' + JSON.stringify({ theme, accent, ...highlight }));
+    assert.equal(highlight.themed, theme, 'theme applied for the highlight check');
+    assert.equal(highlight.isCard, true, theme + '/' + accent + ': the right-clicked card is highlighted');
+    assert.ok(parseFloat(highlight.activeWidth) > parseFloat(highlight.baseWidth),
+      theme + '/' + accent + ': the highlighted card border is thicker');
+    assert.equal(highlight.borderColor, highlight.expected,
+      theme + '/' + accent + ': the right-clicked card border follows the tint');
+    assert.ok(highlight.boxShadow.replace(/\s+/g, '').includes('rgba(' + highlight.expected + ','),
+      theme + '/' + accent + ': the right-clicked card glow follows the tint: ' + highlight.boxShadow);
+    await evaluate('hideCustomContextMenu();');
+  }
+  await evaluate("applyAppearanceTheme('cyberviewer', '#00d4ff');");
+
   // ── Every theme keeps the compact card and its revealed caption readable ──
   const themes = ['cyberviewer', 'gray', 'light'];
   for (const theme of themes) {

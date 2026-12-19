@@ -3141,7 +3141,7 @@ function buildMenuTemplate(type, data) {
       // Media cards copy the file path, not an image path.
       { label: getTxt('menu_copy_file_path'), action: () => { if (filePath) void copyText(filePath); } },
       { label: getTxt('menu_copy_file_name'), action: () => copyFileName(filePath) },
-      { label: getTxt('menu_props'), action: async () => { await openImagePath(filePath); await state.mainImageReady; showPropertiesPanel(filePath); } },
+      { label: getTxt('menu_props'), action: () => { void showPropertiesPanel(filePath); } },
       { label: getTxt((state.settings.app.favorites || []).includes(filePath) ? 'favorite_remove' : 'favorite_add'), action: () => toggleFavoritePath(filePath) },
       // The playable branch returns before the shared thumbnail block, so the
       // card-size toggle is repeated here for audio and video cards.
@@ -13675,6 +13675,7 @@ function showCyberConfirm({ title, message, detail, danger = true, icon, onConfi
 let propsNativePath = null;
 let propsSummaryText = '';
 let propsYoutubePosition = '';
+let propsRequestToken = 0;
 
 function formatYoutubePlaylistPosition(index, count, i18nLang) {
   const current = Math.max(0, Number.isSafeInteger(index) ? index : 0) + 1;
@@ -13842,9 +13843,37 @@ function formatPropsDate(ms, lang) {
   }
 }
 
+/** Find the open-list entry that owns a file path, preferring the current one. */
+function findImageEntryByPath(filePath) {
+  if (!filePath) return null;
+  const norm = (p) => String(p || '').replace(/\//g, '\\').toLowerCase();
+  const target = norm(filePath);
+  if (!target) return null;
+  const current = state.images[state.current];
+  const currentPath = (current && ((current.file && current.file.path) || current.path)) || '';
+  if (currentPath && norm(currentPath) === target) return current;
+  return (state.images || []).find((entry) => {
+    const entryPath = (entry && ((entry.file && entry.file.path) || entry.path)) || '';
+    return entryPath && norm(entryPath) === target;
+  }) || null;
+}
+
 async function showPropertiesPanel(rawPath) {
-  const im = state.images[state.current];
+  // A sidebar card can ask for Properties on its own file without opening it,
+  // so resolve the entry from the requested path before falling back to the
+  // image currently on screen.
+  const requestedPath = typeof rawPath === 'string' ? rawPath.trim() : '';
+  const currentIm = state.images[state.current];
+  let im = requestedPath ? findImageEntryByPath(requestedPath) : null;
+  if (!im && requestedPath) {
+    const fallbackName = requestedPath.split(/[\\/]/).pop() || '';
+    im = { file: { name: fallbackName, path: requestedPath }, url: null, thumbUrl: '', w: 0, h: 0, loaded: false };
+  }
+  if (!im) im = currentIm;
   if (!im) return;
+  const requestToken = ++propsRequestToken;
+  const openedForCurrent = state.images[state.current] === im;
+  const isCurrentEntry = () => state.images[state.current] === im;
 
   const lang = (state.settings && state.settings.app && state.settings.app.language) || 'en';
   const i18nLang = CVI18n.pack();
@@ -13960,12 +13989,17 @@ async function showPropertiesPanel(rawPath) {
     youtubeThumbnail.removeAttribute('src');
   }
 
-  const fpath = (im.file && im.file.path) || im.path || rawPath || '';
+  const fpath = (im.file && im.file.path) || im.path || requestedPath || '';
   const name = (im.file && im.file.name) || (fpath ? fpath.split(/[\\/]/).pop() : '-');
   propsNativePath = youtube ? youtubeLink : fpath;
+  const stillShowing = () => requestToken === propsRequestToken &&
+    Boolean($('modal-properties')?.classList.contains('active')) &&
+    propsNativePath === fpath;
 
-  const w = im.w || mainImg.naturalWidth || 0;
-  const h = im.h || mainImg.naturalHeight || 0;
+  // Only the open image can borrow the viewer's decoded dimensions; another
+  // card's file is measured asynchronously below.
+  let w = im.w || (openedForCurrent ? mainImg.naturalWidth : 0) || 0;
+  let h = im.h || (openedForCurrent ? mainImg.naturalHeight : 0) || 0;
   const ext = name.includes('.') ? name.split('.').pop().toUpperCase() : '';
   const mime = mimeFromPath(name || fpath);
   const mediaSection = $('props-dims').closest('.props-section');
@@ -13979,9 +14013,10 @@ async function showPropertiesPanel(rawPath) {
   for (const id of ['props-dims', 'props-ratio', 'props-mp']) $(id).closest('.props-row').style.display = audio || youtube ? 'none' : '';
   $('props-duration-row').hidden = !audio;
   $('props-duration').textContent = audio && Number.isFinite(im.duration) ? window.CVFormats.formatTime(im.duration) : '-';
-  const ratio = formatAspectRatio(w, h);
-  const mp = formatMegapixels(w, h);
-  const idx = state.current >= 0 ? (state.current + 1) : 0;
+  let ratio = formatAspectRatio(w, h);
+  let mp = formatMegapixels(w, h);
+  const entryIndex = state.images.indexOf(im);
+  const idx = entryIndex >= 0 ? (entryIndex + 1) : (state.current >= 0 ? (state.current + 1) : 0);
   const total = state.images.length || 0;
   const favs = (state.settings && state.settings.app && state.settings.app.favorites) || [];
   const isFav = !!(fpath && favs.includes(fpath));
@@ -14002,7 +14037,7 @@ async function showPropertiesPanel(rawPath) {
   if ($('props-ratio')) $('props-ratio').textContent = ratio;
   if ($('props-mp')) $('props-mp').textContent = mp;
   if ($('props-index')) {
-    $('props-index').textContent = youtube ? position : total ? (idx + ' / ' + total) : '-';
+    $('props-index').textContent = youtube ? position : (total && idx) ? (idx + ' / ' + total) : '-';
   }
   if ($('props-fav')) {
     $('props-fav').textContent = isFav
@@ -14038,7 +14073,12 @@ async function showPropertiesPanel(rawPath) {
     preview.onload = null;
     preview.classList.toggle('props-preview--audio', audio);
     preview.classList.toggle('props-preview--video', video);
-    const previewUrl = youtube ? '' : audio ? 'assets/audio-thumbnail.svg' : video ? im.thumbUrl : mainImg.getAttribute('src');
+    const currentPreviewUrl = openedForCurrent ? mainImg.getAttribute('src') : '';
+    const filePreviewUrl = fpath ? mediaUrl(fpath, im.diskRevision || null) : '';
+    const previewUrl = youtube ? ''
+      : audio ? 'assets/audio-thumbnail.svg'
+      : video ? im.thumbUrl
+      : (currentPreviewUrl || filePreviewUrl || im.thumbUrl || '');
     if (video) {
       preview.onerror = () => {
         if ($('modal-properties').dataset.previewKind !== 'video') return;
@@ -14107,6 +14147,63 @@ async function showPropertiesPanel(rawPath) {
   openModal('modal-properties');
   if (youtube) return;
 
+  // A card that is not the open image has not been decoded yet, so its
+  // dimensions, duration and cover are read here from the file itself.
+  // Fresh size / dates are read from disk below; the probes reuse them when
+  // they resolve to rebuild the summary with the measured dimensions.
+  let size = im.size;
+  let modified = null;
+  let created = null;
+  const applyProbedDimensions = (nextW, nextH) => {
+    if (!(nextW > 0 && nextH > 0)) return;
+    w = nextW;
+    h = nextH;
+    ratio = formatAspectRatio(w, h);
+    mp = formatMegapixels(w, h);
+    im.w = nextW;
+    im.h = nextH;
+    if ($('props-dims')) $('props-dims').textContent = nextW + ' × ' + nextH + ' px';
+    if ($('props-ratio')) $('props-ratio').textContent = ratio;
+    if ($('props-mp')) $('props-mp').textContent = mp;
+    if ($('props-readout')) {
+      $('props-readout').hidden = audio;
+      $('props-readout').textContent = nextW + ' × ' + nextH + ' PX  ·  ' + ratio + '  ·  ' + mp;
+    }
+    propsSummaryText = buildSummary(size, created, modified);
+  };
+  const probeUrl = fpath ? mediaUrl(fpath, im.diskRevision || null) : '';
+  if (probeUrl) {
+    if (!audio && !video && !(w > 0 && h > 0)) {
+      const probe = new Image();
+      probe.onload = () => {
+        if (!stillShowing()) return;
+        applyProbedDimensions(probe.naturalWidth, probe.naturalHeight);
+      };
+      probe.src = probeUrl;
+    } else if (video && !(w > 0 && h > 0)) {
+      const probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.muted = true;
+      probe.onloadedmetadata = () => {
+        if (!stillShowing()) return;
+        applyProbedDimensions(probe.videoWidth, probe.videoHeight);
+      };
+      probe.src = probeUrl;
+    } else if (audio && !Number.isFinite(im.duration)) {
+      const probe = document.createElement('audio');
+      probe.preload = 'metadata';
+      probe.onloadedmetadata = () => {
+        const duration = probe.duration;
+        if (!Number.isFinite(duration)) return;
+        im.duration = duration;
+        if (!stillShowing()) return;
+        if ($('props-duration')) $('props-duration').textContent = window.CVFormats.formatTime(duration);
+        propsSummaryText = buildSummary(size, created, modified);
+      };
+      probe.src = probeUrl;
+    }
+  }
+
   if ((audio || video) && isElectron && fpath && window.electronAPI.getThumbnail) {
     window.electronAPI.getThumbnail(fpath, { priority: true, coverArt: audio }).then(thumbUrl => {
       if (!thumbUrl) return;
@@ -14114,8 +14211,8 @@ async function showPropertiesPanel(rawPath) {
         im.thumbUrl = thumbUrl;
         recordCachedThumb(fpath, thumbUrl);
       }
-      if (!$('modal-properties').classList.contains('active') || propsNativePath !== fpath ||
-          state.images[state.current] !== im || $('modal-properties').dataset.previewKind !== (audio ? 'audio' : 'video')) return;
+      if (!stillShowing() || (openedForCurrent && !isCurrentEntry()) ||
+          $('modal-properties').dataset.previewKind !== (audio ? 'audio' : 'video')) return;
       if (isMp3 && window.CVMp3TagEditor?.isActive()) return;
       preview.src = thumbUrl;
       preview.style.display = '';
@@ -14123,9 +14220,6 @@ async function showPropertiesPanel(rawPath) {
   }
 
   // Fresh size / dates from disk
-  let size = im.size;
-  let modified = null;
-  let created = null;
   if (isElectron && fpath && window.electronAPI.getFileInfo) {
     try {
       const info = await window.electronAPI.getFileInfo(fpath);
@@ -14140,7 +14234,7 @@ async function showPropertiesPanel(rawPath) {
       }
     } catch (_) { /* keep fallbacks */ }
   }
-  if (!$('modal-properties') || !$('modal-properties').classList.contains('active') || propsNativePath !== fpath) {
+  if (!stillShowing() || (openedForCurrent && !isCurrentEntry())) {
     return;
   }
   if ($('props-size')) {
@@ -14208,8 +14302,8 @@ async function showPropertiesPanel(rawPath) {
       audioCodecRow.hidden = false;
     }
     window.electronAPI.getVideoAudioCodec(fpath).then(result => {
-      if (!result || !result.ok || !$('modal-properties').classList.contains('active') || propsNativePath !== fpath ||
-          state.images[state.current] !== im || $('modal-properties').dataset.previewKind !== 'video') return;
+      if (!result || !result.ok || !stillShowing() || (openedForCurrent && !isCurrentEntry()) ||
+          $('modal-properties').dataset.previewKind !== 'video') return;
       im.audioProbe = result.codec ? 'available' : 'unavailable';
       im.audioCodec = result.codec;
       audioCodecValue.textContent = result.codec || CVI18n.t('props_no_audio');
