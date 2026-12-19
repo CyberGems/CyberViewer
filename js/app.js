@@ -501,7 +501,6 @@ const MENU_ICON_BY_I18N = {
   menu_favorite: 'star', menu_favs_view: 'star', menu_favs_close: 'star',
   menu_favorites: 'star', menu_favorite_add: 'star', menu_favorite_remove: 'star',
   menu_go_start: 'skip-start', menu_go_end: 'skip-end',
-  menu_hide_session: 'eye-off', menu_restore_hidden: 'eye',
   menu_maximize: 'maximize', menu_autohide_nav: 'eye-off',
   menu_set_wallpaper: 'monitor',
   wallpaper_style_fill: 'maximize', wallpaper_style_fit: 'fit',
@@ -1609,39 +1608,32 @@ function setWelcomeRecentsCollapsed(collapsed) {
   renderWelcomeRecents();
 }
 
-function renderWelcomeRecents() {
-  const panel = $('welcome-recents');
-  const expand = $('btn-welcome-recents-expand');
-  const list = $('welcome-recents-list');
-  if (!panel || !expand || !list) return;
-  const entries = getRecentFiles().filter(item => typeof item === 'string' && item);
-  syncRecentThumbCache(entries);
-  if (!entries.length) {
-    panel.hidden = true;
-    expand.hidden = true;
-    recentThumbNodes.clear();
-    list.replaceChildren();
-    welcomeRecentsSignature = '';
-    return;
-  }
-  const signature = entries.map(entry => entry + '\t' + (getRecentLabels()[entry] || '')).join('\n') +
-    '\n' + (welcomeRecentsCollapsed ? 'collapsed' : 'expanded');
-  if (signature === welcomeRecentsSignature) {
-    hydrateRecentThumbs(entries);
-    return;
-  }
-  welcomeRecentsSignature = signature;
-  panel.hidden = welcomeRecentsCollapsed;
-  expand.hidden = !welcomeRecentsCollapsed;
-  const collapse = $('btn-welcome-recents-collapse');
-  if (collapse) collapse.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
-  expand.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
-  const count = String(entries.length);
-  if ($('welcome-recents-count')) $('welcome-recents-count').textContent = count;
-  if ($('welcome-recents-expand-count')) $('welcome-recents-expand-count').textContent = count;
+let welcomeRecentsTab = 'files';
 
-  recentThumbNodes.clear();
+/** Closed tabs, most recently closed first, with their model index. */
+function closedTabEntries() {
+  const closed = window.CVWorkspace?.model?.closed || [];
+  return closed.map((tab, index) => ({ tab, index })).reverse();
+}
+
+function closedTabPath(tab) {
+  return tab?.image?.file?.path || '';
+}
+
+function closedTabName(tab) {
+  return tab?.image?.file?.name || fileNameFromPath(closedTabPath(tab));
+}
+
+function welcomeRecentsEmptyItem(text) {
+  const item = document.createElement('li');
+  item.className = 'welcome-recents-empty';
+  item.textContent = text;
+  return item;
+}
+
+function renderRecentFileEntries(list, entries) {
   const fragment = document.createDocumentFragment();
+  if (!entries.length) fragment.append(welcomeRecentsEmptyItem(CVI18n.t('menu_recent_empty')));
   for (const entryPath of entries) {
     const entry = document.createElement('li');
     entry.className = 'welcome-recents-entry';
@@ -1680,7 +1672,98 @@ function renderWelcomeRecents() {
     fragment.append(entry);
   }
   list.replaceChildren(fragment);
-  hydrateRecentThumbs(entries);
+}
+
+function renderClosedTabEntries(list, closed) {
+  const fragment = document.createDocumentFragment();
+  if (!closed.length) fragment.append(welcomeRecentsEmptyItem(CVI18n.t('welcome_recents_closed_empty')));
+  for (const { tab } of closed) {
+    const entry = document.createElement('li');
+    entry.className = 'welcome-recents-entry';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'welcome-recents-item';
+
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'welcome-recents-item-icon';
+    iconWrap.setAttribute('aria-hidden', 'true');
+    const iconName = recentEntryIcon(closedTabPath(tab));
+    iconWrap.dataset.mediaType = iconName;
+    const icon = iconSvg(iconName);
+    if (icon) iconWrap.append(icon);
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'welcome-recents-item-text';
+    const nameNode = document.createElement('span');
+    nameNode.className = 'welcome-recents-item-name';
+    nameNode.textContent = closedTabName(tab);
+    const pathNode = document.createElement('span');
+    pathNode.className = 'welcome-recents-item-path';
+    pathNode.textContent = closedTabPath(tab);
+    textWrap.append(nameNode, pathNode);
+    button.append(iconWrap, textWrap);
+    ttBind(button);
+    setCyberTooltipWhenTruncated(button, closedTabPath(tab), pathNode, { portaled: true });
+    button.addEventListener('click', () => {
+      const index = window.CVWorkspace?.model?.closed.indexOf(tab) ?? -1;
+      if (index >= 0) void window.CVWorkspace.reopenClosed(index);
+    });
+    entry.append(button);
+    fragment.append(entry);
+  }
+  list.replaceChildren(fragment);
+}
+
+function renderWelcomeRecents() {
+  const panel = $('welcome-recents');
+  const expand = $('btn-welcome-recents-expand');
+  const list = $('welcome-recents-list');
+  if (!panel || !expand || !list) return;
+  const entries = getRecentFiles().filter(item => typeof item === 'string' && item);
+  const closed = closedTabEntries();
+  syncRecentThumbCache(entries);
+  if (!entries.length && !closed.length) {
+    panel.hidden = true;
+    expand.hidden = true;
+    recentThumbNodes.clear();
+    list.replaceChildren();
+    welcomeRecentsSignature = '';
+    return;
+  }
+  const signature = [
+    entries.map(entry => entry + '\t' + (getRecentLabels()[entry] || '')).join('\n'),
+    closed.map(({ tab }) => [tab.id, closedTabName(tab), closedTabPath(tab)].join('\t')).join('\n'),
+    welcomeRecentsTab,
+    welcomeRecentsCollapsed ? 'collapsed' : 'expanded'
+  ].join('\n--\n');
+  if (signature === welcomeRecentsSignature) {
+    hydrateRecentThumbs(entries);
+    return;
+  }
+  welcomeRecentsSignature = signature;
+  panel.hidden = welcomeRecentsCollapsed;
+  expand.hidden = !welcomeRecentsCollapsed;
+  const collapse = $('btn-welcome-recents-collapse');
+  if (collapse) collapse.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
+  expand.setAttribute('aria-expanded', String(!welcomeRecentsCollapsed));
+
+  const showClosed = welcomeRecentsTab === 'closed';
+  const count = String(showClosed ? closed.length : entries.length);
+  if ($('welcome-recents-count')) $('welcome-recents-count').textContent = count;
+  if ($('welcome-recents-expand-count')) $('welcome-recents-expand-count').textContent = count;
+  document.querySelectorAll('[data-recents-tab]').forEach(btn => {
+    const active = btn.dataset.recentsTab === welcomeRecentsTab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  recentThumbNodes.clear();
+  if (showClosed) {
+    renderClosedTabEntries(list, closed);
+  } else {
+    renderRecentFileEntries(list, entries);
+    hydrateRecentThumbs(entries);
+  }
 }
 
 /** Copy text and report the real outcome. Awaiting the clipboard promise is
@@ -2007,7 +2090,7 @@ async function startBackgroundScan() {
   const pending = [];
   for (const idx of order) {
     const im = state.images[idx];
-    if (!im || im.hidden || !im.file?.path) continue;
+    if (!im || !im.file?.path) continue;
     if (im.thumbUrl) {
       const imgEl = sidebar.querySelector(`.thumb-item[data-index="${idx}"] .thumb-static`);
       if (imgEl && imgEl.style.opacity === '0') {
@@ -2177,7 +2260,7 @@ function updateSidebarFolderHeader() {
   if (cur && cur.file && cur.file.path) {
     filePath = cur.file.path;
   } else {
-    const first = state.images.find((im) => im && !im.hidden && im.file && im.file.path);
+    const first = state.images.find((im) => im && im.file && im.file.path);
     if (first) filePath = first.file.path;
   }
 
@@ -2202,7 +2285,7 @@ function updateSidebarFolderHeader() {
 function updateCenterBtnVisibility() {
   const navRow = $('sidebar-nav-row');
   const btn = $('btn-center');
-  const count = (state.images || []).filter(im => im && !im.hidden).length;
+  const count = (state.images || []).length;
   const hasNavigation = count > 1;
   if (navRow) navRow.style.display = hasNavigation ? '' : 'none';
   if (btn) btn.style.display = hasNavigation ? '' : 'none';
@@ -2428,7 +2511,7 @@ function buildSidebar() {
   v.end = -1;
 
   const entries = [];
-  state.images.forEach((im, i) => { if (!im.hidden) entries.push([im, i]); });
+  state.images.forEach((im, i) => entries.push([im, i]));
   v.entries = entries;
   v.position = new Map(entries.map(([, i], pos) => [i, pos]));
   const hasImages = entries.length > 0;
@@ -3147,6 +3230,8 @@ function buildMenuTemplate(type, data) {
         icon: 'play',
         label: getTxt(window.CVFormats.isAudio(data.path || state.images[state.current]) ? 'audio_label' : 'video_label'),
         subtitle: fileNameFromPath(filePath || ''),
+        subtitleFilename: fileNameFromPath(filePath || ''),
+        subTitleAttr: filePath || '',
         actions: [
           { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), action: () => { if (filePath) void copyText(filePath); } },
           { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: !!filePath, action: () => { if (filePath) void showPropertiesPanel(filePath); } },
@@ -3158,11 +3243,7 @@ function buildMenuTemplate(type, data) {
         shortcut: 'Space', action: () => void window.CVVideo.toggle() }] : []),
       { label: getTxt('tabs_open_new'), action: () => openImagePath(filePath) },
       { label: getTxt('menu_show'), action: () => window.electronAPI.showItemInFolder(filePath) },
-      // Media cards copy the file path, not an image path.
-      { label: getTxt('menu_copy_file_path'), action: () => { if (filePath) void copyText(filePath); } },
       { label: getTxt('menu_copy_file_name'), action: () => copyFileName(filePath) },
-      { label: getTxt('menu_props'), action: () => { void showPropertiesPanel(filePath); } },
-      { label: getTxt((state.settings.app.favorites || []).includes(filePath) ? 'favorite_remove' : 'favorite_add'), action: () => toggleFavoritePath(filePath) },
       // The playable branch returns before the shared thumbnail block, so the
       // card-size toggle is repeated here for audio and video cards.
       ...(type === 'thumb' ? [{
@@ -3170,14 +3251,11 @@ function buildMenuTemplate(type, data) {
         type: 'checkbox',
         checked: state.settings.app.compactSidebarCards === true,
         action: () => setCompactSidebarCards(state.settings.app.compactSidebarCards !== true)
-      }] : []),
-      { type: 'separator' },
-      { label: getTxt('menu_trash'), danger: true, action: () => executeAction({ action: 'request-delete', index: data.index ?? state.current, path: filePath }) }
+      }] : [])
     ];
   }
 
   if (type === 'thumb') {
-    const hiddenCount = state.images.filter(im => im.hidden).length;
     const isFavThumb = !!(state.settings.app.favorites && data.path && state.settings.app.favorites.includes(data.path));
     const thumbName = data.path ? fileNameFromPath(data.path) : '';
     const thumbIdx = (data.index !== undefined) ? `#${data.index + 1}` : '';
@@ -3209,10 +3287,6 @@ function buildMenuTemplate(type, data) {
         isSub: true,
         items: [
           {
-            label: getTxt('menu_copy'),
-            action: () => window.electronAPI.copyImage(data.path)
-          },
-          {
             label: getTxt('menu_show'),
             action: () => window.electronAPI.showItemInFolder(data.path)
           },
@@ -3227,12 +3301,6 @@ function buildMenuTemplate(type, data) {
             enabled: !!data.path,
             visible: !!data.path,
             action: () => copyFileName(data.path)
-          },
-          {
-            label: getTxt('menu_props'),
-            enabled: !!data.path,
-            visible: !!data.path,
-            action: () => showPropertiesPanel(data.path)
           }
         ]
       },
@@ -3274,12 +3342,6 @@ function buildMenuTemplate(type, data) {
           {
             label: getTxt('menu_go_end'),
             action: () => goToBoundary('end')
-          },
-          { type: 'separator' },
-          {
-            label: isFavThumb ? getTxt('favorite_remove') : getTxt('favorite_add'),
-            icon: 'star',
-            action: () => toggleFavoritePath(data.path)
           }
         ]
       },
@@ -3291,17 +3353,6 @@ function buildMenuTemplate(type, data) {
       },
       { type: 'separator' },
       {
-        label: getTxt('menu_hide_session'),
-        action: () => executeAction({ action: 'remove-from-list', index: data.index })
-      },
-      {
-        label: getTxt('menu_restore_hidden', hiddenCount),
-        enabled: hiddenCount > 0,
-        visible: hiddenCount > 0,
-        action: () => executeAction({ action: 'restore-hidden' })
-      },
-      { type: 'separator' },
-      {
         label: getTxt('menu_trash'),
         shortcut: 'Del',
         danger: true,
@@ -3309,7 +3360,6 @@ function buildMenuTemplate(type, data) {
       }
     ];
   } else if (type === 'image') {
-    const hiddenCount = state.images.filter(im => im.hidden).length;
     const imgName = data.path ? fileNameFromPath(data.path) : (state.images[data.index]?.file?.name || '');
     return [
       {
@@ -3403,12 +3453,6 @@ function buildMenuTemplate(type, data) {
             label: getTxt('menu_flip_v'),
             shortcut: 'Shift+H',
             action: () => flipImage('v')
-          },
-          { type: 'separator' },
-          {
-            label: isFav ? getTxt('favorite_remove') : getTxt('favorite_add'),
-            shortcut: 'F',
-            action: () => toggleFavorite()
           }
         ]
       },
@@ -3439,11 +3483,6 @@ function buildMenuTemplate(type, data) {
       },
       { type: 'separator' },
       {
-        label: getTxt('menu_copy'),
-        shortcut: 'Ctrl+C',
-        action: () => copyToClipboard()
-      },
-      {
         label: getTxt('menu_copy_path'),
         enabled: !!data.path,
         visible: !!data.path,
@@ -3460,29 +3499,12 @@ function buildMenuTemplate(type, data) {
         shortcut: 'Ctrl+V',
         action: () => pasteFromClipboard()
       },
-      {
-        label: getTxt('menu_trash'),
-        shortcut: 'Del',
-        danger: true,
-        action: () => executeAction({ action: 'request-delete', index: data.index, path: data.path })
-      },
       { type: 'separator' },
       {
         label: getTxt('menu_open_containing_folder'),
         enabled: !!data.path,
         visible: !!data.path,
         action: () => window.electronAPI.openContainingFolder(data.path)
-      },
-      {
-        label: getTxt('menu_props'),
-        shortcut: 'P',
-        action: () => showPropertiesPanel(data.path)
-      },
-      {
-        label: getTxt('menu_restore_hidden', hiddenCount),
-        enabled: hiddenCount > 0,
-        visible: hiddenCount > 0,
-        action: () => executeAction({ action: 'restore-hidden' })
       }
     ];
   } else if (type === 'slideshow') {
@@ -3502,12 +3524,6 @@ function buildMenuTemplate(type, data) {
           { id: 'stop', icon: 'stop', label: getTxt('ctx_action_stop'), danger: true, action: () => stopSlideshow({ keepFullscreen: true }) }
         ]
       },
-      {
-        label: state.slideshowPlaying ? getTxt('menu_slideshow_pause') : getTxt('menu_slideshow_resume'),
-        shortcut: 'Space',
-        action: () => toggleSlideshowPlay()
-      },
-      { type: 'separator' },
       {
         label: getTxt('menu_prev'),
         shortcut: 'Backspace',
@@ -3531,11 +3547,6 @@ function buildMenuTemplate(type, data) {
         action: () => cycleSlideshowInterval()
       },
       { type: 'separator' },
-      {
-        label: getTxt('menu_slideshow_stop'),
-        shortcut: 'Esc',
-        action: () => stopSlideshow({ keepFullscreen: true })
-      },
       {
         label: getTxt('menu_slideshow_exit'),
         icon: 'quit',
@@ -3568,12 +3579,6 @@ function buildMenuTemplate(type, data) {
           action: () => closeImage()
         }
       ] : []),
-      { type: 'separator' },
-      {
-        label: getTxt('menu_paste'),
-        shortcut: 'Ctrl+V',
-        action: () => pasteFromClipboard()
-      },
       { type: 'separator' },
       {
         label: getTxt('menu_view'),
@@ -3752,6 +3757,13 @@ function renderMenuTemplate(container, template) {
         tag.append(tagBase, tagExt);
       } else {
         tag.textContent = item.label;
+      }
+      if (item.labelTitleAttr) {
+        // The full path is one hover away instead of taking header space.
+        setCyberTooltip(tag, item.labelTitleAttr);
+        tag.classList.add('tt-portaled');
+        tag.dataset.tooltipSide = 'right';
+        ttBind(tag);
       }
       main.appendChild(tag);
 
@@ -3990,34 +4002,6 @@ function executeAction(data) {
     return;
   }
   switch (data.action) {
-    case 'remove-from-list':
-      if (data.index !== undefined) {
-        const removed = state.images[data.index];
-        removed.hidden = true;
-        
-        const visible = state.images.filter(im => !im.hidden);
-        if (visible.length === 0) {
-          closeImage();
-        } else {
-          // Buscar siguiente visible
-          let next = data.index;
-          while(next < state.images.length && state.images[next].hidden) next++;
-          if (next >= state.images.length) {
-             next = data.index;
-             while(next >= 0 && state.images[next].hidden) next--;
-          }
-          
-          buildSidebar();
-          showImage(next, null);
-          showToast((CVI18n.pack().toast_hidden || 'HIDDEN: ') + removed.file.name.toUpperCase());
-        }
-      }
-      break;
-    case 'restore-hidden':
-      state.images.forEach(im => im.hidden = false);
-      buildSidebar();
-      showToast(CVI18n.pack().toast_restored, 'success');
-      break;
     case 'go-start':
       goToBoundary('start');
       break;
@@ -7043,7 +7027,7 @@ function slideshowAdvance(dir, opts = {}) {
     }
     idx = candidate;
     const im = state.images[idx];
-    if (im && !im.hidden && !window.CVFormats.isPlayable(im)) {
+    if (im && !window.CVFormats.isPlayable(im)) {
       state.viewMode = 'fit';
       showImage(idx, dir > 0 ? 'left' : 'right');
       if (state.slideshowPlaying) scheduleSlideshowTick();
@@ -7292,7 +7276,7 @@ function cycleSlideshowInterval() {
 
 // ── UI UPDATES ──
 function visibleImageCount() {
-  return state.images.filter(im => !im.hidden).length;
+  return state.images.length;
 }
 
 function updateNavVisibility() {
@@ -8358,6 +8342,13 @@ if ($('btn-welcome-recents-expand')) {
     $('btn-welcome-recents-collapse')?.focus();
   });
 }
+document.querySelectorAll('[data-recents-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    welcomeRecentsTab = btn.dataset.recentsTab === 'closed' ? 'closed' : 'files';
+    welcomeRecentsSignature = '';
+    renderWelcomeRecents();
+  });
+});
 const btnDropPaste = $('btn-drop-paste');
 if (btnDropPaste) {
   btnDropPaste.addEventListener('click', () => {

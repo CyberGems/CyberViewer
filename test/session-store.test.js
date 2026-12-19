@@ -47,7 +47,7 @@ describe('workspace session persistence', () => {
     const { store } = fixture(t);
     store.write({ version: 1, activeId: 'tab-2', tabs: [
       { id: 'tab-1', path: 'C:/one.png', name: 'one.png' },
-      { id: 'tab-2', welcome: true, source: 'welcome', view: {}, hiddenPaths: [], scrollTop: 0, sidebarOpen: null }
+      { id: 'tab-2', welcome: true, source: 'welcome', view: {}, scrollTop: 0, sidebarOpen: null }
     ] });
     const result = store.read();
     assert.equal(result.ok, true);

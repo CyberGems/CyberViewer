@@ -183,11 +183,13 @@ describe('tab bar ui', () => {
     assert.match(tabsCss, /\.tab-bar-nav-btn:focus-visible/);
   });
 
-  it('builds a tab-bar menu with new/find tab, reopen and close all', () => {
+  it('builds a tab-bar menu with a header, find tab and reopen', () => {
     assert.match(workspace, /function barMenu\(\) \{/);
     assert.match(workspace, /barMenu, clearPreloads/);
     assert.match(appJs, /if \(type === 'tab-bar'\) return window\.CVWorkspace\.barMenu\(\);/);
-    assert.match(workspace, /\{ label: text\('tabs_new'\), shortcut: 'Ctrl\+T', icon: 'tab-new', action: \(\) => void openWelcomeTab\(\) \}/);
+    // Actions moved into the menu header; the list no longer repeats them.
+    assert.match(workspace, /type: 'header',[\s\S]*?actions: \[[\s\S]*?id: 'new'[\s\S]*?id: 'close-all'/);
+    assert.doesNotMatch(workspace, /\{ label: text\('tabs_new'\), shortcut: 'Ctrl\+T'/);
     assert.match(workspace, /\{ label: text\('tabs_list_tip'\), shortcut: 'Ctrl\+K', icon: 'search', enabled: model\.tabs\.length > 0, action: toggleTabSwitcher \}/);
     assert.match(workspace, /\{ label: text\('tabs_reopen'\), shortcut: 'Ctrl\+Shift\+T', icon: 'restore', enabled: model\.closed\.length > 0, action: reopen \}/);
     assert.match(appJs, /'search': '<circle cx="11" cy="11" r="7"\/><path d="m21 21-4\.3-4\.3"\/>'/);
@@ -195,14 +197,15 @@ describe('tab bar ui', () => {
 
   it('adds a favorite toggle for file tabs to the tab context menu', () => {
     assert.match(workspace, /const filePath = tab\?\.image\?\.file\?\.path \|\| null;/);
-    assert.match(workspace, /label: text\(favorite \? 'favorite_remove' : 'favorite_add'\), icon: 'star'/);
+    assert.match(workspace, /label: text\('ctx_action_favorite'\)[\s\S]*?active: favorite/);
     assert.match(workspace, /window\.toggleFavoritePath && window\.toggleFavoritePath\(filePath\)/);
   });
 
-  it('adds copy name, copy path, show in Explorer and close-left actions to the tab context menu', () => {
+  it('adds copy name, show in Explorer and close-left actions to the tab context menu', () => {
     assert.match(workspace, /label: text\('menu_copy_file_name'\), icon: 'file', action: copyTabName/);
     assert.match(workspace, /window\.copyFileName\(localPath\)/);
-    assert.match(workspace, /label: text\('menu_copy_file_path'\), icon: 'copy', action: copyTabPath/);
+    // Copy path lives in the header action strip now.
+    assert.match(workspace, /icon: 'copy',[\s\S]*?action: copyTabPath/);
     assert.match(workspace, /label: text\('menu_show'\), icon: 'folder-open', action: \(\) => window\.electronAPI\?\.showItemInFolder\?\.\(localPath\)/);
     assert.match(workspace, /label: text\('tabs_close_left'\), icon: 'x', enabled: index > 0,/);
     assert.match(workspace, /closeTabs\(model\.tabs\.slice\(0, index\)\.map\(tab => tab\.id\)\)/);

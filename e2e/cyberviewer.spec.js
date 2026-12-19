@@ -950,6 +950,12 @@ test('context menu header actions follow the theme and run from the keyboard', a
     await expect(menu).toHaveClass(/\bopen\b/);
     await expect(menu.locator('.menu-header-action')).toHaveCount(4);
     await expect(menu.locator('.menu-header-action[data-action-id="props"]')).toBeEnabled();
+    // The close action is a normal action, not a destructive one.
+    await expect(menu.locator('.menu-header-action[data-action-id="close"]')).not.toHaveClass(/is-danger/);
+    // The path moved from the header row to the title's hover tooltip.
+    await expect(menu.locator('.menu-header-tag'))
+      .toHaveAttribute('data-tooltip', path.join(dataDir, 'actions-folder', longName));
+    await expect(menu.locator('.menu-header-sub')).toHaveCount(0);
 
     // A long file name shrinks on its base, never on the extension, and never
     // pushes the path out of the header.
@@ -1058,6 +1064,50 @@ test('window chrome tooltips stay inside the window', async () => {
       expect(box.bottom, `"${name}" tooltip bottom edge`).toBeLessThanOrEqual(viewport.height);
     }
     expect(measured).toBeGreaterThan(5);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('recently closed tabs are listed and reopen from the Recents panel', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'closed-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'en',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'closed-folder'), 'one.png');
+    await page.evaluate(() => window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId]));
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(1);
+
+    const closedTab = page.locator('#welcome-recents-tab-closed');
+    await expect(closedTab).toBeVisible();
+    await closedTab.click();
+    await expect(closedTab).toHaveAttribute('aria-selected', 'true');
+    const entries = page.locator('#welcome-recents-list .welcome-recents-entry');
+    await expect(entries).toHaveCount(1);
+    await expect(entries.first()).toContainText('one.png');
+
+    await entries.first().locator('button').click();
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.name)).toBe('one.png');
 
     expect(pageErrors).toEqual([]);
   } finally {

@@ -71,7 +71,7 @@
       if (!tab) {
         if (this.tabs.length >= MAX_TABS) throw new Error('TAB_LIMIT');
         tab = { id: `tab-${this.nextId++}`, image, view: cleanView(view), source,
-          hiddenPaths: [], scrollTop: 0, sidebarOpen: null };
+          scrollTop: 0, sidebarOpen: null };
         this.tabs.push(tab);
       }
       if (activate) this.activeId = tab.id;
@@ -83,7 +83,7 @@
     openWelcome({ activate = true } = {}) {
       if (this.tabs.length >= MAX_TABS) throw new Error('TAB_LIMIT');
       const tab = { id: `tab-${this.nextId++}`, image: null, welcome: true, view: cleanView(),
-        source: 'welcome', hiddenPaths: [], scrollTop: 0, sidebarOpen: null };
+        source: 'welcome', scrollTop: 0, sidebarOpen: null };
       this.tabs.push(tab);
       if (activate) this.activeId = tab.id;
       return tab;
@@ -106,11 +106,15 @@
       return tab;
     }
     reopen() {
-      const tab = this.closed.pop();
+      return this.reopenAt(this.closed.length - 1);
+    }
+    reopenAt(index) {
+      const tab = this.closed[index];
       if (!tab) return null;
+      this.closed.splice(index, 1);
       const existing = tab.reopenAsDuplicate ? null : this.findPath(tab.image.file.path);
       if (existing) { this.activeId = existing.id; return existing; }
-      if (this.tabs.length >= MAX_TABS) { this.closed.push(tab); throw new Error('TAB_LIMIT'); }
+      if (this.tabs.length >= MAX_TABS) { this.closed.splice(index, 0, tab); throw new Error('TAB_LIMIT'); }
       this.tabs.push(tab);
       this.activeId = tab.id;
       return tab;
@@ -136,10 +140,10 @@
     snapshot() {
       const tabs = this.tabs.map(tab => tab.welcome
         ? { id: tab.id, welcome: true, view: cleanView(tab.view), source: 'welcome',
-          hiddenPaths: [], scrollTop: 0, sidebarOpen: null }
+          scrollTop: 0, sidebarOpen: null }
         : { id: tab.id, path: tab.image.file.path || null, draftId: tab.image.draftId || null,
           name: tab.image.file.name, view: cleanView(tab.view), source: tab.source,
-          hiddenPaths: tab.hiddenPaths, scrollTop: tab.scrollTop,
+          scrollTop: tab.scrollTop,
           sidebarOpen: typeof tab.sidebarOpen === 'boolean' ? tab.sidebarOpen : null,
           ...(tab.source === 'favorites' ? {
             favoritesReturnId: typeof tab.favoritesReturnId === 'string' ? tab.favoritesReturnId : null,
