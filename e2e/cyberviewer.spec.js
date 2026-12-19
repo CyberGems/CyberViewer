@@ -780,6 +780,10 @@ test('sidebar controls keep one height and their tooltips stay inside the window
     expect(count).toBeGreaterThanOrEqual(4);
     const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     await page.bringToFront();
+    // A throttled CI renderer can freeze the tooltip's opacity transition at 0
+    // even while :hover matches. Drop only that transition: this check
+    // measures geometry, not the fade.
+    await page.addStyleTag({ content: '.cyber-tooltip:hover::after, .cyber-tooltip:hover::before { transition: none !important; }' });
     for (let i = 0; i < count; i++) {
       const control = controls.nth(i);
       await control.hover();
@@ -1041,6 +1045,7 @@ test('window chrome tooltips stay inside the window', async () => {
     const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     let measured = 0;
     await page.bringToFront();
+    await page.addStyleTag({ content: '.cyber-tooltip:hover::after, .cyber-tooltip:hover::before { transition: none !important; }' });
     for (let i = 0; i < count; i++) {
       const control = controls.nth(i);
       const name = await control.evaluate(el => el.id || el.getAttribute('aria-label') || el.dataset.tooltip || el.tagName);

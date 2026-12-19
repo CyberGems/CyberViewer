@@ -2321,6 +2321,27 @@
   #sidebar-controls #btn-sort-dir.cyber-tooltip:hover::before {
     transform: translateY(0) !important;
   }
+  /* The image counter is centered in the same narrow panel: a centered
+     max-content bubble would hang off the left edge, so it wraps inside the
+     panel like the sort tooltip. */
+  #sidebar-controls #img-counter.cyber-tooltip::after {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: calc(var(--panel-w) - 16px);
+    transform: translateY(6px) !important;
+    white-space: normal;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip::before {
+    left: 50%;
+    transform: translateX(-50%) translateY(6px) !important;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip:hover::after {
+    transform: translateY(0) !important;
+  }
+  #sidebar-controls #img-counter.cyber-tooltip:hover::before {
+    transform: translateX(-50%) translateY(0) !important;
+  }
 
   .thumb-item {
     width: 100%;
