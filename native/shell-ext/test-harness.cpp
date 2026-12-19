@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
-#include <vector>
 
 static const GUID CLSID_CyberViewerShellExt =
     { 0x7F3C9A21, 0x5D84, 0x4E6B, { 0x9A, 0x17, 0xC2, 0xD8, 0xE4, 0xF6, 0x01, 0x23 } };
@@ -103,63 +102,6 @@ private:
     LONG m_refs;
     std::wstring m_path;
 };
-
-// Writes a wide gradient PNG. The layout depends on the image aspect, and the
-// repo has no wide sample image, so the harness makes one instead of relying on
-// a local file that CI would not have. PNG, not BMP: on some Windows images the
-// shell hands back a generic square icon for a BMP, which would hide the
-// width-dependent layout.
-static bool WriteWidePng(const std::wstring& path, int w, int h)
-{
-    IWICImagingFactory* wic = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                               IID_PPV_ARGS(&wic))) || !wic)
-        return false;
-
-    bool ok = false;
-    IWICStream* stream = nullptr;
-    IWICBitmapEncoder* encoder = nullptr;
-    IWICBitmapFrameEncode* frame = nullptr;
-    IPropertyBag2* props = nullptr;
-    if (SUCCEEDED(wic->CreateStream(&stream)) && stream &&
-        SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
-        SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) && encoder &&
-        SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
-        SUCCEEDED(encoder->CreateNewFrame(&frame, &props)) && frame &&
-        SUCCEEDED(frame->Initialize(props)))
-    {
-        frame->SetSize(w, h);
-        WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
-        frame->SetPixelFormat(&fmt);
-
-        std::vector<BYTE> pixels((size_t)w * h * 4);
-        for (int y = 0; y < h; y++)
-        {
-            for (int x = 0; x < w; x++)
-            {
-                BYTE* p = &pixels[((size_t)y * w + x) * 4];
-                p[0] = (BYTE)(x * 255 / w);
-                p[1] = (BYTE)(y * 255 / h);
-                p[2] = 128;
-                p[3] = 255;
-            }
-        }
-
-        if (SUCCEEDED(frame->WritePixels(h, w * 4, (UINT)pixels.size(), pixels.data())))
-        {
-            frame->Commit();
-            encoder->Commit();
-            ok = true;
-        }
-    }
-
-    if (props) props->Release();
-    if (frame) frame->Release();
-    if (encoder) encoder->Release();
-    if (stream) stream->Release();
-    wic->Release();
-    return ok;
-}
 
 int wmain(int argc, wchar_t** argv)
 {
@@ -483,75 +425,6 @@ int wmain(int argc, wchar_t** argv)
                 menuLang->Release();
             }
         }
-    }
-
-    // Preview width must follow the menu: with a wide image and a long entry,
-    // the item has to measure wider than with the default 320 px preview. A
-    // square image cannot show this (its height cap fixes the width), which is
-    // why the harness writes its own wide PNG.
-    wchar_t tempDir[MAX_PATH] = { 0 };
-    if (GetTempPathW(MAX_PATH, tempDir))
-    {
-        std::wstring widePath = std::wstring(tempDir) + L"cv-harness-wide.png";
-        if (WriteWidePng(widePath, 900, 200))
-        {
-            IContextMenu3* menuWide = nullptr;
-            if (SUCCEEDED(getClassObject(CLSID_CyberViewerShellExt, IID_PPV_ARGS(&factory))) && factory)
-            {
-                factory->CreateInstance(nullptr, IID_PPV_ARGS(&menuWide));
-                factory->Release();
-            }
-            if (menuWide)
-            {
-                IShellExtInit* initWide = nullptr;
-                if (SUCCEEDED(menuWide->QueryInterface(IID_PPV_ARGS(&initWide))) && initWide)
-                {
-                    SingleFileDataObject* data = new SingleFileDataObject(widePath);
-                    hr = initWide->Initialize(nullptr, data, nullptr);
-                    data->Release();
-                    Check(SUCCEEDED(hr), "Wide PNG accepted");
-
-                    HMENU hmenuWide = CreatePopupMenu();
-                    hr = menuWide->QueryContextMenu(hmenuWide, 0, 1, 1000, CMF_NORMAL);
-                    Check(HRESULT_CODE(hr) == 1, "Wide PNG: item added");
-
-                    MENUITEMINFOW miiWide = { 0 };
-                    miiWide.cbSize = sizeof(miiWide);
-                    miiWide.fMask = MIIM_DATA;
-                    GetMenuItemInfoW(hmenuWide, 0, TRUE, &miiWide);
-
-                    auto measure = [&](MEASUREITEMSTRUCT& misWide) {
-                        misWide.CtlType = ODT_MENU;
-                        misWide.itemID = 1;
-                        misWide.itemData = miiWide.dwItemData;
-                        LRESULT r = 0;
-                        menuWide->HandleMenuMsg2(WM_MEASUREITEM, 0, (LPARAM)&misWide, &r);
-                    };
-
-                    MEASUREITEMSTRUCT misDefault = { 0 };
-                    measure(misDefault);
-                    printf("       wide PNG default -> %ux%u px\n",
-                           misDefault.itemWidth, misDefault.itemHeight);
-
-                    // Items added after the handler still count: the preview is
-                    // measured when the menu is shown, not when it is built.
-                    AppendMenuW(hmenuWide, MF_STRING, 60000,
-                                L"A menu entry long enough to be wider than the default preview width, "
-                                L"added after the handler ran");
-                    MEASUREITEMSTRUCT misLong = { 0 };
-                    measure(misLong);
-                    printf("       wide PNG with a long entry -> %ux%u px\n",
-                           misLong.itemWidth, misLong.itemHeight);
-                    Check(misLong.itemWidth > misDefault.itemWidth,
-                          "Preview widens to a longer menu entry");
-
-                    DestroyMenu(hmenuWide);
-                    initWide->Release();
-                }
-                menuWide->Release();
-            }
-        }
-        DeleteFileW(widePath.c_str());
     }
 
     menu->Release();

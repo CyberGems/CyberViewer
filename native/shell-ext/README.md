@@ -66,10 +66,15 @@ test-harness.exe CyberViewerShellExt.dll <path-to-an-image> [out.png] [invoke]
 
 The harness checks class registration, `IShellExtInit` with a real file, that
 `QueryContextMenu` adds exactly one owner-drawn item, that the measure and draw
-messages produce a non-empty item with visible pixels, that the preview widens
-when the menu has a longer entry, that a missing file adds nothing, and (with
-the `invoke` argument) that `InvokeCommand` actually launches the app. The
-optional PNG path saves the rendered item so a human can look at the layout.
+messages produce a non-empty item with visible pixels, that a missing file adds
+nothing, and (with the `invoke` argument) that `InvokeCommand` actually launches
+the app. The optional PNG path saves the rendered item so a human can look at
+the layout.
+
+The harness cannot check the aspect-dependent preview size: on some Windows
+images (the CI runners among them) the shell returns a generic square icon for
+any file, so the measured item is the same whatever the image. Check the layout
+by eye with the optional PNG path on a real desktop instead.
 
 The `invoke` check is the one that was missing when a click silently did
 nothing: the handler returned `E_FAIL` because it could not locate
