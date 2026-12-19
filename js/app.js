@@ -3034,7 +3034,7 @@ function showCustomContextMenu(e, type, data) {
   } else {
     menu.removeAttribute('aria-labelledby');
   }
-  const firstItem = menu.querySelector('.menu-item:not(:disabled), .menu-cat[data-sub]');
+  const firstItem = menu.querySelector('.menu-header-action:not(:disabled), .menu-item:not(:disabled), .menu-cat[data-sub]');
   if (firstItem) firstItem.focus({ preventScroll: true });
 
   const pathHeader = menu.querySelector('.menu-header-sub[data-tooltip]');
@@ -3077,7 +3077,7 @@ function hideCustomContextMenu(restoreFocus = false) {
 }
 
 function contextMenuNavigableItems(menu) {
-  return Array.from(menu.querySelectorAll('.menu-item:not(:disabled), .menu-cat[data-sub]'))
+  return Array.from(menu.querySelectorAll('.menu-header-action:not(:disabled), .menu-item:not(:disabled), .menu-cat[data-sub]'))
     .filter(el => (typeof el.checkVisibility === 'function' ? el.checkVisibility() : el.offsetParent !== null));
 }
 
@@ -3105,11 +3105,19 @@ function handleContextMenuKeydown(event) {
     ArrowUp: () => step(-1),
     Home: () => items[0]?.focus(),
     End: () => items[items.length - 1]?.focus(),
+    // Activate the focused row explicitly: the window-level shortcut handler
+    // also sees Enter and would otherwise swallow the button's default click.
+    Enter: () => document.activeElement?.click(),
+    ' ': () => document.activeElement?.click(),
     Tab: () => hideCustomContextMenu(true)
   };
   const action = actions[event.key];
   if (!action) return;
   event.preventDefault();
+  // Activation opens panels (Properties, for example), and the window-level
+  // Enter handler would then confirm the modal it just opened. Keep the key
+  // inside the menu.
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
   action();
 }
 
@@ -3134,7 +3142,18 @@ function buildMenuTemplate(type, data) {
   if ((type === 'image' || type === 'thumb') && window.CVFormats.isPlayable(data.path || state.images[data.index ?? state.current])) {
     const filePath = data.path || state.images[state.current]?.file.path;
     return [
-      { type: 'header', icon: 'play', label: getTxt(window.CVFormats.isAudio(data.path || state.images[state.current]) ? 'audio_label' : 'video_label'), subtitle: fileNameFromPath(filePath || '') },
+      {
+        type: 'header',
+        icon: 'play',
+        label: getTxt(window.CVFormats.isAudio(data.path || state.images[state.current]) ? 'audio_label' : 'video_label'),
+        subtitle: fileNameFromPath(filePath || ''),
+        actions: [
+          { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), action: () => { if (filePath) void copyText(filePath); } },
+          { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: !!filePath, action: () => { if (filePath) void showPropertiesPanel(filePath); } },
+          { id: 'favorite', icon: 'star', label: getTxt('ctx_action_favorite'), active: (state.settings.app.favorites || []).includes(filePath), action: () => toggleFavoritePath(filePath) },
+          { id: 'delete', icon: 'trash', label: getTxt('ctx_action_delete'), danger: true, action: () => executeAction({ action: 'request-delete', index: data.index ?? state.current, path: filePath }) }
+        ]
+      },
       ...(type === 'image' ? [{ label: getTxt(window.CVVideo.element.paused ? 'video_play' : 'video_pause'),
         shortcut: 'Space', action: () => void window.CVVideo.toggle() }] : []),
       { label: getTxt('tabs_open_new'), action: () => openImagePath(filePath) },
@@ -3172,7 +3191,13 @@ function buildMenuTemplate(type, data) {
         subtitle: thumbSub,
         subtitleFilename: thumbName,
         subTitleAttr: data.path || '',
-        variant: 'thumb'
+        variant: 'thumb',
+        actions: [
+          { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), enabled: !!data.path, action: () => { if (data.path) window.electronAPI.copyImage(data.path); } },
+          { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: !!data.path, action: () => { if (data.path) void showPropertiesPanel(data.path); } },
+          { id: 'favorite', icon: 'star', label: getTxt('ctx_action_favorite'), active: isFavThumb, enabled: !!data.path, action: () => { if (data.path) toggleFavoritePath(data.path); } },
+          { id: 'delete', icon: 'trash', label: getTxt('ctx_action_delete'), danger: true, action: () => executeAction({ action: 'request-delete', index: data.index, path: data.path }) }
+        ]
       },
       {
         label: getTxt('tabs_open_new'),
@@ -3294,7 +3319,13 @@ function buildMenuTemplate(type, data) {
         subtitle: imgName,
         subtitleFilename: imgName,
         subTitleAttr: data.path || '',
-        variant: 'image'
+        variant: 'image',
+        actions: [
+          { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), action: () => copyToClipboard() },
+          { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: !!data.path, action: () => { if (data.path) void showPropertiesPanel(data.path); } },
+          { id: 'favorite', icon: 'star', label: getTxt('ctx_action_favorite'), active: isFav, action: () => toggleFavorite() },
+          { id: 'delete', icon: 'trash', label: getTxt('ctx_action_delete'), danger: true, action: () => executeAction({ action: 'request-delete', index: data.index, path: data.path }) }
+        ]
       },
       {
         label: getTxt('menu_save_as'),
@@ -3463,7 +3494,13 @@ function buildMenuTemplate(type, data) {
         icon: 'presentation',
         label: getTxt('ctx_header_slideshow'),
         subtitle: getTxt('ctx_header_slideshow_sub'),
-        variant: 'slideshow'
+        variant: 'slideshow',
+        actions: [
+          { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), action: () => copyToClipboard() },
+          { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: !!state.images[state.current]?.file?.path, action: () => { const p = state.images[state.current]?.file?.path; if (p) void showPropertiesPanel(p); } },
+          { id: 'play', icon: state.slideshowPlaying ? 'pause' : 'play', label: state.slideshowPlaying ? getTxt('ctx_action_pause') : getTxt('ctx_action_resume'), action: () => toggleSlideshowPlay() },
+          { id: 'stop', icon: 'stop', label: getTxt('ctx_action_stop'), danger: true, action: () => stopSlideshow({ keepFullscreen: true }) }
+        ]
       },
       {
         label: state.slideshowPlaying ? getTxt('menu_slideshow_pause') : getTxt('menu_slideshow_resume'),
@@ -3516,7 +3553,13 @@ function buildMenuTemplate(type, data) {
         icon: 'layout',
         label: getTxt('ctx_header_canvas'),
         subtitle: getTxt('ctx_header_canvas_sub'),
-        variant: 'canvas'
+        variant: 'canvas',
+        actions: [
+          { id: 'copy', icon: 'copy', label: getTxt('ctx_action_copy'), enabled: hasImages, action: () => copyToClipboard() },
+          { id: 'props', icon: 'info', label: getTxt('menu_props'), enabled: hasImages && !!state.images[state.current]?.file?.path, action: () => { const p = state.images[state.current]?.file?.path; if (p) void showPropertiesPanel(p); } },
+          { id: 'paste', icon: 'paste', label: getTxt('ctx_action_paste'), action: () => pasteFromClipboard() },
+          { id: 'open', icon: 'folder-open', label: getTxt('ctx_action_open'), action: () => openImageDialog() }
+        ]
       },
       ...buildOpenFileContextItems(tMenu),
       ...(hasImages ? [
@@ -3632,6 +3675,54 @@ function buildMenuTemplate(type, data) {
   }
 }
 
+/**
+ * Header action row: the few file operations worth reaching without scanning
+ * the list, rendered under the menu header as short icon+label buttons.
+ * Every action closes the menu before running, like a regular menu entry.
+ */
+function renderHeaderActions(actions) {
+  const row = document.createElement('div');
+  row.className = 'menu-header-actions';
+  row.setAttribute('role', 'group');
+  for (const item of actions) {
+    if (!item || item.visible === false) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-header-action';
+    btn.setAttribute('role', 'menuitem');
+    if (item.id) btn.dataset.actionId = item.id;
+    if (item.danger) btn.classList.add('is-danger');
+    if (item.active) {
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+    if (item.enabled === false) btn.disabled = true;
+    btn.setAttribute('aria-label', item.label);
+
+    const icon = iconSvg(item.icon, item.danger);
+    if (icon) {
+      icon.classList.add('menu-header-action-icon');
+      btn.appendChild(icon);
+    }
+
+    const label = document.createElement('span');
+    label.className = 'menu-header-action-label';
+    label.textContent = item.label;
+    btn.appendChild(label);
+
+    if (item.tooltip) setCyberTooltip(btn, item.tooltip);
+    else setCyberTooltipWhenTruncated(btn, item.label, label);
+
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      hideCustomContextMenu();
+      item.action();
+    });
+    row.appendChild(btn);
+  }
+  return row.childElementCount ? row : null;
+}
+
 function renderMenuTemplate(container, template) {
   template.forEach(item => {
     if (item.type === 'header') {
@@ -3699,6 +3790,10 @@ function renderMenuTemplate(container, template) {
       }
 
       container.appendChild(hdr);
+      if (Array.isArray(item.actions) && item.actions.length) {
+        const actions = renderHeaderActions(item.actions);
+        if (actions) container.appendChild(actions);
+      }
       return;
     }
 

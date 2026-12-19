@@ -645,7 +645,48 @@ window.CVWorkspace = (() => {
       if (typeof window.copyText === 'function') void window.copyText(name, 'toast_name_copied', 'toast_copy_name_error');
       else if (window.navigator?.clipboard?.writeText) void window.navigator.clipboard.writeText(name);
     };
+    const tabName = tab?.image?.file?.name || '';
     return [
+      {
+        type: 'header',
+        icon: 'image',
+        label: tabName || text('tabs_label'),
+        subtitle: filePath || '',
+        subTitleAttr: filePath || '',
+        actions: [
+          {
+            id: 'copy',
+            icon: 'copy',
+            label: text('ctx_action_copy'),
+            enabled: !!localPath,
+            action: copyTabPath
+          },
+          {
+            id: 'props',
+            icon: 'info',
+            label: text('menu_props'),
+            enabled: !!localPath,
+            action: () => {
+              if (localPath && typeof window.showPropertiesPanel === 'function') void window.showPropertiesPanel(localPath);
+            }
+          },
+          {
+            id: 'favorite',
+            icon: 'star',
+            label: text('ctx_action_favorite'),
+            active: favorite,
+            enabled: !!filePath,
+            action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)
+          },
+          {
+            id: 'close',
+            icon: 'x',
+            label: text('ctx_action_close'),
+            danger: true,
+            action: () => closeTabs([id])
+          }
+        ]
+      },
       ...(filePath ? [{
         label: text(favorite ? 'favorite_remove' : 'favorite_add'), icon: 'star',
         action: () => window.toggleFavoritePath && window.toggleFavoritePath(filePath)

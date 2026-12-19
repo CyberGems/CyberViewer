@@ -48,6 +48,7 @@ async function tooltipBox(locator, pseudo = '::after') {
       width,
       height,
       opacity: cs.opacity,
+      background: cs.backgroundColor,
       content: cs.content
     };
   }, pseudo);
@@ -55,13 +56,23 @@ async function tooltipBox(locator, pseudo = '::after') {
 
 /** Opens the first image of a seeded folder through the recent-folders menu. */
 async function openRecentFolder(page, folder) {
-  await page.locator('#btn-menu').click();
-  await expect(page.locator('#main-menu')).toHaveClass(/\bopen\b/);
-  await page.locator('#main-menu .menu-cat[data-sub]')
-    .filter({ has: page.locator('[data-action="open-image"]') })
-    .hover();
-  await page.locator('#menu-recent-folders-cat').hover();
-  await page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first().click();
+  const fileCategory = page.locator('#main-menu .menu-cat[data-sub]')
+    .filter({ has: page.locator('[data-action="open-image"]') });
+  // The portaled menu can lose its layout right after a previous Electron
+  // instance closed, so reopen it instead of waiting on an invisible row.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#main-menu')).toHaveClass(/\bopen\b/);
+    try {
+      await fileCategory.hover({ timeout: 4000 });
+      await page.locator('#menu-recent-folders-cat').hover({ timeout: 4000 });
+      await page.locator('#menu-recent-folders-list [data-action="open-recent-folder"]').first().click({ timeout: 4000 });
+      break;
+    } catch (error) {
+      await page.keyboard.press('Escape').catch(() => {});
+      if (attempt === 2) throw error;
+    }
+  }
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.active?.image?.file?.path))
     .toBe(path.join(folder, 'one.png'));
@@ -782,6 +793,9 @@ test('sidebar controls keep one height and their tooltips stay inside the window
       const box = await tooltipBox(control);
       const label = await control.getAttribute('data-tooltip');
       expect(box.content, `tooltip ${label}`).not.toBe('none');
+      // Over a bright image a translucent bubble washes out its text.
+      const alpha = /rgba\([^)]*,\s*([\d.]+)\)$/.exec(box.background);
+      expect(alpha ? Number(alpha[1]) : 1, `tooltip "${label}" background opacity`).toBe(1);
       expect(box.left, `tooltip "${label}" left edge`).toBeGreaterThanOrEqual(0);
       expect(box.right, `tooltip "${label}" right edge`).toBeLessThanOrEqual(viewport.width);
       expect(box.top, `tooltip "${label}" top edge`).toBeGreaterThanOrEqual(0);
@@ -831,6 +845,92 @@ test('switching the theme keeps the open sidebar', async () => {
     await page.waitForTimeout(800);
     await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
     expect(await page.evaluate(() => window.CVWorkspace.model.active?.sidebarOpen ?? null)).not.toBe(false);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('context menu header actions follow the theme and run from the keyboard', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'actions-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'es',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'actions-folder'));
+    await expect(page.locator('body')).toHaveClass(/\bsidebar-open\b/);
+
+    const thumb = page.locator('#sidebar-inner .thumb-item').first();
+    const menu = page.locator('#custom-ctx-menu');
+    const paints = {};
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await page.evaluate(value => window.applyAppearanceTheme(value, '#00d4ff'), theme);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      await thumb.click({ button: 'right' });
+      await expect(menu).toHaveClass(/\bopen\b/);
+      const actions = menu.locator('.menu-header-action');
+      await expect(actions).toHaveCount(4);
+      await expect(actions.nth(0)).toHaveAttribute('data-action-id', 'copy');
+      await expect(actions.nth(1)).toHaveAttribute('data-action-id', 'props');
+      await expect(actions.nth(2)).toHaveAttribute('data-action-id', 'favorite');
+      await expect(actions.nth(3)).toHaveAttribute('data-action-id', 'delete');
+
+      paints[theme] = await menu.evaluate((el) => {
+        const row = el.querySelector('.menu-header-actions');
+        const action = el.querySelector('.menu-header-action');
+        const icon = el.querySelector('.menu-header-action-icon');
+        const cs = node => window.getComputedStyle(node);
+        return {
+          rowBackground: cs(row).backgroundColor,
+          rowBorder: cs(row).borderTopColor,
+          label: cs(action).color,
+          icon: cs(icon).color
+        };
+      });
+      expect(paints[theme].label, `${theme} label color`).not.toBe('rgba(0, 0, 0, 0)');
+      expect(paints[theme].icon, `${theme} icon color`).not.toBe('rgba(0, 0, 0, 0)');
+      expect(paints[theme].rowBorder, `${theme} row border`).not.toBe(paints[theme].rowBackground);
+
+      await page.keyboard.press('Escape');
+      await expect(menu).not.toHaveClass(/\bopen\b/);
+    }
+
+    // The first action takes focus when the menu opens, and arrows move
+    // between the header actions before reaching the list.
+    const focusedAction = () => page.evaluate(() => document.activeElement?.dataset?.actionId || null);
+    await thumb.click({ button: 'right' });
+    await expect(menu).toHaveClass(/\bopen\b/);
+    expect(await focusedAction()).toBe('copy');
+    await page.keyboard.press('ArrowDown');
+    expect(await focusedAction()).toBe('props');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#modal-properties')).toHaveClass(/\bactive\b/);
+    await page.locator('#props-close-btn').click();
+
+    // The tab menu exposes the same action strip.
+    await page.locator('#image-tab-list .image-tab-shell').first().click({ button: 'right' });
+    await expect(menu).toHaveClass(/\bopen\b/);
+    await expect(menu.locator('.menu-header-action')).toHaveCount(4);
+    await expect(menu.locator('.menu-header-action[data-action-id="props"]')).toBeEnabled();
+    await page.keyboard.press('Escape');
 
     expect(pageErrors).toEqual([]);
   } finally {
