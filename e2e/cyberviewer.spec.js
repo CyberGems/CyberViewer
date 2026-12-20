@@ -1201,7 +1201,7 @@ test('recents lists clear independently and the panel can be turned off', async 
   }
 });
 
-test('the new-tab button follows the tabs and steps aside when they overflow', async () => {
+test('the new-tab button follows the tabs in the strip', async () => {
   const ctx = await launchCyberViewer((dataDir) => {
     const folder = path.join(dataDir, 'overflow-folder');
     fs.mkdirSync(folder, { recursive: true });
@@ -1227,38 +1227,31 @@ test('the new-tab button follows the tabs and steps aside when they overflow', a
     const folder = path.join(dataDir, 'overflow-folder');
     await openRecentFolder(page, folder, 'img-01.png');
 
-    // One tab: the button rides at the end of the tab list.
-    await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
-      .toBe('image-tab-list');
+    // The button sits inside the scrollable list, right after the last tab, and
+    // stays there as the strip grows and overflows.
+    const placement = () => page.evaluate(() => {
+      const list = document.getElementById('image-tab-list');
+      const btn = document.getElementById('image-tabs-open');
+      const shells = [...list.querySelectorAll('.image-tab-shell')];
+      return {
+        parent: btn.parentElement.id,
+        lastChild: list.lastElementChild === btn,
+        afterLastTab: shells.length === 0 || shells[shells.length - 1].nextElementSibling === btn
+      };
+    });
+    await expect.poll(placement).toMatchObject({ parent: 'image-tab-list', lastChild: true, afterLastTab: true });
 
-    // Grow the strip one tab at a time. While the button stays inline it must
-    // never be clipped at the right edge, which was the half-hidden case at the
-    // default window size.
     for (let i = 0; i < 12; i++) {
       await page.evaluate(() => window.CVWorkspace.openWelcomeTab());
       await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(i + 2);
-      const placement = await page.evaluate(() => {
-        const btn = document.getElementById('image-tabs-open');
-        const list = document.getElementById('image-tab-list');
-        return {
-          parent: btn.parentElement.id,
-          right: btn.getBoundingClientRect().right,
-          listRight: list.getBoundingClientRect().right
-        };
-      });
-      if (placement.parent === 'image-tab-list') {
-        expect(placement.right, `inline + fully visible with ${i + 2} tabs`)
-          .toBeLessThanOrEqual(placement.listRight + 1);
-      }
+      expect(await placement(), `with ${i + 2} tabs`)
+        .toMatchObject({ parent: 'image-tab-list', lastChild: true, afterLastTab: true });
     }
-
-    // Overflowing: it steps out next to the edge chevron, before the tab list button.
-    await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
-      .toBe('image-tabs');
-    expect(await page.evaluate(() => document.getElementById('image-tabs-open').previousElementSibling.id))
-      .toBe('image-tabs-scroll-right');
-    expect(await page.evaluate(() => document.getElementById('image-tabs-open').nextElementSibling.id))
-      .toBe('image-tabs-list-btn');
+    // The strip really overflowed, so the tabs scrolled under the edge chevrons.
+    expect(await page.evaluate(() => {
+      const list = document.getElementById('image-tab-list');
+      return list.scrollWidth > list.clientWidth + 1;
+    })).toBe(true);
 
     expect(pageErrors).toEqual([]);
   } finally {
