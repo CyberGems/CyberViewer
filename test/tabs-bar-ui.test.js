@@ -240,6 +240,27 @@ describe('tab bar ui', () => {
     assert.match(appCss, /\.welcome-recents-list \{[^}]*overflow-x: hidden;[^}]*overflow-y: auto;/);
     assert.match(appCss, /\.welcome-recents-item \{[^}]*max-width: 100%;[^}]*min-width: 0;/);
     assert.doesNotMatch(html, /id="welcome-recents"[^>]*role="dialog"/);
+
+    // Recents / Closed tabs, their independent clear rows and the optional panel.
+    assert.match(html, /data-recents-tab="files"/);
+    assert.match(html, /data-recents-tab="closed"/);
+    assert.match(html, /id="cfg-welcome-recents"/);
+    assert.match(appJs, /function welcomeRecentsClearItem\(kind, onClear\) \{/);
+    assert.match(appJs, /welcomeRecentsPendingClear === kind/);
+    assert.match(appJs, /iconSvg\('broom'\)/);
+    assert.match(appJs, /CVI18n\.t\('welcome_recents_clear_confirm'\)/);
+    // The render signature includes the language, so labels follow a switch.
+    assert.match(appJs, /const signature = \[\s*[\s\S]*?CVI18n\.language\(\),/);
+    assert.match(appJs, /showWelcomeRecents: !!\(\$\('cfg-welcome-recents'\) && \$\('cfg-welcome-recents'\)\.checked\)/);
+    assert.match(appJs, /if \(state\.settings\?\.app\?\.showWelcomeRecents === false\) \{/);
+    assert.match(appCss, /\.welcome-recents-clear-confirm \{/);
+    assert.match(appCss, /\.welcome-recents-clear-icon \{/);
+    for (const key of ['welcome_recents_files', 'welcome_recents_closed', 'welcome_recents_closed_empty',
+      'welcome_recents_clear', 'welcome_recents_clear_confirm', 'cfg_welcome_recents', 'cfg_welcome_recents_desc']) {
+      for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+        assert.ok(typeof ui[lang][key] === 'string' && ui[lang][key].length > 0, `${lang}.${key}`);
+      }
+    }
   });
 
   it('shows edge navigation and fade only while the strip overflows toward that side', () => {

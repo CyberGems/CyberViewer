@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Cerradas",
     "welcome_recents_closed_empty": "No hay pestañas cerradas",
     "welcome_recents_clear": "Limpiar",
+    "welcome_recents_clear_confirm": "¿Limpiar esta lista?",
     "tabs_list_tip": "Buscar una pestaña abierta",
     "tabs_unsaved": "Cambios sin guardar",
     "tabs_unsaved_title": "Imágenes o cambios sin guardar",

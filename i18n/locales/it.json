@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Chiuse",
     "welcome_recents_closed_empty": "Nessuna scheda chiusa di recente",
     "welcome_recents_clear": "Pulisci",
+    "welcome_recents_clear_confirm": "Pulisci questo elenco?",
     "tabs_list_tip": "Trova una scheda aperta",
     "tabs_unsaved": "Modifiche non salvate",
     "tabs_unsaved_title": "Immagini o modifiche non salvate",
