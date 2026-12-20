@@ -617,6 +617,12 @@ window.CVWorkspace = (() => {
       if (tab) void activate(tab.id, { force: true });
     } catch (_) { showToast(text('tabs_limit'), 'warning'); }
   }
+  // Empty the reopen history (the welcome panel's closed-tabs list).
+  function clearClosed() {
+    if (!model.closed.length) return;
+    model.closed.length = 0;
+    changed();
+  }
   function cycle(offset) {
     if (!model.tabs.length) return Promise.resolve(false);
     const index = model.tabs.findIndex(tab => tab.id === model.activeId);
@@ -1062,7 +1068,7 @@ window.CVWorkspace = (() => {
       return;
     }
     if (isWelcome(tab)) {
-      setCyberTooltipRows(button, [{ icon: 'tab-new', text: text('tabs_welcome_sub') }]);
+      setCyberTooltipRows(button, [{ icon: 'flag', text: text('tabs_welcome_sub') }]);
       return;
     }
     const shell = button.closest('.image-tab-shell');
@@ -1074,7 +1080,7 @@ window.CVWorkspace = (() => {
     setCyberTooltipRows(button, rows);
   }
   function mediaTypeForTab(tab) {
-    if (isWelcome(tab)) return 'tab-new';
+    if (isWelcome(tab)) return 'flag';
     if (tab.source === 'favorites') return 'star';
     return window.CVYouTubeSource.isYouTube(tab.image) ? 'youtube'
       : window.CVFormats.isAudio(tab.image) ? 'audio'
@@ -1795,7 +1801,7 @@ window.CVWorkspace = (() => {
     render();
   }
   return { model, history: imageHistory, get busy() { return busy; }, get ready() { return ready; }, capture, render,
-    activate, leaveFavoritesView, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen, reopenClosed,
+    activate, leaveFavoritesView, openPath, openFiles, dropFiles, openYouTube, beforeShow, viewFor, restoreView, closeTabs, reopen, reopenClosed, clearClosed,
     contextMenu, barMenu, clearPreloads, release, changed, flush, settingsChanged, restore, edit, dialog, syncTitle,
     suspend, resume, imageBound, invalidateExternal, refresh, relocate, fileDeleted, initialize, isEditing, canSwitch, requestUpdateInstall,
     setHistoryOverride, dropHistoryOverride, clearHistory, historyPending, closeSwitcher, openWelcomeTab };

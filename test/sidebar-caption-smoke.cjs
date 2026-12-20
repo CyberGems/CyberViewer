@@ -535,15 +535,33 @@ app.whenReady().then(async () => {
 
   // ── The right-clicked card highlight follows the chosen tint ──
   for (const [theme, accent] of [['cyberviewer', '#a8ff3e'], ['gray', '#c9c9c9'], ['light', '#00d4ff']]) {
-    const highlight = await evaluate(`
+    await evaluate(`
       applyAppearanceTheme('${theme}', '${accent}');
       hideCustomContextMenu();
       const card = document.querySelector('#sidebar .thumb-item');
       const rect = card.getBoundingClientRect();
       card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true,
         clientX: rect.left + 20, clientY: rect.top + 20 }));
-      // The card transitions border and shadow for 200ms; wait for it to settle.
-      await new Promise(r => setTimeout(r, 360));
+    `);
+    // The card transitions border and shadow for 200ms; poll until width,
+    // tint and glow have all settled instead of racing a fixed delay.
+    await waitFor(() => evaluate(`
+      const active = document.querySelector('#sidebar .thumb-item.context-active');
+      const other = [...document.querySelectorAll('#sidebar .thumb-item')].find(el => el !== active);
+      if (!active || !other) return false;
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--cyber-accent)';
+      document.body.appendChild(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      const rgb = (expected.match(/[\\d.]+/g) || []).slice(0, 3).join(',');
+      const cs = getComputedStyle(active);
+      return parseFloat(cs.borderTopWidth) > parseFloat(getComputedStyle(other).borderTopWidth) &&
+        cs.borderTopColor === expected &&
+        cs.boxShadow.replace(/\\s+/g, '').includes('rgba(' + rgb + ',');
+    `), 'card highlight settles for ' + theme);
+    const highlight = await evaluate(`
+      const card = document.querySelector('#sidebar .thumb-item');
       const active = document.querySelector('#sidebar .thumb-item.context-active');
       const probe = document.createElement('span');
       probe.style.color = 'var(--cyber-accent)';

@@ -1114,3 +1114,64 @@ test('recently closed tabs are listed and reopen from the Recents panel', async 
     await ctx.close();
   }
 });
+
+test('recents lists clear independently and the panel can be turned off', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'recents-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'one.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    fs.writeFileSync(path.join(folder, 'two.png'), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    return {
+      app: {
+        language: 'es',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'recents-folder'), 'one.png');
+    await page.evaluate(() => window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId]));
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(1);
+
+    // Clearing the closed list leaves the recent-files list untouched.
+    await page.locator('#welcome-recents-tab-closed').click();
+    await expect(page.locator('#welcome-recents-list .welcome-recents-entry')).toHaveCount(1);
+    await page.locator('#welcome-recents-list .welcome-recents-clear-btn').click();
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(0);
+    await expect(page.locator('#welcome-recents-list .welcome-recents-entry')).toHaveCount(0);
+    await page.locator('#welcome-recents-tab-files').click();
+    await expect(page.locator('#welcome-recents-list .welcome-recents-entry').first()).toBeVisible();
+
+    // The panel is optional, on by default.
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+    await page.locator('#modal-config [data-config-tab="interface"]').click();
+    const toggle = page.locator('#cfg-welcome-recents');
+    await expect(toggle).toBeChecked();
+    await page.locator('#cfg-welcome-recents + .slider').click();
+    await expect(toggle).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#welcome-recents')).toBeHidden();
+    await expect(page.locator('#btn-welcome-recents-expand')).toBeHidden();
+
+    // Turning it back on restores the panel.
+    await page.locator('#btn-config').click();
+    await page.locator('#modal-config [data-config-tab="interface"]').click();
+    await page.locator('#cfg-welcome-recents + .slider').click();
+    await expect(toggle).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#welcome-recents')).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
