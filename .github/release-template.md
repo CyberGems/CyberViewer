@@ -9,7 +9,7 @@
 <!-- IMPORTANT FOR AGENTS & MAINTAINERS: Always rewrite this entire section and highlights with the ACTUAL release notes for this specific new version before tagging. NEVER leave or copy previous version notes! Use 25-45 words for the summary, lead with user-facing changes, and do not repeat the app name or version. Keep the Spanish mirror inside the details block in sync: translate the summary and rewrite the highlights. -->
 <!-- COVERAGE: list every commit since the previous tag before drafting. Give every user-facing change at least one highlight and group related commits into one. Skip internal refactors, CI, tests and dependency bumps with no visible effect; keep small visible fixes such as copy, tooltips, shortcuts, themes, icons, spacing, stability and perceptible performance. Review the draft if 15+ user-facing commits produce fewer than 6 highlights, or 40+ total commits fewer than 8. Patch releases may have 1-3 highlights or a plain maintenance-only note. -->
 <!-- changelog-summary:start -->
-A preview entry in the Explorer right-click menu, accent tints on the Gray theme with a new Silver tone, a fully themed tray menu, keyboard navigation for menus and dialogs, smoother large folders and faster bulk tab opening.
+Context menus gain a header action strip with keyboard access and letter accelerators, the Home Recents panel lists closed tabs with per-list clearing, folder sorting arrives in the sidebar, and the Explorer preview, tray and tooltips are refined.
 <!-- changelog-summary:end -->
 
 > **New to CyberViewer?** A fast Windows media viewer for images, video and audio, with on-the-spot edits, tabs, favorites, slideshows, and a session that reopens where you left it.
@@ -18,22 +18,22 @@ A preview entry in the Explorer right-click menu, accent tints on the Gray theme
 
 ### ✨ Key Features & Highlights
 
-- 🖱️ **Explorer preview menu**: Right-click a supported image to see a thumbnail with the app icon and a localized label; the entry opens the file in CyberViewer, the installer registers it, and a language change re-registers it.
-- 🎨 **Gray theme accents**: Gray now accepts accent tints, and a new Silver accent gives the interface a monochrome look while the colored options stay available.
-- 🎵 **Light theme media**: Every audio visualizer style gains readable fields and highlights, the audio stage uses a light neutral ramp, and the video transport switches to light glass with dark ink.
-- 🪟 **Light theme chrome**: Inactive tabs gain their own surface and border, statusbar glyphs and the zoom slider use the accent ink, the cyan ink matches the logo teal, and accent and border tones are refined.
-- 🔔 **Themed tray menu**: The tray popup follows the active appearance and accent in light and gray palettes, and rebuilds when either changes.
-- ♿ **Keyboard and accessibility**: Menus navigate with arrows, Home/End, Enter and Escape; config tabs, MP3 property tabs and theme radio groups use the arrow keys; dialogs trap and restore focus; more controls have accessible names; reduced motion is honored.
-- 📂 **Large folders and tabs**: A virtualized, chunked sidebar keeps big folders responsive and restores thumbnails when the panel reopens, while bulk tab opening places tabs in one pass with cached shells and icons.
-- ⚠️ **Clear failures**: Trash, scans, relocate, fullscreen, file dialogs and clipboard copies report their errors, copies confirm only after the write, and re-pick and duplicate-paste edge cases are fixed.
-- ✨ **Polish**: Long tooltips wrap, overflowing labels truncate, the update notice lists every highlight, and slide transitions settle reliably in hidden windows.
+- 🖱️ **Context menu action strip**: Every file-backed menu opens with four short actions (Copy, Properties, Favorite, Delete and their per-menu equivalents), the entries they repeat are gone from the lists, and tab titles truncate on the base while keeping the extension.
+- ⌨️ **Keyboard menus**: Shift+F10 or the Menu key opens the context menu anywhere, arrows, Home/End, Enter and Escape move through it, and the letter badges on the strip run the actions.
+- 🕘 **Home Recents and closed tabs**: A Closed tab lists recently closed tabs and reopens the chosen one, each list clears on its own after an inline confirmation, and Interface can hide the whole panel.
+- 📑 **Tab strip**: The new-tab button follows the tabs while it fits, anchors beside the edge chevrons as soon as it would be clipped, returns when tabs close, and duplicate tabs get their own icon.
+- 🔃 **Folder order**: Sort the sidebar and navigation by name, modified, created, size or type, ascending or descending.
+- 🖱️ **Explorer preview**: The shell preview entry is sized to the image aspect and capped at the menu height.
+- 🔔 **Tray**: Three recent files in the tray card, a tooltip that follows the active theme, and Keyboard shortcuts in the Help menu.
+- ⚙️ **Settings and shortcuts**: Search every settings tab, read a short description per tab, see controls in normal case, and search the shortcuts guide.
+- ✨ **Polish**: Tooltips stay inside the window and the sidebar panel, the viewer bubble is fully opaque, and Hide from this session is gone.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
 
 ### 🚀 Novedades de esta versión
 
-Una vista previa en el menú del Explorador, acentos en el tema Gris con un nuevo tono Plata, un menú de bandeja tematizado, navegación por teclado, carpetas grandes más fluidas y pestañas en bloque más rápidas.
+Los menús contextuales ganan una franja de acciones con acceso por teclado y letras aceleradoras, el panel de Recientes de Inicio lista pestañas cerradas con limpieza por lista, llega el orden de carpetas a la barra lateral y se pulen la vista previa del Explorador, la bandeja y los tooltips.
 
 > **¿Nuevo en CyberViewer?** Un visor de medios rápido para Windows (imágenes, vídeo y audio), con edición al instante, pestañas, favoritos, pases de diapositivas y una sesión que reabre donde la dejaste.
 
@@ -41,15 +41,15 @@ Una vista previa en el menú del Explorador, acentos en el tema Gris con un nuev
 
 ### ✨ Novedades destacadas
 
-- 🖱️ **Vista previa en el Explorador**: Haz clic derecho en una imagen compatible para ver una miniatura con el icono de la app y una etiqueta traducida; la entrada abre el archivo en CyberViewer, el instalador la registra y un cambio de idioma la vuelve a registrar.
-- 🎨 **Acentos en el tema Gris**: Gris ahora acepta tintes de acento, y un nuevo acento Plata le da un aspecto monocromático sin ocultar las opciones de color.
-- 🎵 **Multimedia en tema claro**: Todos los estilos de visualización de audio ganan fondos y reflejos legibles, el escenario de audio usa una rampa neutra clara y el transporte de vídeo pasa al cristal claro con tinta oscura.
-- 🪟 **Cromo del tema claro**: Las pestañas inactivas ganan su propia superficie y borde, los glifos de la barra de estado y el zoom usan la tinta de acento, la tinta cian coincide con el logotipo y se afinan los tonos de acento y bordes.
-- 🔔 **Menú de bandeja tematizado**: El menú de la bandeja sigue la apariencia y el acento activos en las paletas clara y gris, y se reconstruye cuando cambia cualquiera de los dos.
-- ♿ **Teclado y accesibilidad**: Los menús se recorren con flechas, Inicio/Fin, Intro y Escape; las pestañas de configuración, las pestañas de propiedades MP3 y los grupos de temas usan las flechas; los diálogos atrapan y devuelven el foco; más controles tienen nombres accesibles; se respeta el movimiento reducido.
-- 📂 **Carpetas grandes y pestañas**: Una barra lateral virtualizada y por fotogramas mantiene fluidas las carpetas grandes y recupera las miniaturas al abrir el panel, mientras la apertura en bloque coloca las pestañas de una vez con estructuras e iconos en caché.
-- ⚠️ **Fallos claros**: Papelera, escaneos, reubicación, pantalla completa, diálogos de archivos y copias al portapapeles informan sus errores, las copias confirman solo tras la escritura y se corrigen los casos de volver a elegir y pegar duplicado.
-- ✨ **Pulido**: Los tooltips largos se ajustan, las etiquetas desbordadas se truncan, el aviso de actualización enumera todas las novedades y las transiciones se resuelven con fiabilidad en ventanas ocultas.
+- 🖱️ **Franja de acciones en menús**: Cada menú de archivo se abre con cuatro acciones cortas (Copiar, Propiedades, Favorito, Eliminar y sus equivalentes), las entradas repetidas desaparecen de las listas y los títulos de pestaña se truncan en la base conservando la extensión.
+- ⌨️ **Menús por teclado**: Shift+F10 o la tecla Menú abren el menú contextual en cualquier superficie, las flechas, Inicio/Fin, Intro y Escape lo recorren, y las insignias de letra de la franja ejecutan las acciones.
+- 🕘 **Recientes de Inicio y pestañas cerradas**: Una pestaña Cerradas lista las pestañas cerradas hace poco y reabre la elegida, cada lista se limpia por separado tras una confirmación inline, e Interfaz puede ocultar el panel completo.
+- 📑 **Franja de pestañas**: El botón de nueva pestaña sigue a las pestañas mientras cabe, se ancla junto a las flechas en cuanto se recortaría, regresa al cerrar pestañas y las duplicadas tienen su propio icono.
+- 🔃 **Orden de carpetas**: Ordena la barra lateral y la navegación por nombre, modificación, creación, tamaño o tipo, ascendente o descendente.
+- 🖱️ **Vista previa del Explorador**: La entrada del menú del Explorador se ajusta a la proporción de la imagen y se limita a la altura del menú.
+- 🔔 **Bandeja**: Tres archivos recientes en la tarjeta de la bandeja, un tooltip que sigue el tema activo y Atajos de teclado en el menú Ayuda.
+- ⚙️ **Configuración y atajos**: Busca en todas las pestañas de configuración, lee una descripción breve por pestaña, ve los controles en caja normal y busca en la guía de atajos.
+- ✨ **Pulido**: Los tooltips permanecen dentro de la ventana y del panel lateral, la burbuja del visor es totalmente opaca y Ocultar de esta sesión desaparece.
 
 ### ℹ️ Antes de instalar
 
