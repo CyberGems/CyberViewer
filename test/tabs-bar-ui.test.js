@@ -267,8 +267,8 @@ describe('tab bar ui', () => {
     // The button starts inside the scrollable list, right after the tabs.
     assert.match(html, /<div id="image-tab-list" role="tablist">[\s\S]*?id="image-tabs-open"[\s\S]*?<\/div>/);
     // Placement is decided against the inline layout, so it cannot oscillate.
-    assert.match(workspace, /const addWidth = addBtn \? addBtn\.getBoundingClientRect\(\)\.width \+ 3 : 0;/);
-    assert.match(workspace, /const fitsInline = !list\.clientWidth \|\|[\s\S]*?list\.scrollWidth \+ \(inlineAdd \? 0 : addWidth\) <= list\.clientWidth \+ 1;/);
+    assert.match(workspace, /const addWidth = addBtn \? addBtn\.getBoundingClientRect\(\)\.width \+ 4 : 0;/);
+    assert.match(workspace, /const fitsInline = !list\.clientWidth \|\| listRect\.right - contentRight >= addWidth;/);
     assert.match(workspace, /if \(!fitsInline && inlineAdd\) \$\('image-tabs'\)\.insertBefore\(addBtn, \$\('image-tabs-list-btn'\)\);/);
     assert.match(workspace, /else if \(fitsInline && !inlineAdd\) list\.appendChild\(addBtn\);/);
     // The tab map and the drag midpoints only consider real tab shells.
