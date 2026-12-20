@@ -7,6 +7,7 @@
 //   - wiki-how-do-you-use: image context menu with the wallpaper styles submenu
 //   - wiki-slideshow: windowed slideshow paused with the presentation bar visible
 //   - wiki-settings-search: Settings search results across General and Interface
+//   - wiki-shortcuts-guide: shortcut guide open with a query filtering its rows
 //   - wiki-mp3-tag-editor: Properties with the ID3v2 tag editor
 //   - wiki-appearance-gray-silver: Settings > Appearance with Gray + Silver
 //   - wiki-settings-light: Settings > Appearance with Light + Cyan
@@ -38,6 +39,7 @@ const GRAY_THEME = 'gray';
 const SILVER_ACCENT = '#c9c9c9';
 const LIGHT_THEME = 'light';
 const SEARCH_QUERIES = { en: 'tab', es: 'pestaña' };
+const SHORTCUTS_QUERY = 'ctrl';
 
 const MP3_SAMPLES = {
   en: {
@@ -104,6 +106,12 @@ export const SCENES = [
   {
     id: 'settings-search',
     file: (lang) => `wiki-settings-search-${lang}.png`,
+    theme: DEFAULT_THEME,
+    accent: DEFAULT_ACCENT,
+  },
+  {
+    id: 'shortcuts-guide',
+    file: (lang) => `wiki-shortcuts-guide-${lang}.png`,
     theme: DEFAULT_THEME,
     accent: DEFAULT_ACCENT,
   },
@@ -607,6 +615,88 @@ async function writeMp3Sample(mediaDir, lang) {
   return { path: filePath, name: sample.file, size: fs.statSync(filePath).size, ...sample };
 }
 
+async function captureShortcutsGuide(page, outDir, lang) {
+  // Keep the viewer behind the guide deterministic: first image tab, fit mode,
+  // sidebar closed and no long-lived toast or focus ring.
+  await page.evaluate(() => {
+    if (state.sidebarOpen) document.getElementById('sidebar-handle').click();
+  });
+  await page.waitForFunction(() => !state.sidebarOpen && !document.body.classList.contains('sidebar-open'));
+  await page.locator('.image-tab-shell').first().click();
+  await page.waitForFunction(() => {
+    const im = state.images[state.current];
+    return state.current >= 0 && !!im && im.loaded;
+  });
+  await waitIdle(page);
+  await page.keyboard.press('b');
+  await page.waitForFunction(() => state.viewMode === 'fit');
+  await page.waitForFunction(() => {
+    const hud = document.getElementById('mode-hud');
+    return !hud || !hud.classList.contains('visible');
+  });
+  await page.waitForTimeout(250);
+
+  await page.locator('#btn-shortcuts').click();
+  await page.waitForFunction(() => {
+    const popover = document.getElementById('shortcuts-popover');
+    const button = document.getElementById('btn-shortcuts');
+    return !!popover && !popover.hidden && button?.getAttribute('aria-expanded') === 'true';
+  });
+  const input = page.locator('#shortcuts-search-input');
+  await input.waitFor({ state: 'visible' });
+  await input.fill(SHORTCUTS_QUERY);
+  await page.waitForFunction((query) => {
+    const search = document.getElementById('shortcuts-search-input');
+    const clear = document.getElementById('shortcuts-search-clear');
+    const empty = document.getElementById('shortcuts-search-empty');
+    const grid = document.getElementById('shortcuts-grid-image');
+    if (!search || search.value !== query || !clear || clear.hidden || !empty?.hidden || !grid || grid.hidden) return false;
+    const rows = [...grid.querySelectorAll('.shortcuts-list > div')];
+    const visible = rows.filter((row) => !row.hidden).length;
+    const hidden = rows.filter((row) => row.hidden).length;
+    return visible >= 5 && hidden >= 5;
+  }, SHORTCUTS_QUERY);
+  await assertScene(page, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: `theme is ${document.documentElement.getAttribute('data-theme')}` };
+    const popover = document.getElementById('shortcuts-popover');
+    const button = document.getElementById('btn-shortcuts');
+    const title = document.getElementById('shortcuts-popover-title');
+    const search = document.getElementById('shortcuts-search-input');
+    const clear = document.getElementById('shortcuts-search-clear');
+    const empty = document.getElementById('shortcuts-search-empty');
+    const grid = document.getElementById('shortcuts-grid-image');
+    const videoGrid = document.getElementById('shortcuts-grid-video');
+    const rows = grid ? [...grid.querySelectorAll('.shortcuts-list > div')] : [];
+    const visible = rows.filter((row) => !row.hidden);
+    const hidden = rows.filter((row) => row.hidden);
+    if (!popover || popover.hidden) return { ok: false, why: 'the shortcut guide is not open' };
+    if (button?.getAttribute('aria-expanded') !== 'true') return { ok: false, why: 'the title-bar shortcut button is not expanded' };
+    if (!title || title.textContent.trim() !== window.CVI18n.t('shortcuts_title')) return { ok: false, why: `the guide title is ${title?.textContent}` };
+    if (!search || search.value !== expected.query) return { ok: false, why: `the search query is ${search?.value}` };
+    if (search.placeholder !== window.CVI18n.t('shortcuts_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
+    if (search.getAttribute('aria-label') !== search.placeholder) return { ok: false, why: 'the search accessible name does not match the placeholder' };
+    if (!clear || clear.hidden) return { ok: false, why: 'the clear search button is hidden' };
+    if (!empty || !empty.hidden) return { ok: false, why: 'the no-results message is visible' };
+    if (!grid || grid.hidden || videoGrid?.hidden !== true) return { ok: false, why: 'the image shortcut grid is not the visible grid' };
+    if (visible.length < 5 || hidden.length < 5) return { ok: false, why: `filtering left ${visible.length} visible and ${hidden.length} hidden rows` };
+    const normalizedQuery = window.CVShortcutsSearch.normalize(expected.query);
+    if (!visible.every((row) => window.CVShortcutsSearch.normalize(row.textContent || '').includes(normalizedQuery) || row.querySelector('dt kbd')?.textContent?.toLowerCase().includes(normalizedQuery))) {
+      return { ok: false, why: 'a visible row does not match the search query' };
+    }
+    return { ok: true };
+  }, 'shortcut guide scene', { lang, query: SHORTCUTS_QUERY, theme: DEFAULT_THEME });
+  const shot = await capture(page, outDir, SCENES.find((s) => s.id === 'shortcuts-guide').file(lang));
+  await page.locator('#btn-shortcuts').click();
+  await page.waitForFunction(() => document.getElementById('shortcuts-popover')?.hidden === true);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await page.mouse.move(4, 4);
+  await page.waitForTimeout(200);
+  return shot;
+}
+
 async function captureMp3TagEditor(page, outDir, lang, context) {
   if (!context?.mediaDir) throw new Error('The MP3 tag editor capture needs a media folder.');
   const mp3 = await writeMp3Sample(context.mediaDir, lang);
@@ -809,6 +899,7 @@ const RUNNERS = {
   'how-do-you-use': captureHowDoYouUse,
   'slideshow': captureSlideshow,
   'settings-search': captureSettingsSearch,
+  'shortcuts-guide': captureShortcutsGuide,
   'mp3-tag-editor': captureMp3TagEditor,
   'appearance-gray-silver': captureAppearanceGraySilver,
   'settings-light': captureSettingsLight,
