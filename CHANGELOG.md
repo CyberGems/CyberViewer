@@ -2,6 +2,34 @@
 
 All notable changes to CyberViewer are documented here.
 
+## [1.29.0] - 2026-12-20
+
+### 🇺🇸 English
+
+- Context menus open with a four-button action strip under their header in the image, thumbnail, media, slideshow, canvas and tab menus: Copy, Properties, Favorite, Delete or the per-menu equivalent. Entries the strip already offers are gone from the lists. Shift+F10 or the Menu key opens a menu from the keyboard, arrows, Home/End, Enter and Escape walk it, and the small letter badges on the strip run the actions.
+- The tab menu header leads with the file name: the base truncates while the extension stays visible, and the full path moved to the name's hover tooltip. The media header uses the same base+extension split.
+- The Home Recents panel gains a Closed tab that lists recently closed tabs and reopens the chosen one. Each list clears independently with an inline confirmation, and a new Interface setting hides the whole panel. Recent rows show real thumbnails with cache pruning, YouTube playlist titles are stored, and the Favorites toggle moved to the title bar.
+- The new-tab button in the tab strip follows the tabs while it fully fits, anchors beside the edge chevrons as soon as it would be clipped, and returns when tabs are closed. Duplicate tabs get their own icon.
+- Hide from this session is removed, with its per-image state, tab and session fields, menu entries and translations.
+- Folder order is chosen from the sidebar or Configuration: name, modified, created, size or type, ascending or descending, and it drives navigation too.
+- The Explorer preview entry is sized to the image aspect and capped at the menu height, and the shell extension harness generates a PNG.
+- The tray menu shows three recent files in its main card, its tooltip follows the active theme, and Help gains a Keyboard shortcuts entry.
+- Settings gain a search across every tab, each settings tab a short description, and controls no longer render in uppercase. The shortcuts guide is searchable too.
+- Tooltips stay inside the window and the sidebar panel, and the bubble over the viewer is fully opaque.
+
+### 🇪🇸 Español
+
+- Los menús contextuales se abren con una franja de cuatro acciones bajo el encabezado en los menús de imagen, miniatura, medio, presentación, lienzo y pestaña: Copiar, Propiedades, Favorito, Eliminar o el equivalente de cada menú. Las entradas que ya ofrece la franja desaparecen de las listas. Shift+F10 o la tecla Menú abren el menú con el teclado, las flechas, Inicio/Fin, Intro y Escape lo recorren, y las pequeñas insignias de letra de la franja ejecutan las acciones.
+- El encabezado del menú de pestañas prioriza el nombre del archivo: la base se trunca mientras la extensión permanece visible, y la ruta completa pasó al tooltip del nombre. El encabezado de multimedia usa el mismo corte base+extensión.
+- El panel de Recientes de Inicio gana una pestaña Cerradas que lista las pestañas cerradas hace poco y reabre la elegida. Cada lista se limpia por separado con una confirmación inline, y una nueva opción de Interfaz oculta el panel completo. Las filas recientes muestran miniaturas reales con depuración de caché, se guardan los títulos reales de playlists de YouTube, y el botón de Favoritos pasó a la barra de título.
+- El botón de nueva pestaña sigue a las pestañas mientras cabe entero, se ancla junto a las flechas de borde en cuanto se recortaría y regresa al cerrar pestañas. Las pestañas duplicadas tienen su propio icono.
+- Se elimina Ocultar de esta sesión, junto con su estado por imagen, sus campos de pestaña y sesión, sus entradas de menú y sus traducciones.
+- El orden de carpeta se elige desde la barra lateral o Configuración: nombre, modificación, creación, tamaño o tipo, ascendente o descendente, y también guía la navegación.
+- La entrada de vista previa del Explorador se ajusta a la proporción de la imagen y se limita a la altura del menú, y el arnés de la extensión genera un PNG.
+- El menú de la bandeja muestra tres archivos recientes en su tarjeta principal, su tooltip sigue el tema activo y Ayuda gana una entrada de Atajos de teclado.
+- La configuración gana una búsqueda en todas las pestañas, cada pestaña una descripción breve y los controles dejan de mostrarse en mayúsculas. La guía de atajos también es buscable.
+- Los tooltips permanecen dentro de la ventana y del panel lateral, y la burbuja sobre el visor es completamente opaca.
+
 ## [1.28.0] - 2026-12-16
 
 ### 🇺🇸 English
