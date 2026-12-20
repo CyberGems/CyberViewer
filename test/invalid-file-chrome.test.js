@@ -333,7 +333,7 @@ describe('helper text legibility and clipboard copy', () => {
   it('copies images to the clipboard through the Electron 45 item API', () => {
     assert.match(mainJs, /async function writeClipboardImage\(buffer\)/);
     assert.match(mainJs, /new ClipboardItem\(\{ 'image\/png': blob \}\)/);
-    assert.match(mainJs, /writeClipboardImage\(data\)\.catch\(\(\) => \{\}\)/);
+    assert.match(mainJs, /writeClipboardImage\(data\)\.catch\(\(e\) => console\.error\('Error copying image to clipboard:', e\)\)/);
     // writeImage may only remain inside the feature-detected legacy branch.
     const calls = (mainJs.match(/clipboard\.writeImage\(img\);/g) || []).length;
     assert.equal(calls, 1, 'writeImage only inside the feature-detected helper');
