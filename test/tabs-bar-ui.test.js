@@ -32,7 +32,7 @@ describe('tab bar ui', () => {
     assert.match(tabsCss, /\.tab-switcher-item-icon\[hidden\] \{ display: none; \}/);
   });
   it('marks the Favorites tab with a themed star that follows its view source', () => {
-    assert.match(workspace, /function mediaTypeForTab\(tab\) \{\s*if \(isWelcome\(tab\)\) return 'tab-new';\s*if \(tab\.source === 'favorites'\) return 'star';/);
+    assert.match(workspace, /function mediaTypeForTab\(tab\) \{\s*if \(isWelcome\(tab\)\) return 'flag';\s*if \(tab\.source === 'favorites'\) return 'star';/);
     assert.match(workspace, /mediaIcon\.hidden = state\.settings\.app\.showTabMediaIcons === false && mediaType !== 'star';/);
     assert.match(workspace, /icon\.hidden = state\.settings\.app\.showTabMediaIcons === false && mediaType !== 'star';/);
     assert.match(workspace, /icon: tab\.source === 'favorites' \? 'star' : 'file'/);

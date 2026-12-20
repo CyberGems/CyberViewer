@@ -379,6 +379,7 @@ const state = {
   settings: { 
     app: { 
       sidebarOpen: false,
+      showWelcomeRecents: true,
       statusbarVisible: true,
       closeToTray: false,
       closeChoiceMade: false,
@@ -531,6 +532,7 @@ const MENU_ICONS = {
   'paste': '<path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 12h8M8 16h6"/>',
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><path d="m8 12 3 3 5-6"/>',
   'tab-new': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M12 11v6"/><path d="M9 14h6"/>',
+  'flag': '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z"/>',
   'tab-duplicate': '<path d="M7.5 19H4.5A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5H7.5"/><rect x="10" y="5" width="12" height="14" rx="2.5" fill="currentColor"/>',
   'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   'link': '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
@@ -1631,6 +1633,19 @@ function welcomeRecentsEmptyItem(text) {
   return item;
 }
 
+/** Trailing row that empties the list it belongs to, without touching the other. */
+function welcomeRecentsClearItem(onClear) {
+  const item = document.createElement('li');
+  item.className = 'welcome-recents-clear';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'welcome-recents-clear-btn';
+  button.textContent = CVI18n.t('welcome_recents_clear');
+  button.addEventListener('click', onClear);
+  item.append(button);
+  return item;
+}
+
 function renderRecentFileEntries(list, entries) {
   const fragment = document.createDocumentFragment();
   if (!entries.length) fragment.append(welcomeRecentsEmptyItem(CVI18n.t('menu_recent_empty')));
@@ -1671,6 +1686,7 @@ function renderRecentFileEntries(list, entries) {
     entry.append(button);
     fragment.append(entry);
   }
+  if (entries.length) fragment.append(welcomeRecentsClearItem(clearRecentFiles));
   list.replaceChildren(fragment);
 }
 
@@ -1711,6 +1727,13 @@ function renderClosedTabEntries(list, closed) {
     entry.append(button);
     fragment.append(entry);
   }
+  if (closed.length) {
+    fragment.append(welcomeRecentsClearItem(() => {
+      window.CVWorkspace?.clearClosed?.();
+      welcomeRecentsSignature = '';
+      renderWelcomeRecents();
+    }));
+  }
   list.replaceChildren(fragment);
 }
 
@@ -1719,6 +1742,15 @@ function renderWelcomeRecents() {
   const expand = $('btn-welcome-recents-expand');
   const list = $('welcome-recents-list');
   if (!panel || !expand || !list) return;
+  // Optional panel: the setting hides both the list and its collapsed pill.
+  if (state.settings?.app?.showWelcomeRecents === false) {
+    panel.hidden = true;
+    expand.hidden = true;
+    recentThumbNodes.clear();
+    list.replaceChildren();
+    welcomeRecentsSignature = '';
+    return;
+  }
   const entries = getRecentFiles().filter(item => typeof item === 'string' && item);
   const closed = closedTabEntries();
   syncRecentThumbCache(entries);
@@ -10629,6 +10661,7 @@ function openConfig() {
   if ($('cfg-animated-gifs')) $('cfg-animated-gifs').checked = s.animateGifs !== false;
   if ($('cfg-auto-save-rotation')) $('cfg-auto-save-rotation').checked = s.autoSaveRotation === true;
   if ($('cfg-compact-cards')) $('cfg-compact-cards').checked = s.compactSidebarCards === true;
+  if ($('cfg-welcome-recents')) $('cfg-welcome-recents').checked = s.showWelcomeRecents !== false;
   $('cfg-show-filename').checked = s.showFileName !== false;
   syncLanguageSelect(s);
   $('cfg-hotkey').value = (!s.toggleHotkey || s.toggleHotkey === 'disabled') ? '' : s.toggleHotkey;
@@ -10786,6 +10819,7 @@ function collectConfigSettings() {
     animateGifs: !!($('cfg-animated-gifs') && $('cfg-animated-gifs').checked),
     autoSaveRotation: !!($('cfg-auto-save-rotation') && $('cfg-auto-save-rotation').checked),
     compactSidebarCards: !!($('cfg-compact-cards') && $('cfg-compact-cards').checked),
+    showWelcomeRecents: !!($('cfg-welcome-recents') && $('cfg-welcome-recents').checked),
     folderSortBy: CVFolderSort.normalizeKey($('cfg-folder-sort') && $('cfg-folder-sort').value),
     folderSortDir: ($('cfg-folder-sort-desc') && $('cfg-folder-sort-desc').checked) ? 'desc' : 'asc',
     showFileName: $('cfg-show-filename').checked,
@@ -10817,6 +10851,7 @@ function getFactoryAppSettings() {
     thumbnailCacheLimitMiB: 200,
     waveformCacheLimitMiB: 16,
     sidebarOpen: false,
+    showWelcomeRecents: true,
     statusbarVisible: true,
     closeToTray: false,
     closeChoiceMade: false,
@@ -11777,6 +11812,9 @@ function applySettings() {
 
   // Compact sidebar cards (captions hidden, shorter previews)
   applyCompactThumbs(s.compactSidebarCards === true);
+
+  // The Home recents panel is optional (on by default).
+  renderWelcomeRecents();
 
   // Folder sort order: apply a changed preference to the open folder. Config
   // autosave, backup import and factory reset all pass through here.
