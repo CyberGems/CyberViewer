@@ -1231,9 +1231,26 @@ test('the new-tab button follows the tabs and steps aside when they overflow', a
     await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
       .toBe('image-tab-list');
 
-    // Welcome tabs are cheap placeholders: enough of them to overflow the strip.
-    await page.evaluate(() => Promise.all(Array.from({ length: 12 }, () => window.CVWorkspace.openWelcomeTab())));
-    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length), { timeout: 15000 }).toBe(13);
+    // Grow the strip one tab at a time. While the button stays inline it must
+    // never be clipped at the right edge, which was the half-hidden case at the
+    // default window size.
+    for (let i = 0; i < 12; i++) {
+      await page.evaluate(() => window.CVWorkspace.openWelcomeTab());
+      await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(i + 2);
+      const placement = await page.evaluate(() => {
+        const btn = document.getElementById('image-tabs-open');
+        const list = document.getElementById('image-tab-list');
+        return {
+          parent: btn.parentElement.id,
+          right: btn.getBoundingClientRect().right,
+          listRight: list.getBoundingClientRect().right
+        };
+      });
+      if (placement.parent === 'image-tab-list') {
+        expect(placement.right, `inline + fully visible with ${i + 2} tabs`)
+          .toBeLessThanOrEqual(placement.listRight + 1);
+      }
+    }
 
     // Overflowing: it steps out next to the edge chevron, before the tab list button.
     await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
