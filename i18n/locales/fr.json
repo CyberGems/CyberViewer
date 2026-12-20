@@ -488,6 +488,7 @@
     "shortcuts_delete": "CORBEILLE",
     "shortcuts_close": "FERMER / ÉCHAP",
     "shortcuts_props": "PROPRIÉTÉS",
+    "shortcuts_context_menu": "MENU CONTEXTUEL",
     "shortcuts_about": "À PROPOS",
     "shortcuts_help": "RACCOURCIS",
     "shortcuts_config": "CONFIGURATION",

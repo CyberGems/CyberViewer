@@ -756,8 +756,19 @@ window.CVWorkspace = (() => {
     const right = $('image-tabs-scroll-right');
     const list = $('image-tab-list');
     if (!left || !right || !list) return;
-    const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
+    // The new-tab button rides at the end of the tabs while they fit, and moves
+    // out beside the edge chevrons once they overflow (CyberFiles pattern). Its
+    // own width must not count when deciding the overflow, or it would push
+    // itself in and out on every measurement.
+    const addBtn = $('image-tabs-open');
+    const inlineAdd = addBtn && addBtn.parentElement === list;
+    const addWidth = inlineAdd ? addBtn.getBoundingClientRect().width + 3 : 0;
+    const maxScroll = Math.max(0, list.scrollWidth - addWidth - list.clientWidth);
     const overflowing = maxScroll > 1;
+    if (addBtn) {
+      if (overflowing && inlineAdd) $('image-tabs').insertBefore(addBtn, $('image-tabs-list-btn'));
+      else if (!overflowing && !inlineAdd) list.appendChild(addBtn);
+    }
     const atStart = list.scrollLeft <= 1;
     const atEnd = list.scrollLeft >= maxScroll - 1;
     // Always visible while overflowing; disabled at their end of the strip so
@@ -853,7 +864,7 @@ window.CVWorkspace = (() => {
     // A reorder that is still animating has transient positions: wait for the
     // FLIP to settle instead of measuring them.
     if (!tabDrag || tabFlipCleanup) return;
-    const shells = [...$('image-tab-list').children];
+    const shells = [...$('image-tab-list').children].filter(node => node.classList.contains('image-tab-shell'));
     const index = tabDropIndex(shells);
     if (model.tabs.findIndex(tab => tab.id === tabDrag.id) === index) return;
     settleTabFlip();
@@ -974,7 +985,11 @@ window.CVWorkspace = (() => {
     bar.hidden = !model.tabs.length;
     document.body.classList.toggle('has-image-tabs', !!model.tabs.length);
     bar.setAttribute('aria-label', text('tabs_label'));
-    const nodes = new Map([...list.children].map(node => [node.dataset.tabId, node]));
+    // Only tab shells live in the map: the inline new-tab button shares the
+    // list while the tabs fit and must not be mistaken for a tab to remove.
+    const nodes = new Map([...list.children]
+      .filter(node => node.classList.contains('image-tab-shell'))
+      .map(node => [node.dataset.tabId, node]));
     const pathCounts = new Map();
     for (const tab of model.tabs) {
       if (isWelcome(tab)) continue;

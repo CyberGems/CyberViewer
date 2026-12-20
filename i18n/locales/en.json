@@ -488,6 +488,7 @@
     "shortcuts_delete": "TRASH",
     "shortcuts_close": "CLOSE / ESC",
     "shortcuts_props": "PROPERTIES",
+    "shortcuts_context_menu": "CONTEXT MENU",
     "shortcuts_about": "ABOUT",
     "shortcuts_help": "SHORTCUTS",
     "shortcuts_config": "CONFIGURATION",
