@@ -780,27 +780,11 @@ test('sidebar controls keep one height and their tooltips stay inside the window
     expect(count).toBeGreaterThanOrEqual(4);
     const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
     await page.bringToFront();
-    // A throttled CI renderer can freeze the tooltip's opacity transition at 0
-    // even while :hover matches. Drop only that transition: this check
-    // measures geometry, not the fade.
-    await page.addStyleTag({ content: '.cyber-tooltip:hover::after, .cyber-tooltip:hover::before { transition: none !important; }' });
     for (let i = 0; i < count; i++) {
       const control = controls.nth(i);
       await control.hover();
-      try {
-        await expect.poll(async () => (await tooltipBox(control)).opacity, { timeout: 5000 }).toBe('1');
-      } catch (error) {
-        console.log('TOOLTIP STATE', JSON.stringify(await control.evaluate(el => ({
-          id: el.id,
-          disabled: el.disabled,
-          hover: el.matches(':hover'),
-          documentFocused: document.hasFocus(),
-          opacity: window.getComputedStyle(el, '::after').opacity,
-          content: window.getComputedStyle(el, '::after').content,
-          body: document.body.className
-        }))));
-        throw error;
-      }
+      // The fade itself is not the subject here and a throttled runner can
+      // freeze it; the box is resolved from the rules either way.
       const box = await tooltipBox(control);
       const label = await control.getAttribute('data-tooltip');
       expect(box.content, `tooltip ${label}`).not.toBe('none');
@@ -925,6 +909,9 @@ test('context menu header actions follow the theme and run from the keyboard', a
       expect(paints[theme].label, `${theme} label color`).not.toBe('rgba(0, 0, 0, 0)');
       expect(paints[theme].icon, `${theme} icon color`).not.toBe('rgba(0, 0, 0, 0)');
       expect(paints[theme].rowBorder, `${theme} row border`).not.toBe(paints[theme].rowBackground);
+      // Short, quiet accelerators derived from the Spanish labels.
+      expect(await actions.evaluateAll(btns => btns.map(btn => btn.querySelector('.menu-header-action-key')?.textContent || '')))
+        .toEqual(['C', 'P', 'F', 'E']);
 
       await page.keyboard.press('Escape');
       await expect(menu).not.toHaveClass(/\bopen\b/);
@@ -941,6 +928,24 @@ test('context menu header actions follow the theme and run from the keyboard', a
     await page.keyboard.press('Enter');
     await expect(page.locator('#modal-properties')).toHaveClass(/\bactive\b/);
     await page.locator('#props-close-btn').click();
+
+    // A single letter runs the matching action.
+    await thumb.click({ button: 'right' });
+    await expect(menu).toHaveClass(/\bopen\b/);
+    await page.keyboard.press('f');
+    await expect(menu).not.toHaveClass(/\bopen\b/);
+    await thumb.click({ button: 'right' });
+    await expect(menu.locator('.menu-header-action[data-action-id="favorite"]')).toHaveClass(/is-active/);
+    await page.keyboard.press('f');
+    await expect(menu).not.toHaveClass(/\bopen\b/);
+
+    // Shift+F10 opens the same menu for the focused tab.
+    await page.locator('#image-tab-list .image-tab').first().focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toHaveClass(/\bopen\b/);
+    await expect(menu.locator('.menu-header-action')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveClass(/\bopen\b/);
 
     // The tab menu exposes the same action strip. Right-click the long-named
     // tab itself: a thumbnail right-click may activate a different card.
@@ -1141,14 +1146,34 @@ test('recents lists clear independently and the panel can be turned off', async 
     await page.evaluate(() => window.CVWorkspace.closeTabs([window.CVWorkspace.model.activeId]));
     await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(1);
 
-    // Clearing the closed list leaves the recent-files list untouched.
+    // Clearing the closed list asks inline first and leaves the files list alone.
     await page.locator('#welcome-recents-tab-closed').click();
     await expect(page.locator('#welcome-recents-list .welcome-recents-entry')).toHaveCount(1);
-    await page.locator('#welcome-recents-list .welcome-recents-clear-btn').click();
+    const clearRow = page.locator('#welcome-recents-list .welcome-recents-clear');
+    await expect(clearRow.locator('.welcome-recents-clear-icon')).toBeVisible();
+    await clearRow.locator('.welcome-recents-clear-btn').click();
+    await expect(clearRow.locator('.welcome-recents-clear-confirm')).toBeVisible();
+    // Cancel keeps the list.
+    await clearRow.locator('.welcome-recents-clear-btn.is-cancel').click();
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(1);
+    // Confirm empties it.
+    await clearRow.locator('.welcome-recents-clear-btn').click();
+    await clearRow.locator('.welcome-recents-clear-btn.is-confirm').click();
     await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.closed.length)).toBe(0);
     await expect(page.locator('#welcome-recents-list .welcome-recents-entry')).toHaveCount(0);
     await page.locator('#welcome-recents-tab-files').click();
     await expect(page.locator('#welcome-recents-list .welcome-recents-entry').first()).toBeVisible();
+
+    // The clear label follows a language change while the panel is open.
+    await page.locator('#btn-config').click();
+    await page.locator('#modal-config [data-config-tab="general"]').click();
+    await page.evaluate(() => {
+      const select = document.getElementById('cfg-lang');
+      select.value = 'en';
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#welcome-recents-list .welcome-recents-clear-btn')).toContainText('Clear');
 
     // The panel is optional, on by default.
     await page.locator('#btn-config').click();

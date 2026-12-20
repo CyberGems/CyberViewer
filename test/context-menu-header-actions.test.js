@@ -59,6 +59,19 @@ test('context menu header actions', async (t) => {
       /const firstItem = menu\.querySelector\('\.menu-header-action:not\(:disabled\), \.menu-item:not\(:disabled\), \.menu-cat\[data-sub\]'\);/);
   });
 
+  await t.test('header actions advertise quiet single-letter accelerators', () => {
+    assert.match(appJs, /const hint = \(item\.keyHint \|\| item\.label\.trim\(\)\[0\] \|\| ''\)\.toUpperCase\(\);/);
+    assert.match(appJs, /btn\.dataset\.keyHint = hint;/);
+    assert.match(appJs, /key\.className = 'menu-header-action-key';/);
+    assert.match(appJs, /const hinted = menu\.querySelector\(`\.menu-header-action\[data-key-hint="\$\{hint\}"\]:not\(:disabled\)`\);/);
+    assert.match(appCss, /\.menu-header-action-key\s*\{[\s\S]*?font-size: 8px;[\s\S]*?pointer-events: none;/);
+  });
+
+  await t.test('Shift+F10 and the Menu key open the context menu', () => {
+    assert.match(appJs, /const isMenuKey = event\.key === 'ContextMenu' \|\|\s*\n\s*\(event\.shiftKey && event\.key === 'F10'\);/);
+    assert.match(appJs, /target\.dispatchEvent\(new MouseEvent\('contextmenu', \{/);
+  });
+
   await t.test('every file menu header offers copy and properties', () => {
     // Image, thumbnail, playable media, slideshow and canvas headers.
     const actionBlocks = appJs.match(/actions: \[\s*\n(?:\s*\{[^\n]*\n)+\s*\]/g) || [];

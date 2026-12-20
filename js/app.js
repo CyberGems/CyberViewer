@@ -533,6 +533,7 @@ const MENU_ICONS = {
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><path d="m8 12 3 3 5-6"/>',
   'tab-new': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M12 11v6"/><path d="M9 14h6"/>',
   'flag': '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z"/>',
+  'broom': '<path d="m20 4-7 7"/><path d="m13 11 4 4-6 4-4-4z"/><path d="m9 17-4 3"/><path d="m12 13 3 3"/>',
   'tab-duplicate': '<path d="M7.5 19H4.5A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5H7.5"/><rect x="10" y="5" width="12" height="14" rx="2.5" fill="currentColor"/>',
   'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   'link': '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
@@ -1611,6 +1612,8 @@ function setWelcomeRecentsCollapsed(collapsed) {
 }
 
 let welcomeRecentsTab = 'files';
+// Which list is waiting for its inline clear confirmation ('files' or 'closed').
+let welcomeRecentsPendingClear = null;
 
 /** Closed tabs, most recently closed first, with their model index. */
 function closedTabEntries() {
@@ -1633,15 +1636,52 @@ function welcomeRecentsEmptyItem(text) {
   return item;
 }
 
-/** Trailing row that empties the list it belongs to, without touching the other. */
-function welcomeRecentsClearItem(onClear) {
+/** Trailing row that empties the list it belongs to, without touching the other.
+ *  The first click asks inline, matching the tab switcher's close-all check. */
+function welcomeRecentsClearItem(kind, onClear) {
   const item = document.createElement('li');
   item.className = 'welcome-recents-clear';
+  if (welcomeRecentsPendingClear === kind) {
+    const confirm = document.createElement('div');
+    confirm.className = 'welcome-recents-clear-confirm';
+    const question = document.createElement('span');
+    question.className = 'welcome-recents-clear-question';
+    question.textContent = CVI18n.t('welcome_recents_clear_confirm');
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'welcome-recents-clear-btn is-cancel';
+    cancel.textContent = CVI18n.t('config_cancel');
+    cancel.addEventListener('click', () => {
+      welcomeRecentsPendingClear = null;
+      renderWelcomeRecents();
+    });
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.className = 'welcome-recents-clear-btn is-confirm';
+    confirmBtn.textContent = CVI18n.t('welcome_recents_clear');
+    confirmBtn.addEventListener('click', () => {
+      welcomeRecentsPendingClear = null;
+      onClear();
+    });
+    confirm.append(question, cancel, confirmBtn);
+    item.append(confirm);
+    return item;
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'welcome-recents-clear-btn';
-  button.textContent = CVI18n.t('welcome_recents_clear');
-  button.addEventListener('click', onClear);
+  const icon = iconSvg('broom');
+  if (icon) {
+    icon.classList.add('welcome-recents-clear-icon');
+    button.append(icon);
+  }
+  const label = document.createElement('span');
+  label.textContent = CVI18n.t('welcome_recents_clear');
+  button.append(label);
+  button.addEventListener('click', () => {
+    welcomeRecentsPendingClear = kind;
+    renderWelcomeRecents();
+  });
   item.append(button);
   return item;
 }
@@ -1686,7 +1726,7 @@ function renderRecentFileEntries(list, entries) {
     entry.append(button);
     fragment.append(entry);
   }
-  if (entries.length) fragment.append(welcomeRecentsClearItem(clearRecentFiles));
+  if (entries.length) fragment.append(welcomeRecentsClearItem('files', clearRecentFiles));
   list.replaceChildren(fragment);
 }
 
@@ -1728,7 +1768,7 @@ function renderClosedTabEntries(list, closed) {
     fragment.append(entry);
   }
   if (closed.length) {
-    fragment.append(welcomeRecentsClearItem(() => {
+    fragment.append(welcomeRecentsClearItem('closed', () => {
       window.CVWorkspace?.clearClosed?.();
       welcomeRecentsSignature = '';
       renderWelcomeRecents();
@@ -1763,9 +1803,12 @@ function renderWelcomeRecents() {
     return;
   }
   const signature = [
+    // Labels are localized at render time, so a language switch must redraw.
+    CVI18n.language(),
     entries.map(entry => entry + '\t' + (getRecentLabels()[entry] || '')).join('\n'),
     closed.map(({ tab }) => [tab.id, closedTabName(tab), closedTabPath(tab)].join('\t')).join('\n'),
     welcomeRecentsTab,
+    welcomeRecentsPendingClear || '',
     welcomeRecentsCollapsed ? 'collapsed' : 'expanded'
   ].join('\n--\n');
   if (signature === welcomeRecentsSignature) {
@@ -3205,6 +3248,17 @@ function handleContextMenuKeydown(event) {
     hideCustomContextMenu(true);
     return;
   }
+  // Single-letter accelerators shown on the header actions.
+  if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    const hint = event.key.toUpperCase();
+    const hinted = menu.querySelector(`.menu-header-action[data-key-hint="${hint}"]:not(:disabled)`);
+    if (hinted) {
+      event.preventDefault();
+      event.stopPropagation();
+      hinted.click();
+      return;
+    }
+  }
   const items = contextMenuNavigableItems(menu);
   const step = delta => {
     const index = items.indexOf(document.activeElement);
@@ -3237,6 +3291,35 @@ function handleContextMenuKeydown(event) {
 }
 
 $('custom-ctx-menu')?.addEventListener('keydown', handleContextMenuKeydown);
+
+// Keyboard equivalent of right-click: Shift+F10 or the Menu key replays a
+// contextmenu event on the focused surface, so every existing handler keeps
+// deciding the menu type.
+document.addEventListener('keydown', (event) => {
+  const isMenuKey = event.key === 'ContextMenu' ||
+    (event.shiftKey && event.key === 'F10');
+  if (!isMenuKey) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const menu = $('custom-ctx-menu');
+  if (menu && menu.classList.contains('open')) {
+    hideCustomContextMenu(true);
+    return;
+  }
+  let target = document.activeElement;
+  if (!target || target === document.body) target = $('canvas-layer') || $('viewer-wrap') || document.body;
+  // Focus inside the folder panel has no menu of its own: use the active card.
+  if (target.closest && target.closest('#sidebar')) {
+    target = sidebar.querySelector('.thumb-item.active') || target;
+  }
+  const rect = target.getBoundingClientRect();
+  target.dispatchEvent(new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: Math.round(rect.left + rect.width / 2),
+    clientY: Math.round(rect.top + rect.height / 2)
+  }));
+});
 
 function buildMenuTemplate(type, data) {
   const getTxt = (key, count) => {
@@ -3721,6 +3804,7 @@ function renderHeaderActions(actions) {
   const row = document.createElement('div');
   row.className = 'menu-header-actions';
   row.setAttribute('role', 'group');
+  const usedHints = new Set();
   for (const item of actions) {
     if (!item || item.visible === false) continue;
     const btn = document.createElement('button');
@@ -3746,6 +3830,21 @@ function renderHeaderActions(actions) {
     label.className = 'menu-header-action-label';
     label.textContent = item.label;
     btn.appendChild(label);
+
+    // Single-letter accelerator, taken from the localized label so it always
+    // matches what the button says. A repeated letter gets no badge (the first
+    // action keeps it) and an explicit keyHint can settle a collision such as
+    // Copy/Close.
+    const hint = (item.keyHint || item.label.trim()[0] || '').toUpperCase();
+    if (hint && !usedHints.has(hint)) {
+      usedHints.add(hint);
+      btn.dataset.keyHint = hint;
+      const key = document.createElement('kbd');
+      key.className = 'menu-header-action-key';
+      key.textContent = hint;
+      key.setAttribute('aria-hidden', 'true');
+      btn.appendChild(key);
+    }
 
     if (item.tooltip) setCyberTooltip(btn, item.tooltip);
     else setCyberTooltipWhenTruncated(btn, item.label, label);
@@ -11813,9 +11912,6 @@ function applySettings() {
   // Compact sidebar cards (captions hidden, shorter previews)
   applyCompactThumbs(s.compactSidebarCards === true);
 
-  // The Home recents panel is optional (on by default).
-  renderWelcomeRecents();
-
   // Folder sort order: apply a changed preference to the open folder. Config
   // autosave, backup import and factory reset all pass through here.
   const folderSort = folderSortPrefs();
@@ -11829,6 +11925,9 @@ function applySettings() {
   // module reads its active code from there.
   const lang = CVI18n.setLanguage(s.language);
   updateLanguage(lang);
+  // The Home recents panel is optional and its labels are localized, so it
+  // redraws after the language is applied.
+  renderWelcomeRecents();
   syncEmptyState();
   if (typeof syncGhostCloseTooltip === 'function') syncGhostCloseTooltip();
   if (typeof updateSlideshowUI === 'function' && state.slideshowActive) updateSlideshowUI();

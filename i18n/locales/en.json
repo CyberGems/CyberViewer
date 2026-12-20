@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Closed",
     "welcome_recents_closed_empty": "No recently closed tabs",
     "welcome_recents_clear": "Clear",
+    "welcome_recents_clear_confirm": "Clear this list?",
     "tabs_list_tip": "Find an open tab",
     "tabs_unsaved": "Unsaved changes",
     "tabs_unsaved_title": "Unsaved images or changes",

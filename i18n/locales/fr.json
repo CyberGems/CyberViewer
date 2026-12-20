@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Fermées",
     "welcome_recents_closed_empty": "Aucun onglet fermé récemment",
     "welcome_recents_clear": "Effacer",
+    "welcome_recents_clear_confirm": "Effacer cette liste ?",
     "tabs_list_tip": "Trouver un onglet ouvert",
     "tabs_unsaved": "Modifications non enregistrées",
     "tabs_unsaved_title": "Images ou modifications non enregistrées",

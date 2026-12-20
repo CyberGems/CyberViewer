@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Geschlossen",
     "welcome_recents_closed_empty": "Keine zuletzt geschlossenen Tabs",
     "welcome_recents_clear": "Leeren",
+    "welcome_recents_clear_confirm": "Diese Liste leeren?",
     "tabs_list_tip": "Offenen Tab finden",
     "tabs_unsaved": "Ungespeicherte Änderungen",
     "tabs_unsaved_title": "Ungespeicherte Bilder oder Änderungen",

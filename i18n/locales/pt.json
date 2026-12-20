@@ -49,6 +49,7 @@
     "welcome_recents_closed": "Fechadas",
     "welcome_recents_closed_empty": "Nenhuma aba fechada recentemente",
     "welcome_recents_clear": "Limpar",
+    "welcome_recents_clear_confirm": "Limpar esta lista?",
     "tabs_list_tip": "Encontrar uma aba aberta",
     "tabs_unsaved": "Alterações não salvas",
     "tabs_unsaved_title": "Imagens ou alterações não salvas",
