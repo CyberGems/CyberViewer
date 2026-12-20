@@ -600,6 +600,7 @@
     "key_scroll": "Scroll",
     "key_drag": "Drag",
     "key_enter": "Enter",
+    "key_menu": "Menu",
     "drop_paste": "Paste image",
     "drop_paste_hint": "Ctrl+V",
     "drop_paste_youtube": "Paste YouTube link",

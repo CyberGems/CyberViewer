@@ -1201,7 +1201,7 @@ test('recents lists clear independently and the panel can be turned off', async 
   }
 });
 
-test('the new-tab button follows the tabs in the strip', async () => {
+test('the new-tab button stays with the tabs until it would be clipped', async () => {
   const ctx = await launchCyberViewer((dataDir) => {
     const folder = path.join(dataDir, 'overflow-folder');
     fs.mkdirSync(folder, { recursive: true });
@@ -1227,8 +1227,8 @@ test('the new-tab button follows the tabs in the strip', async () => {
     const folder = path.join(dataDir, 'overflow-folder');
     await openRecentFolder(page, folder, 'img-01.png');
 
-    // The button sits inside the scrollable list, right after the last tab, and
-    // stays there as the strip grows and overflows.
+    // The button sits inside the scrollable list, right after the last tab,
+    // until the strip fills up; then it anchors beside the edge chevrons.
     const placement = () => page.evaluate(() => {
       const list = document.getElementById('image-tab-list');
       const btn = document.getElementById('image-tabs-open');
@@ -1236,22 +1236,83 @@ test('the new-tab button follows the tabs in the strip', async () => {
       return {
         parent: btn.parentElement.id,
         lastChild: list.lastElementChild === btn,
-        afterLastTab: shells.length === 0 || shells[shells.length - 1].nextElementSibling === btn
+        afterLastTab: shells.length === 0 || shells[shells.length - 1].nextElementSibling === btn,
+        right: btn.getBoundingClientRect().right,
+        listRight: list.getBoundingClientRect().right,
+        prev: btn.previousElementSibling?.id || null,
+        next: btn.nextElementSibling?.id || null
       };
     });
     await expect.poll(placement).toMatchObject({ parent: 'image-tab-list', lastChild: true, afterLastTab: true });
 
+    let anchored = false;
     for (let i = 0; i < 12; i++) {
       await page.evaluate(() => window.CVWorkspace.openWelcomeTab());
       await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(i + 2);
-      expect(await placement(), `with ${i + 2} tabs`)
-        .toMatchObject({ parent: 'image-tab-list', lastChild: true, afterLastTab: true });
+      const state = await placement();
+      if (state.parent === 'image-tab-list') {
+        // Never half-clipped: it anchors as soon as it would not fit.
+        expect(state.right, `inline + fully visible with ${i + 2} tabs`).toBeLessThanOrEqual(state.listRight + 1);
+        expect(anchored, 'the button does not return inline once anchored').toBe(false);
+      } else {
+        anchored = true;
+        expect(state.prev, `anchored + follows the right chevron (${i + 2} tabs)`).toBe('image-tabs-scroll-right');
+        expect(state.next, `anchored + precedes the tab list button (${i + 2} tabs)`).toBe('image-tabs-list-btn');
+      }
     }
-    // The strip really overflowed, so the tabs scrolled under the edge chevrons.
-    expect(await page.evaluate(() => {
-      const list = document.getElementById('image-tab-list');
-      return list.scrollWidth > list.clientWidth + 1;
-    })).toBe(true);
+    expect(anchored, 'the strip overflowed and the button anchored').toBe(true);
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('dragging a tab reorders the strip', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'drag-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    for (const name of ['a.png', 'b.png', 'c.png']) {
+      fs.writeFileSync(path.join(folder, name), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    }
+    return {
+      app: {
+        language: 'en',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    await openRecentFolder(page, path.join(dataDir, 'drag-folder'), 'a.png');
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(1);
+    // Add two more tabs so the strip has something to reorder.
+    await page.evaluate(() => Promise.all([window.CVWorkspace.openWelcomeTab(), window.CVWorkspace.openWelcomeTab()]));
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length)).toBe(3);
+    await expect.poll(() => page.evaluate(() => !window.CVWorkspace.busy)).toBe(true);
+
+    const order = () => page.evaluate(() => window.CVWorkspace.model.tabs.map(tab => tab.id));
+    const before = await order();
+    const points = await page.locator('#image-tab-list .image-tab-shell').evaluateAll(nodes => nodes.slice(0, 2).map(node => {
+      const r = node.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }));
+    await page.mouse.move(points[0].x, points[0].y);
+    await page.mouse.down();
+    await page.mouse.move(points[1].x + 40, points[1].y, { steps: 12 });
+    await page.mouse.up();
+
+    await expect.poll(async () => (await order()).indexOf(before[0])).toBeGreaterThan(0);
+    const after = await order();
+    expect(after).toHaveLength(before.length);
+    expect([...after].sort()).toEqual([...before].sort());
 
     expect(pageErrors).toEqual([]);
   } finally {
