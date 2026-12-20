@@ -533,7 +533,6 @@ const MENU_ICONS = {
   'select-all': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><path d="m8 12 3 3 5-6"/>',
   'tab-new': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18"/><path d="M12 11v6"/><path d="M9 14h6"/>',
   'flag': '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5z"/>',
-  'broom': '<path d="m20 4-7 7"/><path d="m13 11 4 4-6 4-4-4z"/><path d="m9 17-4 3"/><path d="m12 13 3 3"/>',
   'tab-duplicate': '<path d="M7.5 19H4.5A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5H7.5"/><rect x="10" y="5" width="12" height="14" rx="2.5" fill="currentColor"/>',
   'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   'link': '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
@@ -1670,7 +1669,8 @@ function welcomeRecentsClearItem(kind, onClear) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'welcome-recents-clear-btn';
-  const icon = iconSvg('broom');
+  // Same trash glyph as the rest of the app, in the neutral row color.
+  const icon = iconSvg('trash');
   if (icon) {
     icon.classList.add('welcome-recents-clear-icon');
     button.append(icon);

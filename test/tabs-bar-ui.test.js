@@ -247,7 +247,7 @@ describe('tab bar ui', () => {
     assert.match(html, /id="cfg-welcome-recents"/);
     assert.match(appJs, /function welcomeRecentsClearItem\(kind, onClear\) \{/);
     assert.match(appJs, /welcomeRecentsPendingClear === kind/);
-    assert.match(appJs, /iconSvg\('broom'\)/);
+    assert.match(appJs, /iconSvg\('trash'\)/);
     assert.match(appJs, /CVI18n\.t\('welcome_recents_clear_confirm'\)/);
     // The render signature includes the language, so labels follow a switch.
     assert.match(appJs, /const signature = \[\s*[\s\S]*?CVI18n\.language\(\),/);
