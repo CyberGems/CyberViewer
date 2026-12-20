@@ -904,6 +904,7 @@ function updateLanguage(lang = CVI18n.language()) {
     syncOnboardingLanguageUi();
   }
   refreshConfigSearch();
+  if (typeof applyShortcutsSearch === 'function') applyShortcutsSearch();
   if (document.body.classList.contains('image-error')) setImageError(state.images[state.current]);
 }
 
@@ -1041,6 +1042,90 @@ function syncFilenameDisplays(image = state.images[state.current]) {
   }
 }
 
+function shortcutsSearchHasQuery() {
+  const input = $('shortcuts-search-input');
+  return !!input && input.value.length > 0;
+}
+
+function shortcutsRowSearchText(row, list) {
+  const keys = Array.from(row.querySelectorAll('dt kbd')).map(k => k.textContent || '');
+  const heading = list.previousElementSibling?.classList?.contains('shortcuts-col-heading')
+    ? list.previousElementSibling.textContent || ''
+    : '';
+  return [row.textContent || '', keys.join(' '), keys.map(k => k.trim()).join('+'), heading].join(' ');
+}
+
+function filterShortcutsList(list, query) {
+  const heading = list.previousElementSibling?.classList?.contains('shortcuts-col-heading')
+    ? list.previousElementSibling
+    : null;
+  let visible = 0;
+  for (const row of Array.from(list.children)) {
+    if (!row.matches('div')) continue;
+    const search = window.CVShortcutsSearch;
+    const matches = search ? search.matches(shortcutsRowSearchText(row, list), query) : true;
+    row.hidden = !matches;
+    if (matches) visible++;
+  }
+  list.hidden = visible === 0;
+  if (heading) heading.hidden = visible === 0;
+  return visible;
+}
+
+function filterShortcutsGrid(grid, query) {
+  let total = 0;
+  for (const col of Array.from(grid.children)) {
+    if (!col.classList.contains('shortcuts-col')) continue;
+    let colVisible = 0;
+    for (const child of Array.from(col.children)) {
+      if (child.classList.contains('shortcuts-sub')) {
+        let subVisible = 0;
+        for (const list of Array.from(child.querySelectorAll('.shortcuts-list'))) {
+          subVisible += filterShortcutsList(list, query);
+        }
+        child.hidden = subVisible === 0;
+        colVisible += subVisible;
+      } else if (child.classList.contains('shortcuts-list')) {
+        colVisible += filterShortcutsList(child, query);
+      }
+    }
+    col.hidden = colVisible === 0;
+    total += colVisible;
+  }
+  return total;
+}
+
+function applyShortcutsSearch() {
+  const input = $('shortcuts-search-input');
+  const clear = $('shortcuts-search-clear');
+  const empty = $('shortcuts-search-empty');
+  const popover = $('shortcuts-popover');
+  if (!input || !popover) return;
+  const query = input.value;
+  const search = window.CVShortcutsSearch;
+  const hasQuery = !!(search ? search.tokenize(query).length : query.trim());
+  if (clear) clear.hidden = !query;
+  const video = !!(window.CVVideo && window.CVVideo.active());
+  const gridImage = $('shortcuts-grid-image');
+  const gridVideo = $('shortcuts-grid-video');
+  let activeMatches = 0;
+  for (const [grid, isActive] of [[gridImage, !video], [gridVideo, video]]) {
+    if (!grid) continue;
+    const matches = filterShortcutsGrid(grid, query);
+    if (isActive) activeMatches = matches;
+    grid.hidden = !isActive || (hasQuery && matches === 0);
+  }
+  if (empty) empty.hidden = !(hasQuery && activeMatches === 0);
+}
+
+function clearShortcutsSearch({ focus = true } = {}) {
+  const input = $('shortcuts-search-input');
+  if (!input) return;
+  input.value = '';
+  applyShortcutsSearch();
+  if (focus) input.focus();
+}
+
 function setShortcutsPopoverOpen(open) {
   const button = $('btn-shortcuts');
   const popover = $('shortcuts-popover');
@@ -1066,6 +1151,11 @@ function setShortcutsPopoverOpen(open) {
       modeBadge.dataset.i18n = modeKey;
       modeBadge.textContent = CVI18n.t(modeKey);
     }
+    applyShortcutsSearch();
+  } else {
+    const input = $('shortcuts-search-input');
+    if (input && document.activeElement === input) input.blur();
+    clearShortcutsSearch({ focus: false });
   }
   return next;
 }
@@ -7777,6 +7867,11 @@ document.addEventListener('keydown', e => {
     // restores focus to its button.
     if (window.CVWorkspace.closeSwitcher?.()) { e.preventDefault(); return; }
     if (window.CVVideo.closeMenu(true)) { e.preventDefault(); return; }
+    if (!$('shortcuts-popover')?.hidden && shortcutsSearchHasQuery()) {
+      clearShortcutsSearch();
+      e.preventDefault();
+      return;
+    }
     if (closeShortcutsPopover()) {
       e.preventDefault();
       return;
@@ -13009,6 +13104,14 @@ $('btn-config').addEventListener('click', openConfig);
   shortcutsButton.addEventListener('click', () => {
     setShortcutsPopoverOpen(shortcutsPopover.hidden);
   });
+  const shortcutsSearchInput = $('shortcuts-search-input');
+  if (shortcutsSearchInput) {
+    shortcutsSearchInput.addEventListener('input', applyShortcutsSearch);
+  }
+  const shortcutsSearchClear = $('shortcuts-search-clear');
+  if (shortcutsSearchClear) {
+    shortcutsSearchClear.addEventListener('click', () => clearShortcutsSearch());
+  }
   document.addEventListener('pointerdown', event => {
     if (shortcutsPopover.hidden) return;
     if (!shortcutsPopover.contains(event.target) && !shortcutsButton.contains(event.target)) {

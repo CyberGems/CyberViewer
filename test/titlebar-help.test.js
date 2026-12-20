@@ -180,6 +180,39 @@ describe('title bar Help menu', () => {
     }
   });
 
+  it('filters the shortcut guide with a search field and clears the query before closing', () => {
+    const searchStart = html.indexOf('id="shortcuts-search-input"');
+    const gridStart = html.indexOf('id="shortcuts-grid-image"');
+    const clearStart = html.indexOf('id="shortcuts-search-clear"');
+    const emptyStart = html.indexOf('id="shortcuts-search-empty"');
+    assert.ok(searchStart > html.indexOf('id="shortcuts-popover"') && clearStart > searchStart && emptyStart > clearStart && gridStart > emptyStart);
+    assert.match(html, /id="shortcuts-search-input"[^>]*data-i18n-placeholder="shortcuts_search_placeholder"[^>]*data-i18n-aria="shortcuts_search_placeholder"/);
+    assert.match(html, /id="shortcuts-search-clear"[^>]*data-i18n-aria="shortcuts_search_clear"[^>]*hidden/);
+    assert.match(html, /id="shortcuts-search-empty"[^>]*role="status"[^>]*aria-live="polite"[^>]*hidden/);
+    assert.ok(html.indexOf('js/settings-search.js') < html.indexOf('js/shortcuts-search.js'));
+    assert.ok(html.indexOf('js/shortcuts-search.js') < html.indexOf('js/app.js'));
+    assert.match(appJs, /function applyShortcutsSearch\(\)/);
+    assert.match(appJs, /window\.CVShortcutsSearch/);
+    assert.match(appJs, /shortcutsSearchInput\.addEventListener\('input', applyShortcutsSearch\)/);
+    assert.match(appJs, /if \(!\$\('shortcuts-popover'\)\?\.hidden && shortcutsSearchHasQuery\(\)\)[\s\S]*?clearShortcutsSearch\(\);/);
+    const searchCss = css.slice(css.indexOf('  .shortcuts-search {'), css.indexOf('  .shortcuts-sub {'));
+    assert.ok(searchCss.length > 0);
+    assert.doesNotMatch(searchCss, /#[0-9a-fA-F]{3,8}/);
+    assert.doesNotMatch(searchCss, /rgba?\(\s*\d/);
+    for (const token of ['var(--cyber-accent-rgb)', 'var(--cyber-accent)', 'var(--cyber-muted)', 'var(--cyber-text)', 'var(--cyber-tint-rgb)']) {
+      assert.ok(searchCss.includes(token), `shortcut search CSS should use ${token}`);
+    }
+    assert.match(css, /\.shortcuts-search-clear\[hidden\],[\s\S]*?\.shortcuts-list > div\[hidden\][\s\S]*?display:\s*none;/);
+    const keys = ['shortcuts_search_placeholder', 'shortcuts_search_clear', 'shortcuts_search_empty'];
+    for (const code of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      for (const key of keys) {
+        assert.equal(typeof ui[code][key], 'string', `${code}.${key} should exist`);
+        assert.ok(ui[code][key].trim().length > 0, `${code}.${key} should not be empty`);
+        if (code !== 'en') assert.notEqual(ui[code][key], ui.en[key], `${code}.${key} must be translated`);
+      }
+    }
+  });
+
   it('announces the folder shortcut that js/app.js handles', () => {
     assert.match(html, /data-action="open-folder"[\s\S]*?menu-shortcut">Alt\+O<\/span>/);
     assert.doesNotMatch(html, /Ctrl\+&#8679;F/);

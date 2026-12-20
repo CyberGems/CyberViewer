@@ -39,6 +39,16 @@
       <div id="shortcuts-popover-title" class="shortcuts-popover-title" data-i18n="shortcuts_title">Atajos de teclado</div>
       <span id="shortcuts-popover-mode" class="shortcuts-popover-mode" data-i18n="shortcuts_mode_image">Imágenes</span>
     </div>
+    <div class="shortcuts-search">
+      <span class="shortcuts-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <input type="search" id="shortcuts-search-input" class="shortcuts-search-input" placeholder="Search shortcuts…" data-i18n-placeholder="shortcuts_search_placeholder" data-i18n-aria="shortcuts_search_placeholder" aria-label="Search shortcuts…" autocomplete="off" spellcheck="false">
+      <button type="button" id="shortcuts-search-clear" class="shortcuts-search-clear" data-i18n-aria="shortcuts_search_clear" aria-label="Clear search" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="shortcuts-search-empty" id="shortcuts-search-empty" role="status" aria-live="polite" hidden>
+      <p data-i18n="shortcuts_search_empty">No shortcuts match your search.</p>
+    </div>
     <div class="shortcuts-grid" id="shortcuts-grid-image">
       <div class="shortcuts-col">
         <div class="shortcuts-col-heading" data-i18n="shortcuts_sec_view">VISTA Y NAVEGACIÓN</div>
@@ -279,13 +289,14 @@
   <button type="button" id="image-tabs-scroll-left" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_prev" aria-label="Desplazar pestañas a la izquierda" hidden>
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
   </button>
-  <div id="image-tab-list" role="tablist"></div>
+  <div id="image-tab-list" role="tablist">
+    <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Nueva pestaña" data-i18n-aria="tabs_new" data-i18n-tt="tabs_new" data-tooltip-kbd="Ctrl+T" aria-keyshortcuts="Control+T">
+      <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+    </button>
+  </div>
   <div id="tab-file-drop-marker" aria-hidden="true"></div>
   <button type="button" id="image-tabs-scroll-right" class="tab-bar-nav-btn" data-i18n-aria="tabs_scroll_next" aria-label="Desplazar pestañas a la derecha" hidden>
     <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-  </button>
-  <button type="button" id="image-tabs-open" class="tab-bar-button" aria-label="Nueva pestaña" data-i18n-aria="tabs_new" data-i18n-tt="tabs_new" data-tooltip-kbd="Ctrl+T" aria-keyshortcuts="Control+T">
-    <svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
   </button>
   <button type="button" id="image-tabs-list-btn" class="tab-bar-button" aria-label="Ver lista de pestañas" data-i18n-aria="aria_view_tabs" data-i18n-tt="tabs_list_tip" data-tooltip-kbd="Ctrl+K" aria-keyshortcuts="Control+K" aria-haspopup="dialog" aria-controls="tab-switcher" aria-expanded="false"><span id="image-tabs-count">0</span><svg class="menu-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </nav>
@@ -2607,6 +2618,7 @@
 <script src="js/folder-sort.js"></script>
 <script src="js/config-selects.js"></script>
 <script src="js/settings-search.js"></script>
+<script src="js/shortcuts-search.js"></script>
 <script src="js/mp3-tag-editor.js"></script>
 <script src="js/app.js"></script>
 </body>
