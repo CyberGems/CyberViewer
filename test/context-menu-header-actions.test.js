@@ -68,7 +68,7 @@ test('context menu header actions', async (t) => {
   });
 
   await t.test('Shift+F10 and the Menu key open the context menu', () => {
-    assert.match(appJs, /event\.key === 'ContextMenu' \|\| \(event\.key === 'F10' && event\.shiftKey\)/);
+    assert.match(appJs, /const isMenuKey = event\.key === 'ContextMenu' \|\|\s*\n\s*\(event\.shiftKey && event\.key === 'F10'\);/);
     assert.match(appJs, /target\.dispatchEvent\(new MouseEvent\('contextmenu', \{/);
   });
 
