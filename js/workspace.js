@@ -756,16 +756,21 @@ window.CVWorkspace = (() => {
     const right = $('image-tabs-scroll-right');
     const list = $('image-tab-list');
     if (!left || !right || !list) return;
-    // The new-tab button rides at the end of the tabs while it fully fits, and
-    // anchors beside the edge chevrons the moment it would be clipped. The
-    // decision is made against the hypothetical inline layout (tabs plus
-    // button), so it is the same whether the button is currently in or out and
-    // cannot oscillate; before layout, a zero-width strip counts as fitting.
+    // The new-tab button rides with the tabs while it fully fits and anchors
+    // beside the edge chevrons the moment it would be clipped. Measure the
+    // space after the last tab, not scrollWidth: a non-overflowing flex list
+    // reports scrollWidth === clientWidth, which would always look full. The
+    // last shell's edge does not move when the button is added, so the answer
+    // is the same in both placements and cannot oscillate.
     const addBtn = $('image-tabs-open');
     const inlineAdd = addBtn && addBtn.parentElement === list;
-    const addWidth = addBtn ? addBtn.getBoundingClientRect().width + 3 : 0;
-    const fitsInline = !list.clientWidth ||
-      list.scrollWidth + (inlineAdd ? 0 : addWidth) <= list.clientWidth + 1;
+    const listRect = list.getBoundingClientRect();
+    const shells = [...list.querySelectorAll('.image-tab-shell')];
+    const contentRight = shells.length
+      ? shells[shells.length - 1].getBoundingClientRect().right
+      : listRect.left;
+    const addWidth = addBtn ? addBtn.getBoundingClientRect().width + 4 : 0;
+    const fitsInline = !list.clientWidth || listRect.right - contentRight >= addWidth;
     if (addBtn) {
       if (!fitsInline && inlineAdd) $('image-tabs').insertBefore(addBtn, $('image-tabs-list-btn'));
       else if (fitsInline && !inlineAdd) list.appendChild(addBtn);

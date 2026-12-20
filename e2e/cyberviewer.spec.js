@@ -1262,6 +1262,17 @@ test('the new-tab button stays with the tabs until it would be clipped', async (
     }
     expect(anchored, 'the strip overflowed and the button anchored').toBe(true);
 
+    // Closing tabs frees space again: the button comes back with the tabs.
+    while (await page.evaluate(() => window.CVWorkspace.model.tabs.length) > 1) {
+      await page.evaluate(() => {
+        const model = window.CVWorkspace.model;
+        return window.CVWorkspace.closeTabs([model.tabs[model.tabs.length - 1].id]);
+      });
+    }
+    await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
+      .toBe('image-tab-list');
+    expect(await placement()).toMatchObject({ parent: 'image-tab-list', lastChild: true, afterLastTab: true });
+
     expect(pageErrors).toEqual([]);
   } finally {
     await ctx.close();
