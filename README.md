@@ -494,7 +494,7 @@ Found a wording issue or a better translation? Open a pull request against one l
 | `Delete` | Move to trash |
 | `+` / `-` | Zoom in / out |
 | `0` | Fit to window |
-| `Esc` | Close overlays/modals or cancel crop; clear a non-empty Settings search first |
+| `Esc` | Close overlays/modals or cancel crop; clear a non-empty shortcut guide or Settings search first |
 
 ---
 

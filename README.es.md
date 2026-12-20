@@ -494,7 +494,7 @@ Las builds portables no pueden actualizarse dentro de la app; usa **Abrir págin
 | `Supr` | Mover a la papelera |
 | `+` / `-` | Acercar / alejar |
 | `0` | Ajustar a la ventana |
-| `Escape` | Cerrar superposiciones/modales o cancelar recorte; borrar primero una búsqueda no vacía de la configuración |
+| `Escape` | Cerrar superposiciones/modales o cancelar recorte; borrar primero una búsqueda no vacía de la guía de atajos o de la configuración |
 
 ---
 

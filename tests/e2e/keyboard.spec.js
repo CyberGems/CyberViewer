@@ -311,6 +311,18 @@ test.describe('keyboard contract', () => {
       await expect(page.locator('#main-menu')).not.toHaveClass(/\bopen\b/);
       await page.keyboard.press('?');
       await expect(page.locator('#shortcuts-popover')).toBeVisible();
+      const shortcutSearch = page.locator('#shortcuts-search-input');
+      await shortcutSearch.fill('rotate');
+      await expect(page.locator('#shortcuts-grid-image .shortcuts-list > div:visible')).toHaveCount(1);
+      await expect(page.locator('#shortcuts-search-clear')).toBeVisible();
+      await shortcutSearch.fill('no-such-shortcut');
+      await expect(page.locator('#shortcuts-grid-image')).toBeHidden();
+      await expect(page.locator('#shortcuts-search-empty')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#shortcuts-popover')).toBeVisible();
+      await expect(shortcutSearch).toHaveValue('');
+      await expect(page.locator('#shortcuts-search-empty')).toBeHidden();
+      await expect(page.locator('#shortcuts-grid-image .shortcuts-list > div:visible').first()).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.locator('#shortcuts-popover')).toBeHidden();
       console.log('[keyboard-e2e] Escape closed the menu and shortcuts popover layers');

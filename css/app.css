@@ -8038,6 +8038,94 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }
+  .shortcuts-search {
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .shortcuts-search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    width: 13px;
+    height: 13px;
+    color: var(--cyber-muted);
+    pointer-events: none;
+  }
+  .shortcuts-search-icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .shortcuts-search-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 32px;
+    padding: 6px 30px 6px 30px;
+    border: 1px solid rgba(var(--cyber-accent-rgb), 0.24);
+    border-radius: var(--radius-xs);
+    background: rgba(var(--cyber-tint-rgb), 0.04);
+    color: var(--cyber-text);
+    font: 500 11px var(--font-ui);
+    outline: none;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  }
+  .shortcuts-search-input::placeholder {
+    color: var(--cyber-muted);
+    opacity: 0.9;
+  }
+  .shortcuts-search-input::-webkit-search-cancel-button,
+  .shortcuts-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    display: none;
+  }
+  .shortcuts-search-input:hover {
+    border-color: rgba(var(--cyber-accent-rgb), 0.45);
+  }
+  .shortcuts-search-input:focus {
+    border-color: var(--cyber-accent);
+    background: rgba(var(--cyber-accent-rgb), 0.06);
+    box-shadow: 0 0 0 2px rgba(var(--cyber-accent-rgb), 0.2);
+  }
+  .shortcuts-search-clear {
+    position: absolute;
+    right: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--cyber-muted);
+    cursor: pointer;
+  }
+  .shortcuts-search-clear:hover {
+    color: var(--cyber-accent-ink);
+    background: rgba(var(--cyber-accent-rgb), 0.12);
+  }
+  .shortcuts-search-clear:focus-visible {
+    outline: 2px solid var(--cyber-accent);
+    outline-offset: 1px;
+  }
+  .shortcuts-search-clear svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+  }
+  .shortcuts-search-empty {
+    padding: 18px 8px 8px;
+    text-align: center;
+    color: var(--cyber-muted);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .shortcuts-search-empty p { margin: 0; }
   .shortcuts-sub { margin-top: 12px; }
   .shortcuts-grid {
     display: grid;
@@ -8102,6 +8190,15 @@
     font: 600 10px/1 var(--font-ui);
     text-align: center;
     white-space: nowrap;
+  }
+  .shortcuts-search-clear[hidden],
+  .shortcuts-search-empty[hidden],
+  .shortcuts-list[hidden],
+  .shortcuts-list > div[hidden],
+  .shortcuts-col[hidden],
+  .shortcuts-sub[hidden],
+  .shortcuts-col-heading[hidden] {
+    display: none;
   }
 
   /* ── OVERRIDES & IMPROVEMENTS FOR MODAL RESIZE (CYBERPUNK AESTHETIC) ── */
