@@ -3296,7 +3296,8 @@ $('custom-ctx-menu')?.addEventListener('keydown', handleContextMenuKeydown);
 // contextmenu event on the focused surface, so every existing handler keeps
 // deciding the menu type.
 document.addEventListener('keydown', (event) => {
-  const isMenuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
+  const isMenuKey = event.key === 'ContextMenu' ||
+    (event.shiftKey && event.key === 'F10');
   if (!isMenuKey) return;
   event.preventDefault();
   event.stopPropagation();
