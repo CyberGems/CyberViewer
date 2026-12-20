@@ -157,6 +157,12 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
   cursor: pointer;
 }
 .tab-bar-button .menu-ico { width: 14px; height: 14px; }
+/* While the tabs fit, the new-tab button rides at the end of the list and
+   follows their width; syncTabOverflow moves it out when they overflow. */
+#image-tab-list > #image-tabs-open {
+  flex: 0 0 auto;
+  margin-left: 4px;
+}
 #image-tabs-count { font-size: 11px; font-weight: 700; color: var(--cyber-text); font-variant-numeric: tabular-nums; }
 #image-tabs-list-btn { width: auto; min-width: 34px; padding: 0 10px; }
 #image-tabs-list-btn .menu-ico { width: 12px; height: 12px; color: var(--cyber-muted); opacity: .85; }

@@ -1200,3 +1200,51 @@ test('recents lists clear independently and the panel can be turned off', async 
     await ctx.close();
   }
 });
+
+test('the new-tab button follows the tabs and steps aside when they overflow', async () => {
+  const ctx = await launchCyberViewer((dataDir) => {
+    const folder = path.join(dataDir, 'overflow-folder');
+    fs.mkdirSync(folder, { recursive: true });
+    for (let i = 1; i <= 14; i++) {
+      fs.writeFileSync(path.join(folder, `img-${String(i).padStart(2, '0')}.png`), Buffer.from(MINIMAL_PNG_BASE64, 'base64'));
+    }
+    return {
+      app: {
+        language: 'en',
+        onboardingDone: true,
+        checkUpdatesOnStartup: false,
+        toggleHotkey: 'disabled',
+        closeChoiceMade: true,
+        closeToTray: false,
+        contextMenuEnabled: false,
+        restoreSession: false,
+        recentFolders: [folder]
+      }
+    };
+  });
+  try {
+    const { page, dataDir, pageErrors } = ctx;
+    const folder = path.join(dataDir, 'overflow-folder');
+    await openRecentFolder(page, folder, 'img-01.png');
+
+    // One tab: the button rides at the end of the tab list.
+    await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
+      .toBe('image-tab-list');
+
+    // Welcome tabs are cheap placeholders: enough of them to overflow the strip.
+    await page.evaluate(() => Promise.all(Array.from({ length: 12 }, () => window.CVWorkspace.openWelcomeTab())));
+    await expect.poll(() => page.evaluate(() => window.CVWorkspace.model.tabs.length), { timeout: 15000 }).toBe(13);
+
+    // Overflowing: it steps out next to the edge chevron, before the tab list button.
+    await expect.poll(() => page.evaluate(() => document.getElementById('image-tabs-open').parentElement.id))
+      .toBe('image-tabs');
+    expect(await page.evaluate(() => document.getElementById('image-tabs-open').previousElementSibling.id))
+      .toBe('image-tabs-scroll-right');
+    expect(await page.evaluate(() => document.getElementById('image-tabs-open').nextElementSibling.id))
+      .toBe('image-tabs-list-btn');
+
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
