@@ -263,18 +263,24 @@ describe('tab bar ui', () => {
     }
   });
 
-  it('keeps the new-tab button at the end of the tab list', () => {
-    // The button is part of the scrollable list, so it follows the tabs.
+  it('keeps the new-tab button with the tabs until it would be clipped', () => {
+    // The button starts inside the scrollable list, right after the tabs.
     assert.match(html, /<div id="image-tab-list" role="tablist">[\s\S]*?id="image-tabs-open"[\s\S]*?<\/div>/);
+    // Placement is decided against the inline layout, so it cannot oscillate.
+    assert.match(workspace, /const addWidth = addBtn \? addBtn\.getBoundingClientRect\(\)\.width \+ 3 : 0;/);
+    assert.match(workspace, /const fitsInline = !list\.clientWidth \|\|[\s\S]*?list\.scrollWidth \+ \(inlineAdd \? 0 : addWidth\) <= list\.clientWidth \+ 1;/);
+    assert.match(workspace, /if \(!fitsInline && inlineAdd\) \$\('image-tabs'\)\.insertBefore\(addBtn, \$\('image-tabs-list-btn'\)\);/);
+    assert.match(workspace, /else if \(fitsInline && !inlineAdd\) list\.appendChild\(addBtn\);/);
     // The tab map and the drag midpoints only consider real tab shells.
     assert.match(workspace, /\.filter\(node => node\.classList\.contains\('image-tab-shell'\)\)/);
     assert.match(tabsCss, /#image-tab-list > #image-tabs-open \{[\s\S]*?margin-left: 4px;/);
   });
 
   it('documents the keyboard context menu in the shortcut guide', () => {
-    assert.match(html, /<kbd>Shift<\/kbd><kbd>F10<\/kbd><\/dt><dd data-i18n="shortcuts_context_menu">/);
+    assert.match(html, /<kbd>Shift<\/kbd><kbd>F10<\/kbd><span>\/<\/span><span data-i18n="key_menu">/);
     for (const lang of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
       assert.ok(ui[lang].shortcuts_context_menu, `${lang}.shortcuts_context_menu`);
+      assert.ok(ui[lang].key_menu, `${lang}.key_menu`);
     }
   });
 

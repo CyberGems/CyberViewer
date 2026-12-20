@@ -756,8 +756,20 @@ window.CVWorkspace = (() => {
     const right = $('image-tabs-scroll-right');
     const list = $('image-tab-list');
     if (!left || !right || !list) return;
-    // The new-tab button lives at the end of the tab list, so it follows the
-    // tabs and scrolls with them.
+    // The new-tab button rides at the end of the tabs while it fully fits, and
+    // anchors beside the edge chevrons the moment it would be clipped. The
+    // decision is made against the hypothetical inline layout (tabs plus
+    // button), so it is the same whether the button is currently in or out and
+    // cannot oscillate; before layout, a zero-width strip counts as fitting.
+    const addBtn = $('image-tabs-open');
+    const inlineAdd = addBtn && addBtn.parentElement === list;
+    const addWidth = addBtn ? addBtn.getBoundingClientRect().width + 3 : 0;
+    const fitsInline = !list.clientWidth ||
+      list.scrollWidth + (inlineAdd ? 0 : addWidth) <= list.clientWidth + 1;
+    if (addBtn) {
+      if (!fitsInline && inlineAdd) $('image-tabs').insertBefore(addBtn, $('image-tabs-list-btn'));
+      else if (fitsInline && !inlineAdd) list.appendChild(addBtn);
+    }
     const maxScroll = Math.max(0, list.scrollWidth - list.clientWidth);
     const overflowing = maxScroll > 1;
     const atStart = list.scrollLeft <= 1;
