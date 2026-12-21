@@ -252,7 +252,28 @@ describe('Appearance themes', () => {
     assert.match(appJs, /function syncThemePreviewAccents\(/);
     assert.match(appJs, /preview\.style\.setProperty\('--preview-accent'/);
     assert.match(appJs, /syncThemePreviewAccents\(opt\.dataset\.color\)/);
-    assert.match(css, /\.theme-preview i:last-child \{[^}]*background: var\(--preview-accent, currentColor\)/);
+    assert.match(css, /\.theme-preview-rail i\.is-accent \{[^}]*background: var\(--preview-accent, currentColor\)/);
+    assert.match(css, /\.theme-preview-body i\.is-accent \{[^}]*background: var\(--preview-accent, currentColor\)/);
+  });
+
+  it('renders compact mini-window previews with the theme surfaces', () => {
+    assert.equal((html.match(/class="theme-preview-rail"/g) || []).length, 6);
+    assert.equal((html.match(/class="theme-preview-body"/g) || []).length, 6);
+    assert.match(css, /\.theme-preview \{[^}]*aspect-ratio: 16 \/ 9;/);
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      assert.match(css, new RegExp(`\\.theme-preview-${theme} \\{[^}]*--preview-bg:`));
+      assert.match(css, new RegExp(`\\.theme-preview-${theme} \\{[^}]*--preview-rail:`));
+      assert.match(css, new RegExp(`\\.theme-preview-${theme} \\{[^}]*--preview-text:`));
+      assert.match(css, new RegExp(`\\.theme-preview-${theme} \\{[^}]*--preview-dim:`));
+    }
+  });
+
+  it('keeps hover feedback off settings rows, sections and card surfaces', () => {
+    assert.doesNotMatch(css, /\.config-row:hover/);
+    assert.doesNotMatch(css, /#modal-config \.config-section:hover/);
+    assert.doesNotMatch(css, /\.theme-card:hover\s*\{[^}]*background:/);
+    assert.doesNotMatch(css, /\.theme-card:hover\s*\{[^}]*border-color:/);
+    assert.match(css, /\.theme-card:hover \.theme-preview \{\s*border-color: var\(--cyber-muted\);\s*\}/);
   });
 
   it('persists the theme through settings backup', () => {
