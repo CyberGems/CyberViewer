@@ -18,12 +18,12 @@ const { CODES } = require(path.join(root, 'i18n', 'languages'));
 
 const THEME_KEYS = [
   'cfg_theme_section',
+  'cfg_theme_section_desc',
   'cfg_theme_cyberviewer_name',
-  'cfg_theme_cyberviewer_desc',
   'cfg_theme_gray_name',
-  'cfg_theme_gray_desc',
   'cfg_theme_light_name',
-  'cfg_theme_light_desc'
+  'accent_color',
+  'accent_desc'
 ];
 
 const MODAL_OPACITY_KEYS = [
@@ -203,6 +203,56 @@ describe('Appearance themes', () => {
     assert.match(html, /data-theme-opt="gray"/);
     assert.match(html, /data-theme-opt="light"/);
     assert.match(html, /id="cfg-accent-row"/);
+  });
+
+  it('follows the suite theme picker copy and shares one card with the tint picker', () => {
+    const standard = {
+      en: { title: 'Interface Theme', helper: 'Toggle between CyberViewer, Gray and Light Theme' },
+      es: { title: 'Tema de la interfaz', helper: 'Alterna entre CyberViewer, Gris y Claro' },
+      de: { title: 'Oberflächenthema', helper: 'Wechselt zwischen CyberViewer, Grau und Hell' },
+      fr: { title: "Thème de l'interface", helper: 'Basculez entre CyberViewer, Gris et Clair' },
+      it: { title: "Tema dell'interfaccia", helper: 'Passa tra CyberViewer, Grigio e Chiaro' },
+      pt: { title: 'Tema da interface', helper: 'Alterne entre CyberViewer, Cinza e Claro' }
+    };
+    for (const code of CODES) {
+      assert.equal(i18n[code].cfg_theme_section, standard[code].title, `${code} theme title`);
+      assert.equal(i18n[code].cfg_theme_section_desc, standard[code].helper, `${code} theme helper`);
+      assert.equal(i18n[code].accent_color, {
+        en: 'Theme accent color',
+        es: 'Color de acento del tema',
+        de: 'Akzentfarbe des Themes',
+        fr: "Couleur d'accent du thème",
+        it: "Colore d'accento del tema",
+        pt: 'Cor de destaque do tema'
+      }[code], `${code} accent title`);
+    }
+    // Cards carry only the preview and the theme name, never a description.
+    assert.doesNotMatch(html, /theme-card-desc/);
+    assert.doesNotMatch(html, /data-i18n="cfg_theme_(cyberviewer|gray|light)_desc"/);
+    for (const card of html.matchAll(/<button[^>]*class="theme-card[^"]*"[^>]*>([\s\S]*?)<\/button>/g)) {
+      assert.match(card[1], /class="theme-preview /);
+      assert.match(card[1], /class="theme-card-name"/);
+      assert.equal((card[1].match(/class="theme-card-name"/g) || []).length, 1);
+    }
+    // Theme and tint share one card in Settings and in onboarding, with the
+    // helper directly above the controls.
+    const settingsCard = html.match(/id="cfg-appearance-card"[\s\S]*?<\/section>/)[0];
+    assert.ok(settingsCard.indexOf('id="cfg-theme-group"') > settingsCard.indexOf('cfg_theme_section_desc'));
+    assert.ok(settingsCard.indexOf('id="cfg-accent-grid"') > settingsCard.indexOf('id="cfg-theme-group"'));
+    assert.ok(settingsCard.indexOf('id="cfg-accent-grid"') > settingsCard.indexOf('accent_desc'));
+    const onboardingCard = html.match(/id="onboarding-appearance-card"[\s\S]*?<\/section>/)[0];
+    assert.ok(onboardingCard.indexOf('id="onboarding-theme-grid"') > onboardingCard.indexOf('cfg_theme_section_desc'));
+    assert.ok(onboardingCard.indexOf('id="onboarding-accent-grid"') > onboardingCard.indexOf('id="onboarding-theme-grid"'));
+    assert.ok(onboardingCard.indexOf('id="onboarding-accent-grid"') > onboardingCard.indexOf('accent_desc'));
+    assert.match(css, /#modal-config #cfg-accent-grid \{ justify-content: center;/);
+    assert.match(css, /\.onboarding-appearance-card \.onboarding-color-grid \{\s*justify-content: center;/);
+  });
+
+  it('paints every theme card preview with the live accent tint', () => {
+    assert.match(appJs, /function syncThemePreviewAccents\(/);
+    assert.match(appJs, /preview\.style\.setProperty\('--preview-accent'/);
+    assert.match(appJs, /syncThemePreviewAccents\(opt\.dataset\.color\)/);
+    assert.match(css, /\.theme-preview i:last-child \{[^}]*background: var\(--preview-accent, currentColor\)/);
   });
 
   it('persists the theme through settings backup', () => {

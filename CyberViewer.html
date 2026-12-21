@@ -1117,40 +1117,41 @@
           <div id="onboarding-lang-grid" class="onboarding-lang-grid"></div>
         </div>
 
-        <div class="onboarding-fieldset">
-          <div class="onboarding-legend" data-i18n="onboarding_theme_legend">Appearance</div>
-          <div class="theme-grid" role="radiogroup" data-i18n-aria="onboarding_theme_legend" aria-label="Appearance" id="onboarding-theme-grid">
-            <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
-              <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="theme-card-name" data-i18n="cfg_theme_cyberviewer_name">CyberViewer</span>
-              <span class="theme-card-desc" data-i18n="cfg_theme_cyberviewer_desc">Dark with color accent.</span>
-            </button>
-            <button type="button" class="theme-card" data-theme-opt="gray" role="radio" aria-checked="false">
-              <span class="theme-preview theme-preview-gray" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="theme-card-name" data-i18n="cfg_theme_gray_name">Gray</span>
-              <span class="theme-card-desc" data-i18n="cfg_theme_gray_desc">Refined grayscale with your accent tint.</span>
-            </button>
-            <button type="button" class="theme-card" data-theme-opt="light" role="radio" aria-checked="false">
-              <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="theme-card-name" data-i18n="cfg_theme_light_name">Light</span>
-              <span class="theme-card-desc" data-i18n="cfg_theme_light_desc">Light interface with color accent.</span>
-            </button>
+        <div class="onboarding-fieldset onboarding-appearance-card" id="onboarding-appearance-card">
+          <div class="onboarding-appearance-group">
+            <div class="onboarding-legend" data-i18n="cfg_theme_section">Interface Theme</div>
+            <p class="onboarding-helper" data-i18n="cfg_theme_section_desc">Toggle between CyberViewer, Gray and Light Theme</p>
+            <div class="theme-grid" role="radiogroup" data-i18n-aria="cfg_theme_section" aria-label="Interface Theme" id="onboarding-theme-grid">
+              <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
+                <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="theme-card-name" data-i18n="cfg_theme_cyberviewer_name">CyberViewer</span>
+              </button>
+              <button type="button" class="theme-card" data-theme-opt="gray" role="radio" aria-checked="false">
+                <span class="theme-preview theme-preview-gray" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="theme-card-name" data-i18n="cfg_theme_gray_name">Gray</span>
+              </button>
+              <button type="button" class="theme-card" data-theme-opt="light" role="radio" aria-checked="false">
+                <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="theme-card-name" data-i18n="cfg_theme_light_name">Light</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div class="onboarding-fieldset onboarding-accent-section" id="onboarding-accent-section">
-          <div class="onboarding-legend" data-i18n="onboarding_accent_legend">Accent color</div>
-          <div class="color-grid onboarding-color-grid" id="onboarding-accent-grid" role="radiogroup" data-i18n-aria="accent_color" aria-label="Accent color">
-            <button type="button" class="color-opt active" role="radio" style="background:#00d4ff" data-color="#00d4ff" data-i18n-tt="accent_cyan" data-i18n-aria="accent_cyan" aria-label="Cyan" aria-checked="true"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#4d8dff" data-color="#4d8dff" data-i18n-tt="accent_blue" data-i18n-aria="accent_blue" aria-label="Blue" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#b967ff" data-color="#b967ff" data-i18n-tt="accent_violet" data-i18n-aria="accent_violet" aria-label="Violet" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#e467a6" data-color="#e467a6" data-i18n-tt="accent_pink" data-i18n-aria="accent_pink" aria-label="Pink" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#ffadbb" data-color="#ffadbb" data-i18n-tt="accent_rose" data-i18n-aria="accent_rose" aria-label="Rose" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#ff5757" data-color="#ff5757" data-i18n-tt="accent_red" data-i18n-aria="accent_red" aria-label="Red" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#d67c5c" data-color="#d67c5c" data-i18n-tt="accent_coral" data-i18n-aria="accent_coral" aria-label="Coral" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#ffae00" data-color="#ffae00" data-i18n-tt="accent_amber" data-i18n-aria="accent_amber" aria-label="Amber" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#a8ff3e" data-color="#a8ff3e" data-i18n-tt="accent_green" data-i18n-aria="accent_green" aria-label="Green" aria-checked="false"></button>
-            <button type="button" class="color-opt" role="radio" style="background:#c9c9c9" data-color="#c9c9c9" data-i18n-tt="accent_silver" data-i18n-aria="accent_silver" aria-label="Silver" aria-checked="false"></button>
+          <div class="onboarding-appearance-group onboarding-accent-section" id="onboarding-accent-section">
+            <div class="onboarding-legend" data-i18n="accent_color">Theme accent color</div>
+            <p class="onboarding-helper" data-i18n="accent_desc">Choose the main color that defines the overall tone</p>
+            <div class="color-grid onboarding-color-grid" id="onboarding-accent-grid" role="radiogroup" data-i18n-aria="accent_color" aria-label="Theme accent color">
+              <button type="button" class="color-opt active" role="radio" style="background:#00d4ff" data-color="#00d4ff" data-i18n-tt="accent_cyan" data-i18n-aria="accent_cyan" aria-label="Cyan" aria-checked="true"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#4d8dff" data-color="#4d8dff" data-i18n-tt="accent_blue" data-i18n-aria="accent_blue" aria-label="Blue" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#b967ff" data-color="#b967ff" data-i18n-tt="accent_violet" data-i18n-aria="accent_violet" aria-label="Violet" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#e467a6" data-color="#e467a6" data-i18n-tt="accent_pink" data-i18n-aria="accent_pink" aria-label="Pink" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#ffadbb" data-color="#ffadbb" data-i18n-tt="accent_rose" data-i18n-aria="accent_rose" aria-label="Rose" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#ff5757" data-color="#ff5757" data-i18n-tt="accent_red" data-i18n-aria="accent_red" aria-label="Red" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#d67c5c" data-color="#d67c5c" data-i18n-tt="accent_coral" data-i18n-aria="accent_coral" aria-label="Coral" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#ffae00" data-color="#ffae00" data-i18n-tt="accent_amber" data-i18n-aria="accent_amber" aria-label="Amber" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#a8ff3e" data-color="#a8ff3e" data-i18n-tt="accent_green" data-i18n-aria="accent_green" aria-label="Green" aria-checked="false"></button>
+              <button type="button" class="color-opt" role="radio" style="background:#c9c9c9" data-color="#c9c9c9" data-i18n-tt="accent_silver" data-i18n-aria="accent_silver" aria-label="Silver" aria-checked="false"></button>
+            </div>
           </div>
         </div>
       </section>
@@ -1750,35 +1751,28 @@
               <h2 class="config-label config-page-t" data-i18n="settings_nav_appearance">Apariencia</h2>
               <p class="config-desc" data-i18n="cfg_tab_appearance_desc">Theme, accent color, and other visual details.</p>
             </div>
-            <div class="config-section">
-              <h3 class="config-label" data-i18n="cfg_theme_section">Tema</h3>
-              <p class="config-desc" data-i18n="cfg_theme_section_desc">Choose the palette used across the interface.</p>
-              <div class="theme-grid" role="radiogroup" data-i18n-aria="cfg_theme_section" id="cfg-theme-group">
-                <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
-                  <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span class="theme-card-name" data-i18n="cfg_theme_cyberviewer_name">CyberViewer</span>
-                  <span class="theme-card-desc" data-i18n="cfg_theme_cyberviewer_desc">Oscuro con acento de color.</span>
-                </button>
-                <button type="button" class="theme-card" data-theme-opt="gray" role="radio" aria-checked="false">
-                  <span class="theme-preview theme-preview-gray" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span class="theme-card-name" data-i18n="cfg_theme_gray_name">Gris</span>
-                  <span class="theme-card-desc" data-i18n="cfg_theme_gray_desc">Escala de grises sobria con tu acento.</span>
-                </button>
-                <button type="button" class="theme-card" data-theme-opt="light" role="radio" aria-checked="false">
-                  <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
-                  <span class="theme-card-name" data-i18n="cfg_theme_light_name">Claro</span>
-                  <span class="theme-card-desc" data-i18n="cfg_theme_light_desc">Interfaz clara con acento de color.</span>
-                </button>
-              </div>
-            </div>
-            <div class="config-section">
-              <h3 class="config-label" data-i18n="personalization">Personalización</h3>
-              <p class="config-desc" data-i18n="personalization_desc">Accent color and background transparency.</p>
-              <div class="config-row" id="cfg-accent-row">
-                <div class="config-info">
-                  <div class="config-name" data-i18n="accent_color">Color de Acento</div>
-                  <div class="config-desc" data-i18n="accent_desc">Define el color de acento principal. Elige Plata para un gris monocromático.</div>
+            <div class="config-section appearance-card" id="cfg-appearance-card">
+              <div class="config-row appearance-group" id="cfg-theme-row">
+                <h3 class="config-label" data-i18n="cfg_theme_section">Interface Theme</h3>
+                <p class="config-desc" data-i18n="cfg_theme_section_desc">Toggle between CyberViewer, Gray and Light Theme</p>
+                <div class="theme-grid" role="radiogroup" data-i18n-aria="cfg_theme_section" id="cfg-theme-group">
+                  <button type="button" class="theme-card active" data-theme-opt="cyberviewer" role="radio" aria-checked="true">
+                    <span class="theme-preview theme-preview-cyberviewer" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="theme-card-name" data-i18n="cfg_theme_cyberviewer_name">CyberViewer</span>
+                  </button>
+                  <button type="button" class="theme-card" data-theme-opt="gray" role="radio" aria-checked="false">
+                    <span class="theme-preview theme-preview-gray" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="theme-card-name" data-i18n="cfg_theme_gray_name">Gray</span>
+                  </button>
+                  <button type="button" class="theme-card" data-theme-opt="light" role="radio" aria-checked="false">
+                    <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span class="theme-card-name" data-i18n="cfg_theme_light_name">Light</span>
+                  </button>
                 </div>
+              </div>
+              <div class="config-row appearance-group" id="cfg-accent-row">
+                <h3 class="config-label" data-i18n="accent_color">Theme accent color</h3>
+                <p class="config-desc" data-i18n="accent_desc">Choose the main color that defines the overall tone</p>
                 <div class="color-grid" id="cfg-accent-grid" role="radiogroup" data-i18n-aria="accent_color">
                   <button type="button" class="color-opt active" role="radio" style="background:#00d4ff" data-color="#00d4ff" data-i18n-tt="accent_cyan" data-i18n-aria="accent_cyan" aria-label="Cyan" aria-checked="true"></button>
                   <button type="button" class="color-opt" role="radio" style="background:#4d8dff" data-color="#4d8dff" data-i18n-tt="accent_blue" data-i18n-aria="accent_blue" aria-label="Blue" aria-checked="false"></button>
@@ -1792,6 +1786,10 @@
                   <button type="button" class="color-opt" role="radio" style="background:#c9c9c9" data-color="#c9c9c9" data-i18n-tt="accent_silver" data-i18n-aria="accent_silver" aria-label="Silver" aria-checked="false"></button>
                 </div>
               </div>
+            </div>
+            <div class="config-section">
+              <h3 class="config-label" data-i18n="personalization">Personalización</h3>
+              <p class="config-desc" data-i18n="personalization_desc">Background transparency, modal backdrop, and image outline.</p>
               <div class="config-row">
                 <div class="config-info">
                   <div class="config-name" data-i18n="cfg_alpha_bg">Fondo de transparencia</div>
