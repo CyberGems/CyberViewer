@@ -10147,6 +10147,14 @@ html[data-theme='light'] .drop-btn:hover {
   color: var(--cyber-on-accent-bright);
   box-shadow: 0 0 24px rgba(var(--cyber-accent-rgb), 0.32);
 }
+/* The light CTA paints a white label, so its keycap badge follows the same
+   on-accent ink instead of the dark base token, which read as low contrast.
+   The fill stays faint so white on the badge keeps 4.6:1 over the teal. */
+html[data-theme='light'] #btn-drop-open .drop-btn-hint {
+  border-color: color-mix(in srgb, var(--cyber-on-accent-bright) 32%, transparent);
+  background: color-mix(in srgb, var(--cyber-on-accent-bright) 6%, transparent);
+  color: var(--cyber-on-accent-bright);
+}
 html[data-theme='light'] #sidebar-edge-rail::after {
   background: linear-gradient(
     to bottom,

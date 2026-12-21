@@ -126,6 +126,10 @@ describe('Appearance themes', () => {
     assert.match(css, /html\[data-theme='light'\] \.drop-btn:hover \{[^}]*background: var\(--cyber-accent-ink\);[^}]*color: var\(--cyber-on-accent-bright\);/);
   });
 
+  it('paints the light CTA shortcut badge with the same white ink as its label', () => {
+    assert.match(css, /html\[data-theme='light'\] #btn-drop-open \.drop-btn-hint \{[^}]*border-color: color-mix\(in srgb, var\(--cyber-on-accent-bright\) 32%, transparent\);[^}]*background: color-mix\(in srgb, var\(--cyber-on-accent-bright\) 6%, transparent\);[^}]*color: var\(--cyber-on-accent-bright\);/);
+  });
+
   it('uses cool slate surfaces and a softer shadow in the light theme', () => {
     const light = css.match(/html\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/);
     assert.ok(light, 'light block not found');
