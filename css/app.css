@@ -7575,7 +7575,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 13px;
+    margin: 0 0 13px;
     color: var(--cyber-text-soft-4);
     font-size: 12px;
     letter-spacing: .08em;
@@ -7600,7 +7600,7 @@
     font-weight: 700;
     letter-spacing: 0;
     text-transform: none;
-    margin-bottom: 6px;
+    margin: 0 0 6px;
   }
 
   #modal-config .config-label.config-page-t::before {
