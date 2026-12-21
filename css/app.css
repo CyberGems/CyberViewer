@@ -7388,11 +7388,54 @@
   }
 
   #modal-config .config-nav-footer {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding-top: 8px;
+    gap: 0;
+    padding-top: 12px;
     margin-top: 8px;
+    border-top: 1px solid var(--cyber-border);
+  }
+
+  /* Suite-standard save flash: the footer hairline pulses green on each
+     completed settings write (replayed per save from app.js). */
+  #modal-config .config-save-separator-pulse {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(var(--cyber-ok-rgb), 0.85), transparent);
+    box-shadow: 0 0 8px rgba(var(--cyber-ok-rgb), 0.45);
+  }
+
+  #modal-config .config-save-separator-pulse.is-active {
+    animation: configSavePulse 1.4s ease-out forwards;
+  }
+
+  @keyframes configSavePulse {
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* The saved pill collapses when idle so the hairline sits back against the
+     Close button, then expands between the line and the button on each write. */
+  #modal-config .config-autosave-slot {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.25s ease;
+  }
+
+  #modal-config .config-autosave-slot.is-visible {
+    grid-template-rows: 1fr;
+  }
+
+  #modal-config .config-autosave-slot-inner {
+    min-height: 0;
+    overflow: hidden;
   }
 
   /* Status readout, not a button: no box, just the centered dot and label. */
@@ -7401,28 +7444,45 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+    padding: 0 0 10px;
     color: var(--cyber-muted);
     font-family: var(--font-ui);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    line-height: 1.25;
     text-align: center;
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
   }
 
-  #modal-config .config-autosave-pill.is-hidden {
-    display: none;
+  #modal-config .config-autosave-slot.is-visible .config-autosave-pill {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   #modal-config .config-autosave-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--preview-accent-mid);
-    box-shadow: 0 0 8px rgba(var(--preview-accent-rgb), 0.7);
+    background: var(--cyber-ok);
+    box-shadow: 0 0 8px rgba(var(--cyber-ok-rgb), 0.7);
   }
 
   #modal-config #config-autosave-state.saving {
-    color: var(--preview-accent-mid);
+    color: var(--cyber-accent-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #modal-config .config-save-separator-pulse.is-active {
+      animation: none;
+    }
+    #modal-config .config-autosave-slot,
+    #modal-config .config-autosave-pill {
+      transition: none;
+      transform: none;
+    }
   }
 
   #modal-config .config-nav-close {
@@ -7459,15 +7519,18 @@
     color: inherit;
   }
 
-  #modal-config .config-nav-close:hover {
-    color: var(--cyber-accent2-ink);
-    background: rgba(var(--cyber-accent2-rgb), 0.1);
-    border-color: rgba(var(--cyber-accent2-rgb), 0.3);
+  #modal-config .config-nav-close:hover,
+  #modal-config .config-nav-close:focus-visible {
+    color: var(--cyber-text-bright);
+    background: rgba(var(--cyber-accent-rgb), 0.1);
+    border-color: rgba(var(--cyber-accent-rgb), 0.45);
     box-shadow: none;
+    outline: none;
   }
 
-  #modal-config .config-nav-close:hover .config-close-enter {
-    color: var(--cyber-accent2-ink);
+  #modal-config .config-nav-close:hover .config-close-enter,
+  #modal-config .config-nav-close:focus-visible .config-close-enter {
+    color: var(--cyber-accent-ink);
     opacity: 1;
   }
   #modal-config .config-nav-close:active { transform: scale(0.95); }
@@ -7744,9 +7807,12 @@
       flex-direction: row;
       align-items: center;
     }
-    #modal-config .config-autosave-pill,
+    #modal-config .config-autosave-slot,
     #modal-config .config-nav-close {
       flex: 1;
+    }
+    #modal-config .config-autosave-pill {
+      padding: 0;
     }
   }
 

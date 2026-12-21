@@ -404,3 +404,42 @@ describe('Modal backdrop opacity', () => {
     }
   });
 });
+
+describe('Settings save footer', () => {
+  it('places the save separator and saved pill above the Close button', () => {
+    assert.match(html, /class="config-nav-footer"[\s\S]*?class="config-save-separator-pulse"[\s\S]*?class="config-autosave-slot"[\s\S]*?id="config-autosave-state"[\s\S]*?class="config-nav-close"/);
+  });
+
+  it('animates the separator and uses a readable saved label with the success dot', () => {
+    assert.match(css, /#modal-config \.config-nav-footer \{[^}]*border-top: 1px solid var\(--cyber-border\);/);
+    assert.match(css, /#modal-config \.config-save-separator-pulse \{[^}]*background: linear-gradient\(90deg, transparent, rgba\(var\(--cyber-ok-rgb\), 0\.85\), transparent\);/);
+    assert.match(css, /#modal-config \.config-save-separator-pulse\.is-active \{[^}]*animation: configSavePulse 1\.4s ease-out forwards;/);
+    assert.match(css, /@keyframes configSavePulse \{[\s\S]*?25% \{ opacity: 1; \}[\s\S]*?100% \{ opacity: 0; \}[\s\S]*?\}/);
+    const pill = css.match(/#modal-config \.config-autosave-pill \{([^}]*)\}/);
+    assert.ok(pill, 'saved pill rule not found');
+    const size = Number((pill[1].match(/font-size: ([\d.]+)px/) || [])[1]);
+    assert.ok(size >= 12, `saved label should be at least 12px, got ${size}`);
+    const dot = css.match(/#modal-config \.config-autosave-dot \{([^}]*)\}/);
+    assert.ok(dot && /background: var\(--cyber-ok\);/.test(dot[1]), 'saved dot should use the success token');
+    assert.match(css, /#modal-config \.config-autosave-slot \{[^}]*grid-template-rows: 0fr;/);
+    assert.match(css, /#modal-config \.config-autosave-slot\.is-visible \{[^}]*grid-template-rows: 1fr;/);
+  });
+
+  it('replays the pulse and hides the saved pill after a short write confirmation', () => {
+    assert.match(appJs, /const CONFIG_SAVE_PULSE_MS = 1400;/);
+    assert.match(appJs, /const CONFIG_SAVED_VISIBLE_MS = 2200;/);
+    assert.match(appJs, /function pulseConfigSaveSeparator\(\) \{[\s\S]*?classList\.remove\('is-active'\)[\s\S]*?void pulse\.offsetWidth[\s\S]*?classList\.add\('is-active'\)/);
+    assert.match(appJs, /function setConfigAutosaveState\(saved, \{ visible = true \} = \{\}\) \{[\s\S]*?if \(slot\) slot\.classList\.add\('is-visible'\);[\s\S]*?if \(!saved\) return;[\s\S]*?pulseConfigSaveSeparator\(\);[\s\S]*?CONFIG_SAVED_VISIBLE_MS/);
+    assert.match(appJs, /if \(!visible\) \{\s*if \(slot\) slot\.classList\.remove\('is-visible'\);/);
+  });
+
+  it('gives the Close button an accent hover instead of the pink accent', () => {
+    const rule = css.match(/#modal-config \.config-nav-close:hover,\s*#modal-config \.config-nav-close:focus-visible \{([^}]*)\}/);
+    assert.ok(rule, 'Close button hover rule not found');
+    assert.match(rule[1], /rgba\(var\(--cyber-accent-rgb\), 0\.1\)/);
+    assert.match(rule[1], /border-color: rgba\(var\(--cyber-accent-rgb\), 0\.45\)/);
+    assert.doesNotMatch(rule[1], /--cyber-accent2/);
+    const glyph = css.match(/#modal-config \.config-nav-close:hover \.config-close-enter,\s*#modal-config \.config-nav-close:focus-visible \.config-close-enter \{([^}]*)\}/);
+    assert.ok(glyph && /color: var\(--cyber-accent-ink\);/.test(glyph[1]));
+  });
+});
