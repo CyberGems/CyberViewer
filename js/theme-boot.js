@@ -83,7 +83,11 @@
     '#4d8dff': '#2574ff',
     '#ff5c6c': '#f80018',
     '#45e0c0': '#178c74',
-    '#c9c9c9': '#5b6472'
+    '#c9c9c9': '#5b6472',
+    '#e467a6': '#c32373',
+    '#ffadbb': '#8a424f',
+    '#ff5757': '#e60000',
+    '#d67c5c': '#b7522e'
   };
   const LIGHT_ACCENT_BASE_RGB = {
     '#00d4ff': '0, 136, 163',
@@ -94,7 +98,11 @@
     '#4d8dff': '37, 116, 255',
     '#ff5c6c': '248, 0, 24',
     '#45e0c0': '23, 140, 116',
-    '#c9c9c9': '91, 100, 114'
+    '#c9c9c9': '91, 100, 114',
+    '#e467a6': '195, 35, 115',
+    '#ffadbb': '138, 66, 79',
+    '#ff5757': '230, 0, 0',
+    '#d67c5c': '183, 82, 46'
   };
   // Resolve a swatch key from either the saved accent or a light base already
   // applied to a preview, so theme switches keep the same tuned tones.
@@ -113,7 +121,11 @@
     '#4d8dff': '#1d4ed8',
     '#ff5c6c': '#c81e1e',
     '#45e0c0': '#0f766e',
-    '#c9c9c9': '#475569'
+    '#c9c9c9': '#475569',
+    '#e467a6': '#931a57',
+    '#ffadbb': '#6e3540',
+    '#ff5757': '#ad0000',
+    '#d67c5c': '#8b3e23'
   };
   const LIGHT_ACCENT_BRIGHT = {
     '#00d4ff': '#00798b',
@@ -124,7 +136,11 @@
     '#4d8dff': '#045eff',
     '#ff5c6c': '#dc0016',
     '#45e0c0': '#157b66',
-    '#c9c9c9': '#4b5563'
+    '#c9c9c9': '#4b5563',
+    '#e467a6': '#a91e64',
+    '#ffadbb': '#7c3c47',
+    '#ff5757': '#c70000',
+    '#d67c5c': '#9f4728'
   };
 
   const root = document.documentElement;
