@@ -7578,7 +7578,8 @@
     margin-bottom: 13px;
     color: var(--cyber-text-soft-4);
     font-size: 12px;
-    letter-spacing: .03em;
+    letter-spacing: .08em;
+    text-transform: uppercase;
   }
 
   #modal-config .config-label::before {
@@ -7589,6 +7590,21 @@
     border-radius: 2px;
     background: var(--preview-accent-mid);
     box-shadow: 0 0 8px rgba(var(--preview-accent-rgb), 0.5);
+  }
+
+  /* Page level: the tab name that opens each panel, above the section kickers. */
+  #modal-config .config-label.config-page-t,
+  #modal-config .config-tab-intro-title.config-page-t {
+    color: var(--cyber-text);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    margin-bottom: 6px;
+  }
+
+  #modal-config .config-label.config-page-t::before {
+    display: none;
   }
 
   #modal-config .config-row {
@@ -7649,7 +7665,7 @@
 
   #modal-config .config-name {
     color: var(--cyber-text-soft-8);
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 650;
     line-height: 1.35;
   }
@@ -7658,8 +7674,13 @@
     max-width: 720px;
     margin-top: 4px;
     color: var(--cyber-text-soft-7);
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1.45;
+  }
+
+  /* Row help sits one level below the section description. */
+  #modal-config .config-info .config-desc {
+    font-size: 11.5px;
   }
 
   #modal-config .config-row:first-of-type {
