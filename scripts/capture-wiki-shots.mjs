@@ -843,8 +843,12 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
       if (previewAccent !== want) return { ok: false, why: `the ${themeCard.dataset.themeOpt} preview accent is ${previewAccent}` };
     }
     const swatches = [...card.querySelectorAll('#cfg-accent-grid .color-opt')];
-    const swatchRows = new Set(swatches.map((el) => Math.round(el.getBoundingClientRect().top)));
-    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: 'the accent row is not a single row of ten' };
+    // Compare centres so the hovered swatch's 1.1x scale does not read as a second row.
+    const swatchRows = new Set(swatches.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return Math.round(rect.top + rect.height / 2);
+    }));
+    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: `the accent row is not a single row of ten (${swatches.length} swatches, ${swatchRows.size} rows)` };
     const cardRect = card.getBoundingClientRect();
     if (swatches.some((el) => {
       const rect = el.getBoundingClientRect();
@@ -912,8 +916,12 @@ async function captureSettingsLight(page, outDir, lang) {
       if (previewAccent !== want) return { ok: false, why: `the ${themeCard.dataset.themeOpt} preview accent is ${previewAccent}` };
     }
     const swatches = [...card.querySelectorAll('#cfg-accent-grid .color-opt')];
-    const swatchRows = new Set(swatches.map((el) => Math.round(el.getBoundingClientRect().top)));
-    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: 'the accent row is not a single row of ten' };
+    // Compare centres so the hovered swatch's 1.1x scale does not read as a second row.
+    const swatchRows = new Set(swatches.map((el) => {
+      const rect = el.getBoundingClientRect();
+      return Math.round(rect.top + rect.height / 2);
+    }));
+    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: `the accent row is not a single row of ten (${swatches.length} swatches, ${swatchRows.size} rows)` };
     const cardRect = card.getBoundingClientRect();
     if (swatches.some((el) => {
       const rect = el.getBoundingClientRect();
