@@ -86,8 +86,8 @@ describe('Configuration panel presentation', () => {
   it('keeps inactive navigation neutral and highlights only the active icon', () => {
     assert.match(css, /\.config-nav-btn:not\(\.active\) \.config-nav-icon/);
     assert.match(css, /\.config-nav-btn\.active \.config-nav-icon/);
-    assert.match(css, /#modal-config \.config-name\s*\{[\s\S]*?font-size:\s*15px/);
-    assert.match(css, /#modal-config \.config-desc\s*\{[\s\S]*?font-size:\s*13px/);
+    assert.match(css, /#modal-config \.config-name\s*\{[\s\S]*?font-size:\s*13px/);
+    assert.match(css, /#modal-config \.config-desc\s*\{[\s\S]*?font-size:\s*12px/);
   });
 
   it('keeps horizontal overflow out of the panel and desktop navigation', () => {
