@@ -9694,6 +9694,12 @@ function normalizeAppearanceTheme(value) {
   return CV_THEMES.includes(value) ? value : 'cyberviewer';
 }
 
+function normalizeAccentColor(value) {
+  return CV_THEME_BOOT && typeof CV_THEME_BOOT.normalizeAccent === 'function'
+    ? CV_THEME_BOOT.normalizeAccent(value)
+    : '#00d4ff';
+}
+
 function normalizeModalOverlayOpacity(value) {
   if (typeof value !== 'number' && typeof value !== 'string') return 84;
   if (typeof value === 'string' && value.trim() === '') return 84;
@@ -9730,7 +9736,7 @@ function applyModalOverlayOpacity(value) {
  */
 function applyAppearanceTheme(theme, accentColor) {
   const t = normalizeAppearanceTheme(theme);
-  const accent = /^#[0-9a-fA-F]{6}$/.test(accentColor || '') ? accentColor : '#00d4ff';
+  const accent = normalizeAccentColor(accentColor);
   const root = document.documentElement;
 
   root.setAttribute('data-theme', t);
@@ -9741,10 +9747,12 @@ function applyAppearanceTheme(theme, accentColor) {
   if (t === 'light') {
     root.style.setProperty('--cyber-accent-ink', CV_THEME_BOOT.lightAccentInk(accent));
     root.style.setProperty('--cyber-accent-bright', CV_THEME_BOOT.lightAccentBright(accent));
+    root.style.setProperty('--cyber-on-accent', CV_THEME_BOOT.lightAccentOn(accent));
   } else {
     root.style.setProperty('--cyber-accent-ink', accent);
-    // Drop the inline override so the per-theme CSS bright applies again.
+    // Drop the inline overrides so the per-theme CSS tokens apply again.
     root.style.removeProperty('--cyber-accent-bright');
+    root.style.removeProperty('--cyber-on-accent');
   }
   root.style.setProperty('--cyber-black', CV_THEME_BASE[t]);
   root.style.setProperty('--cyber-color-scheme', t === 'light' ? 'light' : 'dark');
@@ -9911,7 +9919,7 @@ function renderOnboardingLanguageButtons() {
 function syncOnboardingThemeAndAccent() {
   const appSettings = (state.settings && state.settings.app) || {};
   const theme = normalizeAppearanceTheme(appSettings.appearanceTheme);
-  const accent = (appSettings.accentColor || '#00d4ff').toLowerCase();
+  const accent = normalizeAccentColor(appSettings.accentColor || '#00d4ff');
 
   document.querySelectorAll('#onboarding-theme-grid .theme-card').forEach((card) => {
     const active = card.dataset.themeOpt === theme;
@@ -9922,7 +9930,7 @@ function syncOnboardingThemeAndAccent() {
   document.querySelectorAll('#onboarding-accent-grid .color-opt').forEach((opt) => {
     const active = (opt.dataset.color || '').toLowerCase() === accent;
     opt.classList.toggle('active', active);
-    opt.setAttribute('aria-pressed', active ? 'true' : 'false');
+    opt.setAttribute('aria-checked', active ? 'true' : 'false');
   });
 }
 
@@ -10452,6 +10460,8 @@ bindRovingKeys($('modal-config')?.querySelector('.config-nav-items'), '.config-n
 bindRovingKeys($('props-mp3-tabs'), '.props-mp3-tab');
 bindRovingKeys($('cfg-theme-group'), '.theme-card');
 bindRovingKeys($('onboarding-theme-grid'), '.theme-card');
+bindRovingKeys($('cfg-accent-grid'), '.color-opt');
+bindRovingKeys($('onboarding-accent-grid'), '.color-opt');
 
 // ── SETTINGS SEARCH ──
 // Filters the real controls across every tab in place. Searchable copy comes
@@ -10911,11 +10921,11 @@ function openConfig() {
   }
 
   // Set active color + live preview in modal
-  const accent = s.accentColor || '#00d4ff';
+  const accent = normalizeAccentColor(s.accentColor || '#00d4ff');
   document.querySelectorAll('#modal-config .color-opt').forEach(opt => {
     const isActive = opt.dataset.color === accent;
     opt.classList.toggle('active', isActive);
-    opt.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    opt.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
   setConfigAccentPreview(accent);
 
@@ -11182,10 +11192,10 @@ document.querySelectorAll('#modal-config .color-opt').forEach(opt => {
   opt.addEventListener('click', () => {
     document.querySelectorAll('#modal-config .color-opt').forEach(o => {
       o.classList.remove('active');
-      o.setAttribute('aria-pressed', 'false');
+      o.setAttribute('aria-checked', 'false');
     });
     opt.classList.add('active');
-    opt.setAttribute('aria-pressed', 'true');
+    opt.setAttribute('aria-checked', 'true');
     setConfigAccentPreview(opt.dataset.color);
     scheduleConfigAutosave({ immediate: true });
   });
@@ -11952,6 +11962,7 @@ if (clearRecentImagesBtn) {
 
 function applySettings() {
   const s = state.settings.app;
+  s.accentColor = normalizeAccentColor(s.accentColor);
   window.CVAudioEqualizer.applySettings(s.audioEqualizer);
 
   // Appearance theme (CyberViewer / gray / light) + accent. The gray theme owns
@@ -12278,6 +12289,12 @@ if (isElectron) {
   window.electronAPI.getSettings().then(async s => {
     if (s && s.app) {
       state.settings.app = { ...state.settings.app, ...s.app };
+      const storedAccent = state.settings.app.accentColor;
+      const canonicalAccent = normalizeAccentColor(storedAccent);
+      if (canonicalAccent !== storedAccent) {
+        state.settings.app.accentColor = canonicalAccent;
+        if (typeof storedAccent === 'string' && storedAccent !== '') persistAppSettings();
+      }
       if (state.settings.app.checkUpdatesOnStartup === undefined) {
         state.settings.app.checkUpdatesOnStartup = state.settings.app.manualUpdateOnly === undefined
           ? true

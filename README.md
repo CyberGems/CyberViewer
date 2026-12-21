@@ -250,7 +250,7 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 
 ### 🎨 Customization
 - **Themes:** CyberViewer (dark with accent), Gray (refined grayscale with accent tints; Silver for a monochrome look), and Light (light with accent)
-- **Accent colors:** Cyan, Pink, Green, Orange, Violet, Blue, Red, Mint, and Silver
+- **Accent colors:** Cyan, Blue, Violet, Pink, Rose, Red, Coral, Amber, Green, and Silver. Hover a swatch to see its name; earlier Orange, Mint, and the previous Pink and Red values resolve to the current swatches
 - **Background styles:** Auto (follows the theme), Checker-dark, Checker-light, or Solid
 - **Modal backdrop:** adjustable from 40% to 95% in Settings → Appearance, with 84% as the default and lighter Settings, About, and video-confirmation backdrops
 - **Interface tweaks:** sidebar, toolbar, status bar, tooltips, shortcut guide, auto-hide delays, and double-click behavior

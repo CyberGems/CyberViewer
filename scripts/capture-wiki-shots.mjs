@@ -827,7 +827,7 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
     if (tab?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'Appearance tab is not selected' };
     if (!panel || panel.offsetParent === null) return { ok: false, why: 'Appearance panel is not visible' };
     if (gray?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Gray theme card is not checked' };
-    if (silver?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Silver accent is not pressed' };
+    if (silver?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Silver accent is not checked' };
     if (!silver?.classList.contains('active')) return { ok: false, why: 'Silver accent is not active' };
     if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
     if (search.value !== '') return { ok: false, why: 'the search field is not empty' };
@@ -876,7 +876,7 @@ async function captureSettingsLight(page, outDir, lang) {
     if (tab?.getAttribute('aria-selected') !== 'true') return { ok: false, why: 'Appearance tab is not selected' };
     if (!panel || panel.offsetParent === null) return { ok: false, why: 'Appearance panel is not visible' };
     if (light?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Light theme card is not checked' };
-    if (cyan?.getAttribute('aria-pressed') !== 'true') return { ok: false, why: 'Cyan accent is not pressed' };
+    if (cyan?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Cyan accent is not checked' };
     if (!cyan?.classList.contains('active')) return { ok: false, why: 'Cyan accent is not active' };
     if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
     if (search.value !== '') return { ok: false, why: 'the search field is not empty' };

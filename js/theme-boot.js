@@ -27,11 +27,26 @@
     try { return window.localStorage.getItem(key) || ''; } catch (_) { return ''; }
   }
 
+  // Accent values stored by the earlier nine-colour set. Pink and red were
+  // repainted and mint was retired when the set was standardized to ten, so
+  // each old hex resolves to the canonical swatch that inherited it
+  // (SUITE-TINTS.md). Anything else that is not a hex falls back to cyan.
+  const ACCENT_ALIASES = {
+    '#ff2d78': '#e467a6',
+    '#ff5c6c': '#ff5757',
+    '#45e0c0': '#a8ff3e'
+  };
+
+  function normalizeAccent(value) {
+    const key = String(value || '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(key)) return '#00d4ff';
+    return ACCENT_ALIASES[key] || key;
+  }
+
   let theme = readParam('theme') || readStored('cv_theme');
   if (THEMES.indexOf(theme) === -1) theme = 'cyberviewer';
 
-  let accent = readParam('accent') || readStored('cv_accent');
-  if (!/^#[0-9a-fA-F]{6}$/.test(accent)) accent = '#00d4ff';
+  const accent = normalizeAccent(readParam('accent') || readStored('cv_accent'));
 
   const storedOpacity = readParam('modalOpacity') || readStored('cv_modal_overlay_opacity');
   const parsedOpacity = Number(storedOpacity);
@@ -51,6 +66,23 @@
   function rgbString(hex) {
     const c = hexToRgb(hex);
     return c.r + ', ' + c.g + ', ' + c.b;
+  }
+
+  function relativeLuminance(hex) {
+    const c = hexToRgb(hex);
+    const channel = (value) => {
+      const s = value / 255;
+      return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+  }
+
+  function contrastRatio(a, b) {
+    const la = relativeLuminance(a);
+    const lb = relativeLuminance(b);
+    const high = Math.max(la, lb);
+    const low = Math.min(la, lb);
+    return (high + 0.05) / (low + 0.05);
   }
 
   // The neon accents have almost no contrast as text on a light surface, so the
@@ -83,7 +115,11 @@
     '#4d8dff': '#2574ff',
     '#ff5c6c': '#f80018',
     '#45e0c0': '#178c74',
-    '#c9c9c9': '#5b6472'
+    '#c9c9c9': '#5b6472',
+    '#e467a6': '#c32373',
+    '#ffadbb': '#8a424f',
+    '#ff5757': '#e60000',
+    '#d67c5c': '#b7522e'
   };
   const LIGHT_ACCENT_BASE_RGB = {
     '#00d4ff': '0, 136, 163',
@@ -94,26 +130,34 @@
     '#4d8dff': '37, 116, 255',
     '#ff5c6c': '248, 0, 24',
     '#45e0c0': '23, 140, 116',
-    '#c9c9c9': '91, 100, 114'
+    '#c9c9c9': '91, 100, 114',
+    '#e467a6': '195, 35, 115',
+    '#ffadbb': '138, 66, 79',
+    '#ff5757': '230, 0, 0',
+    '#d67c5c': '183, 82, 46'
   };
   // Resolve a swatch key from either the saved accent or a light base already
   // applied to a preview, so theme switches keep the same tuned tones.
   function lightAccentKey(value) {
-    const key = String(value || '').toLowerCase();
+    const key = normalizeAccent(value);
     if (LIGHT_ACCENT_BASE[key]) return key;
     const baseKey = Object.keys(LIGHT_ACCENT_BASE).find(k => LIGHT_ACCENT_BASE[k] === key);
-    return baseKey || key;
+    return baseKey ? normalizeAccent(baseKey) : key;
   }
   const LIGHT_ACCENT_INK = {
     '#00d4ff': '#0e7490',
     '#ff2d78': '#c01a58',
-    '#a8ff3e': '#467f00',
-    '#ffae00': '#b45309',
+    '#a8ff3e': '#3d6f00',
+    '#ffae00': '#a84c08',
     '#b967ff': '#7c3aed',
     '#4d8dff': '#1d4ed8',
     '#ff5c6c': '#c81e1e',
     '#45e0c0': '#0f766e',
-    '#c9c9c9': '#475569'
+    '#c9c9c9': '#475569',
+    '#e467a6': '#931a57',
+    '#ffadbb': '#70303d',
+    '#ff5757': '#ad0000',
+    '#d67c5c': '#8b3e23'
   };
   const LIGHT_ACCENT_BRIGHT = {
     '#00d4ff': '#00798b',
@@ -124,8 +168,21 @@
     '#4d8dff': '#045eff',
     '#ff5c6c': '#dc0016',
     '#45e0c0': '#157b66',
-    '#c9c9c9': '#4b5563'
+    '#c9c9c9': '#4b5563',
+    '#e467a6': '#a91e64',
+    '#ffadbb': '#7b3441',
+    '#ff5757': '#c70000',
+    '#d67c5c': '#9f4728'
   };
+
+  // Label ink on a solid light-theme accent fill. The deepened bases keep the
+  // dark ink on cyan, blue, violet, amber and green; pink, rose, red, coral and
+  // silver are dark enough that white ink is the readable side. Pick whichever
+  // clears the 4.5:1 floor (SUITE-TINTS.md).
+  function lightAccentOn(value) {
+    const base = LIGHT_ACCENT_BASE[lightAccentKey(value)] || normalizeAccent(value);
+    return contrastRatio('#061018', base) >= contrastRatio('#ffffff', base) ? '#061018' : '#ffffff';
+  }
 
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
@@ -138,6 +195,7 @@
   if (theme === 'light') {
     root.style.setProperty('--cyber-accent-ink', LIGHT_ACCENT_INK[accentKey] || darken(accent, 0.62));
     root.style.setProperty('--cyber-accent-bright', LIGHT_ACCENT_BRIGHT[accentKey] || darken(accent, 0.62));
+    root.style.setProperty('--cyber-on-accent', lightAccentOn(accentKey));
   } else {
     root.style.setProperty('--cyber-accent-ink', accent);
   }
@@ -155,12 +213,14 @@
   // app.js applies the same tones at runtime (theme switching, accent previews);
   // it reads them from here so the tables exist only once.
   window.CVThemeBoot = {
-    lightAccentBase: accent => LIGHT_ACCENT_BASE[lightAccentKey(accent)] || accent,
+    normalizeAccent,
+    lightAccentBase: accent => LIGHT_ACCENT_BASE[lightAccentKey(accent)] || normalizeAccent(accent),
     lightAccentBaseRgb: accent => {
       const key = lightAccentKey(accent);
-      return LIGHT_ACCENT_BASE_RGB[key] || rgbString(LIGHT_ACCENT_BASE[key] || accent);
+      return LIGHT_ACCENT_BASE_RGB[key] || rgbString(LIGHT_ACCENT_BASE[key] || normalizeAccent(accent));
     },
-    lightAccentInk: accent => LIGHT_ACCENT_INK[lightAccentKey(accent)] || darken(accent, 0.62),
-    lightAccentBright: accent => LIGHT_ACCENT_BRIGHT[lightAccentKey(accent)] || darken(accent, 0.62)
+    lightAccentInk: accent => LIGHT_ACCENT_INK[lightAccentKey(accent)] || darken(normalizeAccent(accent), 0.62),
+    lightAccentBright: accent => LIGHT_ACCENT_BRIGHT[lightAccentKey(accent)] || darken(normalizeAccent(accent), 0.62),
+    lightAccentOn
   };
 })();

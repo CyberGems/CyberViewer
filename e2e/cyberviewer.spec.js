@@ -137,10 +137,10 @@ test('first-run onboarding supports 6 languages, 3 themes, step flow and persist
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'gray');
     await expect(accentSection).not.toHaveClass(/\bis-theme-disabled\b/);
 
-    await page.locator('#onboarding-accent-grid .color-opt[data-color="#ff2d78"]').click();
+    await page.locator('#onboarding-accent-grid .color-opt[data-color="#e467a6"]').click();
     await expect(async () => {
       const val = await page.evaluate(() => document.documentElement.style.getPropertyValue('--cyber-accent').trim());
-      expect(val).toBe('#ff2d78');
+      expect(val).toBe('#e467a6');
     }).toPass();
 
     await page.locator('#onboarding-accent-grid .color-opt[data-color="#c9c9c9"]').click();
@@ -557,7 +557,7 @@ test('settings search filters across tabs, restores view, layers Escape and supp
     const silver = page.locator('#cfg-accent-row .color-opt[data-color="#c9c9c9"]');
     await expect(silver).toBeVisible();
     await silver.click();
-    await expect(silver).toHaveAttribute('aria-pressed', 'true');
+    await expect(silver).toHaveAttribute('aria-checked', 'true');
 
     // Clear with the button: restores tab, scroll and a clean view.
     const clear = page.locator('#cfg-search-clear');

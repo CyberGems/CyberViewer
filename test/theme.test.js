@@ -114,11 +114,46 @@ describe('Appearance themes', () => {
     assert.equal(boot.properties.get('--cyber-accent-rgb'), '0, 136, 163');
     assert.equal(boot.properties.get('--cyber-accent-ink'), '#0e7490');
     assert.equal(boot.properties.get('--cyber-accent-bright'), '#00798b');
+    assert.equal(boot.properties.get('--cyber-on-accent'), '#061018');
 
     // Other accents use their own deepened light-theme base.
-    const pink = runThemeBoot({ search: '?theme=light&accent=%23ff2d78' });
-    assert.equal(pink.properties.get('--cyber-accent'), '#f40057');
-    assert.equal(pink.properties.get('--cyber-accent-rgb'), '244, 0, 87');
+    const pink = runThemeBoot({ search: '?theme=light&accent=%23e467a6' });
+    assert.equal(pink.properties.get('--cyber-accent'), '#c32373');
+    assert.equal(pink.properties.get('--cyber-accent-rgb'), '195, 35, 115');
+    assert.equal(pink.properties.get('--cyber-accent-ink'), '#931a57');
+    assert.equal(pink.properties.get('--cyber-accent-bright'), '#a91e64');
+    // The deepened pink needs white labels on solid fills.
+    assert.equal(pink.properties.get('--cyber-on-accent'), '#ffffff');
+  });
+
+  it('normalizes legacy accent hexes to the canonical ten-tint values', () => {
+    const grayPink = runThemeBoot({ search: '?theme=gray&accent=%23ff2d78' });
+    assert.equal(grayPink.properties.get('--cyber-accent'), '#e467a6');
+    assert.equal(grayPink.properties.get('--cyber-accent-rgb'), '228, 103, 166');
+
+    const lightPink = runThemeBoot({ search: '?theme=light&accent=%23ff2d78' });
+    assert.equal(lightPink.properties.get('--cyber-accent'), '#c32373');
+    assert.equal(lightPink.properties.get('--cyber-accent-ink'), '#931a57');
+
+    const storedPink = runThemeBoot({ stored: { cv_theme: 'light', cv_accent: '#FF2D78' } });
+    assert.equal(storedPink.properties.get('--cyber-accent'), '#c32373');
+
+    const lightRed = runThemeBoot({ search: '?theme=light&accent=%23ff5c6c' });
+    assert.equal(lightRed.properties.get('--cyber-accent'), '#e60000');
+    assert.equal(lightRed.properties.get('--cyber-accent-ink'), '#ad0000');
+
+    const lightMint = runThemeBoot({ search: '?theme=light&accent=%2345e0c0' });
+    assert.equal(lightMint.properties.get('--cyber-accent'), '#4c8b00');
+    assert.equal(lightMint.properties.get('--cyber-accent-ink'), '#3d6f00');
+
+    const invalid = runThemeBoot({ search: '?theme=gray&accent=not-a-color' });
+    assert.equal(invalid.properties.get('--cyber-accent'), '#00d4ff');
+
+    // The renderer normalizes saved settings on load and persists the canonical hex.
+    assert.match(appJs, /function normalizeAccentColor\(value\)/);
+    assert.match(appJs, /const canonicalAccent = normalizeAccentColor\(storedAccent\);/);
+    assert.match(appJs, /state\.settings\.app\.accentColor = canonicalAccent;/);
+    assert.match(appJs, /s\.accentColor = normalizeAccentColor\(s\.accentColor\);/);
   });
 
   it('paints the welcome CTA with the high-contrast light accent fill', () => {
@@ -184,11 +219,11 @@ describe('Appearance themes', () => {
   });
 
   it('honors the selected accent on gray, keeps brand tokens cyan, and ships silver first-class', () => {
-    const grayPink = runThemeBoot({ search: '?theme=gray&accent=%23ff2d78' });
+    const grayPink = runThemeBoot({ search: '?theme=gray&accent=%23e467a6' });
     assert.equal(grayPink.attributes.get('data-theme'), 'gray');
-    assert.equal(grayPink.properties.get('--cyber-accent'), '#ff2d78');
-    assert.equal(grayPink.properties.get('--cyber-accent-rgb'), '255, 45, 120');
-    assert.equal(grayPink.properties.get('--cyber-accent-ink'), '#ff2d78');
+    assert.equal(grayPink.properties.get('--cyber-accent'), '#e467a6');
+    assert.equal(grayPink.properties.get('--cyber-accent-rgb'), '228, 103, 166');
+    assert.equal(grayPink.properties.get('--cyber-accent-ink'), '#e467a6');
 
     const graySilver = runThemeBoot({ search: '?theme=gray&accent=%23c9c9c9' });
     assert.equal(graySilver.properties.get('--cyber-accent'), '#c9c9c9');
@@ -200,6 +235,8 @@ describe('Appearance themes', () => {
     assert.equal(lightSilver.properties.get('--cyber-accent-rgb'), '91, 100, 114');
     assert.equal(lightSilver.properties.get('--cyber-accent-ink'), '#475569');
     assert.equal(lightSilver.properties.get('--cyber-accent-bright'), '#4b5563');
+    // Silver's dark base takes white labels, not the dark ink.
+    assert.equal(lightSilver.properties.get('--cyber-on-accent'), '#ffffff');
 
     // Gray never overrides brand cyan tokens or disables the accent picker.
     const grayBlock = css.match(/html\[data-theme='gray'\]\s*\{([\s\S]*?)\n\}/);

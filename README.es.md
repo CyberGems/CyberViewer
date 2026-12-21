@@ -250,7 +250,7 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 
 ### 🎨 Personalización
 - **Temas:** CyberViewer (oscuro con acento), Gris (escala de grises sobria con tintes de acento; Plata para un aspecto monocromático) y Claro (interfaz clara con acento)
-- **Colores de acento:** Cian, Rosa, Verde, Naranja, Violeta, Azul, Rojo, Menta y Plata
+- **Colores de acento:** Cian, Azul, Violeta, Fucsia, Rosa, Rojo, Coral, Ámbar, Verde y Plata. Pasa el cursor por un círculo para ver su nombre; las elecciones antiguas Naranja, Menta y los valores previos de Fucsia y Rojo pasan a los círculos actuales
 - **Estilos de fondo:** Automático (sigue el tema), Cuadriculado oscuro, Cuadriculado claro o Sin cuadriculado
 - **Fondo de los modales:** opacidad ajustable del 40 % al 95 % en Configuración → Apariencia, con 84 % como predeterminada y fondos más claros en Ajustes, Acerca de y las confirmaciones sobre video
 - **Ajustes de interfaz:** barra lateral, barra de herramientas, barra de estado, tooltips, guía de atajos, retrasos de ocultación automática y comportamiento del doble clic
