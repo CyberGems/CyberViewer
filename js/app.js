@@ -9730,6 +9730,20 @@ function applyModalOverlayOpacity(value) {
 }
 
 /**
+ * Paint each theme card preview with the live accent tint: the dark and gray
+ * previews use the accent as stored, the light preview uses its deepened base.
+ */
+function syncThemePreviewAccents(accentColor) {
+  const accent = normalizeAccentColor(accentColor || '#00d4ff');
+  const lightBase = CV_THEME_BOOT.lightAccentBase(accent);
+  document.querySelectorAll('#cfg-theme-group .theme-card, #onboarding-theme-grid .theme-card').forEach((card) => {
+    const preview = card.querySelector('.theme-preview');
+    if (!preview) return;
+    preview.style.setProperty('--preview-accent', card.dataset.themeOpt === 'light' ? lightBase : accent);
+  });
+}
+
+/**
  * Apply a theme and accent to the document. Uses the same tone tables as
  * theme-boot.js so the runtime path and the pre-paint path agree, including the
  * localStorage mirror used to avoid a flash on the next load.
@@ -9739,6 +9753,7 @@ function applyAppearanceTheme(theme, accentColor) {
   const accent = normalizeAccentColor(accentColor);
   const root = document.documentElement;
 
+  syncThemePreviewAccents(accent);
   root.setAttribute('data-theme', t);
   const lightBase = t === 'light' ? CV_THEME_BOOT.lightAccentBase(accent) : accent;
   root.style.setProperty('--cyber-accent', lightBase);
@@ -9932,6 +9947,7 @@ function syncOnboardingThemeAndAccent() {
     opt.classList.toggle('active', active);
     opt.setAttribute('aria-checked', active ? 'true' : 'false');
   });
+  syncThemePreviewAccents(accent);
 }
 
 function syncOnboardingControls() {
@@ -10579,10 +10595,7 @@ function collectConfigSearchOptions(target) {
 }
 
 function buildConfigSearchEntry(target, panel, tabLabel, sectionLabel) {
-  const isRow = target.classList.contains('config-row');
-  const nameNode = isRow
-    ? target.querySelector('.config-name')
-    : target.querySelector('.config-label, .config-name');
+  const nameNode = target.querySelector('.config-label, .config-name');
   const descriptions = Array.from(target.querySelectorAll('.config-desc[data-i18n]'))
     .filter(el => !configSearchExcluded(el))
     .map(el => CVI18n.t(el.dataset.i18n));
@@ -10928,6 +10941,7 @@ function openConfig() {
     opt.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
   setConfigAccentPreview(accent);
+  syncThemePreviewAccents(accent);
 
   // Theme cards
   const theme = normalizeAppearanceTheme(s.appearanceTheme);
@@ -11197,6 +11211,7 @@ document.querySelectorAll('#modal-config .color-opt').forEach(opt => {
     opt.classList.add('active');
     opt.setAttribute('aria-checked', 'true');
     setConfigAccentPreview(opt.dataset.color);
+    syncThemePreviewAccents(opt.dataset.color);
     scheduleConfigAutosave({ immediate: true });
   });
 });

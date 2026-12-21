@@ -817,6 +817,7 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
     const status = document.getElementById('cfg-search-status');
     const accent = getComputedStyle(root).getPropertyValue('--cyber-accent').trim().toLowerCase();
     const settings = state?.settings?.app || {};
+    const lightBase = (window.CVThemeBoot?.lightAccentBase?.(expected.accent) || expected.accent).toLowerCase();
     const accentOk = accent === expected.accent || accent === 'rgb(201, 201, 201)';
     if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
     if (root.getAttribute('data-theme') !== 'gray') return { ok: false, why: `theme is ${root.getAttribute('data-theme')}` };
@@ -829,6 +830,26 @@ async function captureAppearanceGraySilver(page, outDir, lang) {
     if (gray?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Gray theme card is not checked' };
     if (silver?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Silver accent is not checked' };
     if (!silver?.classList.contains('active')) return { ok: false, why: 'Silver accent is not active' };
+    const card = document.getElementById('cfg-appearance-card');
+    if (!card) return { ok: false, why: 'the combined appearance card is missing' };
+    if (card.querySelector('.theme-card-desc')) return { ok: false, why: 'a theme card carries description text' };
+    if (card.querySelector('#cfg-theme-row .config-label')?.textContent.trim() !== window.CVI18n.t('cfg_theme_section')) return { ok: false, why: 'the theme title is not localized' };
+    if (card.querySelector('#cfg-theme-row .config-desc')?.textContent.trim() !== window.CVI18n.t('cfg_theme_section_desc')) return { ok: false, why: 'the theme helper is not localized' };
+    if (card.querySelector('#cfg-accent-row .config-label')?.textContent.trim() !== window.CVI18n.t('accent_color')) return { ok: false, why: 'the tint title is not localized' };
+    if (card.querySelector('#cfg-accent-row .config-desc')?.textContent.trim() !== window.CVI18n.t('accent_desc')) return { ok: false, why: 'the tint helper is not localized' };
+    for (const themeCard of card.querySelectorAll('#cfg-theme-group .theme-card')) {
+      const previewAccent = (themeCard.querySelector('.theme-preview')?.style.getPropertyValue('--preview-accent') || '').trim().toLowerCase();
+      const want = themeCard.dataset.themeOpt === 'light' ? lightBase : expected.accent.toLowerCase();
+      if (previewAccent !== want) return { ok: false, why: `the ${themeCard.dataset.themeOpt} preview accent is ${previewAccent}` };
+    }
+    const swatches = [...card.querySelectorAll('#cfg-accent-grid .color-opt')];
+    const swatchRows = new Set(swatches.map((el) => Math.round(el.getBoundingClientRect().top)));
+    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: 'the accent row is not a single row of ten' };
+    const cardRect = card.getBoundingClientRect();
+    if (swatches.some((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.left < cardRect.left || rect.right > cardRect.right;
+    })) return { ok: false, why: 'an accent swatch overflows the appearance card' };
     if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
     if (search.value !== '') return { ok: false, why: 'the search field is not empty' };
     if (search.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };
@@ -878,6 +899,26 @@ async function captureSettingsLight(page, outDir, lang) {
     if (light?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Light theme card is not checked' };
     if (cyan?.getAttribute('aria-checked') !== 'true') return { ok: false, why: 'Cyan accent is not checked' };
     if (!cyan?.classList.contains('active')) return { ok: false, why: 'Cyan accent is not active' };
+    const card = document.getElementById('cfg-appearance-card');
+    if (!card) return { ok: false, why: 'the combined appearance card is missing' };
+    if (card.querySelector('.theme-card-desc')) return { ok: false, why: 'a theme card carries description text' };
+    if (card.querySelector('#cfg-theme-row .config-label')?.textContent.trim() !== window.CVI18n.t('cfg_theme_section')) return { ok: false, why: 'the theme title is not localized' };
+    if (card.querySelector('#cfg-theme-row .config-desc')?.textContent.trim() !== window.CVI18n.t('cfg_theme_section_desc')) return { ok: false, why: 'the theme helper is not localized' };
+    if (card.querySelector('#cfg-accent-row .config-label')?.textContent.trim() !== window.CVI18n.t('accent_color')) return { ok: false, why: 'the tint title is not localized' };
+    if (card.querySelector('#cfg-accent-row .config-desc')?.textContent.trim() !== window.CVI18n.t('accent_desc')) return { ok: false, why: 'the tint helper is not localized' };
+    for (const themeCard of card.querySelectorAll('#cfg-theme-group .theme-card')) {
+      const previewAccent = (themeCard.querySelector('.theme-preview')?.style.getPropertyValue('--preview-accent') || '').trim().toLowerCase();
+      const want = themeCard.dataset.themeOpt === 'light' ? lightBase : expected.accent.toLowerCase();
+      if (previewAccent !== want) return { ok: false, why: `the ${themeCard.dataset.themeOpt} preview accent is ${previewAccent}` };
+    }
+    const swatches = [...card.querySelectorAll('#cfg-accent-grid .color-opt')];
+    const swatchRows = new Set(swatches.map((el) => Math.round(el.getBoundingClientRect().top)));
+    if (swatches.length !== 10 || swatchRows.size !== 1) return { ok: false, why: 'the accent row is not a single row of ten' };
+    const cardRect = card.getBoundingClientRect();
+    if (swatches.some((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.left < cardRect.left || rect.right > cardRect.right;
+    })) return { ok: false, why: 'an accent swatch overflows the appearance card' };
     if (!search || search.offsetParent === null) return { ok: false, why: 'the search field is not visible' };
     if (search.value !== '') return { ok: false, why: 'the search field is not empty' };
     if (search.placeholder !== window.CVI18n.t('cfg_search_placeholder')) return { ok: false, why: 'the search placeholder is not localized' };

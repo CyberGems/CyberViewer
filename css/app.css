@@ -10272,14 +10272,14 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
 .theme-card {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
   border: 1px solid var(--cyber-border);
   border-radius: var(--radius-md);
   background: rgba(var(--cyber-tint-rgb), 0.02);
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 .theme-card:hover {
@@ -10299,11 +10299,6 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   font-weight: 650;
   color: var(--cyber-text);
 }
-.theme-card-desc {
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--cyber-muted);
-}
 .theme-preview {
   display: flex;
   flex-direction: column;
@@ -10322,7 +10317,7 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   background: currentColor;
   opacity: 0.55;
 }
-.theme-preview i:last-child { width: 55%; opacity: 1; }
+.theme-preview i:last-child { width: 55%; opacity: 1; background: var(--preview-accent, currentColor); }
 .theme-preview-cyberviewer {
   background: #0b1018;
   color: #00d4ff;
@@ -10344,6 +10339,26 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
 }
 .theme-preview-light i:first-child { background: #e6ebf2; opacity: 1; }
 .theme-preview-light i:last-child { color: #0088a3; }
+
+/* Theme and tint live in one Appearance card (SUITE-TINTS.md): theme row on
+   top, centred swatch row below, helpers directly under their titles. */
+#modal-config .appearance-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+  border-bottom: 0;
+}
+#modal-config .appearance-group:not(.config-search-hidden) + .appearance-group:not(.config-search-hidden) {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(var(--cyber-border-soft-rgb), 0.4);
+}
+#modal-config .appearance-group .config-label { margin-bottom: 0; }
+#modal-config .appearance-group .config-desc { margin-top: 0; }
+#modal-config #cfg-accent-grid { justify-content: center; margin-top: 4px; }
 
 /* ── FIRST-RUN ONBOARDING ── */
 .onboarding-box {
@@ -10528,6 +10543,38 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.onboarding-appearance-card {
+  gap: 0;
+  padding: 14px;
+  border: 1px solid var(--cyber-border);
+  border-radius: var(--radius-lg);
+  background: rgba(var(--cyber-tint-rgb), 0.02);
+}
+
+.onboarding-appearance-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.onboarding-appearance-group + .onboarding-appearance-group {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(var(--cyber-border-soft-rgb), 0.4);
+}
+
+.onboarding-helper {
+  margin: -2px 0 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--cyber-muted);
+}
+
+.onboarding-appearance-card .onboarding-color-grid {
+  justify-content: center;
+  margin-top: 2px;
 }
 
 .onboarding-legend {
