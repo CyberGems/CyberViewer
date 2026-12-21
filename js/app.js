@@ -10995,15 +10995,53 @@ document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
   });
 });
 
+const CONFIG_SAVE_PULSE_MS = 1400;
+const CONFIG_SAVED_VISIBLE_MS = 2200;
+let configSavePulseTimer = null;
+let configSavedHideTimer = null;
+
+function pulseConfigSaveSeparator() {
+  const pulse = $('config-save-pulse');
+  if (!pulse) return;
+  pulse.classList.remove('is-active');
+  void pulse.offsetWidth;
+  pulse.classList.add('is-active');
+  if (configSavePulseTimer) clearTimeout(configSavePulseTimer);
+  configSavePulseTimer = setTimeout(() => {
+    configSavePulseTimer = null;
+    pulse.classList.remove('is-active');
+  }, CONFIG_SAVE_PULSE_MS);
+}
+
 function setConfigAutosaveState(saved, { visible = true } = {}) {
   const badge = $('config-autosave-state');
-  const pill = badge ? badge.closest('.config-autosave-pill') : null;
+  const slot = $('config-autosave-slot');
   if (!badge) return;
-  if (pill) pill.classList.toggle('is-hidden', !visible);
+  if (configSavedHideTimer) {
+    clearTimeout(configSavedHideTimer);
+    configSavedHideTimer = null;
+  }
   badge.classList.toggle('saving', !saved);
   badge.textContent = saved
     ? CVI18n.t('config_autosave_saved')
     : CVI18n.t('config_autosave_saving');
+  if (!visible) {
+    if (slot) slot.classList.remove('is-visible');
+    const pulse = $('config-save-pulse');
+    if (pulse) pulse.classList.remove('is-active');
+    if (configSavePulseTimer) {
+      clearTimeout(configSavePulseTimer);
+      configSavePulseTimer = null;
+    }
+    return;
+  }
+  if (slot) slot.classList.add('is-visible');
+  if (!saved) return;
+  pulseConfigSaveSeparator();
+  configSavedHideTimer = setTimeout(() => {
+    configSavedHideTimer = null;
+    if (slot) slot.classList.remove('is-visible');
+  }, CONFIG_SAVED_VISIBLE_MS);
 }
 
 function collectConfigSettings() {
@@ -11142,8 +11180,8 @@ function resetFactorySettings() {
   applySettings();
   if (isElectron) window.electronAPI.saveSettings(state.settings.app);
   window.CVWorkspace.settingsChanged();
-  setConfigAutosaveState(true);
   openConfig();
+  setConfigAutosaveState(true);
   showToast(CVI18n.t('toast_factory_reset'), 'success', 1200);
 }
 
@@ -11363,10 +11401,10 @@ async function applyImportedBackup(payload) {
   applySettings();
   if (isElectron) window.electronAPI.saveSettings(state.settings.app);
   window.CVWorkspace.settingsChanged();
-  setConfigAutosaveState(true);
   openConfig();
   setActiveConfigTab('system');
   updateFavButtonState();
+  setConfigAutosaveState(true);
   const t = backupUiText();
   showToast(t.toast_backup_imported || 'SETTINGS IMPORTED', 'success');
 }

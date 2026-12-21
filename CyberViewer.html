@@ -1666,9 +1666,14 @@
             </button>
           </div>
           <div class="config-nav-footer">
-            <div class="config-autosave-pill is-hidden" aria-live="polite">
-              <span class="config-autosave-dot" aria-hidden="true"></span>
-              <span id="config-autosave-state" data-i18n="config_autosave">Autoguardado</span>
+            <span class="config-save-separator-pulse" id="config-save-pulse" aria-hidden="true"></span>
+            <div class="config-autosave-slot" id="config-autosave-slot" aria-live="polite" aria-atomic="true">
+              <div class="config-autosave-slot-inner">
+                <div class="config-autosave-pill">
+                  <span class="config-autosave-dot" aria-hidden="true"></span>
+                  <span id="config-autosave-state" data-i18n="config_autosave">Autoguardado</span>
+                </div>
+              </div>
             </div>
             <button type="button" class="config-nav-close" data-close-modal="modal-config">
               <span data-i18n="config_close">Cerrar</span>
