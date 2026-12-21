@@ -643,6 +643,47 @@ test('settings search filters across tabs, restores view, layers Escape and supp
   }
 });
 
+test('settings writes pulse the footer separator and show Saved until it collapses', async () => {
+  const ctx = await launchCyberViewer({
+    app: {
+      language: 'en',
+      onboardingDone: true,
+      checkUpdatesOnStartup: false,
+      toggleHotkey: 'disabled',
+      closeChoiceMade: true,
+      closeToTray: false,
+      contextMenuEnabled: false
+    }
+  });
+  try {
+    const { page, pageErrors } = ctx;
+    await page.locator('#btn-config').click();
+    await expect(page.locator('#modal-config')).toHaveClass(/\bactive\b/);
+
+    const slot = page.locator('#config-autosave-slot');
+    const pulse = page.locator('#config-save-pulse');
+    const badge = page.locator('#config-autosave-state');
+    const pill = page.locator('#modal-config .config-autosave-pill');
+    await expect(slot).not.toHaveClass(/\bis-visible\b/);
+    await expect(pulse).not.toHaveClass(/\bis-active\b/);
+
+    await page.locator('#cfg-statusbar').evaluate((input) => input.click());
+    await expect(badge).toHaveText('Saved');
+    await expect(slot).toHaveClass(/\bis-visible\b/);
+    await expect(pulse).toHaveClass(/\bis-active\b/);
+    await expect.poll(() => pulse.evaluate(el => el.ownerDocument.defaultView.getComputedStyle(el).animationName)).toBe('configSavePulse');
+    await expect.poll(() => slot.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(18);
+    await expect(pill).toHaveCSS('font-size', '12px');
+
+    // The confirmation stays for a moment, then the pill collapses on its own.
+    await expect(slot).not.toHaveClass(/\bis-visible\b/, { timeout: 5000 });
+    await expect(pulse).not.toHaveClass(/\bis-active\b/);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('settings search re-queries and relocalizes when the language changes', async () => {
   const ctx = await launchCyberViewer({
     app: {
