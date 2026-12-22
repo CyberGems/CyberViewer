@@ -211,6 +211,12 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('return window.CVVideo.element.volume;'),.35);
     await evaluate("$('video-mute').click();");
     assert.equal(await evaluate('return window.CVVideo.element.muted;'),true);
+    assert.equal(await evaluate("return $('video-volume').value === '0' && $('video-volume').style.getPropertyValue('--video-progress') === '0%';"), true, 'Mute parks the thumb at the start of the rail');
+    await evaluate("$('video-mute').click();");
+    assert.equal(await evaluate("return !window.CVVideo.element.muted && Math.abs(window.CVVideo.element.volume-.35)<.0001 && $('video-volume').value === '0.35';"), true, 'Unmute restores the remembered level and thumb');
+    await evaluate("$('video-volume').value='0'; $('video-volume').dispatchEvent(new Event('input'));");
+    await evaluate("$('video-mute').click();");
+    assert.equal(await evaluate("return !window.CVVideo.element.muted && Math.abs(window.CVVideo.element.volume-.35)<.0001 && $('video-volume').value === '0.35';"), true, 'Dragging to zero keeps the last audible level for unmute');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));");
     await waitFor(() => evaluate('return !window.CVVideo.element.paused;'), 'Space plays video');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));");
@@ -467,6 +473,7 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate("return $('video-mute').disabled && $('video-volume').disabled && $('video-sound').classList.contains('audio-unavailable');"), 'silent.mp4 reports unavailable audio on load');
     assert.equal(await evaluate("return $('audio-equalizer-toggle').disabled;"),true,'Silent video cannot open the audio equalizer');
     assert.equal(await evaluate("return getComputedStyle($('video-volume')).display === 'none' && getComputedStyle($('video-mute')).display !== 'none';"), true, 'Unavailable audio shows only the speaker, with no dead slider');
+    assert.equal(await evaluate("return $('video-volume').value === '0' && $('video-volume').style.getPropertyValue('--video-progress') === '0%';"), true, 'Silent video parks the hidden thumb at zero');
     await evaluate('window.CVVideo.reveal();');
     const originalTheme = await evaluate("return document.documentElement.dataset.theme;");
     for (const theme of ['cyberviewer','gray','light']) {
@@ -520,6 +527,9 @@ app.whenReady().then(async () => {
     await open('delayed-audio.mp4'); await loaded();
     await evaluate('window.CVVideo.element.muted=true; await window.CVVideo.toggle();');
     await waitFor(() => evaluate("return window.CVVideo.element.currentTime>3.5 && window.CVVideo.element.webkitAudioDecodedByteCount>0 && !$('video-volume').disabled && !$('video-mute').disabled;"), 'audio controls recover when a delayed track becomes decodable');
+    assert.equal(await evaluate("return $('video-volume').value === '0';"), true, 'The recovered rail keeps the thumb parked while muted');
+    await evaluate("$('video-mute').click();");
+    assert.equal(await evaluate("return !window.CVVideo.element.muted && Number($('video-volume').value) > 0 && Math.abs(Number($('video-volume').value)-window.CVVideo.element.volume)<.0001;"), true, 'The remembered level returns when audio becomes available and is unmuted');
     console.log('PASS unavailable-audio controls recover when a delayed track becomes decodable');
     await open('damaged.mp4');
     await waitFor(() => evaluate('return document.body.classList.contains("image-error") && !state.transitioning;'), 'incompatible video banner');
