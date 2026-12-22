@@ -201,12 +201,19 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /app\.videoLoop = element\.loop;/);
     assert.match(player, /app\.videoMuted = element\.muted;/);
     assert.match(player, /video-loop'\)\.addEventListener\('click', \(\) => \{\s*element\.loop = !element\.loop;\s*if \(element\.loop\) state\.settings\.app\.mediaAutoAdvance = false;\s*persistVideoPrefs\(\);\s*sync\(\);\s*\}\)/);
-    assert.match(player, /element\.volume = Number\(event\.target\.value\); element\.muted = element\.volume === 0;\s*persistVideoPrefs\(\);/);
+    assert.match(player, /const volume = Number\(event\.target\.value\);\s*element\.volume = volume;\s*element\.muted = volume === 0;\s*if \(volume > 0\) lastAudibleVolume = volume;\s*persistVideoPrefs\(\);/);
     assert.match(player, /element\.loop = prefs\.videoLoop === true;/);
     assert.match(player, /element\.muted = prefs\.videoMuted === true;/);
     assert.match(read('main.js'), /data\.app\.videoLoop === undefined/);
     assert.match(read('main.js'), /data\.app\.videoVolume = 1;/);
     assert.match(appJs, /videoLoop: false,\s*videoVolume: 1,\s*videoMuted: false,/);
+  });
+
+  it('parks the volume thumb at zero while muted or without audio', () => {
+    assert.ok(player.includes('const parked = unavailable || element.muted || element.volume === 0;'));
+    assert.ok(player.includes("$('video-volume').value = parked ? '0' : String(element.volume);"));
+    assert.ok(player.includes("if (element.volume === 0) element.volume = lastAudibleVolume > 0 ? lastAudibleVolume : 1;"));
+    assert.ok(player.includes('if (volume > 0) lastAudibleVolume = volume;'));
   });
 
   it('unifies transport tooltip placement and slims the window diagnostics', () => {

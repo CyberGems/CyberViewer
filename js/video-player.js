@@ -20,6 +20,9 @@ window.CVVideo = (() => {
   let keyboardFocus = false;
   let speedRepeatTimer = null;
   let audioStatus = 'pending';
+  // The thumb parks at zero while muted or when audio is unavailable. Keep
+  // the last chosen level here so unmuting restores it, even after a drag to 0.
+  let lastAudibleVolume = 1;
   let previewLast = -1;
   let previewSeekTimer = 0;
   let previewIntentTimer = 0;
@@ -132,8 +135,6 @@ window.CVVideo = (() => {
     seek.style.setProperty('--video-progress', `${duration ? current / duration * 100 : 0}%`);
     seek.setAttribute('aria-valuetext', $('video-time').textContent);
     window.CVAudioWaveform.setProgress(current, duration);
-    $('video-volume').value = String(element.volume);
-    $('video-volume').style.setProperty('--video-progress', `${element.muted ? 0 : element.volume * 100}%`);
     syncSiblings();
     syncSpeedUi();
     if (owner?.loaded && !element.seeking && state.images[state.current] === owner) {
@@ -159,6 +160,11 @@ window.CVVideo = (() => {
     audioStatus = probeStatus === 'unavailable' || decodedStatus === 'unavailable' ? 'unavailable'
       : probeStatus === 'available' ? 'available' : decodedStatus;
     const unavailable = audioStatus === 'unavailable';
+    // A silent track or a muted player shows an empty rail with the thumb at
+    // its start. The real volume stays untouched and returns with the audio.
+    const parked = unavailable || element.muted || element.volume === 0;
+    $('video-volume').value = parked ? '0' : String(element.volume);
+    $('video-volume').style.setProperty('--video-progress', `${parked ? 0 : element.volume * 100}%`);
     $('video-mute').disabled = unavailable;
     $('video-volume').disabled = unavailable;
     const equalizerAvailable = active() && !window.CVYouTubeSource.isYouTube(state.images[state.current]) && !unavailable;
@@ -562,8 +568,15 @@ window.CVVideo = (() => {
   function toggleMute() {
     if (window.CVYouTube.active()) { window.CVYouTube.command('mute'); return; }
     if (audioStatus === 'unavailable') return;
-    element.muted = !element.muted;
+    if (element.muted || element.volume === 0) {
+      element.muted = false;
+      if (element.volume === 0) element.volume = lastAudibleVolume > 0 ? lastAudibleVolume : 1;
+    } else {
+      element.muted = true;
+      lastAudibleVolume = element.volume;
+    }
     persistVideoPrefs();
+    sync();
     reveal();
   }
 
@@ -939,7 +952,11 @@ window.CVVideo = (() => {
         prefs.mediaAutoAdvance = false;
         window.electronAPI?.saveSettings(prefs);
       }
-      if (Number.isFinite(prefs.videoVolume)) element.volume = Math.max(0, Math.min(1, prefs.videoVolume));
+      if (Number.isFinite(prefs.videoVolume)) {
+        const volume = Math.max(0, Math.min(1, prefs.videoVolume));
+        element.volume = volume;
+        if (volume > 0) lastAudibleVolume = volume;
+      }
       element.muted = prefs.videoMuted === true;
       $('video-preview').removeAttribute('src');
       previewLast = -1;
@@ -1137,7 +1154,10 @@ window.CVVideo = (() => {
     });
     $('video-volume').addEventListener('input', event => {
       if (audioStatus === 'unavailable') return;
-      element.volume = Number(event.target.value); element.muted = element.volume === 0;
+      const volume = Number(event.target.value);
+      element.volume = volume;
+      element.muted = volume === 0;
+      if (volume > 0) lastAudibleVolume = volume;
       persistVideoPrefs();
     });
     ['timeupdate', 'play', 'pause', 'ended', 'volumechange', 'durationchange', 'seeked', 'loadedmetadata'].forEach(event => element.addEventListener(event, sync));
