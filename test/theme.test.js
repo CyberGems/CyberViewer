@@ -410,9 +410,9 @@ describe('Settings save footer', () => {
     assert.match(html, /class="config-nav-footer"[\s\S]*?class="config-save-separator-pulse"[\s\S]*?class="config-autosave-slot"[\s\S]*?id="config-autosave-state"[\s\S]*?class="config-nav-close"/);
   });
 
-  it('animates the separator and uses a readable saved label with the success dot', () => {
+  it('animates the separator and uses a readable saved label with the active accent dot', () => {
     assert.match(css, /#modal-config \.config-nav-footer \{[^}]*border-top: 1px solid var\(--cyber-border\);/);
-    assert.match(css, /#modal-config \.config-save-separator-pulse \{[^}]*background: linear-gradient\(90deg, transparent, rgba\(var\(--cyber-ok-rgb\), 0\.85\), transparent\);/);
+    assert.match(css, /#modal-config \.config-save-separator-pulse \{[^}]*background: linear-gradient\(90deg, transparent, rgba\(var\(--cyber-accent-rgb\), 0\.85\), transparent\);/);
     assert.match(css, /#modal-config \.config-save-separator-pulse\.is-active \{[^}]*animation: configSavePulse 1\.4s ease-out forwards;/);
     assert.match(css, /@keyframes configSavePulse \{[\s\S]*?25% \{ opacity: 1; \}[\s\S]*?100% \{ opacity: 0; \}[\s\S]*?\}/);
     const pill = css.match(/#modal-config \.config-autosave-pill \{([^}]*)\}/);
@@ -420,7 +420,7 @@ describe('Settings save footer', () => {
     const size = Number((pill[1].match(/font-size: ([\d.]+)px/) || [])[1]);
     assert.ok(size >= 12, `saved label should be at least 12px, got ${size}`);
     const dot = css.match(/#modal-config \.config-autosave-dot \{([^}]*)\}/);
-    assert.ok(dot && /background: var\(--cyber-ok\);/.test(dot[1]), 'saved dot should use the success token');
+    assert.ok(dot && /background: var\(--cyber-accent\);/.test(dot[1]), 'saved dot should use the active accent token');
     assert.match(css, /#modal-config \.config-autosave-slot \{[^}]*grid-template-rows: 0fr;/);
     assert.match(css, /#modal-config \.config-autosave-slot\.is-visible \{[^}]*grid-template-rows: 1fr;/);
   });

@@ -7397,8 +7397,8 @@
     border-top: 1px solid var(--cyber-border);
   }
 
-  /* Suite-standard save flash: the footer hairline pulses green on each
-     completed settings write (replayed per save from app.js). */
+  /* Suite-standard save flash: the footer hairline pulses with the active tint
+     on each completed settings write (replayed per save from app.js). */
   #modal-config .config-save-separator-pulse {
     position: absolute;
     top: -1px;
@@ -7407,8 +7407,8 @@
     height: 1px;
     pointer-events: none;
     opacity: 0;
-    background: linear-gradient(90deg, transparent, rgba(var(--cyber-ok-rgb), 0.85), transparent);
-    box-shadow: 0 0 8px rgba(var(--cyber-ok-rgb), 0.45);
+    background: linear-gradient(90deg, transparent, rgba(var(--cyber-accent-rgb), 0.85), transparent);
+    box-shadow: 0 0 8px rgba(var(--cyber-accent-rgb), 0.45);
   }
 
   #modal-config .config-save-separator-pulse.is-active {
@@ -7466,8 +7466,8 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--cyber-ok);
-    box-shadow: 0 0 8px rgba(var(--cyber-ok-rgb), 0.7);
+    background: var(--cyber-accent);
+    box-shadow: 0 0 8px rgba(var(--cyber-accent-rgb), 0.7);
   }
 
   #modal-config #config-autosave-state.saving {
