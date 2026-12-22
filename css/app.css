@@ -109,6 +109,14 @@
     --cyber-accent-bright: color-mix(in srgb, var(--cyber-accent) 85%, #ffffff);
     --cyber-accent2-bright: #ff5594;
     --cyber-brand-accent: #02CEFD;
+    /* Adaptive branding fallback tokens (updated pre-paint and at runtime by theme-boot.js). */
+    --brand-base: #11161f;
+    --brand-mid: #249bb3;
+    --brand-bright: #5fd4e8;
+    --brand-tab: #7bc6d4;
+    --brand-line: #e6e8ec;
+    --brand-glow-rgb: 95, 212, 232;
+    --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, var(--cyber-menu-text));
     --cyber-star: #ffb700;
     --cyber-star-rgb: 255, 183, 0;
     --cyber-ok: #aaff00;
@@ -845,26 +853,47 @@
     cursor: pointer;
     -webkit-app-region: no-drag;
   }
+  .brand-wordmark {
+    font-size: 13.5px;
+    letter-spacing: 0.2px;
+    font-family: var(--font-ui);
+    color: var(--cyber-menu-text);
+  }
+  .brand-wordmark__prefix {
+    font-weight: 550;
+    opacity: 0.80;
+    color: var(--cyber-menu-text);
+  }
+  .brand-wordmark__suffix {
+    font-weight: 600;
+    color: var(--brand-wordmark-suffix);
+  }
+
   .logo-img {
+    width: 22px;
     height: 22px;
+    display: block;
+    flex-shrink: 0;
     filter: none;
     transition: filter 220ms ease;
   }
   .logo:hover .logo-img,
   .logo:focus-within .logo-img {
-    filter: drop-shadow(0 0 5px rgba(var(--cyber-logo-glow-rgb), 0.42));
+    filter: drop-shadow(0 0 5px rgba(var(--brand-glow-rgb, var(--cyber-logo-glow-rgb)), 0.42));
   }
   .logo-text {
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: 0.3px;
+    font-size: 13.5px;
+    letter-spacing: 0.2px;
     font-family: var(--font-ui);
   }
   .logo-text-cyber {
+    font-weight: 550;
+    opacity: 0.80;
     color: var(--cyber-menu-text);
   }
   .logo-text-viewer {
-    color: var(--cyber-brand-accent);
+    font-weight: 600;
+    color: var(--brand-wordmark-suffix);
   }
 
   .sep { width: 1px; height: 20px; background: var(--cyber-border); margin: 0 2px; flex-shrink: 0; }
@@ -5203,27 +5232,24 @@
     width: 42px;
     height: 42px;
     display: block;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   .tray-pin-brand-icon {
     width: 24px;
     height: 24px;
   }
-  .tray-pin-brand-icon img {
+  .tray-pin-brand-icon img,
+  .tray-pin-brand-icon svg {
     display: block;
     width: 100%;
     height: 100%;
+  }
+  .tray-pin-brand-icon img {
     object-fit: contain;
   }
   .tray-pin-logo-img {
     display: block;
     width: 42px;
     height: 42px;
-    object-fit: contain;
   }
   .tray-pin-hero p {
     margin: 1px 0 0;
@@ -7084,8 +7110,9 @@
   #modal-config .config-brand-icon {
     width: 16px;
     height: 16px;
-    object-fit: contain;
-    opacity: 0.82;
+    display: block;
+    flex-shrink: 0;
+    opacity: 0.88;
     transition: opacity 0.18s ease, transform 0.18s ease;
   }
 
@@ -9281,10 +9308,16 @@
   gap: 0;
   line-height: 1.1;
 }
-.about-brand-cyber { color: var(--cyber-menu-text); }
-/* Branding stays the theme's fixed brand accent, like the titlebar; it does
-   not follow the user accent. */
-.about-brand-viewer { color: var(--cyber-brand-accent); }
+.about-brand-cyber {
+  font-weight: 550;
+  opacity: 0.80;
+  color: var(--cyber-menu-text);
+}
+/* Adaptive branding suffix tracks the calibrated palette token blend. */
+.about-brand-viewer {
+  font-weight: 600;
+  color: var(--brand-wordmark-suffix);
+}
 .about-version-label {
   display: inline-flex;
   align-items: center;
@@ -10464,15 +10497,21 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
-  font-size: 13px;
+  font-size: 13.5px;
+  letter-spacing: 0.2px;
   color: var(--cyber-menu-text);
   flex-shrink: 0;
 }
 
-.onboarding-brand img {
+.onboarding-brand img,
+.onboarding-brand svg {
   width: 20px;
   height: 20px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.onboarding-brand img {
   object-fit: contain;
 }
 
@@ -10569,9 +10608,14 @@ html[data-theme='light'] #props-preview-stage.is-cover-drag-over {
   justify-content: center;
 }
 
-.onboarding-hero img {
+.onboarding-hero img,
+.onboarding-hero svg {
   width: 28px;
   height: 28px;
+  display: block;
+}
+
+.onboarding-hero img {
   object-fit: contain;
 }
 

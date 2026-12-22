@@ -8,8 +8,14 @@
   --radius-xl: 12px;
   --radius-pill: 999px;
   --disabled-opacity: 0.38;
-  /* theme-boot.js supplies the accent family from the app settings; the
-     tray palette below only decides surfaces and text. */
+  /* theme-boot.js supplies the accent and adaptive brand token families; the
+     fallbacks below keep first paint consistent before script updates. */
+  --brand-base: #11161f;
+  --brand-mid: #249bb3;
+  --brand-bright: #5fd4e8;
+  --brand-tab: #7bc6d4;
+  --brand-line: #e6e8ec;
+  --brand-glow-rgb: 95, 212, 232;
   --accent: var(--cyber-accent-ink, #22d3ee);
   --tint-rgb: 255, 255, 255;
   --tooltip-rgb: 2, 6, 17;
@@ -20,6 +26,7 @@
   --text-main: #f1f5f9;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
+  --brand-wordmark-suffix: color-mix(in srgb, var(--brand-bright) 55%, var(--text-main));
   --bg-hover: color-mix(in srgb, var(--accent) 9%, transparent);
   --bg-card: linear-gradient(165deg, rgba(15, 23, 42, 0.97) 0%, rgba(10, 15, 26, 0.98) 60%, rgba(6, 10, 19, 0.99) 100%);
   --card-shadow: 0 10px 24px -2px rgba(0, 0, 0, 0.65), 0 3px 8px -1px rgba(0, 0, 0, 0.45);
@@ -229,32 +236,35 @@ html, body {
 }
 
 .head-logo {
-  width: 16px;
-  height: 16px;
-  object-fit: contain;
+  width: 20px;
+  height: 20px;
+  display: block;
   flex-shrink: 0;
-  filter: grayscale(0.5) opacity(0.75);
-  transition: filter 0.2s ease, opacity 0.2s ease, transform 0.2s ease;
+  transition: transform 0.2s ease;
   pointer-events: none;
 }
 
 .head:hover .head-logo {
-  filter: none;
-  opacity: 1;
   transform: scale(1.08);
 }
 
 .head-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.025em;
-  color: var(--text-muted);
+  font-size: 13.5px;
+  letter-spacing: 0.2px;
+  color: var(--text-main);
   transition: color 0.18s ease;
   pointer-events: none;
 }
 
+.head-title-prefix {
+  font-weight: 550;
+  opacity: 0.80;
+  color: var(--text-main);
+}
+
 .head-title-accent {
-  color: var(--accent);
+  font-weight: 600;
+  color: var(--brand-wordmark-suffix);
   transition: color 0.18s ease;
 }
 
@@ -272,7 +282,7 @@ html, body {
 }
 
 .head:hover .head-title-accent {
-  color: var(--text-main);
+  color: var(--brand-wordmark-suffix);
   text-shadow: none;
 }
 

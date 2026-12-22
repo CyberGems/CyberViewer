@@ -184,6 +184,82 @@
     return contrastRatio('#061018', base) >= contrastRatio('#ffffff', base) ? '#061018' : '#ffffff';
   }
 
+  // Suite-standard calibrated brand icon palettes copied from
+  // _Branding/palette.json (global defaults keyed by theme and tint id).
+  const ACCENT_TINT_IDS = {
+    '#00d4ff': 'cyan',
+    '#4d8dff': 'blue',
+    '#b967ff': 'violet',
+    '#e467a6': 'pink',
+    '#ffadbb': 'rose',
+    '#ff5757': 'red',
+    '#d67c5c': 'coral',
+    '#ffae00': 'amber',
+    '#a8ff3e': 'green',
+    '#c9c9c9': 'silver'
+  };
+
+  const BRAND_ICON_PALETTES = {
+    cyberviewer: {
+      cyan:   { base: '#11161f', mid: '#249bb3', bright: '#5fd4e8', tab: '#7bc6d4', line: '#e6e8ec' },
+      blue:   { base: '#11161f', mid: '#4b83d6', bright: '#7caef5', tab: '#9fc2f5', line: '#e6e8ec' },
+      violet: { base: '#11161f', mid: '#8c6dc7', bright: '#b89ced', tab: '#cab5f2', line: '#e6e8ec' },
+      pink:   { base: '#11161f', mid: '#c45b8f', bright: '#e88cb8', tab: '#f0b0ce', line: '#e6e8ec' },
+      rose:   { base: '#11161f', mid: '#c2526b', bright: '#e88298', tab: '#f0a8b8', line: '#e6e8ec' },
+      red:    { base: '#11161f', mid: '#c45454', bright: '#eb8383', tab: '#f2a8a8', line: '#e6e8ec' },
+      coral:  { base: '#11161f', mid: '#c76d50', bright: '#eb977a', tab: '#f2b8a2', line: '#e6e8ec' },
+      amber:  { base: '#11161f', mid: '#bf8b38', bright: '#e5b865', tab: '#edd093', line: '#e6e8ec' },
+      green:  { base: '#11161f', mid: '#439c68', bright: '#76cc98', tab: '#9fd9b6', line: '#e6e8ec' },
+      silver: { base: '#11161f', mid: '#87919e', bright: '#bcc5d1', tab: '#d2d8e0', line: '#e6e8ec' }
+    },
+    gray: {
+      cyan:   { base: '#1c1c20', mid: '#249bb3', bright: '#5fd4e8', tab: '#7bc6d4', line: '#e2e2e6' },
+      blue:   { base: '#1c1c20', mid: '#4b83d6', bright: '#7caef5', tab: '#9fc2f5', line: '#e2e2e6' },
+      violet: { base: '#1c1c20', mid: '#8c6dc7', bright: '#b89ced', tab: '#cab5f2', line: '#e2e2e6' },
+      pink:   { base: '#1c1c20', mid: '#c45b8f', bright: '#e88cb8', tab: '#f0b0ce', line: '#e2e2e6' },
+      rose:   { base: '#1c1c20', mid: '#c2526b', bright: '#e88298', tab: '#f0a8b8', line: '#e2e2e6' },
+      red:    { base: '#1c1c20', mid: '#c45454', bright: '#eb8383', tab: '#f2a8a8', line: '#e2e2e6' },
+      coral:  { base: '#1c1c20', mid: '#c76d50', bright: '#eb977a', tab: '#f2b8a2', line: '#e2e2e6' },
+      amber:  { base: '#1c1c20', mid: '#bf8b38', bright: '#e5b865', tab: '#edd093', line: '#e2e2e6' },
+      green:  { base: '#1c1c20', mid: '#439c68', bright: '#76cc98', tab: '#9fd9b6', line: '#e2e2e6' },
+      silver: { base: '#1c1c1c', mid: '#8e8e8e', bright: '#c2c2c2', tab: '#d6d6d6', line: '#e2e2e2' }
+    },
+    light: {
+      cyan:   { base: '#1a2430', mid: '#1f8499', bright: '#1993ad', tab: '#5cb3c4', line: '#f0f3f7' },
+      blue:   { base: '#19202e', mid: '#3b6fc2', bright: '#3f78d1', tab: '#7fa6e0', line: '#f0f4fa' },
+      violet: { base: '#1e1a2b', mid: '#7658b5', bright: '#7e5ec2', tab: '#a892d6', line: '#f4f1fa' },
+      pink:   { base: '#241821', mid: '#b0487c', bright: '#bd4d85', tab: '#d689b0', line: '#f8f0f5' },
+      rose:   { base: '#24181e', mid: '#b0405a', bright: '#bd4560', tab: '#d68396', line: '#f8f0f3' },
+      red:    { base: '#241818', mid: '#b04545', bright: '#bd4a4a', tab: '#d68989', line: '#f8f1f1' },
+      coral:  { base: '#211c1e', mid: '#b55b3e', bright: '#c46243', tab: '#d99882', line: '#f5f2f0' },
+      amber:  { base: '#241e16', mid: '#a67326', bright: '#b87e28', tab: '#cfa96b', line: '#f8f5ee' },
+      green:  { base: '#18241e', mid: '#338556', bright: '#37945e', tab: '#76b891', line: '#f0f7f2' },
+      silver: { base: '#1f242c', mid: '#7a8391', bright: '#626c7a', tab: '#a5adb8', line: '#f1f3f6' }
+    }
+  };
+
+  function accentToTintId(accentHex) {
+    return ACCENT_TINT_IDS[normalizeAccent(accentHex)] || 'cyan';
+  }
+
+  function brandPalette(accentHex, themeName) {
+    const t = THEMES.indexOf(themeName) !== -1 ? themeName : 'cyberviewer';
+    const table = BRAND_ICON_PALETTES[t] || BRAND_ICON_PALETTES.cyberviewer;
+    return table[accentToTintId(accentHex)] || table.cyan;
+  }
+
+  function applyBrandTokens(targetRoot, accentHex, themeName) {
+    if (!targetRoot || !targetRoot.style) return null;
+    const palette = brandPalette(accentHex, themeName);
+    targetRoot.style.setProperty('--brand-base', palette.base);
+    targetRoot.style.setProperty('--brand-mid', palette.mid);
+    targetRoot.style.setProperty('--brand-bright', palette.bright);
+    targetRoot.style.setProperty('--brand-tab', palette.tab);
+    targetRoot.style.setProperty('--brand-line', palette.line);
+    targetRoot.style.setProperty('--brand-glow-rgb', rgbString(palette.bright));
+    return palette;
+  }
+
   const root = document.documentElement;
   root.setAttribute('data-theme', theme);
 
@@ -199,6 +275,7 @@
   } else {
     root.style.setProperty('--cyber-accent-ink', accent);
   }
+  applyBrandTokens(root, accent, theme);
 
   // Paint the frame and modal backdrops before the stylesheets land.
   root.style.setProperty('--cyber-black', BASE[theme] || BASE.cyberviewer);
@@ -214,6 +291,10 @@
   // it reads them from here so the tables exist only once.
   window.CVThemeBoot = {
     normalizeAccent,
+    BRAND_ICON_PALETTES,
+    accentToTintId,
+    brandPalette,
+    applyBrandTokens,
     lightAccentBase: accent => LIGHT_ACCENT_BASE[lightAccentKey(accent)] || normalizeAccent(accent),
     lightAccentBaseRgb: accent => {
       const key = lightAccentKey(accent);
