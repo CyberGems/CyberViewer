@@ -217,6 +217,10 @@ app.whenReady().then(async () => {
     await evaluate("$('video-volume').value='0'; $('video-volume').dispatchEvent(new Event('input'));");
     await evaluate("$('video-mute').click();");
     assert.equal(await evaluate("return !window.CVVideo.element.muted && Math.abs(window.CVVideo.element.volume-.35)<.0001 && $('video-volume').value === '0.35';"), true, 'Dragging to zero keeps the last audible level for unmute');
+    // Leave the suite's original muted state in place: later sections rely on
+    // a restored tab being allowed to start playback without a user gesture.
+    await evaluate("$('video-mute').click();");
+    assert.equal(await evaluate('return window.CVVideo.element.muted;'),true);
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));");
     await waitFor(() => evaluate('return !window.CVVideo.element.paused;'), 'Space plays video');
     await evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));");
