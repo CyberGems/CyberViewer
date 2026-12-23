@@ -2963,53 +2963,20 @@ async function renderAudioCoverThumb(filePath) {
 }
 
 async function renderBrowserImageThumb(abs, cacheFile) {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-    html,body{margin:0;padding:0;background:#000;overflow:hidden;width:160px;height:120px}
-    img{position:absolute;left:0;top:0;max-width:none;opacity:0}
-    canvas{position:absolute;left:0;top:0;width:160px;height:120px}
-  </style></head><body><img id="src"><canvas id="canvas" width="160" height="120"></canvas><script>
-    const done = (payload) => window.__thumbDone = payload;
-    const img = document.getElementById('src');
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    img.onload = () => {
-      try {
-        const scale = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
-        const w = Math.max(1, Math.round(img.naturalWidth * scale));
-        const h = Math.max(1, Math.round(img.naturalHeight * scale));
-        const x = Math.floor((canvas.width - w) / 2);
-        const y = Math.floor((canvas.height - h) / 2);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, x, y, w, h);
-        done({ ok: true, dataUrl: canvas.toDataURL('image/jpeg', 0.8) });
-      } catch (e) {
-        done({ ok: false, error: e.message });
-      }
-    };
-    img.onerror = () => done({ ok: false, error: 'Image frame failed to load' });
-    img.src = ${JSON.stringify(pathToFileURL(abs).toString())};
-  </script></body></html>`;
-
+  // Static asset page, like the video thumbnail: the source image is loaded
+  // over the allowlisted cvlocal protocol and the result is read through a
+  // single window function. No data: document, no webSecurity/sandbox
+  // relaxation, and the image path never enters the page source.
+  if (!pathAllowlist.allowMediaFile(abs)) return false;
   const frameWin = new BrowserWindow({
     width: 160,
     height: 120,
     show: false,
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: false, webSecurity: false }
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
   try {
-    await frameWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
-    const result = await frameWin.webContents.executeJavaScript(`
-      new Promise((resolve) => {
-        const start = Date.now();
-        const tick = () => {
-          if (window.__thumbDone) return resolve(window.__thumbDone);
-          if (Date.now() - start > 5000) return resolve({ ok: false, error: 'Image frame timeout' });
-          setTimeout(tick, 30);
-        };
-        tick();
-      })
-    `, true);
+    await frameWin.loadFile(path.join(__dirname, 'assets', 'image-thumbnail.html'));
+    const result = await frameWin.webContents.executeJavaScript(`window.renderImageThumbnail(${JSON.stringify(toMediaUrl(abs))})`);
     if (!result || !result.ok || !result.dataUrl) return false;
     const base64 = String(result.dataUrl).split(',')[1];
     if (!base64) return false;
