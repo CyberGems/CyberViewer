@@ -274,8 +274,8 @@ function createBrandLogoSvg(clipId) {
   const svg = el('svg', {
     class: 'head-logo',
     viewBox: '0 0 12118 12116',
-    width: '20',
-    height: '20',
+    width: '16',
+    height: '16',
     'fill-rule': 'evenodd',
     'clip-rule': 'evenodd',
     'aria-hidden': 'true'
