@@ -65,9 +65,11 @@ describe('tray pin tip pure helpers', () => {
     assert.deepEqual(bounds, {
       x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN,
       y: 50 + 1040 - 310 - tip.TRAY_PIN_TIP_MARGIN,
-      width: tip.TRAY_PIN_TIP_WIDTH,
+      width: 404,
       height: 310
     });
+    assert.equal(tip.TRAY_PIN_TIP_MARGIN, 0);
+    assert.equal(tip.TRAY_PIN_TIP_PAD_Y, 36);
   });
 
   it('picks tray center anchor first, then cursor, then null', () => {
@@ -110,7 +112,9 @@ describe('standalone tray pin tip window architecture', () => {
     for (const id of ['title', 'close', 'body', 'bodyPrefix', 'bodySuffix', 'errorBanner', 'dontShowRow', 'dontShowInput', 'dontShowText', 'gotIt', 'openSettings']) {
       assert.match(tipHtml, new RegExp(`id="${id}"`), `missing #${id} in tray-pin-tip.html`);
     }
-    assert.match(tipHtml, /class="title-icon"/);
+    assert.match(tipHtml, /class="title-icon" viewBox="-120 -120 12358 12356" width="24" height="24"/);
+    assert.match(tipCss, /\.shell\s*\{[\s\S]*?padding:\s*16px 18px 20px;/);
+    assert.match(tipCss, /\.title-icon\s*\{[\s\S]*?width:\s*24px;[\s\S]*?height:\s*24px;[\s\S]*?overflow:\s*visible;/);
     assert.match(tipHtml, /class="caret-badge"/);
     assert.match(tipHtml, /class="tray-pin-anim-stage"/);
     assert.match(tipHtml, /class="tray-pin-anim-tile is-source">\s*<img src="assets\/icon\.png"/);
@@ -139,8 +143,9 @@ describe('standalone tray pin tip window architecture', () => {
     assert.match(preloadJs, /onTrayPinTipDismissed:/);
     assert.match(appJs, /function openTrayPinReminder\(\{ automatic = false \} = \{\}\)/);
     assert.match(appJs, /window\.electronAPI\.showTrayPinTip\(\{ automatic: !!automatic \}\)/);
-    assert.match(appJs, /function scheduleInitialTrayPinReminder\(\)/);
+    assert.match(appJs, /function scheduleInitialTrayPinReminder\(\)\s*\{\s*if \(isTrayPinReminderDismissed\(\)\) return;/);
     assert.match(appJs, /function maybeShowPendingTrayPinReminder\(\)/);
+    assert.match(appJs, /if \(\(!onboardingReplay \|\| \(nextTray && !prevTray\)\) && !isTrayPinReminderDismissed\(\)\)/);
     assert.match(appJs, /hasSeenTrayPinTip === true/);
     assert.match(appJs, /applySettings\(\);\s*await window\.CVWorkspace\.restore\(\);\s*scheduleInitialTrayPinReminder\(\);/);
     assert.match(appJs, /else maybeShowPendingTrayPinReminder\(\);/);

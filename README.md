@@ -337,8 +337,10 @@ CyberViewer/
 ├── main.js              Electron main process: IPC, tray, protocol, and window management
 ├── preload.js           contextBridge → window.electronAPI (secure IPC)
 ├── tray-preload.js      Tray menu preload
+├── tray-pin-preload.js  Tray pin tip preload
 ├── CyberViewer.html     Shell markup (all UI modals/menus)
 ├── tray-menu.html       Custom tray popup
+├── tray-pin-tip.html    Standalone tray pin tip window
 ├── css/app.css          Styles
 ├── js/
 │   ├── app.js           Renderer UI logic

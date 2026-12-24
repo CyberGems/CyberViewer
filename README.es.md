@@ -337,8 +337,10 @@ CyberViewer/
 ├── main.js              Proceso principal de Electron: IPC, bandeja, protocolo y gestión de ventanas
 ├── preload.js           contextBridge → window.electronAPI (IPC seguro)
 ├── tray-preload.js      Preload del menú de bandeja
+├── tray-pin-preload.js  Preload del aviso para fijar el icono
 ├── CyberViewer.html     Marcado base (todos los modales/menús de UI)
 ├── tray-menu.html       Emergente personalizado de la bandeja
+├── tray-pin-tip.html    Ventana independiente de aviso de bandeja
 ├── css/app.css          Estilos
 ├── js/
 │   ├── app.js           Lógica de UI del renderer

@@ -75,7 +75,8 @@ function measureAndResize() {
   if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
   resizeRaf = requestAnimationFrame(() => {
     resizeRaf = null;
-    const height = Math.ceil(cardEl.getBoundingClientRect().height) + 12;
+    const padY = window.CVTrayPinTip ? window.CVTrayPinTip.TRAY_PIN_TIP_PAD_Y : 36;
+    const height = Math.ceil(cardEl.getBoundingClientRect().height) + padY;
     if (height > 0) api.resize(height);
   });
 }

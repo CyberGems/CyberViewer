@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 if (!process.versions.electron) {
@@ -18,7 +19,13 @@ if (!process.versions.electron) {
 } else {
   const { app, BrowserWindow, ipcMain } = require('electron');
   const { loadTrayMenuDocument } = require('../lib/tray-menu-load');
-  const { contrastRatio, parseColorChannels } = require('../lib/tray-pin-tip');
+  const {
+    TRAY_PIN_TIP_WIDTH,
+    TRAY_PIN_TIP_HEIGHT,
+    contrastRatio,
+    parseColorChannels,
+    withReadableWhiteText
+  } = require('../lib/tray-pin-tip');
 
   const dir = process.env.CV_TRAY_PIN_DIR;
   if (!dir || !path.basename(dir).startsWith('cyberviewer-tray-pin-tip-')) {
@@ -29,6 +36,23 @@ if (!process.versions.electron) {
 
   const tipHtml = path.join(__dirname, '..', 'tray-pin-tip.html');
   const preload = path.join(__dirname, '..', 'tray-pin-preload.js');
+  const bootJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'theme-boot.js'), 'utf8');
+
+  function loadThemeBoot() {
+    const win = { location: { search: '' }, localStorage: { getItem: () => null } };
+    vm.runInNewContext(bootJs, {
+      window: win,
+      document: {
+        documentElement: {
+          setAttribute: () => {},
+          style: { setProperty: () => {}, removeProperty: () => {} }
+        },
+        querySelector: () => null
+      },
+      RegExp, decodeURIComponent, Number, Math, String, Object, Array, parseInt
+    }, { filename: 'theme-boot.js' });
+    return win.CVThemeBoot;
+  }
 
   const lum = (color) => {
     const rgb = parseColorChannels(color);
@@ -36,13 +60,20 @@ if (!process.versions.electron) {
     return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
   };
 
+  const closeRgb = (a, b, tol = 2) => (
+    a && b && a.length === 3 && b.length === 3 &&
+    a.every((v, i) => Math.abs(v - b[i]) <= tol)
+  );
+
   app.whenReady().then(async () => {
+    const boot = loadThemeBoot();
+    const white = [255, 255, 255];
     const results = {};
 
     for (const theme of ['cyberviewer', 'gray', 'light']) {
       const win = new BrowserWindow({
-        width: 380,
-        height: 360,
+        width: TRAY_PIN_TIP_WIDTH,
+        height: TRAY_PIN_TIP_HEIGHT,
         show: true,
         frame: false,
         transparent: true,
@@ -80,6 +111,8 @@ if (!process.versions.electron) {
         await new Promise((resolve) => setTimeout(resolve, 50));
         info = await win.webContents.executeJavaScript(`(() => {
           const title = document.getElementById('title');
+          const icon = document.querySelector('.title-icon');
+          const shell = document.querySelector('.shell');
           const btn = document.getElementById('openSettings');
           const checkBox = document.querySelector('.check-box');
           const checkRow = document.getElementById('dontShowRow');
@@ -87,10 +120,20 @@ if (!process.versions.electron) {
           const card = document.querySelector('.card');
           const imgs = [...document.querySelectorAll('.tray-pin-anim-stage img')];
           const restingImg = document.querySelector('.tray-pin-anim-flyout .tray-pin-anim-tile.is-source img');
+          const shellCs = shell ? getComputedStyle(shell) : null;
+          const iconCs = icon ? getComputedStyle(icon) : null;
           return {
             titleText: title ? title.textContent : '',
             titleColor: title ? getComputedStyle(title).color : '',
             cardBg: card ? getComputedStyle(card).backgroundImage : '',
+            shellPad: shellCs ? [
+              parseFloat(shellCs.paddingTop),
+              parseFloat(shellCs.paddingRight),
+              parseFloat(shellCs.paddingBottom),
+              parseFloat(shellCs.paddingLeft)
+            ] : [],
+            iconViewBox: icon ? icon.getAttribute('viewBox') : '',
+            iconSize: iconCs ? [parseFloat(iconCs.width), parseFloat(iconCs.height)] : [],
             btnBg: btn ? getComputedStyle(btn).backgroundColor : '',
             btnColor: btn ? getComputedStyle(btn).color : '',
             checkBg: checkBox ? getComputedStyle(checkBox).backgroundColor : '',
@@ -104,12 +147,16 @@ if (!process.versions.electron) {
             hasRestingIconInFlyout: !!restingImg
           };
         })()`);
-        if (info.titleText.includes('Mantén CyberViewer') && info.allImgsLoaded && lastResizedHeight >= 240) {
+        if (info.titleText.includes('Mantén CyberViewer') && info.allImgsLoaded && lastResizedHeight >= 260) {
           break;
         }
       }
 
       assert.match(info.titleText, /CyberViewer/, `${theme}: title names CyberViewer`);
+      assert.ok(info.shellPad[0] >= 16 && info.shellPad[1] >= 18 && info.shellPad[2] >= 20 && info.shellPad[3] >= 18,
+        `${theme}: shell padding protects box-shadow (${info.shellPad.join(',')})`);
+      assert.ok(info.iconViewBox.startsWith('-120 -120'), `${theme}: icon viewBox prevents border clipping (${info.iconViewBox})`);
+      assert.deepEqual(info.iconSize, [24, 24], `${theme}: icon size is 24x24px`);
       assert.equal(info.hasCaret, true, `${theme}: inline caret badge present`);
       assert.equal(info.hasEscChip, false, `${theme}: no Esc chip`);
       assert.equal(info.dontShowVisible, true, `${theme}: don't-show row visible in automatic mode`);
@@ -117,9 +164,8 @@ if (!process.versions.electron) {
       assert.equal(info.imgCount, 3, `${theme}: all 3 animation icons present`);
       assert.equal(info.allImgsLoaded, true, `${theme}: all 3 animation icons loaded`);
       assert.equal(info.hasRestingIconInFlyout, true, `${theme}: resting icon lives inside flyout`);
-      assert.ok(lastResizedHeight >= 240, `${theme}: reported card height (${lastResizedHeight})`);
+      assert.ok(lastResizedHeight >= 260, `${theme}: reported card height (${lastResizedHeight})`);
 
-      const white = [255, 255, 255];
       assert.equal(info.btnColor, 'rgb(255, 255, 255)', `${theme}: primary button uses white text`);
       assert.equal(info.checkColor, 'rgb(255, 255, 255)', `${theme}: checked checkbox uses white ink`);
       const btnRatio = contrastRatio(white, parseColorChannels(info.btnBg));
@@ -133,6 +179,44 @@ if (!process.versions.electron) {
       } else {
         assert.ok(lum(info.titleColor) > 0.6, `${theme} title ink should be light: ${info.titleColor}`);
         assert.ok(!info.cardBg.includes('255, 255, 255'), `${theme} card surface should be dark`);
+      }
+
+      // Lightest accent tints (amber, green, silver) must settle to AA white-ink fills.
+      if (theme === 'cyberviewer' || theme === 'light') {
+        for (const [name, hex] of [['amber', '#ffae00'], ['green', '#a8ff3e'], ['silver', '#c9c9c9']]) {
+          const effective = theme === 'light' ? boot.lightAccentBase(hex) : boot.normalizeAccent(hex);
+          const expectedRgb = parseColorChannels(withReadableWhiteText(effective));
+          win.webContents.send('tray-pin-tip-state', {
+            lang: 'en',
+            theme,
+            accent: hex,
+            automatic: true
+          });
+          let tintInfo = null;
+          for (let attempt = 0; attempt < 30; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            tintInfo = await win.webContents.executeJavaScript(`(() => {
+              const btn = document.getElementById('openSettings');
+              const checkBox = document.querySelector('.check-box');
+              return {
+                btnBg: getComputedStyle(btn).backgroundColor,
+                btnColor: getComputedStyle(btn).color,
+                checkBg: getComputedStyle(checkBox).backgroundColor,
+                checkColor: getComputedStyle(checkBox).color
+              };
+            })()`);
+            if (closeRgb(parseColorChannels(tintInfo.btnBg), expectedRgb) &&
+                closeRgb(parseColorChannels(tintInfo.checkBg), expectedRgb)) {
+              break;
+            }
+          }
+          assert.equal(tintInfo.btnColor, 'rgb(255, 255, 255)', `${theme}/${name}: white button ink`);
+          assert.equal(tintInfo.checkColor, 'rgb(255, 255, 255)', `${theme}/${name}: white checkbox ink`);
+          const tBtnRatio = contrastRatio(white, parseColorChannels(tintInfo.btnBg));
+          const tCheckRatio = contrastRatio(white, parseColorChannels(tintInfo.checkBg));
+          assert.ok(tBtnRatio >= 4.5, `${theme}/${name}: button contrast ${tBtnRatio.toFixed(2)}:1 < 4.5:1 (${tintInfo.btnBg})`);
+          assert.ok(tCheckRatio >= 4.5, `${theme}/${name}: checkbox contrast ${tCheckRatio.toFixed(2)}:1 < 4.5:1 (${tintInfo.checkBg})`);
+        }
       }
 
       // Manual mode hides the "don't show again" row
@@ -149,6 +233,31 @@ if (!process.versions.electron) {
       assert.equal(manualHidden, true, `${theme}: don't-show row hidden in manual mode`);
 
       if (theme === 'cyberviewer') {
+        // Verify failed Windows Settings launch displays #errorBanner and resizes taller
+        const preErrorHeight = lastResizedHeight;
+        ipcMain.handleOnce('tray-pin-tip:open-settings', () => ({ success: false, error: 'simulated' }));
+        await win.webContents.executeJavaScript('document.getElementById("openSettings").click()');
+        let errState = null;
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          errState = await win.webContents.executeJavaScript(`(() => {
+            const banner = document.getElementById('errorBanner');
+            const btn = document.getElementById('openSettings');
+            return {
+              hidden: banner ? banner.hidden : true,
+              text: banner ? banner.textContent.trim() : '',
+              btnDisabled: btn ? btn.disabled : true
+            };
+          })()`);
+          if (!errState.hidden && errState.text.length > 0 && !errState.btnDisabled && lastResizedHeight > preErrorHeight) {
+            break;
+          }
+        }
+        assert.equal(errState.hidden, false, 'error banner shown when openSettings fails');
+        assert.ok(errState.text.length > 0, 'error banner shows localized message');
+        assert.equal(errState.btnDisabled, false, 'openSettings button re-enabled after error');
+        assert.ok(lastResizedHeight > preErrorHeight, `height grew after error banner (${preErrorHeight} -> ${lastResizedHeight})`);
+
         // Verify Escape invokes tray-pin-tip:dismiss
         const dismissedPromise = new Promise((resolve) => {
           ipcMain.handleOnce('tray-pin-tip:dismiss', (_event, dontShow) => {
@@ -168,7 +277,7 @@ if (!process.versions.electron) {
       win.destroy();
     }
 
-    console.log('PASS standalone tray pin tip renders across all 3 themes with AA white ink and Escape dismissal:', JSON.stringify(results));
+    console.log('PASS standalone tray pin tip polish, light tints, error banner, and Escape dismissal:', JSON.stringify(results));
     app.exit(0);
   }).catch((error) => {
     console.error(error);
