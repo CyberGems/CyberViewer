@@ -58,6 +58,10 @@ html[data-theme='light'] {
   --status-danger-strong: #dc2626;
 }
 
+html[data-theme='light'] .head-ver {
+  color: #64748b;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -236,23 +240,29 @@ html, body {
 }
 
 .head-logo {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   display: block;
   flex-shrink: 0;
-  transition: transform 0.2s ease;
+  opacity: 0.85;
+  transition: opacity 0.2s ease, transform 0.2s ease;
   pointer-events: none;
 }
 
 .head:hover .head-logo {
+  opacity: 1;
   transform: scale(1.08);
 }
 
 .head-title {
-  font-size: 13.5px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12px;
   letter-spacing: 0.2px;
   color: var(--text-main);
-  transition: color 0.18s ease;
+  opacity: 0.85;
+  transition: opacity 0.18s ease, color 0.18s ease;
   pointer-events: none;
 }
 
@@ -271,19 +281,15 @@ html, body {
 .head-ver {
   font-size: 11px;
   font-weight: 500;
-  color: var(--text-muted);
+  color: var(--text-dim);
   margin-left: 2px;
   transition: color 0.18s ease;
   pointer-events: none;
 }
 
 .head:hover .head-title {
+  opacity: 1;
   color: var(--text-main);
-}
-
-.head:hover .head-title-accent {
-  color: var(--brand-wordmark-suffix);
-  text-shadow: none;
 }
 
 .head:hover .head-ver {

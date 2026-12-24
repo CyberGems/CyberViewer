@@ -403,7 +403,7 @@ describe('slideshow yields to dialogs and tray text legibility', () => {
   });
 
   it('lifts the dim tray texts (version and empty state)', () => {
-    assert.match(trayCss, /\.head-ver \{\s*font-size: 11px;\s*font-weight: 500;\s*color: var\(--text-muted\);/);
+    assert.match(trayCss, /\.head-ver \{\s*font-size: 11px;\s*font-weight: 500;\s*color: var\(--text-dim\);/);
     assert.match(trayCss, /\.item-empty-label \{\s*font-style: italic;\s*color: var\(--text-muted\);/);
     assert.match(trayCss, /\.item-desc \{\s*font-size: 11px;\s*color: var\(--text-muted\);/);
   });
