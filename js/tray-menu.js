@@ -176,12 +176,10 @@ function makeItem(def) {
     img.draggable = false;
     img.addEventListener('error', () => {
       img.style.display = 'none';
-      if (!def.stacked) {
-        const fallbackIco = document.createElement('span');
-        fallbackIco.className = 'item-ico';
-        fallbackIco.innerHTML = ICONS[def.fallbackIcon] || ICONS.appDefault;
-        btn.prepend(fallbackIco);
-      }
+      const fallbackIco = document.createElement('span');
+      fallbackIco.className = 'item-ico';
+      fallbackIco.innerHTML = def.stacked ? ICONS.diamond : (ICONS[def.fallbackIcon] || ICONS.appDefault);
+      btn.prepend(fallbackIco);
     }, { once: true });
     btn.appendChild(img);
   } else if (def.icon) {
