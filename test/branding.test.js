@@ -13,6 +13,7 @@ const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const appCss = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
 const trayJs = fs.readFileSync(path.join(root, 'js', 'tray-menu.js'), 'utf8');
 const trayCss = fs.readFileSync(path.join(root, 'css', 'tray-menu.css'), 'utf8');
+const trayPinHtml = fs.readFileSync(path.join(root, 'tray-pin-tip.html'), 'utf8');
 
 const TINT_HEX = {
   cyan: '#00d4ff',
@@ -135,8 +136,6 @@ describe('adaptive branding surfaces and fixed-cyan exclusions', () => {
   it('uses sanitized inline SVGs with unique clipPath IDs in CyberViewer.html', () => {
     const expectedIds = [
       'cyberviewer-titlebar-clip',
-      'cyberviewer-tray-pin-header-clip',
-      'cyberviewer-tray-pin-hero-clip',
       'cyberviewer-onboarding-brand-clip',
       'cyberviewer-onboarding-hero-clip',
       'cyberviewer-config-footer-clip'
@@ -176,12 +175,13 @@ describe('adaptive branding surfaces and fixed-cyan exclusions', () => {
   });
 
   it('keeps fixed official cyan assets untouched', () => {
-    // Tray-pin drag animation must still use the real Windows tray PNG icon
-    const animStart = appJs.indexOf('function createTrayPinTile');
-    const animEnd = appJs.indexOf('function openTrayPinReminder', animStart);
-    assert.ok(animStart >= 0 && animEnd > animStart);
-    const animSlice = appJs.slice(animStart, animEnd);
-    const iconMatches = animSlice.match(/assets\/icon\.png/g) || [];
+    // Standalone tray-pin tip keeps its adaptive header clip and all 3 fixed assets/icon.png references
+    assert.equal((trayPinHtml.match(/id="cyberviewer-tray-pin-clip"/g) || []).length, 1);
+    assert.equal((trayPinHtml.match(/url\(#cyberviewer-tray-pin-clip\)/g) || []).length, 1);
+    for (const token of ['--brand-base', '--brand-mid', '--brand-bright', '--brand-tab', '--brand-line']) {
+      assert.ok(trayPinHtml.includes(`var(${token}`), `missing ${token} in tray-pin-tip.html`);
+    }
+    const iconMatches = trayPinHtml.match(/assets\/icon\.png/g) || [];
     assert.equal(iconMatches.length, 3, 'tray-pin animation must retain all 3 fixed assets/icon.png references');
 
     // Suite showcases stay fixed cyan

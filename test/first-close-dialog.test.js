@@ -66,8 +66,8 @@ describe('first-close dialog (minimize to tray vs quit)', () => {
     // Keyboard map: Enter → tray, Space → quit (CyberNotes)
     assert.match(appJs, /if \(\$\('modal-first-close'\)\.classList\.contains\('active'\)\) \{[\s\S]*?if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); chooseFirstClose\('tray'\); return; \}[\s\S]*?if \(e\.key === ' ' \|\| e\.code === 'Space'\) \{ e\.preventDefault\(\); chooseFirstClose\('quit'\); return; \}/);
     // Esc dismisses and clicking the backdrop dismisses
-    assert.match(appJs, /closeModal\('modal-tray-pin'\);\s*closeModal\('modal-first-close'\);/);
-    assert.match(appJs, /'modal-tray-pin', 'modal-first-close'\]\.forEach\(id => \{/);
+    assert.match(appJs, /closeModal\('modal-cyber-confirm'\);\s*closeModal\('modal-first-close'\);/);
+    assert.match(appJs, /'modal-print-export', 'modal-first-close'\]\.forEach\(id => \{/);
     // Settings defaults carry the new flag
     assert.match(appJs, /closeToTray: false,\s*\n\s*closeChoiceMade: false,/);
   });
@@ -111,8 +111,6 @@ describe('modal hotkey badges audit', () => {
       // [regex locating the button tag, expected badge snippet inside it]
       [/id="btn-confirm-ok"/, enterChip],
       [/id="btn-confirm-cancel"/, escChip],
-      [/id="btn-tray-pin-dismiss"/, escChip],
-      [/id="btn-tray-pin-settings"/, enterChip],
       [/id="btn-first-close-tray"/, enterChip],
       [/id="btn-first-close-quit"/, '<span class="btn-key-hint" data-i18n="first_close_key_space">'],
       [/id="btn-print-now"/, enterChip],

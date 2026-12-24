@@ -771,43 +771,6 @@ function decorateButtonIcons(root = document) {
 }
 decorateButtonIcons();
 
-function renderTrayPinDescription() {
-  const description = $('tray-pin-desc');
-  if (!description) return;
-
-  const translations = CVI18n.pack();
-  const text = translations.tray_pin_desc ||
-    'Windows may place new tray icons behind the overflow (^). Use Windows Settings to choose whether CyberViewer stays visible next to the clock.';
-  const marker = '(^)';
-  const markerIndex = text.indexOf(marker);
-
-  description.replaceChildren();
-  if (markerIndex < 0) {
-    description.textContent = text;
-    return;
-  }
-
-  const beforeMarker = text.slice(0, markerIndex);
-  const afterMarker = text.slice(markerIndex + marker.length);
-  const match = beforeMarker.match(/^(.*\s)(\S+\s+\S+\s*)$/s);
-  const prefix = match ? match[1] : beforeMarker;
-  const overflowLead = match ? match[2].trimEnd() : '';
-
-  description.appendChild(document.createTextNode(prefix));
-
-  const noWrapGroup = document.createElement('span');
-  noWrapGroup.className = 'tray-pin-overflow-group';
-  noWrapGroup.appendChild(document.createTextNode(overflowLead));
-
-  const indicator = document.createElement('span');
-  indicator.className = 'tray-overflow-indicator';
-  indicator.setAttribute('aria-hidden', 'true');
-  noWrapGroup.appendChild(indicator);
-
-  description.appendChild(noWrapGroup);
-  description.appendChild(document.createTextNode(afterMarker));
-}
-
 /**
  * Re-apply the active language across the static markup.
  *
@@ -834,7 +797,6 @@ function updateLanguage(lang = CVI18n.language()) {
   });
   window.CVConfigSelects.sync();
   window.CVMp3TagEditor?.localize();
-  renderTrayPinDescription();
 
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     const key = el.dataset.i18nTitle;
@@ -7942,7 +7904,6 @@ document.addEventListener('keydown', e => {
     closeModal('modal-properties');
     closeModal('modal-print-export');
     closeModal('modal-cyber-confirm');
-    closeModal('modal-tray-pin');
     closeModal('modal-first-close');
     const aboutOverlay = $('about-overlay');
     if (aboutOverlay) aboutOverlay.classList.remove('active');
@@ -8047,12 +8008,6 @@ document.addEventListener('keydown', e => {
         if (btn && !btn.disabled) btn.click();
         e.preventDefault();
       }
-      return;
-    }
-    if ($('modal-tray-pin').classList.contains('active')) {
-      const btn = $('btn-tray-pin-settings');
-      if (btn) btn.click();
-      e.preventDefault();
       return;
     }
     if (typeof isOnboardingActive === 'function' && isOnboardingActive()) {
@@ -9280,6 +9235,9 @@ watchDisplayScale();
 
 // ── MODAL HELPERS ──
 function isTrayPinReminderDismissed() {
+  if (state.settings && state.settings.app && state.settings.app.hasSeenTrayPinTip === true) {
+    return true;
+  }
   try {
     return window.localStorage.getItem(TRAY_PIN_REMINDER_KEY) === 'true';
   } catch (_) {
@@ -9288,6 +9246,9 @@ function isTrayPinReminderDismissed() {
 }
 
 function rememberTrayPinReminder() {
+  if (state.settings && state.settings.app) {
+    state.settings.app.hasSeenTrayPinTip = true;
+  }
   try {
     window.localStorage.setItem(TRAY_PIN_REMINDER_KEY, 'true');
   } catch (_) {
@@ -9295,184 +9256,19 @@ function rememberTrayPinReminder() {
   }
 }
 
-function isAutomaticTrayPinReminder() {
-  const modal = $('modal-tray-pin');
-  return !!(modal && modal.dataset.trayPinMode === 'automatic');
-}
-
-function createTrayPinSvg(viewBox, children) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', viewBox);
-  svg.setAttribute('aria-hidden', 'true');
-  for (const [tag, attrs] of children) {
-    const node = document.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attrs)) {
-      node.setAttribute(key, value);
-    }
-    svg.appendChild(node);
-  }
-  return svg;
-}
-
-function createTrayPinTile(isSource) {
-  const tile = document.createElement('div');
-  tile.className = isSource ? 'tray-pin-anim-tile is-source' : 'tray-pin-anim-tile';
-  if (isSource) {
-    const img = document.createElement('img');
-    img.src = 'assets/icon.png';
-    img.alt = '';
-    img.draggable = false;
-    tile.appendChild(img);
-  } else {
-    const ph = document.createElement('span');
-    ph.className = 'tray-pin-anim-placeholder';
-    tile.appendChild(ph);
-  }
-  return tile;
-}
-
-function ensureTrayPinAnimationStage(modal) {
-  if (!modal || modal.querySelector('.tray-pin-anim-stage')) return;
-  const body = modal.querySelector('.tray-pin-modal-body');
-  const steps = modal.querySelector('.tray-pin-steps');
-  if (!body || !steps) return;
-
-  const stage = document.createElement('div');
-  stage.className = 'tray-pin-anim-stage';
-  stage.setAttribute('aria-hidden', 'true');
-
-  const glow = document.createElement('div');
-  glow.className = 'tray-pin-anim-desktop-glow';
-  stage.appendChild(glow);
-
-  const flyout = document.createElement('div');
-  flyout.className = 'tray-pin-anim-flyout';
-  for (let i = 0; i < 6; i += 1) {
-    flyout.appendChild(createTrayPinTile(i === 4));
-  }
-  stage.appendChild(flyout);
-
-  const taskbar = document.createElement('div');
-  taskbar.className = 'tray-pin-anim-taskbar';
-
-  const chevron = document.createElement('span');
-  chevron.className = 'tray-pin-anim-chevron';
-  chevron.appendChild(createTrayPinSvg('0 0 12 12', [
-    ['path', {
-      d: 'M3 7.5 6 4.5l3 3',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': '1.6',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round'
-    }]
-  ]));
-  taskbar.appendChild(chevron);
-
-  const slotTarget = document.createElement('span');
-  slotTarget.className = 'tray-pin-anim-slot-target';
-  const targetIcon = document.createElement('img');
-  targetIcon.src = 'assets/icon.png';
-  targetIcon.alt = '';
-  targetIcon.draggable = false;
-  slotTarget.appendChild(targetIcon);
-  taskbar.appendChild(slotTarget);
-
-  const wifi = document.createElement('span');
-  wifi.className = 'tray-pin-anim-sys';
-  wifi.appendChild(createTrayPinSvg('0 0 12 12', [
-    ['path', {
-      d: 'M1.5 4.8a6.8 6.8 0 0 1 9 0M3.3 7a4.3 4.3 0 0 1 5.4 0M5.2 9.2a1.3 1.3 0 0 1 1.6 0',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': '1.2',
-      'stroke-linecap': 'round'
-    }]
-  ]));
-  taskbar.appendChild(wifi);
-
-  const volume = document.createElement('span');
-  volume.className = 'tray-pin-anim-sys';
-  volume.appendChild(createTrayPinSvg('0 0 12 12', [
-    ['path', { d: 'M2 4.6h2l2.6-2.1v7L4 7.4H2z', fill: 'currentColor' }],
-    ['path', {
-      d: 'M8.4 4.2a2.6 2.6 0 0 1 0 3.6',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': '1.2',
-      'stroke-linecap': 'round'
-    }]
-  ]));
-  taskbar.appendChild(volume);
-
-  const clock = document.createElement('span');
-  clock.className = 'tray-pin-anim-clock';
-  clock.textContent = '14:30';
-  taskbar.appendChild(clock);
-
-  stage.appendChild(taskbar);
-
-  const drag = document.createElement('div');
-  drag.className = 'tray-pin-anim-drag';
-  const dragImg = document.createElement('img');
-  dragImg.src = 'assets/icon.png';
-  dragImg.alt = '';
-  dragImg.draggable = false;
-  drag.appendChild(dragImg);
-  stage.appendChild(drag);
-
-  const cursor = document.createElement('div');
-  cursor.className = 'tray-pin-anim-cursor';
-  cursor.appendChild(createTrayPinSvg('0 0 18 22', [
-    ['path', {
-      d: 'M2.2 1.8 14.8 11.4 9.1 12.2 11.7 18.1 9.5 19.1 6.9 13.2 2.2 16.5 Z',
-      'stroke-width': '1.3',
-      'stroke-linejoin': 'round'
-    }]
-  ]));
-  stage.appendChild(cursor);
-
-  body.insertBefore(stage, steps);
-}
-
 function openTrayPinReminder({ automatic = false } = {}) {
-  const modal = $('modal-tray-pin');
-  const checkbox = $('cfg-tray-pin-dont-show');
-  const checkboxRow = $('tray-pin-check-row');
-  if (modal) modal.dataset.trayPinMode = automatic ? 'automatic' : 'manual';
-  if (checkboxRow) checkboxRow.hidden = !automatic;
-  if (checkbox) checkbox.checked = automatic;
-  ensureTrayPinAnimationStage(modal);
-  openModal('modal-tray-pin');
-}
-
-function dismissTrayPinReminder() {
-  const checkbox = $('cfg-tray-pin-dont-show');
-  if (isAutomaticTrayPinReminder() && checkbox && checkbox.checked) rememberTrayPinReminder();
-  closeModal('modal-tray-pin');
-}
-
-async function openTrayPinSettings() {
-  const checkbox = $('cfg-tray-pin-dont-show');
-  if (isAutomaticTrayPinReminder() && checkbox && checkbox.checked) rememberTrayPinReminder();
-  closeModal('modal-tray-pin');
-
-  if (!isElectron || !window.electronAPI || typeof window.electronAPI.openTaskbarSettings !== 'function') {
+  if (!isElectron || !window.electronAPI || typeof window.electronAPI.showTrayPinTip !== 'function') {
     return;
   }
+  Promise.resolve(window.electronAPI.showTrayPinTip({ automatic: !!automatic })).catch((error) => {
+    console.error('Failed to open tray pin tip window:', error);
+  });
+}
 
-  try {
-    const result = await window.electronAPI.openTaskbarSettings();
-    if (result && result.success === false) {
-      const t = CVI18n.pack();
-      showToast(t.tray_pin_open_error || 'Could not open Windows tray icon settings.', 'error');
-    }
-  } catch (error) {
-    console.error('Failed to open Windows tray icon settings:', error);
-    const t = CVI18n.pack();
-    showToast(t.tray_pin_open_error || 'Could not open Windows tray icon settings.', 'error');
-  }
+if (isElectron && window.electronAPI && typeof window.electronAPI.onTrayPinTipDismissed === 'function') {
+  window.electronAPI.onTrayPinTipDismissed(() => {
+    rememberTrayPinReminder();
+  });
 }
 
 function maybeShowPendingTrayPinReminder() {
@@ -9819,7 +9615,7 @@ document.querySelectorAll('[data-close-modal]').forEach(btn => {
     else closeModal(targetId);
   });
 });
-['modal-resize', 'modal-adjust', 'modal-config', 'modal-properties', 'modal-cyber-confirm', 'modal-print-export', 'modal-tray-pin', 'modal-first-close'].forEach(id => {
+['modal-resize', 'modal-adjust', 'modal-config', 'modal-properties', 'modal-cyber-confirm', 'modal-print-export', 'modal-first-close'].forEach(id => {
   const overlay = $(id);
   if (!overlay) return;
   overlay.addEventListener('click', (e) => {
@@ -9829,11 +9625,6 @@ document.querySelectorAll('[data-close-modal]').forEach(btn => {
     }
   });
 });
-
-const trayPinDismissBtn = $('btn-tray-pin-dismiss');
-if (trayPinDismissBtn) trayPinDismissBtn.addEventListener('click', dismissTrayPinReminder);
-const trayPinSettingsBtn = $('btn-tray-pin-settings');
-if (trayPinSettingsBtn) trayPinSettingsBtn.addEventListener('click', () => { void openTrayPinSettings(); });
 
 // ── FIRST-CLOSE DIALOG (minimize to tray vs quit, CyberNotes pattern) ──
 // The main process intercepts the window close and asks via 'confirm-first-close'
@@ -13436,7 +13227,6 @@ $('btn-config').addEventListener('click', openConfig);
     closeModal('modal-adjust');
     closeModal('modal-properties');
     closeModal('modal-cyber-confirm');
-    closeModal('modal-tray-pin');
     const aboutOverlay = $('about-overlay');
     if (aboutOverlay) aboutOverlay.classList.remove('active');
     refreshModalOpenFlag();
