@@ -16,6 +16,13 @@ const starRepository = createGitHubStarAction(() => shell.openExternal('https://
 ipcMain.handle('github:star', () => starRepository());
 const { formatTrayTooltip } = require('./lib/tray-tooltip');
 const { loadTrayMenuDocument } = require('./lib/tray-menu-load');
+const {
+  TRAY_PIN_TIP_HEIGHT,
+  computeTrayPinTipBounds,
+  pickTrayPinTipAnchor,
+  resolvePinTipHeight,
+  shouldRememberDismissal
+} = require('./lib/tray-pin-tip');
 const { DEFAULT_HOTKEY, resolveToggleHotkey } = require('./lib/hotkey');
 const { isPortableDataBuild, portableExecutableFile, portableUserDataPath } = require('./lib/portable-data');
 const FolderSort = require('./js/folder-sort.js');
@@ -275,6 +282,7 @@ function loadSettings() {
         if (!Number.isFinite(data.app.videoVolume)) data.app.videoVolume = 1;
         if (data.app.videoMuted === undefined) data.app.videoMuted = false;
         if (data.app.closeChoiceMade === undefined) data.app.closeChoiceMade = false;
+        if (typeof data.app.hasSeenTrayPinTip !== 'boolean') data.app.hasSeenTrayPinTip = false;
         // Existing profiles predate the onboarding wizard and must never see it automatically.
         if (data.app.onboardingDone === undefined) data.app.onboardingDone = true;
         if (data.app.showSuiteRecommendations === undefined) data.app.showSuiteRecommendations = true;
@@ -296,6 +304,7 @@ function loadSettings() {
       closeToTray: false,
       closeImageOnTray: true,
       closeChoiceMade: false,
+      hasSeenTrayPinTip: false,
       trayRecentImages: true,
       showSuiteRecommendations: true,
       startMinimized: false,
@@ -1619,8 +1628,7 @@ ipcMain.on('tray-menu-action', (_event, action, payload) => {
     return;
   }
   if (action === 'help-pin') {
-    showFromTray();
-    if (win && !win.isDestroyed()) win.webContents.send('menu-action', { action: 'show-tray-pin-reminder' });
+    showTrayPinTip({ automatic: false });
     return;
   }
   if (action === 'help-shortcuts') {
@@ -1730,7 +1738,198 @@ function applyToggleHotkey(accelerator) {
 
 app.on('will-quit', () => {
   try { globalShortcut.unregisterAll(); } catch (_) { /* nothing registered */ }
+  destroyTrayPinTipWin();
   destroyVideoPreviewWindow();
+});
+
+// ── Standalone tray pin tip window ───────────────────────────────────
+let trayPinTipWin = null;
+let trayPinTipLoad = null;
+let trayPinTipShowPending = false;
+let trayPinTipShowFallback = null;
+let trayPinTipAutomatic = false;
+let trayPinTipLastHeight = TRAY_PIN_TIP_HEIGHT;
+
+function trayPinTipWorkArea() {
+  let trayBounds = null;
+  try { trayBounds = tray && !tray.isDestroyed() ? tray.getBounds() : null; } catch (_) { trayBounds = null; }
+  let cursor = null;
+  try { cursor = screen.getCursorScreenPoint(); } catch (_) { cursor = null; }
+  const anchor = pickTrayPinTipAnchor(trayBounds, cursor);
+  try {
+    const display = anchor ? screen.getDisplayNearestPoint(anchor) : screen.getPrimaryDisplay();
+    return display.workArea;
+  } catch (_) {
+    return screen.getPrimaryDisplay().workArea;
+  }
+}
+
+function buildTrayPinTipState() {
+  return {
+    lang: getUiLang(),
+    theme: appearanceThemeName(),
+    accent: appearanceAccent(),
+    automatic: trayPinTipAutomatic
+  };
+}
+
+function destroyTrayPinTipWin() {
+  if (trayPinTipShowFallback) { clearTimeout(trayPinTipShowFallback); trayPinTipShowFallback = null; }
+  if (trayPinTipLoad) {
+    try { trayPinTipLoad.cancel(); } catch (_) { /* ignore */ }
+    trayPinTipLoad = null;
+  }
+  trayPinTipShowPending = false;
+  const tipWin = trayPinTipWin;
+  trayPinTipWin = null;
+  if (tipWin && !tipWin.isDestroyed()) {
+    try { tipWin.destroy(); } catch (_) { /* ignore */ }
+  }
+}
+
+function revealTrayPinTipWin(height) {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed()) return;
+  if (trayPinTipShowFallback) { clearTimeout(trayPinTipShowFallback); trayPinTipShowFallback = null; }
+  trayPinTipShowPending = false;
+  const geo = computeTrayPinTipBounds(trayPinTipWorkArea(), height);
+  applyTrayBounds(trayPinTipWin, geo);
+  if (!trayPinTipWin.isVisible()) {
+    trayPinTipWin.showInactive();
+  }
+}
+
+function showTrayPinTip({ automatic = false } = {}) {
+  const isAuto = Boolean(automatic);
+  if (isAuto) {
+    const current = loadSettings();
+    if (current.app && current.app.hasSeenTrayPinTip === true) return;
+  }
+
+  trayPinTipAutomatic = isAuto;
+  destroyTrayPinTipWin();
+
+  const initialBounds = computeTrayPinTipBounds(trayPinTipWorkArea(), trayPinTipLastHeight);
+  const tipWin = new BrowserWindow({
+    width: initialBounds.width,
+    height: initialBounds.height,
+    x: initialBounds.x,
+    y: initialBounds.y,
+    show: false,
+    frame: false,
+    thickFrame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: true,
+    paintWhenInitiallyHidden: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'tray-pin-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: false
+    }
+  });
+  trayPinTipWin = tipWin;
+
+  tipWin.setAlwaysOnTop(true, 'pop-up-menu');
+  lockWindowNavigation(tipWin);
+  applyTrayBounds(tipWin, initialBounds);
+
+  const loading = loadTrayMenuDocument(tipWin, path.join(__dirname, 'tray-pin-tip.html'), error => {
+    console.error('[PIN-TIP] the tray pin tip failed to load:', error);
+  }, { theme: appearanceThemeName(), accent: appearanceAccent() });
+  trayPinTipLoad = loading;
+  void loading.done.then(() => { if (trayPinTipLoad === loading) trayPinTipLoad = null; });
+
+  tipWin.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit') return;
+    console.error('[PIN-TIP] tray pin tip renderer gone:', details.reason);
+    if (!tipWin.isDestroyed()) tipWin.destroy();
+  });
+
+  tipWin.on('closed', () => {
+    if (trayPinTipWin === tipWin) {
+      trayPinTipWin = null;
+      trayPinTipShowPending = false;
+    }
+  });
+
+  tipWin.webContents.once('did-finish-load', () => {
+    if (trayPinTipWin !== tipWin || tipWin.isDestroyed()) return;
+    tipWin.webContents.send('tray-pin-tip-state', buildTrayPinTipState());
+  });
+
+  trayPinTipShowPending = true;
+  trayPinTipShowFallback = setTimeout(() => {
+    trayPinTipShowFallback = null;
+    if (trayPinTipShowPending) revealTrayPinTipWin(trayPinTipLastHeight);
+  }, 450);
+}
+
+function refreshTrayPinTip() {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed()) return;
+  trayPinTipWin.webContents.send('tray-pin-tip-state', buildTrayPinTipState());
+}
+
+function persistTrayPinTipDismissal(dontShow) {
+  const current = loadSettings();
+  const alreadyDismissed = Boolean(current.app && current.app.hasSeenTrayPinTip);
+  if (!shouldRememberDismissal(trayPinTipAutomatic, dontShow, alreadyDismissed)) return;
+  saveSettings({ app: { ...(current.app || {}), hasSeenTrayPinTip: true } });
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('tray-pin-tip-dismissed');
+  }
+}
+
+ipcMain.handle('tray-pin-tip:show', (_event, options) => {
+  showTrayPinTip({ automatic: Boolean(options && options.automatic) });
+  return true;
+});
+
+ipcMain.on('tray-pin-tip:request-state', (event) => {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed() || event.sender !== trayPinTipWin.webContents) return;
+  event.reply('tray-pin-tip-state', buildTrayPinTipState());
+});
+
+ipcMain.on('tray-pin-tip:resize', (event, height) => {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed() || event.sender !== trayPinTipWin.webContents) return;
+  const resolved = resolvePinTipHeight(height);
+  trayPinTipLastHeight = resolved;
+  if (trayPinTipShowPending) {
+    revealTrayPinTipWin(resolved);
+    return;
+  }
+  applyTrayBounds(trayPinTipWin, computeTrayPinTipBounds(trayPinTipWorkArea(), resolved));
+});
+
+ipcMain.handle('tray-pin-tip:dismiss', (event, dontShow) => {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed() || event.sender !== trayPinTipWin.webContents) return false;
+  persistTrayPinTipDismissal(dontShow);
+  destroyTrayPinTipWin();
+  return true;
+});
+
+ipcMain.handle('tray-pin-tip:open-settings', async (event, dontShow) => {
+  if (!trayPinTipWin || trayPinTipWin.isDestroyed() || event.sender !== trayPinTipWin.webContents) {
+    return { success: false };
+  }
+  persistTrayPinTipDismissal(dontShow);
+  try {
+    const result = await openTaskbarIconSettings();
+    if (result && result.success === false) return result;
+    destroyTrayPinTipWin();
+    return result || { success: true };
+  } catch (error) {
+    console.error('Failed to open Windows tray icon settings:', error);
+    return { success: false, error: error && error.message ? error.message : String(error) };
+  }
 });
 
 ipcMain.handle('open-taskbar-settings', async () => {
@@ -3996,6 +4195,7 @@ ipcMain.on('save-settings', (event, newSettings) => {
   if (newSettings.appearanceTheme !== prevAppearance.theme || newSettings.accentColor !== prevAppearance.accent) {
     if (trayMenuWin && !trayMenuWin.isDestroyed()) trayMenuWin.destroy();
   }
+  refreshTrayPinTip();
 
   const prevAuto = autoBackup.pickAutoBackupSettings(currentSettings.app.autoBackup);
   const nextAuto = autoBackup.pickAutoBackupSettings(newSettings.autoBackup);
@@ -4078,7 +4278,7 @@ if (!gotTheLock) {
     ensureContextMenuRegistration();
 
     app.on('activate', () => {
-      const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== videoPreviewWin);
+      const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== trayPinTipWin && w !== videoPreviewWin);
       if (!hasAppWindow) createWindow();
     });
   }).catch((error) => {
@@ -4095,8 +4295,9 @@ if (!gotTheLock) {
 app.on('window-all-closed', () => {
   // Hidden decoder and tray popup windows are helpers, not app windows: they
   // must not keep the process alive after the main window has really closed.
+  destroyTrayPinTipWin();
   destroyVideoPreviewWindow();
-  const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== videoPreviewWin);
+  const hasAppWindow = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w !== trayMenuWin && w !== trayPinTipWin && w !== videoPreviewWin);
   if (!hasAppWindow && process.platform !== 'darwin') app.quit();
 });
 

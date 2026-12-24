@@ -25,7 +25,7 @@ module.exports = [
     }
   },
   {
-    files: ['main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'playwright.config.js', 'lib/**/*.js', 'test/**/*.js', 'e2e/**/*.js'],
+    files: ['main.js', 'preload.js', 'tray-preload.js', 'tray-pin-preload.js', 'youtube-preload.js', 'playwright.config.js', 'lib/**/*.js', 'test/**/*.js', 'e2e/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',

@@ -215,5 +215,5 @@ if (APP === 'CyberViewer') {
   // hotkey wiring. The runtime half is tests/e2e/keyboard.spec.js.
   execFileSync(process.execPath, ['--test', 'test/keyboard-inventory.test.js'], { stdio: 'inherit' });
   // Tray Help and title-bar guide wiring, including the shortcut sheet entry.
-  execFileSync(process.execPath, ['--test', 'test/tray-help.test.js', 'test/tray-custom-menu.test.js', 'test/titlebar-help.test.js'], { stdio: 'inherit' });
+  execFileSync(process.execPath, ['--test', 'test/tray-help.test.js', 'test/tray-custom-menu.test.js', 'test/tray-reminder-ui.test.js', 'test/titlebar-help.test.js'], { stdio: 'inherit' });
 }

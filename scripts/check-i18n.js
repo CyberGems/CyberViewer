@@ -309,7 +309,7 @@ function inlineTextProblems() {
     for (const value of Object.values(en[namespace] || {})) values.add(String(value));
   }
 
-  for (const file of ['CyberViewer.html', 'tray-menu.html']) {
+  for (const file of ['CyberViewer.html', 'tray-menu.html', 'tray-pin-tip.html']) {
     const full = path.join(root, file);
     // The test suite runs this against a throwaway copy holding only the
     // catalog, so a missing file means "nothing to scan here", not a failure.
@@ -561,7 +561,7 @@ function inlineLanguageMapProblems() {
 /** The files a catalog key can be read from. Catalogs are excluded on purpose. */
 function sourceFiles() {  const files = [];
   const skip = new Set(['node_modules', 'dist', '.git', 'i18n', 'build', 'resources']);
-  const entries = ['CyberViewer.html', 'main.js', 'preload.js', 'tray-preload.js', 'youtube-preload.js', 'js', 'lib'];
+  const entries = ['CyberViewer.html', 'tray-pin-tip.html', 'main.js', 'preload.js', 'tray-preload.js', 'tray-pin-preload.js', 'youtube-preload.js', 'js', 'lib'];
   const walk = (target) => {
     const full = path.join(root, target);
     if (!fs.existsSync(full)) return;

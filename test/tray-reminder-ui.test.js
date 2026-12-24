@@ -1,36 +1,149 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+const tip = require('../lib/tray-pin-tip');
 
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
+const tipHtml = fs.readFileSync(path.join(root, 'tray-pin-tip.html'), 'utf8');
+const tipPreload = fs.readFileSync(path.join(root, 'tray-pin-preload.js'), 'utf8');
+const tipJs = fs.readFileSync(path.join(root, 'js', 'tray-pin-tip.js'), 'utf8');
+const tipCss = fs.readFileSync(path.join(root, 'css', 'tray-pin-tip.css'), 'utf8');
+const mainJs = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
+const bootJs = fs.readFileSync(path.join(root, 'js', 'theme-boot.js'), 'utf8');
 
-describe('tray reminder presentation', () => {
-  it('keeps the no-repeat choice exclusive to automatic reminders', () => {
-    assert.match(appJs, /function openTrayPinReminder\(\{ automatic = false \} = \{\}\)/);
-    assert.match(appJs, /checkboxRow\.hidden = !automatic/);
-    assert.match(appJs, /if \(isAutomaticTrayPinReminder\(\) && checkbox && checkbox\.checked\) rememberTrayPinReminder\(\);/);
-    assert.match(appJs, /openTrayPinReminder\(\{ automatic: true \}\)/);
-    assert.match(html, /id="tray-pin-check-row" data-tray-auto-only/);
+function loadThemeBoot() {
+  const properties = new Map();
+  const win = {
+    location: { search: '' },
+    localStorage: { getItem: () => null }
+  };
+  const sandbox = {
+    window: win,
+    document: {
+      documentElement: {
+        setAttribute: () => {},
+        style: { setProperty: (k, v) => properties.set(k, v), removeProperty: (k) => properties.delete(k) }
+      },
+      querySelector: () => null
+    },
+    RegExp,
+    decodeURIComponent,
+    Number,
+    Math,
+    String,
+    Object,
+    Array,
+    parseInt
+  };
+  vm.runInNewContext(bootJs, sandbox, { filename: 'theme-boot.js' });
+  return win.CVThemeBoot;
+}
+
+describe('tray pin tip pure helpers', () => {
+  it('remembers dismissal only for automatic tips when checked and not already seen', () => {
+    assert.equal(tip.shouldRememberDismissal(true, true, false), true);
+    assert.equal(tip.shouldRememberDismissal(true, false, false), false);
+    assert.equal(tip.shouldRememberDismissal(false, true, false), false);
+    assert.equal(tip.shouldRememberDismissal(true, true, true), false);
   });
 
-  it('schedules the first automatic reminder when the app starts with tray enabled', () => {
+  it('computes and clamps bottom-right work-area bounds', () => {
+    assert.equal(tip.resolvePinTipHeight('abc'), tip.TRAY_PIN_TIP_HEIGHT);
+    assert.equal(tip.resolvePinTipHeight(290.6), 291);
+    assert.equal(tip.clampPinTipHeight(120, 900), tip.TRAY_PIN_TIP_MIN_HEIGHT);
+    assert.equal(tip.clampPinTipHeight(999, 500), 500 - tip.TRAY_PIN_TIP_WORK_AREA_SLACK);
+
+    const bounds = tip.computeTrayPinTipBounds({ x: 100, y: 50, width: 1920, height: 1040 }, 310);
+    assert.deepEqual(bounds, {
+      x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN,
+      y: 50 + 1040 - 310 - tip.TRAY_PIN_TIP_MARGIN,
+      width: tip.TRAY_PIN_TIP_WIDTH,
+      height: 310
+    });
+  });
+
+  it('picks tray center anchor first, then cursor, then null', () => {
+    assert.deepEqual(tip.pickTrayPinTipAnchor({ x: 10, y: 20, width: 30, height: 40 }, { x: 1, y: 2 }), { x: 25, y: 40 });
+    assert.deepEqual(tip.pickTrayPinTipAnchor({ x: 0, y: 0, width: 0, height: 0 }, { x: 500, y: 600 }), { x: 500, y: 600 });
+    assert.equal(tip.pickTrayPinTipAnchor(null, null), null);
+  });
+
+  it('keeps #ffffff text at >= 4.5:1 across all 3 themes and all 10 tints', () => {
+    const boot = loadThemeBoot();
+    const tints = [
+      '#00d4ff', '#4d8dff', '#b967ff', '#e467a6', '#ffadbb',
+      '#ff5757', '#d67c5c', '#ffae00', '#a8ff3e', '#c9c9c9'
+    ];
+    const white = [255, 255, 255];
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      for (const accent of tints) {
+        const effective = theme === 'light' ? boot.lightAccentBase(accent) : boot.normalizeAccent(accent);
+        const fill = tip.withReadableWhiteText(effective);
+        assert.match(fill, /^#[0-9a-f]{6}$/i, `invalid fill for ${theme}/${accent}: ${fill}`);
+        const ratio = tip.contrastRatio(white, tip.parseColorChannels(fill));
+        assert.ok(ratio >= 4.5, `${theme}/${accent} (${effective} -> ${fill}) contrast ${ratio.toFixed(2)}:1 < 4.5:1`);
+      }
+    }
+    assert.equal(tip.withReadableWhiteText('invalid'), '#0e7490');
+  });
+});
+
+describe('standalone tray pin tip window architecture', () => {
+  it('removes the integrated modal from CyberViewer.html and css/app.css', () => {
+    assert.doesNotMatch(html, /id="modal-tray-pin"/);
+    assert.doesNotMatch(html, /tray-pin-hero/);
+    assert.doesNotMatch(html, /tray-pin-steps/);
+    assert.doesNotMatch(css, /\.tray-pin-modal-box\s*\{/);
+    assert.doesNotMatch(css, /\.tray-pin-anim-stage\s*\{/);
+  });
+
+  it('ships the suite-standard standalone window without hero box, steps or Esc chip', () => {
+    assert.match(tipHtml, /<script src="js\/theme-boot\.js"><\/script>\s*<link rel="stylesheet" href="css\/tray-pin-tip\.css">/);
+    for (const id of ['title', 'close', 'body', 'bodyPrefix', 'bodySuffix', 'errorBanner', 'dontShowRow', 'dontShowInput', 'dontShowText', 'gotIt', 'openSettings']) {
+      assert.match(tipHtml, new RegExp(`id="${id}"`), `missing #${id} in tray-pin-tip.html`);
+    }
+    assert.match(tipHtml, /class="title-icon"/);
+    assert.match(tipHtml, /class="caret-badge"/);
+    assert.match(tipHtml, /class="tray-pin-anim-stage"/);
+    assert.match(tipHtml, /class="tray-pin-anim-tile is-source">\s*<img src="assets\/icon\.png"/);
+    assert.doesNotMatch(tipHtml, /tray-pin-hero|tray-pin-steps|btn-key-hint|>Esc</);
+    assert.match(tipPreload, /exposeInMainWorld\('trayPinTip'/);
+    assert.match(tipJs, /Escape/);
+  });
+
+  it('themes all three appearances with white ink on the primary button and checked checkbox', () => {
+    assert.match(tipCss, /^:root \{/m);
+    assert.match(tipCss, /html\[data-theme='gray'\] \{/);
+    assert.match(tipCss, /html\[data-theme='light'\] \{/);
+    assert.match(tipCss, /\.btn-accent\s*\{[\s\S]*?background:\s*var\(--pin-primary-fill,[\s\S]*?color:\s*#ffffff;/);
+    assert.match(tipCss, /\.check-input:checked \+ \.check-box\s*\{[\s\S]*?background:\s*var\(--pin-primary-fill,[\s\S]*?color:\s*#ffffff;/);
+    assert.match(tipCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.tray-pin-anim-flyout/);
+  });
+
+  it('wires lifecycle, sandboxed preload, IPC, and renderer delegation cleanly', () => {
+    assert.match(mainJs, /function showTrayPinTip\(/);
+    assert.match(mainJs, /sandbox:\s*true/);
+    assert.match(mainJs, /loadTrayMenuDocument\(tipWin,\s*path\.join\(__dirname,\s*'tray-pin-tip\.html'\)/);
+    assert.match(mainJs, /if \(action === 'help-pin'\)\s*\{\s*showTrayPinTip\(\{ automatic: false \}\);\s*return;\s*\}/);
+    assert.match(mainJs, /refreshTrayPinTip\(\);/);
+    assert.match(mainJs, /w !== trayPinTipWin/);
+    assert.match(preloadJs, /showTrayPinTip:/);
+    assert.match(preloadJs, /onTrayPinTipDismissed:/);
+    assert.match(appJs, /function openTrayPinReminder\(\{ automatic = false \} = \{\}\)/);
+    assert.match(appJs, /window\.electronAPI\.showTrayPinTip\(\{ automatic: !!automatic \}\)/);
     assert.match(appJs, /function scheduleInitialTrayPinReminder\(\)/);
-    assert.match(appJs, /if \(!isCloseToTrayEnabled\(\) \|\| isTrayPinReminderDismissed\(\)\) return;/);
+    assert.match(appJs, /function maybeShowPendingTrayPinReminder\(\)/);
+    assert.match(appJs, /hasSeenTrayPinTip === true/);
     assert.match(appJs, /applySettings\(\);\s*await window\.CVWorkspace\.restore\(\);\s*scheduleInitialTrayPinReminder\(\);/);
     assert.match(appJs, /else maybeShowPendingTrayPinReminder\(\);/);
-  });
-
-  it('injects the animated tray-pin stage into the reminder modal with reduced-motion fallback', () => {
-    assert.match(appJs, /function ensureTrayPinAnimationStage\(modal\)/);
-    assert.match(appJs, /ensureTrayPinAnimationStage\(modal\);\s*openModal\('modal-tray-pin'\)/);
-    assert.match(css, /\.tray-pin-anim-stage\s*\{/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.tray-pin-anim-flyout/);
   });
 });
 
@@ -41,10 +154,8 @@ describe('title bar and welcome banner visuals', () => {
   });
 
   it('uses the lucide Settings gear icon (same as CyberNotes) and removes duplicate welcome branding', () => {
-    // Title-bar Config button and modal header share the same lucide Settings glyph
     assert.match(html, /<svg class="win-ico titlebar-config-glyph"[\s\S]*?M12\.22 2h-\.44[\s\S]*?<circle cx="12" cy="12" r="3"\/><\/svg>/);
     assert.match(html, /<svg class="config-header-icon titlebar-config-glyph"[\s\S]*?M12\.22 2h-\.44[\s\S]*?<circle cx="12" cy="12" r="3"\/><\/svg>/);
-    // The old unicode gear glyph is gone from both Config spots
     assert.doesNotMatch(html, /class="win-ico titlebar-config-glyph"[^>]*>&#9881;/);
     assert.doesNotMatch(html, /class="config-header-icon titlebar-config-glyph"[^>]*>&#9881;/);
     assert.doesNotMatch(html, /drop-brand/);

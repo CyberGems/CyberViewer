@@ -37,6 +37,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearThumbnailCache: () => ipcRenderer.invoke('clear-thumbnail-cache'),
   thumbnailCacheStats: () => ipcRenderer.invoke('thumbnail-cache:stats'),
   openTaskbarSettings: () => ipcRenderer.invoke('open-taskbar-settings'),
+  showTrayPinTip: (options) => ipcRenderer.invoke('tray-pin-tip:show', options || {}),
+  onTrayPinTipDismissed: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on('tray-pin-tip-dismissed', handler);
+    return () => ipcRenderer.removeListener('tray-pin-tip-dismissed', handler);
+  },
   saveSettings: (settings) => ipcRenderer.send('save-settings', settings),
   exportSettingsBackup: (settings) => ipcRenderer.invoke('settings:export-backup', settings),
   importSettingsBackup: () => ipcRenderer.invoke('settings:import-backup'),

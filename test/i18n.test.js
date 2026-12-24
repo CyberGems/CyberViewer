@@ -116,13 +116,32 @@ describe('renderer runtime', () => {
     }
   });
 
-  // `tray_pin_step_one` looked like a plural form, so passing a count resolved
-  // to a key that did not exist and the label rendered as the raw key.
-  it('keeps instruction steps out of the plural namespace', () => {
-    i18n.setLanguage('en');
-    assert.match(i18n.t('tray_pin_step1'), /Settings/);
-    assert.match(i18n.t('tray_pin_step2'), /CyberViewer/);
-    assert.equal(i18n.packFor('en', 'ui').tray_pin_step_one, undefined);
+  // Standalone tray pin tip strings live in the tray namespace in all 6 languages;
+  // legacy integrated modal step keys are removed.
+  it('provides standalone tray pin tip strings in every shipped locale', () => {
+    const keys = [
+      'pinTipTitle',
+      'pinTipBodyPrefix',
+      'pinTipBodySuffix',
+      'pinTipDontShow',
+      'pinTipGotIt',
+      'pinTipOpenSettings',
+      'pinTipClose',
+      'pinTipOpenError'
+    ];
+    for (const code of languages.CODES) {
+      i18n.setLanguage(code);
+      const trayPack = i18n.packFor(code, 'tray');
+      for (const key of keys) {
+        assert.equal(typeof trayPack[key], 'string', `${code}.tray.${key} missing`);
+        assert.ok(trayPack[key].trim().length > 0, `${code}.tray.${key} empty`);
+      }
+      assert.match(trayPack.pinTipTitle, /CyberViewer/);
+    }
+    const enUi = i18n.packFor('en', 'ui');
+    assert.equal(enUi.tray_pin_step1, undefined);
+    assert.equal(enUi.tray_pin_step2, undefined);
+    assert.equal(enUi.tray_pin_step_one, undefined);
   });
 
   it('exposes the tray namespace separately from the renderer catalog', () => {
@@ -194,6 +213,13 @@ describe('no module reads a raw catalog', () => {
     assert.match(source, /window\.CVI18n\.t\(key, vars, 'tray'\)/);
     assert.doesNotMatch(source, /const I18N = \{/, 'inline dictionary should live in i18n/locales');
     assert.doesNotMatch(source, /currentState\.lang === 'es'/);
+  });
+
+  it('the tray pin tip uses the shared runtime and owns no inline dictionary', () => {
+    const source = read('js/tray-pin-tip.js');
+    assert.match(source, /window\.CVI18n\.t\(key, undefined, 'tray'\)/);
+    assert.doesNotMatch(source, /const I18N = \{/, 'inline dictionary should live in i18n/locales');
+    assert.doesNotMatch(source, /lang === 'es'/);
   });
 });
 

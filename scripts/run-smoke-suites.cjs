@@ -21,6 +21,7 @@ const DEFAULT_TIMEOUT_MS = 240000;
 // (initial and restore), so it needs a much larger budget than the others.
 const SUITES = [
   { file: 'test/tray-menu-load-smoke.cjs' },
+  { file: 'test/tray-pin-tip-smoke.cjs' },
   { file: 'test/media-startup-smoke.cjs' },
   { file: 'test/media-recovery-smoke.cjs' },
   { file: 'test/media-ended-resume-smoke.cjs' },
