@@ -9273,10 +9273,6 @@ if (isElectron && window.electronAPI && typeof window.electronAPI.onTrayPinTipDi
 
 function maybeShowPendingTrayPinReminder() {
   if (!pendingTrayPinReminder) return;
-  if (!isCloseToTrayEnabled()) {
-    pendingTrayPinReminder = false;
-    return;
-  }
   if (isTrayPinReminderDismissed()) {
     pendingTrayPinReminder = false;
     return;
@@ -9289,7 +9285,7 @@ function maybeShowPendingTrayPinReminder() {
 }
 
 function scheduleInitialTrayPinReminder() {
-  if (!isCloseToTrayEnabled() || isTrayPinReminderDismissed()) return;
+  if (isTrayPinReminderDismissed()) return;
   pendingTrayPinReminder = true;
   setTimeout(maybeShowPendingTrayPinReminder, 0);
 }
@@ -9836,7 +9832,7 @@ function finishOnboarding() {
   }
   closeModal('modal-onboarding');
 
-  if (nextTray && (!onboardingReplay || !prevTray) && !isTrayPinReminderDismissed()) {
+  if ((!onboardingReplay || (nextTray && !prevTray)) && !isTrayPinReminderDismissed()) {
     pendingTrayPinReminder = true;
     setTimeout(maybeShowPendingTrayPinReminder, 350);
   } else {

@@ -176,6 +176,8 @@ test('first-run onboarding supports 6 languages, 3 themes, step flow and persist
       return JSON.parse(fs.readFileSync(file, 'utf8')).app?.onboardingDone ?? null;
     }).toBe(true);
 
+    await expect.poll(() => ctx.app.windows().some(w => w.url().includes('tray-pin-tip.html'))).toBe(true);
+
     expect(pageErrors).toEqual([]);
   } finally {
     await ctx.close();
