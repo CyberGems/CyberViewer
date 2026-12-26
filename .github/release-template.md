@@ -18,15 +18,23 @@ Context menus gain a header action strip with keyboard access and letter acceler
 
 ### ✨ Key Features & Highlights
 
+**New features**
+
 - 🖱️ **Context menu action strip**: Every file-backed menu opens with four short actions (Copy, Properties, Favorite, Delete and their per-menu equivalents), the entries they repeat are gone from the lists, and tab titles truncate on the base while keeping the extension.
 - ⌨️ **Keyboard menus**: Shift+F10 or the Menu key opens the context menu anywhere, arrows, Home/End, Enter and Escape move through it, and the letter badges on the strip run the actions.
 - 🕘 **Home Recents and closed tabs**: A Closed tab lists recently closed tabs and reopens the chosen one, each list clears on its own after an inline confirmation, and Interface can hide the whole panel.
+
+**Improvements**
+
 - 📑 **Tab strip**: The new-tab button follows the tabs while it fits, anchors beside the edge chevrons as soon as it would be clipped, returns when tabs close, and duplicate tabs get their own icon.
 - 🔃 **Folder order**: Sort the sidebar and navigation by name, modified, created, size or type, ascending or descending.
-- 🖱️ **Explorer preview**: The shell preview entry is sized to the image aspect and capped at the menu height.
 - 🔔 **Tray**: Three recent files in the tray card, a tooltip that follows the active theme, and Keyboard shortcuts in the Help menu.
 - ⚙️ **Settings and shortcuts**: Search every settings tab, read a short description per tab, see controls in normal case, and search the shortcuts guide.
 - ✨ **Polish**: Tooltips stay inside the window and the sidebar panel, the viewer bubble is fully opaque, and Hide from this session is gone.
+
+**Fixes**
+
+- 🖱️ **Explorer preview**: The shell preview entry is sized to the image aspect and capped at the menu height.
 
 <details>
 <summary><b>🇪🇸 Ver notas de la versión en Español</b></summary>
@@ -41,15 +49,23 @@ Los menús contextuales ganan una franja de acciones con acceso por teclado y le
 
 ### ✨ Novedades destacadas
 
+**Funciones nuevas**
+
 - 🖱️ **Franja de acciones en menús**: Cada menú de archivo se abre con cuatro acciones cortas (Copiar, Propiedades, Favorito, Eliminar y sus equivalentes), las entradas repetidas desaparecen de las listas y los títulos de pestaña se truncan en la base conservando la extensión.
 - ⌨️ **Menús por teclado**: Shift+F10 o la tecla Menú abren el menú contextual en cualquier superficie, las flechas, Inicio/Fin, Intro y Escape lo recorren, y las insignias de letra de la franja ejecutan las acciones.
 - 🕘 **Recientes de Inicio y pestañas cerradas**: Una pestaña Cerradas lista las pestañas cerradas hace poco y reabre la elegida, cada lista se limpia por separado tras una confirmación inline, e Interfaz puede ocultar el panel completo.
+
+**Mejoras**
+
 - 📑 **Franja de pestañas**: El botón de nueva pestaña sigue a las pestañas mientras cabe, se ancla junto a las flechas en cuanto se recortaría, regresa al cerrar pestañas y las duplicadas tienen su propio icono.
 - 🔃 **Orden de carpetas**: Ordena la barra lateral y la navegación por nombre, modificación, creación, tamaño o tipo, ascendente o descendente.
-- 🖱️ **Vista previa del Explorador**: La entrada del menú del Explorador se ajusta a la proporción de la imagen y se limita a la altura del menú.
 - 🔔 **Bandeja**: Tres archivos recientes en la tarjeta de la bandeja, un tooltip que sigue el tema activo y Atajos de teclado en el menú Ayuda.
 - ⚙️ **Configuración y atajos**: Busca en todas las pestañas de configuración, lee una descripción breve por pestaña, ve los controles en caja normal y busca en la guía de atajos.
 - ✨ **Pulido**: Los tooltips permanecen dentro de la ventana y del panel lateral, la burbuja del visor es totalmente opaca y Ocultar de esta sesión desaparece.
+
+**Correcciones**
+
+- 🖱️ **Vista previa del Explorador**: La entrada del menú del Explorador se ajusta a la proporción de la imagen y se limita a la altura del menú.
 
 ### ℹ️ Antes de instalar
 
