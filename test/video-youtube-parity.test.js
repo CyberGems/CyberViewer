@@ -133,7 +133,7 @@ describe('video player youtube parity (phase 1)', () => {
 
   it('dismisses and defocuses menus before opening dialogs', () => {
     assert.match(appJs, /if \(mainMenu && focused && submenuPortal\.contains\(mainMenu, focused\)\) focused\.blur\(\);/);
-    assert.match(appJs, /function openModal\(id\) \{[\s\S]*?hideInterfaceMenus\(\);\s*el\.classList\.add\('active'\);/);
+    assert.match(appJs, /function openModal\(id(?:, \{ focus = null \} = \{\})?\) \{[\s\S]*?hideInterfaceMenus\(\);\s*el\.classList\.add\('active'\);/);
     assert.match(appJs, /const root = cat\._submenuPortalRoot \|\| cat\.closest\('\.menu-panel'\);\s*if \(!root \|\| !root\.classList\.contains\('open'\) \|\| document\.body\.classList\.contains\('modal-open'\)\) \{/);
   });
 
