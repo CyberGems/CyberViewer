@@ -369,11 +369,11 @@
     "menu_view": "Vista",
     "menu_go": "Navegación",
     "menu_help": "Ayuda",
-    "menu_help_pin": "Mantener visible en la bandeja del sistema",
-    "menu_help_docs": "Documentación / Wiki",
+    "menu_help_pin": "Mantener visible en la bandeja...",
+    "menu_help_docs": "Documentación online",
     "menu_help_faq": "Preguntas frecuentes",
-    "menu_help_changelog": "Historial de cambios",
-    "menu_help_website": "Sitio web",
+    "menu_help_changelog": "Registro de cambios",
+    "menu_help_website": "Sitio web oficial",
     "menu_help_donate": "Donar",
     "menu_open": "Abrir imágenes, videos o audio",
     "menu_open_folder": "Abrir carpeta",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Copias hechas en segundo plano según la programación que elijas.",
     "cfg_backup_section_desc": "Traslada tu configuración entre equipos.",
     "cfg_data_section_desc": "Dónde viven tus datos, más controles de caché e historial.",
-    "cfg_recovery_section_desc": "Empieza de nuevo con los valores de fábrica."
+    "cfg_recovery_section_desc": "Empieza de nuevo con los valores de fábrica.",
+    "menu_help_shortcuts": "Atajos de teclado",
+    "menu_help_report_issue": "Reportar un problema",
+    "menu_help_check_updates": "Buscar actualizaciones...",
+    "menu_help_about": "Acerca de CyberViewer..."
   },
   "menu": {
     "file": "Archivo",
@@ -1117,11 +1121,11 @@
     "help": "Ayuda",
     "suite": "Más de CyberGems",
     "quit": "Salir",
-    "pin": "Anclar icono en la barra de tareas...",
+    "pin": "Mantener visible en la bandeja...",
     "shortcuts": "Atajos de teclado",
-    "docs": "Documentación (Wiki)",
+    "docs": "Documentación online",
     "star": "Dar una estrella en GitHub",
-    "faq": "Preguntas frecuentes (FAQ)",
+    "faq": "Preguntas frecuentes",
     "changelog": "Registro de cambios",
     "website": "Sitio web oficial",
     "donate": "Donar",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Entendido",
     "pinTipOpenSettings": "Abrir Configuración de Windows",
     "pinTipClose": "Cerrar",
-    "pinTipOpenError": "No se pudo abrir la configuración de iconos de Windows."
+    "pinTipOpenError": "No se pudo abrir la configuración de iconos de Windows.",
+    "reportIssue": "Reportar un problema",
+    "copyDiagnostics": "Copiar info de diagnóstico"
   }
 }

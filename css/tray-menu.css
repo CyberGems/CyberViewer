@@ -136,7 +136,7 @@ html, body {
 
 .flyout-slot {
   position: relative;
-  width: 292px;
+  width: 360px;
   height: 100%;
   flex-shrink: 0;
   pointer-events: none;
@@ -147,7 +147,7 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  width: 292px;
+  width: 360px;
   opacity: 0;
   pointer-events: none;
   transform: translateX(8px) scale(0.985);
@@ -567,6 +567,11 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+#flyoutHelp .item-label {
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .item-shortcut {

@@ -1564,6 +1564,16 @@
   /* An open flyout is moved to <body> by the submenu portal. A nested
      backdrop-filter otherwise samples its already-composited parent panel
      instead of the image in the viewer. */
+  .menu-help-sub {
+    width: max-content;
+    max-width: none;
+  }
+  .menu-help-sub .menu-label {
+    flex: none;
+    min-width: auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
   .menu-sub.submenu-portal {
     position: fixed;
     right: auto;

@@ -42,6 +42,7 @@ describe('suite-standard tray popup wiring', () => {
     for (const action of [
       'quit', 'show', 'hide', 'open-file', 'settings', 'about-modal', 'check-updates',
       'help-pin', 'help-shortcuts', 'help-docs', 'help-faq', 'help-changelog', 'help-website', 'help-donate',
+      'help-report-issue', 'help-copy-diagnostics',
       'suite-app', 'suite-view-all', 'suite-home', 'open-recent', 'clear-recent'
     ]) {
       assert.match(mainJs, new RegExp(`action === '${action}'`), `missing action ${action}`);

@@ -75,7 +75,7 @@ const { SessionStore } = require('./lib/session-store');
 const { YouTubePlayer } = require('./lib/youtube-player');
 const { createIpcCountersFromEnv } = require('./lib/test-hooks');
 const {
-  TRAY_HELP_URLS, taskbarSettingsLaunch
+  TRAY_HELP_URLS, formatDiagnosticInfo, taskbarSettingsLaunch
 } = require('./lib/tray-help');
 const CVMedia = require('./js/media-helpers');
 const { parse: parseYouTubeSource } = require('./js/youtube-source');
@@ -1164,7 +1164,7 @@ let trayMenuPendingGeo = null;
 let trayMenuLastShown = 0;
 let trayMenuOpen = false;
 const TRAY_MENU_CARD_WIDTH = 292;
-const TRAY_MENU_FLYOUT_WIDTH = 292;
+const TRAY_MENU_FLYOUT_WIDTH = 360;
 const TRAY_MENU_FLYOUT_GAP = 4;
 const TRAY_MENU_FLYOUT_SPAN = TRAY_MENU_FLYOUT_GAP + TRAY_MENU_FLYOUT_WIDTH;
 const TRAY_MENU_SHADOW_PAD = 24;
@@ -1637,6 +1637,11 @@ ipcMain.on('tray-menu-action', (_event, action, payload) => {
     return;
   }
   if (action === 'help-star') { void starRepository().catch(console.error); return; }
+  if (action === 'help-report-issue') { openTrayHelpUrl('issues'); return; }
+  if (action === 'help-copy-diagnostics') {
+    clipboard.writeText(formatDiagnosticInfo(getDiagnosticsSnapshot(), getUiLang()));
+    return;
+  }
   if (action === 'help-docs') { openTrayHelpUrl('docs'); return; }
   if (action === 'help-faq') { openTrayHelpUrl('faq'); return; }
   if (action === 'help-changelog') { openTrayHelpUrl('changelog'); return; }
@@ -2330,17 +2335,24 @@ ipcMain.handle('get-settings', () => {
 });
 ipcMain.handle('get-version', () => app.getVersion());
 // Diagnostics snapshot for the About modal's copy button (CyberFeeds pattern)
-ipcMain.handle('get-diagnostics', () => ({
-  app: app.getVersion(),
-  electron: process.versions.electron,
-  chrome: process.versions.chrome,
-  node: process.versions.node,
-  platform: process.platform,
-  arch: process.arch,
-  osRelease: os.release(),
-  osType: os.type(),
-  portable: isPortableBuild()
-}));
+function getDiagnosticsSnapshot() {
+  return {
+    app: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+    osRelease: os.release(),
+    osType: os.type(),
+    portable: isPortableBuild()
+  };
+}
+ipcMain.handle('get-diagnostics', () => getDiagnosticsSnapshot());
+ipcMain.handle('copy-diagnostics', () => {
+  clipboard.writeText(formatDiagnosticInfo(getDiagnosticsSnapshot(), getUiLang()));
+  return true;
+});
 ipcMain.handle('open-data-folder', async () => {
   try {
     const dataPath = app.getPath('userData');

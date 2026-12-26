@@ -29,33 +29,65 @@ function helpMarkup() {
 }
 
 describe('title bar Help menu', () => {
-  it('keeps the Help labels translated in English and Spanish', () => {
-    const keys = [
-      'menu_help_pin', 'menu_help_docs', 'menu_help_faq',
-      'menu_help_changelog', 'menu_help_website', 'menu_help_donate'
-    ];
-    for (const lang of ['en', 'es']) {
-      for (const key of keys) {
-        assert.equal(typeof ui[lang][key], 'string');
-        assert.ok(ui[lang][key].trim().length > 0);
+  const expectedPairs = [
+    ['help-shortcuts', 'menu_help_shortcuts'],
+    ['help-docs', 'menu_help_docs'],
+    ['help-faq', 'menu_help_faq'],
+    ['help-changelog', 'menu_help_changelog'],
+    ['help-report-issue', 'menu_help_report_issue'],
+    ['help-copy-diagnostics', 'about_copy_diagnostics'],
+    ['help-star', 'github_star'],
+    ['help-website', 'menu_help_website'],
+    ['help-donate', 'menu_help_donate'],
+    ['show-tray-pin-reminder', 'menu_help_pin'],
+    ['check-updates', 'menu_help_check_updates'],
+    ['about', 'menu_help_about']
+  ];
+
+  it('keeps every Help label translated in all six shipped languages', () => {
+    const languages = ['en', 'es', 'de', 'fr', 'it', 'pt'];
+    for (const lang of languages) {
+      for (const [, key] of expectedPairs) {
+        assert.equal(typeof ui[lang][key], 'string', `${lang} missing ${key}`);
+        assert.ok(ui[lang][key].trim().length > 0, `${lang} empty ${key}`);
       }
     }
+    const en = ui.en;
+    assert.equal(en.menu_help_shortcuts, 'Keyboard shortcuts');
+    assert.equal(en.menu_help_docs, 'Online documentation');
+    assert.equal(en.menu_help_faq, 'FAQ');
+    assert.equal(en.menu_help_changelog, 'Changelog');
+    assert.equal(en.menu_help_report_issue, 'Report an issue');
+    assert.equal(en.about_copy_diagnostics, 'Copy diagnostic info');
+    assert.equal(en.menu_help_website, 'Official website');
+    assert.equal(en.menu_help_pin, 'Keep visible in tray...');
+    assert.equal(en.menu_help_check_updates, 'Check for updates...');
+    assert.equal(en.menu_help_about, 'About CyberViewer...');
+    const es = ui.es;
+    assert.equal(es.menu_help_docs, 'Documentación online');
+    assert.equal(es.menu_help_changelog, 'Registro de cambios');
+    assert.equal(es.menu_help_report_issue, 'Reportar un problema');
+    assert.equal(es.menu_help_pin, 'Mantener visible en la bandeja...');
   });
 
-  it('uses the requested Help order and hides the tray action when not applicable', () => {
+  it('uses the suite Help order, separators, icons and layer actions', () => {
     const help = helpMarkup();
-    const actions = [
-      'show-tray-pin-reminder', 'help-docs', 'help-faq', 'help-changelog',
-      'help-website', 'help-donate', 'about', 'check-updates'
-    ];
-    let previous = -1;
-    for (const action of actions) {
-      const position = help.indexOf(`data-action="${action}"`);
-      assert.ok(position > previous, `${action} should follow the previous Help action`);
-      previous = position;
-    }
+    const pairs = [...help.matchAll(/<button class="menu-item" data-action="([^"]+)"[^>]*><span class="menu-label" data-i18n="([^"]+)">/g)]
+      .map((m) => [m[1], m[2]]);
+    assert.deepEqual(pairs, expectedPairs);
+    assert.ok(help.includes('class="menu-sub menu-help-sub"'), 'Help flyout uses unclipped menu-help-sub surface');
     assert.match(help, /data-action="show-tray-pin-reminder"[^>]*data-tray-only/);
     assert.match(help, /class="menu-divider" data-tray-only/);
+    assert.match(appJs, /menu_help_website: 'gem'/);
+    assert.doesNotMatch(appJs, /menu_help_website: 'globe'/);
+    assert.match(appJs, /case 'help-shortcuts':\s*setShortcutsPopoverOpen\(true\);/);
+    assert.match(appJs, /case 'help-report-issue':\s*openTitlebarHelpLink\('issues'\);/);
+    assert.match(appJs, /case 'help-copy-diagnostics':/);
+    assert.match(appJs, /window\.electronAPI\.copyDiagnostics/);
+    assert.ok(appJs.includes("issues: 'https://github.com/CyberGems/CyberViewer/issues'"));
+    assert.ok(appJs.includes("changelog: 'https://github.com/CyberGems/CyberViewer/blob/main/CHANGELOG.md'"));
+    assert.match(css, /\.menu-help-sub\s*\{[^}]*width:\s*max-content;[^}]*max-width:\s*none;/);
+    assert.match(css, /\.menu-help-sub \.menu-label\s*\{[^}]*overflow:\s*visible;[^}]*text-overflow:\s*clip;/);
   });
 
   it('keeps Configuration as a dedicated accessible title-bar control', () => {

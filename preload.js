@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openDefaultAppsSettings: () => ipcRenderer.invoke('open-default-apps-settings'),
   getVersion: () => ipcRenderer.invoke('get-version'),
   getDiagnostics: () => ipcRenderer.invoke('get-diagnostics'),
+  copyDiagnostics: () => ipcRenderer.invoke('copy-diagnostics'),
   openDataFolder: () => ipcRenderer.invoke('open-data-folder'),
   clearThumbnailCache: () => ipcRenderer.invoke('clear-thumbnail-cache'),
   thumbnailCacheStats: () => ipcRenderer.invoke('thumbnail-cache:stats'),

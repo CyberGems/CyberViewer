@@ -369,11 +369,11 @@
     "menu_view": "Ansicht",
     "menu_go": "Navigation",
     "menu_help": "Hilfe",
-    "menu_help_pin": "Im Infobereich sichtbar halten",
-    "menu_help_docs": "Dokumentation / Wiki",
-    "menu_help_faq": "Häufig gestellte Fragen",
+    "menu_help_pin": "Im Infobereich sichtbar halten...",
+    "menu_help_docs": "Online-Dokumentation",
+    "menu_help_faq": "Häufige Fragen",
     "menu_help_changelog": "Änderungsprotokoll",
-    "menu_help_website": "Website",
+    "menu_help_website": "Offizielle Website",
     "menu_help_donate": "Spenden",
     "menu_open": "Bilder, Videos oder Audio öffnen",
     "menu_open_folder": "Ordner öffnen",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Kopien im Hintergrund nach dem gewählten Zeitplan.",
     "cfg_backup_section_desc": "Übertrage deine Konfiguration zwischen Rechnern.",
     "cfg_data_section_desc": "Wo deine Daten liegen, plus Cache- und Verlaufssteuerung.",
-    "cfg_recovery_section_desc": "Neu beginnen mit den ausgelieferten Standardwerten."
+    "cfg_recovery_section_desc": "Neu beginnen mit den ausgelieferten Standardwerten.",
+    "menu_help_shortcuts": "Tastaturkürzel",
+    "menu_help_report_issue": "Ein Problem melden",
+    "menu_help_check_updates": "Nach Updates suchen...",
+    "menu_help_about": "Info zu CyberViewer..."
   },
   "menu": {
     "file": "Datei",
@@ -1117,11 +1121,11 @@
     "help": "Hilfe",
     "suite": "Mehr von CyberGems",
     "quit": "Beenden",
-    "pin": "Symbol an die Taskleiste anheften...",
+    "pin": "Im Infobereich sichtbar halten...",
     "shortcuts": "Tastaturkürzel",
-    "docs": "Dokumentation (Wiki)",
+    "docs": "Online-Dokumentation",
     "star": "Auf GitHub mit Stern bewerten",
-    "faq": "Häufig gestellte Fragen",
+    "faq": "Häufige Fragen",
     "changelog": "Änderungsprotokoll",
     "website": "Offizielle Website",
     "donate": "Spenden",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Verstanden",
     "pinTipOpenSettings": "Windows-Einstellungen öffnen",
     "pinTipClose": "Schließen",
-    "pinTipOpenError": "Die Einstellungen für Symbole im Infobereich konnten nicht geöffnet werden."
+    "pinTipOpenError": "Die Einstellungen für Symbole im Infobereich konnten nicht geöffnet werden.",
+    "reportIssue": "Ein Problem melden",
+    "copyDiagnostics": "Diagnoseinformationen kopieren"
   }
 }
