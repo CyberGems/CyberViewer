@@ -6305,7 +6305,7 @@
   }
 
   .cfg-range-value {
-    min-width: 34px;
+    min-width: 40px;
     color: var(--cyber-muted);
     font-family: var(--font-digits);
     font-size: 11px;
@@ -6377,7 +6377,8 @@
 
   /* ── AUTO BACKUP LIST ── */
   .cfg-backup-path {
-    word-break: break-all;
+    overflow-wrap: anywhere;
+    word-break: normal;
     font-size: 10px;
     color: var(--cyber-muted);
   }
@@ -6618,7 +6619,7 @@
   .cfg-select-option.is-active { background: rgba(var(--preview-accent-rgb, var(--cyber-accent-rgb)), .13); }
   .cfg-select-option[aria-disabled='true'] { opacity: var(--disabled-opacity); cursor: default; }
   /* Modal keeps its own column sizing for the trigger. */
-  #modal-config .cfg-select-shell { display: block; flex: 0 1 180px; min-width: 120px; max-width: 180px; }
+  #modal-config .cfg-select-shell { display: block; flex: 0 1 auto; width: var(--cfg-select-width, 180px); min-width: 120px; max-width: 300px; }
 
   #modal-config .cfg-range {
     accent-color: var(--preview-accent);
@@ -7063,15 +7064,10 @@
     100% { opacity: 0; }
   }
 
-  /* The saved pill collapses when idle so the hairline sits back against the
-     Close button, then expands between the line and the button on each write. */
+  /* The status row keeps its height at all times so the hairline and the Close
+     button never move; only the pill fades in and out on each write. */
   #modal-config .config-autosave-slot {
     display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.25s ease;
-  }
-
-  #modal-config .config-autosave-slot.is-visible {
     grid-template-rows: 1fr;
   }
 
@@ -7372,7 +7368,7 @@
 
   /* Row help sits one level below the section description. */
   #modal-config .config-info .config-desc {
-    font-size: 11.5px;
+    font-size: 12px;
   }
 
   #modal-config .config-row:first-of-type {
@@ -7433,6 +7429,9 @@
     #modal-config .config-row {
       align-items: flex-start;
       gap: 14px;
+    }
+    #modal-config .cfg-select-shell {
+      max-width: 52%;
     }
     #modal-config .config-control-icon {
       width: 28px;
@@ -9798,7 +9797,7 @@ html[data-theme='light'] {
   --cyber-text-soft-4: #475569;
   --cyber-text-soft-5: #4b5a72;
   --cyber-text-soft-6: #64748b;
-  --cyber-text-soft-7: #5b6b81;
+  --cyber-text-soft-7: #52627a;
   --cyber-text-soft-8: #1e293b;
   --cyber-ring: #334155;
   --cyber-knob: #ffffff;

@@ -421,8 +421,10 @@ describe('Settings save footer', () => {
     assert.ok(size >= 12, `saved label should be at least 12px, got ${size}`);
     const dot = css.match(/#modal-config \.config-autosave-dot \{([^}]*)\}/);
     assert.ok(dot && /background: var\(--cyber-accent\);/.test(dot[1]), 'saved dot should use the active accent token');
-    assert.match(css, /#modal-config \.config-autosave-slot \{[^}]*grid-template-rows: 0fr;/);
-    assert.match(css, /#modal-config \.config-autosave-slot\.is-visible \{[^}]*grid-template-rows: 1fr;/);
+    assert.match(css, /#modal-config \.config-autosave-slot \{[^}]*grid-template-rows: 1fr;/);
+    assert.doesNotMatch(css, /#modal-config \.config-autosave-slot[^{]*\{[^}]*grid-template-rows:\s*0fr;/);
+    assert.match(css, /#modal-config \.config-autosave-pill \{[^}]*opacity: 0;/);
+    assert.match(css, /#modal-config \.config-autosave-slot\.is-visible \.config-autosave-pill \{[^}]*opacity: 1;/);
   });
 
   it('replays the pulse and hides the saved pill after a short write confirmation', () => {

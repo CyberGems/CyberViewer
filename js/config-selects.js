@@ -53,6 +53,25 @@ window.CVConfigSelects = (() => {
     if (restoreFocus) trigger.focus();
   }
 
+  let measureCtx = null;
+
+  // Size the Settings trigger to its longest option so translations are not
+  // cut at a fixed width. Other hosts keep their own column sizing.
+  function fitTriggerWidth(select, trigger) {
+    if (!modal || !modal.contains(select) || !trigger.parentElement) return;
+    if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+    if (!measureCtx) return;
+    const style = getComputedStyle(trigger);
+    measureCtx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    let widest = 0;
+    for (const option of select.options) {
+      if (option.hidden) continue;
+      widest = Math.max(widest, measureCtx.measureText(option.textContent.trim()).width);
+    }
+    const width = Math.max(120, Math.min(300, Math.ceil(widest) + 56));
+    trigger.parentElement.style.setProperty('--cfg-select-width', `${width}px`);
+  }
+
   function sync(select) {
     const trigger = select.parentElement?.querySelector('.cfg-select-trigger');
     if (!trigger) return;
@@ -61,6 +80,7 @@ window.CVConfigSelects = (() => {
     trigger.querySelector('.cfg-select-value').textContent = value;
     trigger.setAttribute('aria-label', label ? `${label}: ${value}` : value);
     trigger.disabled = select.disabled;
+    fitTriggerWidth(select, trigger);
   }
 
   function syncAll() {
