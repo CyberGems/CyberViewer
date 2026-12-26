@@ -7914,9 +7914,12 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  // The config panel's footer presents Enter as its close action.
+  // The config panel's footer presents Enter as its close action. A focused
+  // control keeps Enter for itself, so buttons and cards still activate.
   if (e.key === 'Enter' && $('modal-config').classList.contains('active')) {
     if (e.target === $('cfg-search')) return;
+    const focused = e.target instanceof HTMLElement ? e.target : null;
+    if (focused && focused.closest('button, a[href], input, select, textarea, [role="radio"], [role="switch"], [role="tab"], [role="combobox"], [contenteditable="true"]')) return;
     closeModal('modal-config');
     e.preventDefault();
     return;
@@ -10173,7 +10176,7 @@ const CONFIG_CONTROL_ICON_BY_ID = {
   'cfg-close-image-tray': 'eye-off',
   'cfg-tray-recent-images': 'image',
   'cfg-clear-recent-images': 'image',
-  'cfg-suite-recs': 'diamond',
+  'cfg-suite-recs': 'gem',
   'cfg-autostart': 'play',
   'cfg-update-notifications': 'rotate-cw',
   'cfg-contextmenu': 'settings',
@@ -10294,6 +10297,8 @@ const configSearchState = {
   previousScroll: 0,
   lastQuery: ''
 };
+const configScrollByTab = Object.create(null);
+let configLastTab = 'general';
 
 function configSearchInput() {
   return $('cfg-search');
@@ -10526,6 +10531,10 @@ function renderConfigSearch() {
     configSearchState.previousTab = currentConfigTab();
     configSearchState.previousScroll = content ? content.scrollTop : 0;
     modal.classList.add('config-searching');
+    modal.querySelectorAll('.config-nav-btn.active').forEach(btn => {
+      btn.classList.remove('active');
+      btn.setAttribute('aria-selected', 'false');
+    });
   }
 
   const entries = collectConfigSearchEntries(modal);
@@ -10687,7 +10696,9 @@ function openConfig() {
   $('cfg-show-hints').checked = s.showShortcutGuide !== false;
   $('cfg-disable-tooltips').checked = !!s.disableTooltips;
   $('cfg-hud-delay').value = s.hudAutoHideDelay;
-  $('cfg-hud-delay-val').textContent = (s.hudAutoHideDelay / 1000).toFixed(1) + 's';
+  const hudDelayLabel = (s.hudAutoHideDelay / 1000).toFixed(1) + 's';
+  $('cfg-hud-delay-val').textContent = hudDelayLabel;
+  $('cfg-hud-delay').setAttribute('aria-valuetext', hudDelayLabel);
   const alphaBg = normalizeAlphaBackground(s.alphaBackground);
   if ($('cfg-alpha-bg')) $('cfg-alpha-bg').value = alphaBg;
   applyModalOverlayOpacity(s.modalOverlayOpacity);
@@ -10744,7 +10755,9 @@ function openConfig() {
   });
 
   setConfigAutosaveState(true, { visible: false });
-  setActiveConfigTab('general');
+  setActiveConfigTab(configLastTab);
+  const configContent = $('modal-config')?.querySelector('.config-content');
+  if (configContent) configContent.scrollTop = configScrollByTab[configLastTab] || 0;
   window.CVConfigSelects.sync();
   syncConfigBrandVersion();
 
@@ -10758,6 +10771,12 @@ function openConfig() {
 function setActiveConfigTab(tabId) {
   window.CVConfigSelects.close();
   const id = tabId || 'general';
+  const content = $('modal-config')?.querySelector('.config-content');
+  const activeNav = document.querySelector('#modal-config .config-nav-btn.active');
+  if (content && activeNav && currentConfigTab() !== id && !configSearchState.active) {
+    configScrollByTab[currentConfigTab()] = content.scrollTop;
+  }
+  configLastTab = id;
   if (id === 'backup') {
     void refreshWaveformCacheStats();
     void refreshThumbnailCacheStats();
@@ -10784,8 +10803,20 @@ document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
       endConfigSearch({ restoreTab: false, restoreScroll: false });
     }
     setActiveConfigTab(tabId);
+    const content = $('modal-config')?.querySelector('.config-content');
+    if (content) content.scrollTop = configScrollByTab[tabId] || 0;
   });
 });
+
+const configContentScroller = $('modal-config')?.querySelector('.config-content');
+if (configContentScroller) {
+  configContentScroller.addEventListener('scroll', () => {
+    if (configSearchState.active) return;
+    const activeNav = document.querySelector('#modal-config .config-nav-btn.active');
+    if (!activeNav) return;
+    configScrollByTab[currentConfigTab()] = configContentScroller.scrollTop;
+  }, { passive: true });
+}
 
 const CONFIG_SAVE_PULSE_MS = 1400;
 const CONFIG_SAVED_VISIBLE_MS = 2200;
@@ -11061,7 +11092,9 @@ document.querySelectorAll('#cfg-theme-group .theme-card').forEach(card => {
 });
 
 $('cfg-hud-delay').addEventListener('input', (e) => {
-  $('cfg-hud-delay-val').textContent = (e.target.value / 1000).toFixed(1) + 's';
+  const hudDelayLabel = (e.target.value / 1000).toFixed(1) + 's';
+  $('cfg-hud-delay-val').textContent = hudDelayLabel;
+  e.target.setAttribute('aria-valuetext', hudDelayLabel);
   scheduleConfigAutosave();
 });
 
