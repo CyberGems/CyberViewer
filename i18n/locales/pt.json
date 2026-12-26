@@ -369,9 +369,9 @@
     "menu_view": "Exibir",
     "menu_go": "Navegação",
     "menu_help": "Ajuda",
-    "menu_help_pin": "Manter visível na bandeja do sistema",
-    "menu_help_docs": "Documentação / Wiki",
-    "menu_help_faq": "Perguntas frequentes",
+    "menu_help_pin": "Manter visível na bandeja...",
+    "menu_help_docs": "Documentação online",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Registro de alterações",
     "menu_help_website": "Site oficial",
     "menu_help_donate": "Doar",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Cópias em segundo plano no agendamento escolhido.",
     "cfg_backup_section_desc": "Leve sua configuração entre computadores.",
     "cfg_data_section_desc": "Onde seus dados ficam, além dos controles de cache e histórico.",
-    "cfg_recovery_section_desc": "Recomece com os padrões de fábrica."
+    "cfg_recovery_section_desc": "Recomece com os padrões de fábrica.",
+    "menu_help_shortcuts": "Atalhos de teclado",
+    "menu_help_report_issue": "Relatar um problema",
+    "menu_help_check_updates": "Procurar atualizações...",
+    "menu_help_about": "Sobre o CyberViewer..."
   },
   "menu": {
     "file": "Arquivo",
@@ -1117,11 +1121,11 @@
     "help": "Ajuda",
     "suite": "Mais da CyberGems",
     "quit": "Sair",
-    "pin": "Fixar ícone na barra de tarefas...",
+    "pin": "Manter visível na bandeja...",
     "shortcuts": "Atalhos de teclado",
-    "docs": "Documentação (Wiki)",
+    "docs": "Documentação online",
     "star": "Dar uma estrela no GitHub",
-    "faq": "Perguntas frequentes",
+    "faq": "FAQ",
     "changelog": "Registro de alterações",
     "website": "Site oficial",
     "donate": "Doar",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Entendi",
     "pinTipOpenSettings": "Abrir Configurações do Windows",
     "pinTipClose": "Fechar",
-    "pinTipOpenError": "Não foi possível abrir as configurações dos ícones da bandeja."
+    "pinTipOpenError": "Não foi possível abrir as configurações dos ícones da bandeja.",
+    "reportIssue": "Relatar um problema",
+    "copyDiagnostics": "Copiar informações de diagnóstico"
   }
 }

@@ -369,11 +369,11 @@
     "menu_view": "View",
     "menu_go": "Navigation",
     "menu_help": "Help",
-    "menu_help_pin": "Keep visible in the system tray",
-    "menu_help_docs": "Documentation / Wiki",
-    "menu_help_faq": "Frequently Asked Questions",
+    "menu_help_pin": "Keep visible in tray...",
+    "menu_help_docs": "Online documentation",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Changelog",
-    "menu_help_website": "Website",
+    "menu_help_website": "Official website",
     "menu_help_donate": "Donate",
     "menu_open": "Open images, videos or audio",
     "menu_open_folder": "Open folder",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Copies taken in the background on the schedule you choose.",
     "cfg_backup_section_desc": "Move your configuration between machines.",
     "cfg_data_section_desc": "Where your data lives, plus cache and history controls.",
-    "cfg_recovery_section_desc": "Start over from the shipped defaults."
+    "cfg_recovery_section_desc": "Start over from the shipped defaults.",
+    "menu_help_shortcuts": "Keyboard shortcuts",
+    "menu_help_report_issue": "Report an issue",
+    "menu_help_check_updates": "Check for updates...",
+    "menu_help_about": "About CyberViewer..."
   },
   "menu": {
     "file": "File",
@@ -1117,13 +1121,13 @@
     "help": "Help",
     "suite": "More from CyberGems",
     "quit": "Exit",
-    "pin": "Pin icon to taskbar...",
+    "pin": "Keep visible in tray...",
     "shortcuts": "Keyboard shortcuts",
-    "docs": "Documentation (Wiki)",
+    "docs": "Online documentation",
     "star": "Star on GitHub",
-    "faq": "Frequently Asked Questions",
+    "faq": "FAQ",
     "changelog": "Changelog",
-    "website": "Official Website",
+    "website": "Official website",
     "donate": "Donate",
     "about": "About CyberViewer...",
     "updates": "Check for updates...",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Got it",
     "pinTipOpenSettings": "Open Windows Settings",
     "pinTipClose": "Close",
-    "pinTipOpenError": "Could not open Windows tray icon settings."
+    "pinTipOpenError": "Could not open Windows tray icon settings.",
+    "reportIssue": "Report an issue",
+    "copyDiagnostics": "Copy diagnostic info"
   }
 }

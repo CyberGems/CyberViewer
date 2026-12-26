@@ -369,11 +369,11 @@
     "menu_view": "Visualizza",
     "menu_go": "Navigazione",
     "menu_help": "Aiuto",
-    "menu_help_pin": "Mantieni visibile nell’area di notifica",
-    "menu_help_docs": "Documentazione / Wiki",
-    "menu_help_faq": "Domande frequenti",
+    "menu_help_pin": "Mantieni visibile nell’area di notifica...",
+    "menu_help_docs": "Documentazione online",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Registro delle modifiche",
-    "menu_help_website": "Sito web",
+    "menu_help_website": "Sito ufficiale",
     "menu_help_donate": "Dona",
     "menu_open": "Apri immagini, video o audio",
     "menu_open_folder": "Apri cartella",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Copie in background secondo la pianificazione scelta.",
     "cfg_backup_section_desc": "Sposta la configurazione tra computer.",
     "cfg_data_section_desc": "Dove vivono i tuoi dati, con i controlli di cache e cronologia.",
-    "cfg_recovery_section_desc": "Ricomincia dai valori predefiniti."
+    "cfg_recovery_section_desc": "Ricomincia dai valori predefiniti.",
+    "menu_help_shortcuts": "Scorciatoie da tastiera",
+    "menu_help_report_issue": "Segnala un problema",
+    "menu_help_check_updates": "Cerca aggiornamenti...",
+    "menu_help_about": "Informazioni su CyberViewer..."
   },
   "menu": {
     "file": "File",
@@ -1117,11 +1121,11 @@
     "help": "Aiuto",
     "suite": "Altro da CyberGems",
     "quit": "Esci",
-    "pin": "Fissa l’icona alla barra delle applicazioni...",
+    "pin": "Mantieni visibile nell’area di notifica...",
     "shortcuts": "Scorciatoie da tastiera",
-    "docs": "Documentazione (Wiki)",
+    "docs": "Documentazione online",
     "star": "Aggiungi una stella su GitHub",
-    "faq": "Domande frequenti",
+    "faq": "FAQ",
     "changelog": "Registro delle modifiche",
     "website": "Sito ufficiale",
     "donate": "Dona",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Ho capito",
     "pinTipOpenSettings": "Apri Impostazioni di Windows",
     "pinTipClose": "Chiudi",
-    "pinTipOpenError": "Impossibile aprire le impostazioni delle icone dell'area di notifica."
+    "pinTipOpenError": "Impossibile aprire le impostazioni delle icone dell'area di notifica.",
+    "reportIssue": "Segnala un problema",
+    "copyDiagnostics": "Copia informazioni diagnostiche"
   }
 }

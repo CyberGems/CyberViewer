@@ -269,7 +269,8 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.equal(uiI18n.en.about_diagnostics_copied, 'Diagnostic info copied');
     assert.equal(uiI18n.es.about_diagnostics_copied, 'Info de diagnóstico copiada');
     // main-process handler + preload bridge
-    assert.match(mainJs, /ipcMain\.handle\('get-diagnostics', \(\) => \(\{\s*app: app\.getVersion\(\),/);
+    assert.match(mainJs, /function getDiagnosticsSnapshot\(\) \{\s*return \{\s*app: app\.getVersion\(\),/);
+    assert.match(mainJs, /ipcMain\.handle\('get-diagnostics', \(\) => getDiagnosticsSnapshot\(\)\)/);
     assert.match(mainJs, /electron: process\.versions\.electron,/);
     assert.match(mainJs, /osRelease: os\.release\(\),/);
     assert.match(mainJs, /portable: isPortableBuild\(\)/);

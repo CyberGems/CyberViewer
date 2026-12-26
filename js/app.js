@@ -456,7 +456,8 @@ const TITLEBAR_HELP_URLS = Object.freeze({
   github: 'https://github.com/CyberGems/CyberViewer',
   docs: 'https://github.com/CyberGems/CyberViewer/wiki',
   faq: 'https://github.com/CyberGems/CyberViewer/wiki/FAQ',
-  changelog: 'https://github.com/CyberGems/CyberViewer/releases',
+  changelog: 'https://github.com/CyberGems/CyberViewer/blob/main/CHANGELOG.md',
+  issues: 'https://github.com/CyberGems/CyberViewer/issues',
   website: 'https://cybergems.org',
   donate: 'https://github.com/CyberGems/CyberViewer#%EF%B8%8F-donate'
 });
@@ -479,9 +480,10 @@ function openTitlebarHelpLink(destination) {
 const MENU_ICON_BY_I18N = {
   menu_file: 'file', menu_edit: 'edit', menu_view: 'eye', menu_go: 'compass',
   github_star: 'star', menu_help: 'help-circle', menu_help_pin: 'pin', menu_help_docs: 'book-open',
-  menu_help_faq: 'help-circle', menu_help_changelog: 'tag', menu_help_website: 'globe',
-  menu_help_donate: 'heart', menu_prefs: 'gear', menu_about: 'info',
-  menu_updates: 'download',
+  menu_help_faq: 'help-circle', menu_help_changelog: 'tag', menu_help_website: 'gem',
+  menu_help_shortcuts: 'keyboard', menu_help_report_issue: 'bug', about_copy_diagnostics: 'clipboard-copy',
+  menu_help_donate: 'heart', menu_prefs: 'gear', menu_about: 'info', menu_help_about: 'info',
+  menu_updates: 'download', menu_help_check_updates: 'download',
   menu_open: 'image', menu_open_folder: 'folder', menu_recent: 'clock', youtube_open: 'play',
   menu_recent_folders: 'folder', menu_paste: 'clipboard', menu_close_image: 'close',
   tabs_reopen: 'restore',
@@ -13319,6 +13321,11 @@ $('btn-config').addEventListener('click', openConfig);
       case 'preferences':    $('btn-config').click(); break;
       case 'show-tray-pin-reminder':
         if (isCloseToTrayEnabled()) openTrayPinReminder();
+        break;
+      case 'help-shortcuts':  setShortcutsPopoverOpen(true); break;
+      case 'help-report-issue': openTitlebarHelpLink('issues'); break;
+      case 'help-copy-diagnostics':
+        if (isElectron) void window.electronAPI.copyDiagnostics?.().catch(console.error);
         break;
       case 'help-star':       if (isElectron) void window.electronAPI.starRepository().catch(console.error); else openTitlebarHelpLink('github'); break;
       case 'help-docs':       openTitlebarHelpLink('docs'); break;

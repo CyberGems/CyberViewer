@@ -16,6 +16,8 @@ const ICONS = {
   quit: '<svg viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M8 3h8l-1 5 3 3v2H6v-2l3-3z"/><path d="M12 13v8"/></svg>',
   keyboard: '<svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M14 9.5h.01M17.5 9.5h.01M6.5 13h.01M10 13h.01M14 13h.01M17.5 13h.01M8.5 15.5h7"/></svg>',
+  bug: '<svg viewBox="0 0 24 24"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>',
+  clipboardCopy: '<svg viewBox="0 0 24 24"><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M16 4h2a2 2 0 0 1 2 2v4"/><path d="M21 14H11"/><path d="m15 10-4 4 4 4"/></svg>',
   book: '<svg viewBox="0 0 24 24"><path d="M3 4.5A2.5 2.5 0 0 1 5.5 2H11v18H5.5A2.5 2.5 0 0 0 3 22.5z"/><path d="M21 4.5A2.5 2.5 0 0 0 18.5 2H13v18h5.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg>',
   faq: '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
   tag: '<svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
@@ -510,19 +512,21 @@ function renderHelpView() {
   const group = document.createElement('div');
   group.className = 'group group-bottom';
   group.replaceChildren(
-    makeItem({ action: 'help-star', icon: 'star', label: t('star') }),
-    makeSeparator(),
-    makeItem({ action: 'help-pin', icon: 'pin', label: t('pin') }),
     makeItem({ action: 'help-shortcuts', icon: 'keyboard', label: t('shortcuts') }),
-    makeSeparator(),
     makeItem({ action: 'help-docs', icon: 'book', label: t('docs') }),
     makeItem({ action: 'help-faq', icon: 'faq', label: t('faq') }),
     makeItem({ action: 'help-changelog', icon: 'tag', label: t('changelog') }),
+    makeItem({ action: 'help-report-issue', icon: 'bug', label: t('reportIssue') }),
+    makeItem({ action: 'help-copy-diagnostics', icon: 'clipboardCopy', label: t('copyDiagnostics') }),
+    makeSeparator(),
+    makeItem({ action: 'help-star', icon: 'star', label: t('star') }),
     makeItem({ action: 'help-website', icon: 'diamond', label: t('website') }),
     makeItem({ action: 'help-donate', icon: 'heart', label: t('donate'), donate: true }),
     makeSeparator(),
-    makeItem({ action: 'about-modal', icon: 'about', label: t('about') }),
-    makeItem({ action: 'check-updates', icon: 'update', label: t('updates') })
+    makeItem({ action: 'help-pin', icon: 'pin', label: t('pin') }),
+    makeSeparator(),
+    makeItem({ action: 'check-updates', icon: 'update', label: t('updates') }),
+    makeItem({ action: 'about-modal', icon: 'about', label: t('about') })
   );
   flyoutHelpEl.replaceChildren(group);
 }

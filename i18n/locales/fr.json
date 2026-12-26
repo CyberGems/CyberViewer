@@ -369,11 +369,11 @@
     "menu_view": "Affichage",
     "menu_go": "Navigation",
     "menu_help": "Aide",
-    "menu_help_pin": "Garder visible dans la zone de notification",
-    "menu_help_docs": "Documentation / Wiki",
-    "menu_help_faq": "Questions fréquentes",
+    "menu_help_pin": "Garder visible dans la zone de notification...",
+    "menu_help_docs": "Documentation en ligne",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Journal des modifications",
-    "menu_help_website": "Site web",
+    "menu_help_website": "Site officiel",
     "menu_help_donate": "Faire un don",
     "menu_open": "Ouvrir des images, vidéos ou de l’audio",
     "menu_open_folder": "Ouvrir un dossier",
@@ -1063,7 +1063,11 @@
     "cfg_autobackup_section_desc": "Copies en arrière-plan selon le calendrier choisi.",
     "cfg_backup_section_desc": "Transférez votre configuration d’un poste à l’autre.",
     "cfg_data_section_desc": "Où vivent vos données, plus les réglages du cache et de l’historique.",
-    "cfg_recovery_section_desc": "Repartez des valeurs d’origine."
+    "cfg_recovery_section_desc": "Repartez des valeurs d’origine.",
+    "menu_help_shortcuts": "Raccourcis clavier",
+    "menu_help_report_issue": "Signaler un problème",
+    "menu_help_check_updates": "Rechercher des mises à jour...",
+    "menu_help_about": "À propos de CyberViewer..."
   },
   "menu": {
     "file": "Fichier",
@@ -1117,11 +1121,11 @@
     "help": "Aide",
     "suite": "Plus de CyberGems",
     "quit": "Quitter",
-    "pin": "Épingler l’icône à la barre des tâches...",
+    "pin": "Garder visible dans la zone de notification...",
     "shortcuts": "Raccourcis clavier",
-    "docs": "Documentation (Wiki)",
+    "docs": "Documentation en ligne",
     "star": "Mettre une étoile sur GitHub",
-    "faq": "Questions fréquentes",
+    "faq": "FAQ",
     "changelog": "Journal des modifications",
     "website": "Site officiel",
     "donate": "Faire un don",
@@ -1137,6 +1141,8 @@
     "pinTipGotIt": "Compris",
     "pinTipOpenSettings": "Ouvrir les paramètres Windows",
     "pinTipClose": "Fermer",
-    "pinTipOpenError": "Impossible d'ouvrir les paramètres des icônes de notification."
+    "pinTipOpenError": "Impossible d'ouvrir les paramètres des icônes de notification.",
+    "reportIssue": "Signaler un problème",
+    "copyDiagnostics": "Copier les informations de diagnostic"
   }
 }
