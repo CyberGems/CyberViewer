@@ -109,7 +109,26 @@ describe('Settings search behavior guards', () => {
     assert.match(app, /openModal\('modal-config'\);[\s\S]*?focusConfigSearch\(\{ select: false \}\)/);
     assert.match(app, /e\.key\.toLowerCase\(\) === 'f'[\s\S]*?topModal\(\) === \$\('modal-config'\)[\s\S]*?!isConfigHotkeyCapturing\(\)[\s\S]*?focusConfigSearch\(\)/);
     assert.match(app, /if \(\$\('modal-config'\)\?\.classList\.contains\('active'\) && topModal\(\) === \$\('modal-config'\) &&[\s\S]*?configSearchHasQuery\(\)[\s\S]*?clearConfigSearch\(\);/);
-    assert.match(app, /if \(e\.target === \$\('cfg-search'\)\) return;[\s\S]*?closeModal\('modal-config'\)/);
+    assert.match(app, /configSearchHasQuery\(\) && !isConfigHotkeyCapturing\(\)\)[\s\S]*?clearConfigSearch\(\);[\s\S]*?closeModal\('modal-config'\);/);
+  });
+
+  it('gives the settings tabs one roving tab stop and labels each panel by its tab', () => {
+    const config = configMarkup();
+    assert.match(config, /id="config-tab-btn-general"[^>]*data-config-tab="general"[^>]*aria-controls="config-tab-general"[^>]*tabindex="0"/);
+    for (const id of ['appearance', 'interface', 'slideshow', 'system', 'backup']) {
+      assert.match(config, new RegExp(`id="config-tab-btn-${id}"[^>]*tabindex="-1"`));
+    }
+    for (const id of ['general', 'appearance', 'interface', 'slideshow', 'system', 'backup']) {
+      assert.match(config, new RegExp(`id="config-tab-${id}"[^>]*aria-labelledby="config-tab-btn-${id}"`));
+    }
+    assert.match(app, /btn\.setAttribute\('aria-selected', active \? 'true' : 'false'\);\s*btn\.tabIndex = active \? 0 : -1;/);
+  });
+
+  it('reveals clipped settings tabs on hover with the suite tab contract', () => {
+    assert.match(app, /function bindConfigNavHoverReveal\(\)/);
+    assert.match(app, /computeClippedTabScrollDelta\(\s*button\.getBoundingClientRect\(\),\s*list\.getBoundingClientRect\(\)\s*\)/);
+    assert.match(app, /TAB_HOVER_REVEAL_MS/);
+    assert.match(app, /prefers-reduced-motion: reduce/);
   });
 
   it('uses the shared editable context menu for the search input', () => {

@@ -1651,27 +1651,27 @@
           </div>
           <div id="cfg-search-status" class="config-search-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>
           <div class="config-nav-items" role="tablist" aria-label="Configuration tabs" data-i18n-aria="aria_config_tabs">
-            <button type="button" class="config-nav-btn active" data-config-tab="general" role="tab" aria-selected="true" aria-controls="config-tab-general">
+            <button type="button" class="config-nav-btn active" id="config-tab-btn-general" data-config-tab="general" role="tab" aria-selected="true" aria-controls="config-tab-general" tabindex="0">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></span>
               <span data-i18n="settings_nav_general">General</span>
             </button>
-            <button type="button" class="config-nav-btn" data-config-tab="appearance" role="tab" aria-selected="false" aria-controls="config-tab-appearance">
+            <button type="button" class="config-nav-btn" id="config-tab-btn-appearance" data-config-tab="appearance" role="tab" aria-selected="false" aria-controls="config-tab-appearance" tabindex="-1">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg></span>
               <span data-i18n="settings_nav_appearance">Apariencia</span>
             </button>
-            <button type="button" class="config-nav-btn" data-config-tab="interface" role="tab" aria-selected="false" aria-controls="config-tab-interface">
+            <button type="button" class="config-nav-btn" id="config-tab-btn-interface" data-config-tab="interface" role="tab" aria-selected="false" aria-controls="config-tab-interface" tabindex="-1">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></span>
               <span data-i18n="settings_nav_interface">Interfaz</span>
             </button>
-            <button type="button" class="config-nav-btn" data-config-tab="slideshow" role="tab" aria-selected="false" aria-controls="config-tab-slideshow">
+            <button type="button" class="config-nav-btn" id="config-tab-btn-slideshow" data-config-tab="slideshow" role="tab" aria-selected="false" aria-controls="config-tab-slideshow" tabindex="-1">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 9l6 3-6 3z"/></svg></span>
               <span data-i18n="settings_nav_slideshow">Presentación</span>
             </button>
-            <button type="button" class="config-nav-btn" data-config-tab="system" role="tab" aria-selected="false" aria-controls="config-tab-system">
+            <button type="button" class="config-nav-btn" id="config-tab-btn-system" data-config-tab="system" role="tab" aria-selected="false" aria-controls="config-tab-system" tabindex="-1">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8z"/></svg></span>
               <span data-i18n="settings_nav_system">Sistema</span>
             </button>
-            <button type="button" class="config-nav-btn" data-config-tab="backup" role="tab" aria-selected="false" aria-controls="config-tab-backup">
+            <button type="button" class="config-nav-btn" id="config-tab-btn-backup" data-config-tab="backup" role="tab" aria-selected="false" aria-controls="config-tab-backup" tabindex="-1">
               <span class="config-nav-svg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8 7h8"/><path d="M8 11h8"/></svg></span>
               <span data-i18n="settings_nav_backup">Backup &amp; Data</span>
             </button>
@@ -1687,8 +1687,7 @@
               </div>
             </div>
             <button type="button" class="config-nav-close" data-close-modal="modal-config">
-              <span data-i18n="config_close">Cerrar</span>
-              <span class="btn-key-hint" aria-hidden="true"><svg class="btn-enter-icon config-close-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v7a3 3 0 0 1-3 3H4m0 0l5-5m-5 5l5 5"/></svg></span>
+              <span data-i18n="config_close">Cerrar</span><span class="btn-key-hint">Esc</span>
             </button>
           </div>
         </aside>
@@ -1698,7 +1697,7 @@
             <svg class="config-search-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8.5 11h5"/></svg>
             <p data-i18n="cfg_search_empty">No settings match your search.</p>
           </div>
-          <section class="config-tab-panel active" id="config-tab-general" data-config-panel="general" role="tabpanel">
+          <section class="config-tab-panel active" id="config-tab-general" data-config-panel="general" role="tabpanel" aria-labelledby="config-tab-btn-general">
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg></div>
               <div>
@@ -1767,7 +1766,7 @@
             </div>
           </section>
 
-          <section class="config-tab-panel" id="config-tab-appearance" data-config-panel="appearance" role="tabpanel" hidden>
+          <section class="config-tab-panel" id="config-tab-appearance" data-config-panel="appearance" role="tabpanel" aria-labelledby="config-tab-btn-appearance" hidden>
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg></div>
               <div>
@@ -1849,7 +1848,7 @@
             </div>
           </section>
 
-          <section class="config-tab-panel" id="config-tab-interface" data-config-panel="interface" role="tabpanel" hidden>
+          <section class="config-tab-panel" id="config-tab-interface" data-config-panel="interface" role="tabpanel" aria-labelledby="config-tab-btn-interface" hidden>
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
               <div>
@@ -2089,7 +2088,7 @@
             </div>
           </section>
 
-          <section class="config-tab-panel" id="config-tab-slideshow" data-config-panel="slideshow" role="tabpanel" hidden>
+          <section class="config-tab-panel" id="config-tab-slideshow" data-config-panel="slideshow" role="tabpanel" aria-labelledby="config-tab-btn-slideshow" hidden>
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 9l6 3-6 3z"/></svg></div>
               <div>
@@ -2133,7 +2132,7 @@
             </div>
           </section>
 
-          <section class="config-tab-panel" id="config-tab-system" data-config-panel="system" role="tabpanel" hidden>
+          <section class="config-tab-panel" id="config-tab-system" data-config-panel="system" role="tabpanel" aria-labelledby="config-tab-btn-system" hidden>
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8z"/></svg></div>
               <div>
@@ -2243,7 +2242,7 @@
             </div>
           </section>
 
-          <section class="config-tab-panel" id="config-tab-backup" data-config-panel="backup" role="tabpanel" hidden>
+          <section class="config-tab-panel" id="config-tab-backup" data-config-panel="backup" role="tabpanel" aria-labelledby="config-tab-btn-backup" hidden>
             <div class="config-section config-tab-intro">
               <div class="config-tab-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8 7h8"/><path d="M8 11h8"/></svg></div>
               <div>
@@ -2391,7 +2390,7 @@
         </div>
       </div>
     </div>
-    <button type="button" class="config-brand-footer" id="config-brand-about" data-i18n-title="about" data-i18n-aria="about" aria-label="Acerca de">
+    <button type="button" class="config-brand-footer" id="config-brand-about" data-i18n-title="config_about_tooltip" data-i18n-aria="about" aria-label="Acerca de">
       <div class="config-brand-line">
         <svg class="config-brand-icon" viewBox="0 0 12118 12116" width="16" height="16" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true">
           <defs>

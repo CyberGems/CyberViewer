@@ -718,6 +718,7 @@
     "cfg_iface_group_tabs": "Schede e pagina iniziale",
     "cfg_iface_group_viewer": "Visualizzatore e schermo intero",
     "cfg_iface_group_controls": "Mouse e controlli",
+    "config_about_tooltip": "Informazioni su CyberViewer...",
     "config_close": "Chiudi",
     "config_autosave": "Salvataggio automatico",
     "config_autosave_saved": "Salvato",

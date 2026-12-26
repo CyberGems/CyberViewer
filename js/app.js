@@ -7914,17 +7914,6 @@ document.addEventListener('keydown', e => {
     return;
   }
 
-  // The config panel's footer presents Enter as its close action. A focused
-  // control keeps Enter for itself, so buttons and cards still activate.
-  if (e.key === 'Enter' && $('modal-config').classList.contains('active')) {
-    if (e.target === $('cfg-search')) return;
-    const focused = e.target instanceof HTMLElement ? e.target : null;
-    if (focused && focused.closest('button, a[href], input, select, textarea, [role="radio"], [role="switch"], [role="tab"], [role="combobox"], [contenteditable="true"]')) return;
-    closeModal('modal-config');
-    e.preventDefault();
-    return;
-  }
-
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's' &&
       $('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
     e.preventDefault();
@@ -10785,6 +10774,7 @@ function setActiveConfigTab(tabId) {
     const active = btn.dataset.configTab === id;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    btn.tabIndex = active ? 0 : -1;
   });
   document.querySelectorAll('#modal-config [data-config-panel]').forEach(panel => {
     const active = panel.dataset.configPanel === id;
@@ -10807,6 +10797,64 @@ document.querySelectorAll('#modal-config [data-config-tab]').forEach(btn => {
     if (content) content.scrollTop = configScrollByTab[tabId] || 0;
   });
 });
+
+// Narrow layouts turn the Settings navigation into a horizontal strip. A
+// clipped tab reveals itself on hover following the suite tab contract
+// (SUITE-TABS.md): 140 ms delay, 4 px padding, 1 px tolerance, cancel on
+// leave or manual scroll, and an anti-ping-pong latch until 3 px of movement.
+(function bindConfigNavHoverReveal() {
+  const list = $('modal-config')?.querySelector('.config-nav-items');
+  if (!list || !window.CVTabs) return;
+  const { computeClippedTabScrollDelta, TAB_HOVER_REVEAL_MS } = window.CVTabs;
+  let revealTimer = null;
+  let suppressUntilMove = false;
+  let origin = null;
+  const clearRevealTimer = () => {
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+  };
+  const isHorizontalOverflow = () => list.scrollWidth > list.clientWidth + 1;
+  const cancel = () => {
+    clearRevealTimer();
+    suppressUntilMove = false;
+    origin = null;
+  };
+
+  list.addEventListener('pointerover', event => {
+    const button = event.target.closest?.('.config-nav-btn');
+    if (!button || !list.contains(button)) return;
+    clearRevealTimer();
+    if (!isHorizontalOverflow() || suppressUntilMove) return;
+    const pointerPos = { x: event.clientX, y: event.clientY };
+    revealTimer = setTimeout(() => {
+      revealTimer = null;
+      if (!button.isConnected || !button.matches(':hover') || suppressUntilMove || !isHorizontalOverflow()) return;
+      const delta = computeClippedTabScrollDelta(
+        button.getBoundingClientRect(),
+        list.getBoundingClientRect()
+      );
+      if (!delta) return;
+      suppressUntilMove = true;
+      origin = pointerPos;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (typeof list.scrollBy === 'function') {
+        list.scrollBy({ left: delta, behavior: reduced ? 'auto' : 'smooth' });
+      } else {
+        list.scrollLeft += delta;
+      }
+    }, TAB_HOVER_REVEAL_MS);
+  });
+  list.addEventListener('pointermove', event => {
+    if (!suppressUntilMove) return;
+    if (!origin || Math.abs(event.clientX - origin.x) >= 3 || Math.abs(event.clientY - origin.y) >= 3) {
+      suppressUntilMove = false;
+      origin = null;
+    }
+  });
+  list.addEventListener('pointerleave', cancel);
+  list.addEventListener('scroll', clearRevealTimer, { passive: true });
+  list.addEventListener('wheel', clearRevealTimer, { passive: true });
+  list.addEventListener('pointerdown', clearRevealTimer);
+})();
 
 const configContentScroller = $('modal-config')?.querySelector('.config-content');
 if (configContentScroller) {

@@ -718,6 +718,7 @@
     "cfg_iface_group_tabs": "Tabs & start page",
     "cfg_iface_group_viewer": "Viewer & full screen",
     "cfg_iface_group_controls": "Mouse & controls",
+    "config_about_tooltip": "About CyberViewer...",
     "config_close": "Close",
     "config_autosave": "Autosave",
     "config_autosave_saved": "Saved",
