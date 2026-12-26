@@ -65,14 +65,16 @@ describe('Backup & Data settings tab', () => {
 });
 
 describe('Configuration panel presentation', () => {
-  it('closes with Enter and exposes About through the compact CyberViewer footer', () => {
+  it('closes with Escape and exposes About through the compact CyberViewer footer', () => {
     const config = configMarkup();
+    assert.match(config, /id="config-brand-about"[^>]*data-i18n-title="config_about_tooltip"/);
     assert.match(config, /id="config-brand-about"[^>]*data-i18n-aria="about"/);
     assert.match(config, /id="config-brand-version"/);
     assert.match(css, /#modal-config \.config-brand-footer\s*\{[\s\S]*?border-top:/);
     assert.match(css, /\.config-brand-footer:hover/);
-    assert.match(appJs, /e\.key === 'Enter' && \$\('modal-config'\)\.classList\.contains\('active'\)/);
-    assert.match(appJs, /closeModal\('modal-config'\);/);
+    assert.match(config, /class="config-nav-close"[^>]*>[\s\S]*?<span class="btn-key-hint">Esc<\/span>/);
+    assert.match(appJs, /if \(e\.key === 'Escape'[\s\S]*?closeModal\('modal-config'\);/);
+    assert.doesNotMatch(appJs, /e\.key === 'Enter' && \$\('modal-config'\)\.classList\.contains\('active'\)/);
     assert.match(appJs, /configBrandAbout\.addEventListener\('click'[\s\S]*?window\.openAbout/);
   });
 

@@ -718,6 +718,7 @@
     "cfg_iface_group_tabs": "Onglets et page d’accueil",
     "cfg_iface_group_viewer": "Visionneuse et plein écran",
     "cfg_iface_group_controls": "Souris et contrôles",
+    "config_about_tooltip": "À propos de CyberViewer...",
     "config_close": "Fermer",
     "config_autosave": "Enregistrement automatique",
     "config_autosave_saved": "Enregistré",

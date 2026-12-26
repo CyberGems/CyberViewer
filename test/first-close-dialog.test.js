@@ -120,7 +120,7 @@ describe('modal hotkey badges audit', () => {
       [/class="top-btn btn-cancel[^"]*" data-close-modal="modal-resize"/, escChip],
       [/id="btn-confirm-adjust"/, enterChip],
       [/class="top-btn btn-cancel[^"]*" data-close-modal="modal-adjust"/, escChip],
-      [/class="config-nav-close"/, '<span class="btn-key-hint" aria-hidden="true"><svg class="btn-enter-icon config-close-enter"'],
+      [/class="config-nav-close"/, escChip],
       [/id="btn-crop-confirm"/, enterChip],
       [/id="btn-crop-cancel"/, escChip]
     ];

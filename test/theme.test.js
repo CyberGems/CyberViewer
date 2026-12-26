@@ -441,7 +441,7 @@ describe('Settings save footer', () => {
     assert.match(rule[1], /rgba\(var\(--cyber-accent-rgb\), 0\.1\)/);
     assert.match(rule[1], /border-color: rgba\(var\(--cyber-accent-rgb\), 0\.45\)/);
     assert.doesNotMatch(rule[1], /--cyber-accent2/);
-    const glyph = css.match(/#modal-config \.config-nav-close:hover \.config-close-enter,\s*#modal-config \.config-nav-close:focus-visible \.config-close-enter \{([^}]*)\}/);
+    const glyph = css.match(/#modal-config \.config-nav-close:hover \.btn-key-hint,\s*#modal-config \.config-nav-close:focus-visible \.btn-key-hint \{([^}]*)\}/);
     assert.ok(glyph && /color: var\(--cyber-accent-ink\);/.test(glyph[1]));
   });
 });
