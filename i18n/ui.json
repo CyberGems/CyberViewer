@@ -2140,10 +2140,10 @@
     "menu_help_about": "Acerca de CyberViewer..."
   },
   "de": {
-    "github_star": "Auf GitHub mit Stern bewerten",
-    "github_star_busy": "Wird bewertet…",
-    "github_star_starred": "Bewertet, vielen Dank",
-    "github_star_opened": "Schließen Sie die Bewertung auf GitHub ab",
+    "github_star": "Auf GitHub mit Stern markieren",
+    "github_star_busy": "Wird markiert…",
+    "github_star_starred": "Markiert, vielen Dank",
+    "github_star_opened": "Schließen Sie die Markierung auf GitHub ab",
     "github_star_error": "GitHub konnte nicht geöffnet werden. Erneut versuchen",
     "tabs_label": "Offene Datei-Tabs",
     "tabs_also_open": "Tab duplizieren",
@@ -2511,7 +2511,7 @@
     "menu_help": "Hilfe",
     "menu_help_pin": "Im Infobereich sichtbar halten...",
     "menu_help_docs": "Online-Dokumentation",
-    "menu_help_faq": "Häufige Fragen",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Änderungsprotokoll",
     "menu_help_website": "Offizielle Website",
     "menu_help_donate": "Spenden",
@@ -3207,10 +3207,10 @@
     "menu_help_shortcuts": "Tastaturkürzel",
     "menu_help_report_issue": "Ein Problem melden",
     "menu_help_check_updates": "Nach Updates suchen...",
-    "menu_help_about": "Info zu CyberViewer..."
+    "menu_help_about": "Über CyberViewer..."
   },
   "fr": {
-    "github_star": "Mettre une étoile sur GitHub",
+    "github_star": "Ajouter une étoile sur GitHub",
     "github_star_busy": "Ajout de l’étoile…",
     "github_star_starred": "Étoile ajoutée, merci",
     "github_star_opened": "Terminez l’ajout de l’étoile sur GitHub",
@@ -4649,10 +4649,10 @@
     "menu_view": "Visualizza",
     "menu_go": "Navigazione",
     "menu_help": "Aiuto",
-    "menu_help_pin": "Mantieni visibile nell’area di notifica...",
+    "menu_help_pin": "Mantieni visibile nell'area di notifica...",
     "menu_help_docs": "Documentazione online",
     "menu_help_faq": "FAQ",
-    "menu_help_changelog": "Registro delle modifiche",
+    "menu_help_changelog": "Registro modifiche",
     "menu_help_website": "Sito ufficiale",
     "menu_help_donate": "Dona",
     "menu_open": "Apri immagini, video o audio",
@@ -5346,7 +5346,7 @@
     "cfg_recovery_section_desc": "Ricomincia dai valori predefiniti.",
     "menu_help_shortcuts": "Scorciatoie da tastiera",
     "menu_help_report_issue": "Segnala un problema",
-    "menu_help_check_updates": "Cerca aggiornamenti...",
+    "menu_help_check_updates": "Controlla aggiornamenti...",
     "menu_help_about": "Informazioni su CyberViewer..."
   },
   "pt": {
@@ -5719,9 +5719,9 @@
     "menu_view": "Exibir",
     "menu_go": "Navegação",
     "menu_help": "Ajuda",
-    "menu_help_pin": "Manter visível na bandeja...",
+    "menu_help_pin": "Manter visível na bandeja do sistema...",
     "menu_help_docs": "Documentação online",
-    "menu_help_faq": "FAQ",
+    "menu_help_faq": "Perguntas frequentes",
     "menu_help_changelog": "Registro de alterações",
     "menu_help_website": "Site oficial",
     "menu_help_donate": "Doar",
@@ -6416,7 +6416,7 @@
     "cfg_recovery_section_desc": "Recomece com os padrões de fábrica.",
     "menu_help_shortcuts": "Atalhos de teclado",
     "menu_help_report_issue": "Relatar um problema",
-    "menu_help_check_updates": "Procurar atualizações...",
+    "menu_help_check_updates": "Verificar atualizações...",
     "menu_help_about": "Sobre o CyberViewer..."
   }
 }

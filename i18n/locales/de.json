@@ -1,9 +1,9 @@
 {
   "ui": {
-    "github_star": "Auf GitHub mit Stern bewerten",
-    "github_star_busy": "Wird bewertet…",
-    "github_star_starred": "Bewertet, vielen Dank",
-    "github_star_opened": "Schließen Sie die Bewertung auf GitHub ab",
+    "github_star": "Auf GitHub mit Stern markieren",
+    "github_star_busy": "Wird markiert…",
+    "github_star_starred": "Markiert, vielen Dank",
+    "github_star_opened": "Schließen Sie die Markierung auf GitHub ab",
     "github_star_error": "GitHub konnte nicht geöffnet werden. Erneut versuchen",
     "tabs_label": "Offene Datei-Tabs",
     "tabs_also_open": "Tab duplizieren",
@@ -371,7 +371,7 @@
     "menu_help": "Hilfe",
     "menu_help_pin": "Im Infobereich sichtbar halten...",
     "menu_help_docs": "Online-Dokumentation",
-    "menu_help_faq": "Häufige Fragen",
+    "menu_help_faq": "FAQ",
     "menu_help_changelog": "Änderungsprotokoll",
     "menu_help_website": "Offizielle Website",
     "menu_help_donate": "Spenden",
@@ -1067,7 +1067,7 @@
     "menu_help_shortcuts": "Tastaturkürzel",
     "menu_help_report_issue": "Ein Problem melden",
     "menu_help_check_updates": "Nach Updates suchen...",
-    "menu_help_about": "Info zu CyberViewer..."
+    "menu_help_about": "Über CyberViewer..."
   },
   "menu": {
     "file": "Datei",
@@ -1124,12 +1124,12 @@
     "pin": "Im Infobereich sichtbar halten...",
     "shortcuts": "Tastaturkürzel",
     "docs": "Online-Dokumentation",
-    "star": "Auf GitHub mit Stern bewerten",
-    "faq": "Häufige Fragen",
+    "star": "Auf GitHub mit Stern markieren",
+    "faq": "FAQ",
     "changelog": "Änderungsprotokoll",
     "website": "Offizielle Website",
     "donate": "Spenden",
-    "about": "Info zu CyberViewer...",
+    "about": "Über CyberViewer...",
     "updates": "Nach Updates suchen...",
     "viewAllSuite": "Weitere Details online...",
     "viewAllRecents_one": "Alle anzeigen ({count})",

@@ -1,6 +1,6 @@
 {
   "ui": {
-    "github_star": "Mettre une étoile sur GitHub",
+    "github_star": "Ajouter une étoile sur GitHub",
     "github_star_busy": "Ajout de l’étoile…",
     "github_star_starred": "Étoile ajoutée, merci",
     "github_star_opened": "Terminez l’ajout de l’étoile sur GitHub",
@@ -1124,7 +1124,7 @@
     "pin": "Garder visible dans la zone de notification...",
     "shortcuts": "Raccourcis clavier",
     "docs": "Documentation en ligne",
-    "star": "Mettre une étoile sur GitHub",
+    "star": "Ajouter une étoile sur GitHub",
     "faq": "FAQ",
     "changelog": "Journal des modifications",
     "website": "Site officiel",
