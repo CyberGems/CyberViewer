@@ -226,5 +226,5 @@ window.CVConfigSelects = (() => {
   window.addEventListener('resize', () => {
     if (opened) { updateScrollButtons(); position(opened.trigger, opened.menu); }
   });
-  return { close, sync: syncAll, enhance };
+  return { close, sync: syncAll, enhance, isOpen: () => !!opened };
 })();

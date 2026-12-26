@@ -7827,6 +7827,12 @@ document.addEventListener('keydown', e => {
       hideCustomContextMenu(true);
       return;
     }
+    // A styled select popup sits above its dialog: close only the popup.
+    if (window.CVConfigSelects?.isOpen?.()) {
+      e.preventDefault();
+      window.CVConfigSelects.close(true);
+      return;
+    }
     // The tab switcher owns its confirmation state; it closes itself and
     // restores focus to its button.
     if (window.CVWorkspace.closeSwitcher?.()) { e.preventDefault(); return; }
@@ -7877,6 +7883,12 @@ document.addEventListener('keydown', e => {
       e.preventDefault();
       return;
     }
+    // About can open over Settings: Escape closes only About.
+    if ($('about-overlay')?.classList.contains('active')) {
+      window.closeAbout?.();
+      e.preventDefault();
+      return;
+    }
     if ($('modal-properties')?.classList.contains('active') && window.CVMp3TagEditor?.isActive()) {
       if (window.CVMp3TagEditor.isSaving?.()) {
         e.preventDefault();
@@ -7907,8 +7919,6 @@ document.addEventListener('keydown', e => {
     closeModal('modal-print-export');
     closeModal('modal-cyber-confirm');
     closeModal('modal-first-close');
-    const aboutOverlay = $('about-overlay');
-    if (aboutOverlay) aboutOverlay.classList.remove('active');
     refreshModalOpenFlag();
     e.preventDefault();
     return;
@@ -9378,7 +9388,14 @@ document.addEventListener('keydown', (event) => {
   }
 }, true);
 
-function openModal(id) {
+// A focus target only counts if it is attached, enabled and actually rendered:
+// an opener inside a menu that closed meanwhile cannot take focus back.
+function canTakeFocus(node) {
+  if (!(node instanceof HTMLElement) || !node.isConnected || node.disabled) return false;
+  return typeof node.checkVisibility === 'function' ? node.checkVisibility() : node.getClientRects().length > 0;
+}
+
+function openModal(id, { focus = null } = {}) {
   // Dialogs never interrupt playback: media keeps running while any panel is
   // open, and the load/unload paths pause only when files actually change.
   const el = $(id);
@@ -9396,7 +9413,9 @@ function openModal(id) {
       opener: document.activeElement instanceof HTMLElement ? document.activeElement : null
     });
   }
-  const focusable = el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  const focusable = focus instanceof HTMLElement && el.contains(focus)
+    ? focus
+    : el.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
   if (focusable) {
     setTimeout(() => focusable.focus(), 0);
   }
@@ -9409,17 +9428,27 @@ function closeModal(id) {
     adjustState.originalFilter = '';
     adjustState.compareOriginal = false;
   }
+  // A click on the overlay or a programmatic close leaves focus on the body:
+  // treat that as "focus was in the dialog" so the opener gets it back.
+  const active = document.activeElement;
+  const focusWasInside = !active || active === document.body || active === document.documentElement || el.contains(active);
   el.classList.remove('active');
   el.removeAttribute('aria-modal');
   refreshModalOpenFlag();
   const entryIndex = modalStack.findIndex(entry => entry.id === id);
-  if (entryIndex !== -1) {
+  if (entryIndex !== -1 && focusWasInside) {
     const [{ opener }] = modalStack.splice(entryIndex, 1);
-    // Give the dialog back to the element that opened it, unless the user has
-    // already moved focus somewhere else in the meantime.
-    if (opener && opener.isConnected && !opener.disabled && el.contains(document.activeElement)) {
+    // Give the dialog back to the element that opened it. If that opener is
+    // hidden (for example a menu item that closed), Settings falls back to its
+    // title-bar gear so keyboard users never land on the document body.
+    const fallback = id === 'modal-config' ? $('btn-config') : null;
+    if (canTakeFocus(opener)) {
       setTimeout(() => opener.focus({ preventScroll: true }), 0);
+    } else if (canTakeFocus(fallback)) {
+      setTimeout(() => fallback.focus({ preventScroll: true }), 0);
     }
+  } else if (entryIndex !== -1) {
+    modalStack.splice(entryIndex, 1);
   }
   if (id === 'modal-config') {
     resetConfigSearchDom();
@@ -10750,11 +10779,7 @@ function openConfig() {
   window.CVConfigSelects.sync();
   syncConfigBrandVersion();
 
-  openModal('modal-config');
-  setTimeout(() => {
-    const modal = $('modal-config');
-    if (modal && modal.classList.contains('active')) focusConfigSearch({ select: false });
-  }, 0);
+  openModal('modal-config', { focus: configSearchInput() });
 }
 
 function setActiveConfigTab(tabId) {
@@ -12746,7 +12771,12 @@ $('btn-go-end').addEventListener('click', (e) => {
   const ABOUT_IMAGE_FORMATS = window.CVFormats.IMAGE_FORMAT_LABELS;
   const ABOUT_VIDEO_FORMATS = window.CVFormats.VIDEO_FORMAT_LABELS;
 
+  let aboutOpener = null;
+
   async function openAbout() {
+    if (!overlay.classList.contains('active')) {
+      aboutOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
     const t = CVI18n.pack();
     const version = (isElectron && window.electronAPI.getVersion)
       ? await window.electronAPI.getVersion()
@@ -13027,15 +13057,25 @@ $('btn-go-end').addEventListener('click', (e) => {
     syncAboutCheck();
     overlay.classList.add('active');
     refreshModalOpenFlag();
+    const closeBtn = overlay.querySelector('#about-close-btn');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
-  function closeAbout() {
+  function closeAbout(restoreFocus = true) {
+    if (!overlay.classList.contains('active')) return;
     overlay.classList.remove('active');
     refreshModalOpenFlag();
+    const opener = aboutOpener;
+    aboutOpener = null;
+    if (!restoreFocus) return;
+    const fallback = $('btn-about');
+    const target = canTakeFocus(opener) ? opener : (canTakeFocus(fallback) ? fallback : null);
+    if (target) target.focus({ preventScroll: true });
   }
 
   overlay.addEventListener('click', e => { if (e.target === overlay) closeAbout(); });
   window.openAbout = openAbout;
+  window.closeAbout = closeAbout;
   $('btn-about').addEventListener('click', openAbout);
   $('logo-trigger').addEventListener('click', openAbout);
   const titlebarUpdateBtn = $('titlebar-update-btn');
@@ -13306,8 +13346,7 @@ $('btn-config').addEventListener('click', openConfig);
     closeModal('modal-adjust');
     closeModal('modal-properties');
     closeModal('modal-cyber-confirm');
-    const aboutOverlay = $('about-overlay');
-    if (aboutOverlay) aboutOverlay.classList.remove('active');
+    window.closeAbout?.(false);
     refreshModalOpenFlag();
   }
 
