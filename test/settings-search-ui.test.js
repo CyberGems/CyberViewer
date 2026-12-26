@@ -106,7 +106,7 @@ describe('Settings search behavior guards', () => {
 
   it('focuses the search field on open and with Ctrl+F, and layers Escape before closing', () => {
     assert.match(app, /function focusConfigSearch\(\{ select = true \} = \{\}\)[\s\S]*?input\.select\(\)/);
-    assert.match(app, /openModal\('modal-config'\);[\s\S]*?focusConfigSearch\(\{ select: false \}\)/);
+    assert.match(app, /openModal\('modal-config', \{ focus: configSearchInput\(\) \}\);/);
     assert.match(app, /e\.key\.toLowerCase\(\) === 'f'[\s\S]*?topModal\(\) === \$\('modal-config'\)[\s\S]*?!isConfigHotkeyCapturing\(\)[\s\S]*?focusConfigSearch\(\)/);
     assert.match(app, /if \(\$\('modal-config'\)\?\.classList\.contains\('active'\) && topModal\(\) === \$\('modal-config'\) &&[\s\S]*?configSearchHasQuery\(\)[\s\S]*?clearConfigSearch\(\);/);
     assert.match(app, /configSearchHasQuery\(\) && !isConfigHotkeyCapturing\(\)\)[\s\S]*?clearConfigSearch\(\);[\s\S]*?closeModal\('modal-config'\);/);

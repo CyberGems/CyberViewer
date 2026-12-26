@@ -459,4 +459,90 @@ test.describe('keyboard contract', () => {
       fs.rmSync(workspace.root, { recursive: true, force: true });
     }
   });
+
+  test('Settings keyboard: focus on open/close and one Escape layer at a time', async () => {
+    const workspace = createWorkspace();
+    let ctx = null;
+    try {
+      ctx = await launchApp(workspace, { counters: true, settings: SEEDED_SETTINGS });
+      const { page } = ctx;
+      const config = page.locator('#modal-config');
+      const search = page.locator('#cfg-search');
+
+      // Opening Settings lands on the search field.
+      await page.locator('#btn-config').click();
+      await expect(config).toHaveClass(/\bactive\b/);
+      await expect(search).toBeFocused();
+
+      // Roving tab stop: Tab reaches the active tab, arrows switch tabs and
+      // keep focus on the newly active tab.
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#config-tab-btn-general')).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('#config-tab-btn-appearance')).toBeFocused();
+      await expect(page.locator('#config-tab-btn-appearance')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('#config-tab-btn-appearance')).toHaveAttribute('tabindex', '0');
+      await expect(page.locator('#config-tab-btn-general')).toHaveAttribute('tabindex', '-1');
+      await expect(page.locator('#config-tab-appearance')).toBeVisible();
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('#config-tab-btn-general')).toBeFocused();
+      await expect(page.locator('#config-tab-general')).toBeVisible();
+
+      // An open select popup owns Escape: it closes alone and returns focus to
+      // its trigger while Settings stays open.
+      const trigger = page.locator('#cfg-lang + .cfg-select-trigger');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(trigger).toBeFocused();
+      await expect(config).toHaveClass(/\bactive\b/);
+
+      // A confirmation dialog over Settings closes alone and returns focus to
+      // the button that opened it.
+      await page.locator('#modal-config [data-config-tab="backup"]').click();
+      const reset = page.locator('#cfg-reset-factory');
+      await reset.click();
+      await expect(page.locator('#modal-cyber-confirm')).toHaveClass(/\bactive\b/);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#modal-cyber-confirm')).not.toHaveClass(/\bactive\b/);
+      await expect(config).toHaveClass(/\bactive\b/);
+      await expect(reset).toBeFocused();
+
+      // About over Settings closes alone and returns focus to the footer button.
+      const aboutBtn = page.locator('#config-brand-about');
+      await aboutBtn.click();
+      await expect(page.locator('#about-overlay')).toHaveClass(/\bactive\b/);
+      await expect(page.locator('#about-close-btn')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#about-overlay')).not.toHaveClass(/\bactive\b/);
+      await expect(config).toHaveClass(/\bactive\b/);
+      await expect(aboutBtn).toBeFocused();
+
+      // The next Escape closes Settings and returns focus to its gear.
+      await page.keyboard.press('Escape');
+      await expect(config).not.toHaveClass(/\bactive\b/);
+      await expect(page.locator('#btn-config')).toBeFocused();
+
+      // Closing with an overlay click also gives focus back to the opener.
+      await page.locator('#btn-config').click();
+      await expect(search).toBeFocused();
+      await config.click({ position: { x: 12, y: 300 } });
+      await expect(config).not.toHaveClass(/\bactive\b/);
+      await expect(page.locator('#btn-config')).toBeFocused();
+      console.log('[keyboard-e2e] Settings focus, roving tabs and layered Escape worked');
+
+      const pageErrors = ctx.pageErrors;
+      expect(await closeThroughTitleBar(ctx)).toBe(true);
+      ctx = null;
+      expect(pageErrors).toEqual([]);
+    } finally {
+      if (ctx) {
+        await ctx.app.close().catch(() => {});
+        await waitForExit(ctx.pid).catch(() => false);
+      }
+      fs.rmSync(workspace.root, { recursive: true, force: true });
+    }
+  });
 });
