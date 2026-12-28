@@ -1265,7 +1265,10 @@ window.CVWorkspace = (() => {
       lastSession = serialized; saveErrorShown = false;
       return true;
     }).catch(error => {
-      console.error('Unable to save workspace:', error);
+      const detail = error && typeof error === 'object'
+        ? [error.name, error.message, error.stack].filter(Boolean).join('\n') || String(error)
+        : String(error);
+      console.error('Unable to save workspace:', detail);
       if (!saveErrorShown) showToast(text('tabs_session_save_error'), 'error', 5000);
       saveErrorShown = true;
       return false;
