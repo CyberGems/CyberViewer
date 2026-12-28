@@ -760,12 +760,17 @@ test('settings search surface adapts to all three themes', async () => {
       await expect(page.locator('#cfg-search-status')).toBeVisible();
       snapshots[theme] = await page.evaluate(() => {
         const input = window.getComputedStyle(document.getElementById('cfg-search'));
+        const field = window.getComputedStyle(document.querySelector('#modal-config .config-search'));
+        const icon = window.getComputedStyle(document.querySelector('#modal-config .config-search-icon'));
+        const underline = window.getComputedStyle(document.querySelector('#modal-config .config-search .search-underline'));
         const empty = window.getComputedStyle(document.querySelector('#cfg-search-empty p'));
         const status = window.getComputedStyle(document.getElementById('cfg-search-status'));
         return {
           inputColor: input.color,
-          inputBackground: input.backgroundColor,
-          inputBorder: input.borderTopColor,
+          fieldBackground: field.backgroundColor,
+          fieldBorder: field.borderTopColor,
+          iconColor: icon.color,
+          underlinePresent: !!underline.backgroundImage && underline.backgroundImage !== 'none',
           emptyColor: empty.color,
           statusColor: status.color
         };
@@ -773,9 +778,12 @@ test('settings search surface adapts to all three themes', async () => {
       expect(snapshots[theme].inputColor).not.toBe('rgba(0, 0, 0, 0)');
       expect(snapshots[theme].emptyColor).not.toBe('rgba(0, 0, 0, 0)');
       expect(snapshots[theme].statusColor).not.toBe('rgba(0, 0, 0, 0)');
-      expect(snapshots[theme].inputBorder).not.toBe(snapshots[theme].inputBackground);
+      expect(snapshots[theme].fieldBorder).not.toBe(snapshots[theme].fieldBackground);
+      expect(snapshots[theme].iconColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(snapshots[theme].underlinePresent).toBe(true);
     }
-    expect(snapshots.light.inputBackground).not.toBe(snapshots.cyberviewer.inputBackground);
+    expect(snapshots.light.fieldBackground).not.toBe(snapshots.cyberviewer.fieldBackground);
+    expect(snapshots.light.fieldBorder).not.toBe(snapshots.cyberviewer.fieldBorder);
     expect(new Set(Object.values(snapshots).map(s => `${s.inputColor}|${s.emptyColor}`)).size).toBeGreaterThan(1);
     expect(pageErrors).toEqual([]);
   } finally {

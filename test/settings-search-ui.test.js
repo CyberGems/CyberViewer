@@ -41,6 +41,7 @@ describe('Settings search surface', () => {
     assert.ok(statusStart > searchStart && statusStart < navItemsStart, 'result count stays pinned under the field');
     assert.match(config, /<input type="search" id="cfg-search" class="config-search-input" placeholder="Search settings…" data-i18n-placeholder="cfg_search_placeholder" data-i18n-aria="cfg_search_placeholder" aria-label="Search settings…"/);
     assert.match(config, /id="cfg-search-clear"[^>]*data-i18n-aria="cfg_search_clear"[^>]*aria-label="Clear search" hidden/);
+    assert.match(config, /id="cfg-search-clear"[\s\S]*?<span class="search-underline" aria-hidden="true"><\/span>\s*<\/div>/);
     assert.match(config, /id="cfg-search-status"[^>]*role="status"[^>]*aria-live="polite"[^>]*hidden/);
     assert.match(config, /id="cfg-search-empty"[^>]*role="status"[^>]*aria-live="polite"[^>]*hidden/);
     assert.match(config, /id="cfg-search-empty"[\s\S]*?<p data-i18n="cfg_search_empty">No settings match your search\.<\/p>/);
@@ -147,7 +148,9 @@ describe('Settings search behavior guards', () => {
     for (const token of ['var(--cyber-border)', 'var(--cyber-text)', 'var(--preview-accent)', 'var(--cyber-tint-rgb)', 'var(--preview-accent-rgb)']) {
       assert.ok(block.includes(token), `search CSS should use ${token}`);
     }
-    assert.match(css, /#modal-config \.config-search-input:focus\s*\{[\s\S]*?box-shadow:/);
+    assert.match(css, /#modal-config \.config-search:focus-within\s*\{[\s\S]*?box-shadow:/);
+    assert.match(css, /#modal-config \.config-search:focus-within \.config-search-icon\s*\{[\s\S]*?var\(--preview-accent\)/);
+    assert.match(css, /\.config-search:focus-within \.search-underline,[\s\S]*?opacity:\s*1;[\s\S]*?scaleX\(1\)/);
     assert.match(css, /#modal-config \.config-search-hidden\s*\{[\s\S]*?display:\s*none !important;/);
     assert.match(css, /#modal-config\.config-searching \.config-tab-panel:not\(\.config-search-hidden\)\s*\{[\s\S]*?display:\s*block;/);
     assert.match(css, /#modal-config \.config-search-empty\[hidden\]/);

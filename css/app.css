@@ -6761,22 +6761,86 @@
     padding: 24px 14px 18px;
   }
 
+  /* Suite search highlight: the container lifts on hover and focus, the icon
+     takes the accent, and a 2px underline opens from the centre. The inputs
+     keep outline: none; the underline is their focus indicator. */
+  .search-underline {
+    pointer-events: none;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--search-accent, var(--cyber-accent)) 14%,
+      var(--search-accent, var(--cyber-accent)) 86%,
+      transparent
+    );
+    box-shadow: 0 2px 12px -2px color-mix(in srgb, var(--search-accent, var(--cyber-accent)) 65%, transparent);
+    opacity: 0;
+    transform: scaleX(0);
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  }
+
+  .config-search:focus-within .search-underline,
+  .shortcuts-search:focus-within .search-underline,
+  .tab-search-field:focus-within .search-underline {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .config-search,
+    .config-search-icon,
+    .shortcuts-search,
+    .shortcuts-search-icon,
+    .tab-search-field,
+    .tab-search-icon,
+    .search-underline {
+      transition: none;
+    }
+  }
+
   #modal-config .config-search {
     position: relative;
     flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    min-width: 140px;
     margin-bottom: 8px;
+    border: 1px solid var(--cyber-border);
+    border-radius: var(--radius-sm);
+    background: rgba(var(--cyber-tint-rgb), 0.04);
+    transition: background-color 0.3s ease-out, border-color 0.3s ease-out, box-shadow 0.3s ease-out;
+  }
+
+  #modal-config .config-search:hover {
+    border-color: color-mix(in srgb, var(--preview-accent) 22%, var(--cyber-border));
+    background-color: color-mix(in srgb, var(--preview-accent) 4%, rgba(var(--cyber-tint-rgb), 0.04));
+  }
+
+  #modal-config .config-search:focus-within {
+    border-color: color-mix(in srgb, var(--preview-accent) 30%, var(--cyber-border));
+    background-color: color-mix(in srgb, var(--preview-accent) 6%, rgba(var(--cyber-tint-rgb), 0.04));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cyber-text) 6%, transparent);
   }
 
   #modal-config .config-search-icon {
-    position: absolute;
-    left: 11px;
-    top: 50%;
-    transform: translateY(-50%);
     display: inline-flex;
+    flex: 0 0 15px;
     width: 15px;
     height: 15px;
+    margin-left: 10px;
     color: var(--cyber-muted);
     pointer-events: none;
+    transition: color 0.2s ease-out;
+  }
+
+  #modal-config .config-search:focus-within .config-search-icon {
+    color: var(--preview-accent);
   }
 
   #modal-config .config-search-icon svg {
@@ -6786,17 +6850,19 @@
   }
 
   #modal-config .config-search-input {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
     box-sizing: border-box;
-    min-height: 36px;
-    padding: 7px 28px 7px 30px;
-    border: 1px solid var(--cyber-border);
-    border-radius: var(--radius-sm);
-    background: rgba(var(--cyber-tint-rgb), 0.04);
+    min-height: 34px;
+    padding: 7px 6px 7px 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--cyber-text);
     font: 500 12px var(--font-ui);
     outline: none;
-    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    caret-color: var(--preview-accent);
   }
 
   #modal-config .config-search-input::placeholder {
@@ -6810,26 +6876,14 @@
     display: none;
   }
 
-  #modal-config .config-search-input:hover {
-    border-color: rgba(var(--preview-accent-rgb), 0.45);
-  }
-
-  #modal-config .config-search-input:focus {
-    border-color: var(--preview-accent);
-    background: rgba(var(--preview-accent-rgb), 0.06);
-    box-shadow: 0 0 0 2px rgba(var(--preview-accent-rgb), 0.2);
-  }
-
   #modal-config .config-search-clear {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 26px;
     height: 26px;
+    margin-right: 3px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-xs);
@@ -7748,36 +7802,54 @@
   }
   .shortcuts-search {
     position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 140px;
     margin-bottom: 10px;
+    border: 1px solid var(--cyber-border);
+    border-radius: var(--radius-xs);
+    background: rgba(var(--cyber-tint-rgb), 0.04);
+    transition: background-color 0.3s ease-out, border-color 0.3s ease-out, box-shadow 0.3s ease-out;
+  }
+  .shortcuts-search:hover {
+    border-color: color-mix(in srgb, var(--cyber-accent) 22%, var(--cyber-border));
+    background-color: color-mix(in srgb, var(--cyber-accent) 4%, rgba(var(--cyber-tint-rgb), 0.04));
+  }
+  .shortcuts-search:focus-within {
+    border-color: color-mix(in srgb, var(--cyber-accent) 30%, var(--cyber-border));
+    background-color: color-mix(in srgb, var(--cyber-accent) 6%, rgba(var(--cyber-tint-rgb), 0.04));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cyber-text) 6%, transparent);
   }
   .shortcuts-search-icon {
-    position: absolute;
-    left: 10px;
-    top: 50%;
-    transform: translateY(-50%);
     display: inline-flex;
+    flex: 0 0 13px;
     width: 13px;
     height: 13px;
+    margin-left: 10px;
     color: var(--cyber-muted);
     pointer-events: none;
+    transition: color 0.2s ease-out;
   }
+  .shortcuts-search:focus-within .shortcuts-search-icon { color: var(--cyber-accent); }
   .shortcuts-search-icon svg {
     display: block;
     width: 100%;
     height: 100%;
   }
   .shortcuts-search-input {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
     box-sizing: border-box;
-    min-height: 32px;
-    padding: 6px 30px 6px 30px;
-    border: 1px solid rgba(var(--cyber-accent-rgb), 0.24);
-    border-radius: var(--radius-xs);
-    background: rgba(var(--cyber-tint-rgb), 0.04);
+    min-height: 30px;
+    padding: 6px 6px 6px 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--cyber-text);
     font: 500 11px var(--font-ui);
     outline: none;
-    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    caret-color: var(--cyber-accent);
   }
   .shortcuts-search-input::placeholder {
     color: var(--cyber-muted);
@@ -7788,24 +7860,14 @@
     -webkit-appearance: none;
     display: none;
   }
-  .shortcuts-search-input:hover {
-    border-color: rgba(var(--cyber-accent-rgb), 0.45);
-  }
-  .shortcuts-search-input:focus {
-    border-color: var(--cyber-accent);
-    background: rgba(var(--cyber-accent-rgb), 0.06);
-    box-shadow: 0 0 0 2px rgba(var(--cyber-accent-rgb), 0.2);
-  }
   .shortcuts-search-clear {
-    position: absolute;
-    right: 3px;
-    top: 50%;
-    transform: translateY(-50%);
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 24px;
     height: 24px;
+    margin-right: 3px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-xs);
