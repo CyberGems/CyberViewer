@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Actualiser",
     "cfg_file_assoc_open": "Ouvrir les paramètres Windows",
     "cfg_file_assoc_default": "CyberViewer est la visionneuse par défaut",
-    "cfg_file_assoc_other": "Une autre application est par défaut",
     "cfg_file_assoc_unset": "Aucune application par défaut choisie",
     "toggle_hotkey_restore": "Rétablir par défaut (Alt+Shift+V)",
     "tabs_switcher_title": "Onglets ouverts",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Raccourcis clavier",
     "menu_help_report_issue": "Signaler un problème",
     "menu_help_check_updates": "Rechercher des mises à jour...",
-    "menu_help_about": "À propos de CyberViewer..."
+    "menu_help_about": "À propos de CyberViewer...",
+    "cfg_file_assoc_other_app": "Une autre application est par défaut",
+    "cfg_search_count_many": "{count} résultats",
+    "tabs_unsaved_rot_many": "Ces images ont des rotations en attente.",
+    "tabs_unsaved_file_many": "Ces images n’ont pas encore été enregistrées dans un fichier.",
+    "tabs_unsaved_rot_file_many": "Ces images ont des rotations en attente et n’ont pas encore été enregistrées dans un fichier.",
+    "tabs_close_all_confirm_many": "Fermer les {count} onglets ?",
+    "tabs_list_many": "Trouver un onglet ouvert ({count})",
+    "cfg_autobackup_status_count_many": "{count} sauvegardes, {size} au total",
+    "dialog_filter_png": "Image PNG",
+    "dialog_filter_jpeg": "Image JPEG",
+    "youtube_commands_dropped": "Certaines commandes de lecture sont arrivées avant que YouTube soit prêt et ont été ignorées.",
+    "tag_saved_id3v1_skipped": "Tags enregistrés ; ID3v1 a été ignoré car il ne prend en charge que les caractères Latin-1.",
+    "video_subtitles": "Sous-titres",
+    "video_subtitles_off": "Désactivés"
   },
   "menu": {
     "file": "Fichier",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Fermer",
     "pinTipOpenError": "Impossible d'ouvrir les paramètres des icônes de notification.",
     "reportIssue": "Signaler un problème",
-    "copyDiagnostics": "Copier les informations de diagnostic"
+    "copyDiagnostics": "Copier les informations de diagnostic",
+    "viewAllRecents_many": "Tout voir ({count})"
   }
 }

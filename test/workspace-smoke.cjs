@@ -323,7 +323,13 @@ app.whenReady().then(async () => {
     await evaluate("await window.CVWorkspace.activate('tab-2');"); await loaded();
     const originalBytes = fs.readFileSync(files[1]);
     const savedCopyPath = path.join(dataDir, 'saved-copy.png');
-    await evaluate('await saveAsPath(' + JSON.stringify(savedCopyPath) + ');');
+    const originalSaveDialog = dialog.showSaveDialog;
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: savedCopyPath });
+    try {
+      await evaluate('await showSaveAsDialog();');
+    } finally {
+      dialog.showSaveDialog = originalSaveDialog;
+    }
     assert.deepEqual(fs.readFileSync(savedCopyPath), originalBytes);
     await waitFor(() => evaluate(`return window.CVWorkspace.model.tabs.length === 4 && !window.CVWorkspace.busy &&
       window.CVWorkspace.model.active.image.file.path === ${JSON.stringify(savedCopyPath)};`), 'saved copy tab');

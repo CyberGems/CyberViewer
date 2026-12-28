@@ -52,6 +52,35 @@ function synchsafe32(n) {
   ]);
 }
 
+function makeV1Footer({ title = '', artist = '', album = '', year = '', comment = '', track = '', genreIndex = 255 } = {}) {
+  const buf = Buffer.alloc(128, 0);
+  buf.write('TAG', 0, 3, 'latin1');
+  const write = (text, offset, len) => {
+    Buffer.from(String(text || ''), 'latin1').copy(buf, offset, 0, len);
+  };
+  write(title, 3, 30);
+  write(artist, 33, 30);
+  write(album, 63, 30);
+  write(String(year).slice(0, 4), 93, 4);
+  const trackNum = /^\d+$/.test(String(track)) ? Number(track) : 0;
+  if (trackNum >= 1 && trackNum <= 255) {
+    write(comment, 97, 28);
+    buf[125] = 0;
+    buf[126] = trackNum;
+  } else {
+    write(comment, 97, 30);
+  }
+  buf[127] = genreIndex;
+  return buf;
+}
+
+function makeV24Frame(frameId, payload) {
+  const header = Buffer.alloc(10);
+  header.write(frameId, 0, 4, 'latin1');
+  synchsafe32(payload.length).copy(header, 4);
+  return Buffer.concat([header, payload]);
+}
+
 after(() => {
   for (const dir of tempDirs) {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* ignore */ }
@@ -383,6 +412,298 @@ describe('mp3-tags engine', () => {
     const emptyV1 = parseId3v1(Buffer.alloc(200));
     assert.equal(emptyV1.present, false);
   });
+
+  it('reads and stream-writes large MP3s without loading the full file through readFile', async () => {
+    const dir = makeTempDir();
+    const mp3 = path.join(dir, 'large.mp3');
+    const audio = fakeMpegPayload(5 * 1024 * 1024);
+    const originalFooter = makeV1Footer({ title: 'Original Big', artist: 'Big Artist', genreIndex: 17 });
+    fs.writeFileSync(mp3, Buffer.concat([audio, originalFooter]));
+    assert.ok(fs.statSync(mp3).size > 4 * 1024 * 1024);
+
+    const originalReadFile = fs.promises.readFile;
+    let fullReads = 0;
+    fs.promises.readFile = async () => {
+      fullReads++;
+      throw new Error('full-file read is not allowed');
+    };
+    try {
+      const readRes = await readMp3Tags(mp3);
+      assert.equal(readRes.ok, true);
+      assert.equal(readRes.size, audio.length + 128);
+      assert.equal(readRes.id3v2.present, false);
+      assert.equal(readRes.id3v1.present, true);
+      assert.equal(readRes.id3v1.title, 'Original Big');
+
+      const writeRes = await writeMp3Tags(mp3, {
+        id3v1: {
+          write: true,
+          track: '7',
+          title: 'Big Song',
+          artist: 'Big Artist',
+          album: 'Big Album',
+          genre: 'Rock',
+          year: '2026',
+          comment: 'Streamed footer'
+        },
+        id3v2: { title: 'Big Song', artist: 'Big Artist' }
+      });
+      assert.equal(writeRes.ok, true);
+      assert.equal(writeRes.id3v1Skipped, false);
+      assert.equal(writeRes.tags.id3v2.title, 'Big Song');
+      assert.equal(writeRes.tags.id3v1.title, 'Big Song');
+      assert.equal(writeRes.tags.id3v1.track, '7');
+      assert.equal(writeRes.fileSizeChanged, true);
+      assert.equal(fullReads, 0, 'readMp3Tags/writeMp3Tags must not use fs.promises.readFile');
+    } finally {
+      fs.promises.readFile = originalReadFile;
+    }
+
+    const disk = fs.readFileSync(mp3);
+    const audioStart = parseId3v2(disk).audioStart;
+    assert.ok(disk.subarray(audioStart, disk.length - 128).equals(audio), 'audio bytes must be preserved');
+    assert.equal(fs.readdirSync(dir).filter(name => name.includes('.cvtag.') || name.endsWith('.cvbak')).length, 0);
+  });
+
+  it('expands the bounded read for a large ID3v2.4 tag with synchsafe APIC size and preserves cover on save', async () => {
+    const dir = makeTempDir();
+    const mp3 = path.join(dir, 'large-apic.mp3');
+    const imageData = Buffer.alloc(4 * 1024 * 1024 + 64 * 1024, 0x5a);
+    const apicPayload = Buffer.concat([
+      Buffer.from([0]),
+      Buffer.from('image/jpeg\0', 'latin1'),
+      Buffer.from([3]),
+      Buffer.from([0]),
+      imageData
+    ]);
+    const frame = makeV24Frame('APIC', apicPayload);
+    const body = frame;
+    const header = Buffer.concat([
+      Buffer.from('ID3', 'latin1'),
+      Buffer.from([4, 0, 0]),
+      synchsafe32(body.length)
+    ]);
+    const tag = Buffer.concat([header, body]);
+    assert.ok(tag.length > 4 * 1024 * 1024);
+    assert.ok(tag.length < 14 * 1024 * 1024);
+    const audio = fakeMpegPayload(64 * 1024);
+    fs.writeFileSync(mp3, Buffer.concat([tag, audio]));
+
+    const parsedTag = parseId3v2(tag);
+    assert.equal(parsedTag.data.version, '2.4.0');
+    assert.equal(parsedTag.audioStart, tag.length);
+
+    const readRes = await readMp3Tags(mp3);
+    assert.equal(readRes.id3v2.present, true);
+    assert.equal(readRes.id3v2.version, '2.4.0');
+    assert.equal(readRes.id3v2.cover?.mime, 'image/jpeg');
+    assert.equal(readRes.id3v2.cover?.size, imageData.length);
+    assert.equal(readRes.id3v2.cover?.pictureType, 3);
+    assert.ok(readRes.id3v2.cover?.dataUrl.startsWith('data:image/jpeg;base64,'));
+    assert.equal(readRes.unknownFields.length, 0);
+
+    const writeRes = await writeMp3Tags(mp3, {
+      id3v1: { remove: true },
+      id3v2: { ...readRes.id3v2, title: 'Big APIC Title', artist: 'APIC Artist' },
+      coverAction: 'keep'
+    });
+    assert.equal(writeRes.ok, true);
+    assert.equal(writeRes.tags.id3v2.title, 'Big APIC Title');
+    assert.equal(writeRes.tags.id3v2.artist, 'APIC Artist');
+    assert.equal(writeRes.tags.id3v2.cover?.mime, 'image/jpeg');
+    assert.equal(writeRes.tags.id3v2.cover?.size, imageData.length);
+
+    const disk = fs.readFileSync(mp3);
+    assert.ok(disk.subarray(parseId3v2(disk).audioStart).equals(audio), 'audio bytes must be preserved');
+    assert.equal(fs.readdirSync(dir).filter(name => name.includes('.cvtag.')).length, 0);
+  });
+
+  it('rejects ID3v2 headers whose declared size exceeds the bounded read window and still refuses truncated large files', async () => {
+    const dir = makeTempDir();
+    const huge = path.join(dir, 'huge-declared.mp3');
+    const declaredBodySize = 32 * 1024 * 1024;
+    const header = Buffer.concat([
+      Buffer.from('ID3', 'latin1'),
+      Buffer.from([3, 0, 0]),
+      synchsafe32(declaredBodySize)
+    ]);
+    const fd = fs.openSync(huge, 'w');
+    try {
+      fs.writeSync(fd, header);
+      fs.ftruncateSync(fd, 5 * 1024 * 1024);
+    } finally {
+      fs.closeSync(fd);
+    }
+    await assert.rejects(() => readMp3Tags(huge), error => error.code === 'EID3V2SIZE');
+    await assert.rejects(
+      () => writeMp3Tags(huge, { id3v2: { title: 'Must Not Write' } }),
+      error => error.code === 'EID3V2SIZE'
+    );
+    assert.equal(fs.statSync(huge).size, 5 * 1024 * 1024);
+    const headBytes = Buffer.alloc(10);
+    const checkFd = fs.openSync(huge, 'r');
+    try {
+      fs.readSync(checkFd, headBytes, 0, 10, 0);
+    } finally {
+      fs.closeSync(checkFd);
+    }
+    assert.ok(headBytes.equals(header), 'rejected header must remain untouched');
+    assert.equal(fs.readdirSync(dir).filter(name => name.includes('.cvtag.') || name.endsWith('.cvbak')).length, 0);
+
+    // A large file whose tag claims more bytes than the file holds still uses EAUDIO.
+    const truncated = path.join(dir, 'truncated-large.mp3');
+    const truncatedHeader = Buffer.concat([
+      Buffer.from('ID3', 'latin1'),
+      Buffer.from([3, 0, 0]),
+      synchsafe32(6 * 1024 * 1024)
+    ]);
+    const tfd = fs.openSync(truncated, 'w');
+    try {
+      fs.writeSync(tfd, truncatedHeader);
+      fs.ftruncateSync(tfd, 5 * 1024 * 1024);
+    } finally {
+      fs.closeSync(tfd);
+    }
+    const readTruncated = await readMp3Tags(truncated);
+    assert.equal(readTruncated.id3v2.present, true);
+    assert.equal(readTruncated.id3v2.title, '');
+    await assert.rejects(
+      () => writeMp3Tags(truncated, { id3v2: { title: 'Must Not Write' } }),
+      error => error.code === 'EAUDIO'
+    );
+    assert.equal(fs.statSync(truncated).size, 5 * 1024 * 1024);
+    assert.equal(fs.readdirSync(dir).filter(name => name.includes('.cvtag.') || name.endsWith('.cvbak')).length, 0);
+  });
+
+  it('handles small files with only ID3v1, no tags, or fewer than 128 bytes', async () => {
+    const dir = makeTempDir();
+    const audio = fakeMpegPayload(512);
+    const footer = makeV1Footer({ title: 'Only V1', artist: 'V1 Artist', genreIndex: 17 });
+
+    const onlyV1 = path.join(dir, 'only-v1.mp3');
+    fs.writeFileSync(onlyV1, Buffer.concat([audio, footer]));
+    const readV1 = await readMp3Tags(onlyV1);
+    assert.equal(readV1.ok, true);
+    assert.equal(readV1.id3v1.present, true);
+    assert.equal(readV1.id3v1.title, 'Only V1');
+    assert.equal(readV1.id3v1.genre, 'Rock');
+    assert.equal(readV1.id3v2.present, false);
+    assert.deepEqual(readV1.unknownFields, []);
+
+    const plain = path.join(dir, 'plain.mp3');
+    fs.writeFileSync(plain, audio);
+    const readPlain = await readMp3Tags(plain);
+    assert.equal(readPlain.id3v1.present, false);
+    assert.equal(readPlain.id3v2.present, false);
+    assert.equal(readPlain.size, audio.length);
+
+    const tiny = Buffer.from([0xff, 0xfb, 0x90, 0x00, 0x11, 0x22, 0x33]);
+    const tinyPath = path.join(dir, 'tiny.mp3');
+    fs.writeFileSync(tinyPath, tiny);
+    const readTiny = await readMp3Tags(tinyPath);
+    assert.equal(readTiny.size, tiny.length);
+    assert.equal(readTiny.id3v1.present, false);
+    assert.equal(readTiny.id3v2.present, false);
+    const tinyWrite = await writeMp3Tags(tinyPath, {
+      id3v1: { remove: true },
+      id3v2: { title: 'Tiny' }
+    });
+    assert.equal(tinyWrite.ok, true);
+    assert.equal(tinyWrite.tags.id3v2.title, 'Tiny');
+    const tinyDisk = fs.readFileSync(tinyPath);
+    assert.ok(tinyDisk.subarray(parseId3v2(tinyDisk).audioStart).equals(tiny));
+  });
+
+  it('writes Latin-1 ID3v1 fields losslessly and skips lossy ID3v1 instead of writing mangled bytes', async () => {
+    const dir = makeTempDir();
+    const audio = fakeMpegPayload(1024);
+
+    const mp3 = path.join(dir, 'latin1.mp3');
+    fs.writeFileSync(mp3, audio);
+    const res = await writeMp3Tags(mp3, {
+      id3v2: { remove: true },
+      id3v1: {
+        write: true,
+        track: '4',
+        title: 'Café del Mar',
+        artist: 'Beyoncé',
+        album: 'Álbum',
+        genre: 'Electronic',
+        year: '2025',
+        comment: 'Canción'
+      }
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.id3v1Skipped, false);
+    assert.equal(res.tags.id3v1.present, true);
+    assert.equal(res.tags.id3v1.version, '1.1');
+    assert.equal(res.tags.id3v1.title, 'Café del Mar');
+    assert.equal(res.tags.id3v1.artist, 'Beyoncé');
+    assert.equal(res.tags.id3v1.album, 'Álbum');
+    assert.equal(res.tags.id3v1.comment, 'Canción');
+    assert.equal(res.tags.id3v1.track, '4');
+    assert.equal(res.tags.id3v1.genre, 'Electronic');
+    const footer = fs.readFileSync(mp3).subarray(-128);
+    assert.equal(footer.subarray(0, 3).toString('latin1'), 'TAG');
+    assert.equal(footer.subarray(3, 33).toString('latin1').replace(/\0.*$/s, '').trimEnd(), 'Café del Mar');
+    assert.equal(footer[6], 0xe9, 'é must be the Latin-1 byte 0xE9');
+
+    const nonLatin = '東京 №1 — Café';
+    for (const field of ['title', 'artist', 'album', 'year', 'comment']) {
+      const casePath = path.join(dir, `skip-${field}.mp3`);
+      fs.writeFileSync(casePath, audio);
+      const v1 = {
+        write: true,
+        title: 'Latin Title',
+        artist: 'Latin Artist',
+        album: 'Latin Album',
+        year: '2025',
+        comment: 'Latin Comment'
+      };
+      v1[field] = nonLatin;
+      const skipRes = await writeMp3Tags(casePath, {
+        id3v1: v1,
+        id3v2: { title: `V2 ${field}` }
+      });
+      assert.equal(skipRes.ok, true, `${field}: save must still succeed`);
+      assert.equal(skipRes.id3v1Skipped, true, `${field}: ID3v1 must be skipped`);
+      assert.equal(skipRes.tags.id3v1.present, false, `${field}: no ID3v1 footer may be written`);
+      assert.equal(skipRes.tags.id3v2.title, `V2 ${field}`);
+      const disk = fs.readFileSync(casePath);
+      assert.equal(parseId3v1(disk).present, false);
+      assert.ok(disk.subarray(parseId3v2(disk).audioStart).equals(audio), `${field}: audio must be intact`);
+      const readBack = await readMp3Tags(casePath);
+      assert.equal(readBack.id3v1.present, false);
+      assert.equal(readBack.id3v2.title, `V2 ${field}`);
+    }
+
+    // When a lossy ID3v1 update is skipped, keep an existing footer byte-for-byte.
+    const oldFooter = makeV1Footer({ title: 'Old Latin', artist: 'Old Artist', genreIndex: 13 });
+    const preserve = path.join(dir, 'preserve-v1.mp3');
+    fs.writeFileSync(preserve, Buffer.concat([audio, oldFooter]));
+    const preserveRes = await writeMp3Tags(preserve, {
+      id3v1: { write: true, title: 'Old Latin', artist: 'New 東京', album: '' },
+      id3v2: { title: 'Updated V2' }
+    });
+    assert.equal(preserveRes.ok, true);
+    assert.equal(preserveRes.id3v1Skipped, true);
+    assert.equal(preserveRes.tags.id3v2.title, 'Updated V2');
+    assert.equal(preserveRes.tags.id3v1.present, true);
+    assert.equal(preserveRes.tags.id3v1.title, 'Old Latin');
+    assert.equal(preserveRes.tags.id3v1.artist, 'Old Artist');
+    const preserveDisk = fs.readFileSync(preserve);
+    assert.ok(preserveDisk.subarray(preserveDisk.length - 128).equals(oldFooter), 'existing footer must be preserved byte-for-byte');
+
+    // Explicit removal still works even when the supplied fields are lossy.
+    const removeRes = await writeMp3Tags(preserve, {
+      id3v1: { remove: true, title: nonLatin },
+      id3v2: { remove: true }
+    });
+    assert.equal(removeRes.ok, true);
+    assert.equal(removeRes.id3v1Skipped, false);
+    assert.equal(removeRes.tags.id3v1.present, false);
+    assert.ok(fs.readFileSync(preserve).equals(audio));
+  });
 });
 
 describe('mp3-analysis', () => {
@@ -535,9 +856,10 @@ describe('MP3 tag editor UI wiring and conventions', () => {
   it('bounds error toasts and maps save error codes to localized messages', () => {
     const tagEditorJs = fs.readFileSync(path.join(root, 'js/mp3-tag-editor.js'), 'utf8');
     const videoPlayerJs = fs.readFileSync(path.join(root, 'js/video-player.js'), 'utf8');
-    assert.match(app, /if \(type === 'error' \|\| type === 'danger'\)/);
-    assert.match(app, /max-width:\s*min\(560px,\s*calc\(100vw - 48px\)\)/);
-    assert.match(app, /overflow-wrap:\s*anywhere;/);
+    const appCss = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
+    assert.match(app, /const isError = type === 'error' \|\| type === 'danger';/);
+    assert.match(appCss, /max-width:\s*min\(560px,\s*calc\(100vw - 48px\)\)/);
+    assert.match(appCss, /overflow-wrap:\s*anywhere;/);
     assert.doesNotMatch(tagEditorJs, /toast\([^;]*'danger'/);
     assert.match(tagEditorJs, /function formatSaveError\(res\)/);
     assert.match(tagEditorJs, /tag_save_error_permission/);

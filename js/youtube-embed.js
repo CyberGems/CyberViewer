@@ -3,6 +3,7 @@
 (() => {
   let player = null, options = null, timer = null, ready = false, mediaReady = false, selected = false, lastError = null;
   const pending = [];
+  let droppedCommands = 0;
   let initialSeek = false, initialVideoId = '', awaitingVideoId = '';
   function markReady(state) {
     if (options.playlistId && !selected) return;
@@ -13,12 +14,23 @@
     mediaReady = true;
   }
   const report = value => window.youtubeHost.report(value);
+  function flushPending() {
+    if (!ready || !player || !mediaReady) return;
+    for (const command of pending.splice(0)) control(command);
+  }
   function snapshot() {
     if (!ready || !player) return;
     const video = player.getVideoData();
-    report({ ready: mediaReady && player.getPlayerState() !== -1, error: lastError, muted: player.isMuted(), title: video?.title || '', videoId: video?.video_id || '',
+    const dropped = droppedCommands;
+    droppedCommands = 0;
+    report({ ready: mediaReady && player.getPlayerState() !== -1, error: lastError,
+      muted: typeof player.isMuted === 'function' ? player.isMuted() : false,
+      title: video?.title || '', videoId: video?.video_id || '',
       time: player.getCurrentTime() || 0, duration: player.getDuration() || 0,
-      state: player.getPlayerState(), index: player.getPlaylistIndex(), count: player.getPlaylist()?.length || 0 });
+      rate: typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() || 1 : 1,
+      volume: typeof player.getVolume === 'function' ? player.getVolume() : 100,
+      state: player.getPlayerState(), index: player.getPlaylistIndex(), count: player.getPlaylist()?.length || 0,
+      dropped });
   }
   function select() {
     // Wait for the initial cue to settle before selecting a different item.
@@ -55,6 +67,10 @@
       playerVars: vars, events: {
         onReady: () => {
           ready = true;
+          if (Number.isFinite(options.rate)) player.setPlaybackRate(Math.max(0.25, Math.min(3, options.rate)));
+          if (Number.isFinite(options.volume)) player.setVolume(Math.max(0, Math.min(100, options.volume * 100)));
+          if (options.muted === true || options.volume === 0) player.mute();
+          else if (options.muted === false) player.unMute();
           const item = { videoId: options.videoId, startSeconds: options.startSeconds || 0 };
           if (options.playlistId) {
             player.cuePlaylist({ list: options.playlistId, listType: 'playlist', index: 0,
@@ -66,9 +82,10 @@
             // event. Poll the actual state too, so restored playlists settle.
             else markReady(player.getPlayerState());
             snapshot();
-            if (mediaReady) for (const command of pending.splice(0)) control(command);
+            flushPending();
           }, 1000);
           snapshot();
+          flushPending();
         },
         onStateChange: event => {
           markReady(event.data);
@@ -78,10 +95,10 @@
             if (player.getVideoData()?.video_id === initialVideoId && Math.abs(player.getCurrentTime() - options.startSeconds) > 1) player.seekTo(options.startSeconds, true);
           }
           snapshot();
-          if (mediaReady) for (const command of pending.splice(0)) control(command);
+          flushPending();
         },
         onError: event => { lastError = Number(event.data) || 'playback'; report({ error: lastError }); },
-        onAutoplayBlocked: () => { mediaReady = true; report({ blocked: true }); snapshot(); }
+        onAutoplayBlocked: () => { mediaReady = true; report({ blocked: true }); snapshot(); flushPending(); }
       } });
     labelFrame();
   }
@@ -98,12 +115,20 @@
     create();
   });
   function control(command) {
-    if (!ready || !player || !mediaReady) { if (pending.length < 10) pending.push(command); return; }
+    if (!ready || !player || !mediaReady) { if (pending.length < 10) pending.push(command); else droppedCommands += 1; return; }
     switch (command.action) {
       case 'toggle': if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo(); break;
       case 'pause': player.pauseVideo(); break;
       case 'seek': player.seekTo(Math.max(0, player.getCurrentTime() + command.seconds), true); break;
       case 'mute': if (player.isMuted()) player.unMute(); else player.mute(); break;
+      case 'muted': if (command.muted) player.mute(); else player.unMute(); break;
+      case 'rate': player.setPlaybackRate(Math.max(0.25, Math.min(3, Number(command.rate) || 1))); break;
+      case 'volume': {
+        const volume = Math.max(0, Math.min(1, Number(command.volume) || 0));
+        player.setVolume(volume * 100);
+        if (volume === 0) player.mute(); else player.unMute();
+        break;
+      }
       case 'next': player.nextVideo(); break;
       case 'previous': player.previousVideo(); break;
       case 'loop': player.setLoop(!!command.enabled); break;

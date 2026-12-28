@@ -134,6 +134,19 @@ describe('updater helpers', () => {
     updater.checkForUpdates = async () => ({ isUpdateAvailable: true, updateInfo });
   }
 
+  function captureStatuses(electronStub) {
+    const statuses = [];
+    electronStub.BrowserWindow.getAllWindows = () => [{
+      isDestroyed: () => false,
+      webContents: {
+        send(channel, status) {
+          if (channel === 'update:status') statuses.push(status);
+        }
+      }
+    }];
+    return statuses;
+  }
+
   it('normalizes release notes and returns availability without downloading', async () => {
     const { mod, autoUpdater, ipcHandlers, restore } = loadUpdaterWithStubs({ PACKAGED: '1' });
     try {
@@ -210,6 +223,125 @@ describe('updater helpers', () => {
       assert.equal(ready.releaseBody, body);
       assert.equal(ready.notesLoading, false);
     } finally {
+      restore();
+    }
+  });
+
+  it('clears notes loading when release notes enrichment times out', async () => {
+    const { mod, autoUpdater, ipcHandlers, electronStub, restore } = loadUpdaterWithStubs({ PACKAGED: '1' });
+    try {
+      mod.initUpdater({ checkUpdatesOnStartup: false });
+      const statuses = captureStatuses(electronStub);
+      let resolveLate;
+      globalThis.fetch = () => new Promise(resolve => { resolveLate = resolve; });
+      provideRelease(autoUpdater, { version: '1.2.3', releaseName: 'CyberViewer v1.2.3' });
+
+      mock.timers.enable({ apis: ['setTimeout'] });
+      await ipcHandlers['update:check']();
+      assert.equal(mod.getLastUpdateStatus().notesLoading, true);
+
+      mock.timers.tick(10000);
+      await Promise.resolve();
+      await Promise.resolve();
+      const status = mod.getLastUpdateStatus();
+      assert.equal(status.notesLoading, false);
+      assert.equal(status.releaseNotes, 'CyberViewer v1.2.3');
+
+      resolveLate({ ok: true, json: async () => ({ body: '- Late notes' }) });
+      await Promise.resolve();
+      await Promise.resolve();
+      assert.equal(mod.getLastUpdateStatus().releaseBody, undefined);
+      assert.equal(statuses.at(-1).notesLoading, false);
+    } finally {
+      mock.timers.reset();
+      restore();
+    }
+  });
+
+  it('re-broadcasts and retries release notes when re-checking the same version', async () => {
+    const { mod, autoUpdater, ipcHandlers, electronStub, restore } = loadUpdaterWithStubs({ PACKAGED: '1' });
+    try {
+      mod.initUpdater({ checkUpdatesOnStartup: false });
+      const statuses = captureStatuses(electronStub);
+      let fetchCount = 0;
+      let finishNotes;
+      globalThis.fetch = (url, { signal } = {}) => {
+        fetchCount++;
+        if (fetchCount === 1) {
+          return new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+          });
+        }
+        return new Promise(resolve => { finishNotes = resolve; });
+      };
+      provideRelease(autoUpdater, { version: '1.2.3', releaseName: 'CyberViewer v1.2.3' });
+
+      await ipcHandlers['update:check']();
+      assert.equal(mod.getLastUpdateStatus().notesLoading, true);
+      assert.equal(statuses.at(-1).notesLoading, true);
+      assert.equal(fetchCount, 1);
+
+      assert.deepEqual(await ipcHandlers['update:check'](), { ok: true, available: true, version: '1.2.3' });
+      assert.equal(fetchCount, 2);
+      assert.equal(statuses.length, 2);
+      assert.equal(statuses.at(-1).version, '1.2.3');
+      assert.equal(statuses.at(-1).notesLoading, true);
+
+      const body = '- English note\n<details><summary>Español</summary>- Nota en español</details>';
+      finishNotes({ ok: true, json: async () => ({ body }) });
+      await Promise.resolve();
+      await Promise.resolve();
+      const ready = mod.getLastUpdateStatus();
+      assert.equal(ready.state, 'available');
+      assert.equal(ready.releaseBody, body);
+      assert.equal(ready.notesLoading, false);
+      assert.equal(statuses.at(-1).notesLoading, false);
+
+      // A later re-check keeps the enriched notes instead of reverting to the
+      // shorter body from the updater metadata.
+      provideRelease(autoUpdater, { version: '1.2.3', releaseNotes: '- English note' });
+      assert.deepEqual(await ipcHandlers['update:check'](), { ok: true, available: true, version: '1.2.3' });
+      assert.equal(fetchCount, 2);
+      assert.equal(mod.getLastUpdateStatus().releaseBody, body);
+      assert.equal(mod.getLastUpdateStatus().notesLoading, false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('broadcasts a late completion after an update check times out', async () => {
+    const { mod, autoUpdater, ipcHandlers, electronStub, restore } = loadUpdaterWithStubs({ PACKAGED: '1' });
+    try {
+      mod.initUpdater({ checkUpdatesOnStartup: false });
+      const statuses = captureStatuses(electronStub);
+      let resolveCheck;
+      autoUpdater.checkForUpdates = () => new Promise(resolve => { resolveCheck = resolve; });
+
+      mock.timers.enable({ apis: ['setTimeout'] });
+      const pending = ipcHandlers['update:check']();
+      await Promise.resolve();
+      mock.timers.tick(20000);
+      assert.deepEqual(await pending, { ok: false, error: 'Update check timed out' });
+      assert.equal(mod.getLastUpdateStatus().state, 'idle');
+      assert.equal(statuses.length, 0);
+
+      resolveCheck({
+        isUpdateAvailable: true,
+        updateInfo: {
+          version: '2.0.0',
+          releaseNotes: '<details><summary>Español</summary>- Nota en español</details>'
+        }
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      const status = mod.getLastUpdateStatus();
+      assert.equal(status.state, 'available');
+      assert.equal(status.version, '2.0.0');
+      assert.equal(status.notesLoading, false);
+      assert.equal(statuses.length, 1);
+      assert.equal(statuses[0].version, '2.0.0');
+    } finally {
+      mock.timers.reset();
       restore();
     }
   });

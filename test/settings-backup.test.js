@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -11,6 +13,163 @@ const {
   parseBackup,
   applyBackup
 } = require('../lib/settings-backup');
+
+const appJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+
+/** Return the top-level property names of the object literal returned by a function. */
+function returnedObjectKeys(source, functionName) {
+  const start = source.indexOf(`function ${functionName}()`);
+  assert.ok(start >= 0, `${functionName} should exist in js/app.js`);
+  const marker = source.indexOf('return {', start);
+  assert.ok(marker >= 0, `${functionName} should return an object literal`);
+  const open = source.indexOf('{', marker);
+
+  let depth = 0;
+  let quote = null;
+  let end = -1;
+  for (let i = open; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '/' && source[i + 1] === '/') {
+      const newline = source.indexOf('\n', i + 2);
+      i = newline < 0 ? source.length : newline;
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2);
+      i = close < 0 ? source.length : close + 1;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) { end = i; break; }
+    }
+  }
+  assert.ok(end > open, `${functionName} object literal should close`);
+
+  const inner = source.slice(open + 1, end);
+  const keys = [];
+  const pushKey = (chunk) => {
+    const match = chunk.trim().match(/^([A-Za-z_$][\w$]*)\s*:/);
+    if (match) keys.push(match[1]);
+  };
+  let partStart = 0;
+  depth = 0;
+  quote = null;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote) {
+      if (ch === '\\') i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '/' && inner[i + 1] === '/') {
+      const newline = inner.indexOf('\n', i + 2);
+      i = newline < 0 ? inner.length : newline;
+      continue;
+    }
+    if (ch === '/' && inner[i + 1] === '*') {
+      const close = inner.indexOf('*/', i + 2);
+      i = close < 0 ? inner.length : close + 1;
+      continue;
+    }
+    if (ch === '{' || ch === '[' || ch === '(') depth += 1;
+    else if (ch === '}' || ch === ']' || ch === ')') depth -= 1;
+    else if (ch === ',' && depth === 0) {
+      pushKey(inner.slice(partStart, i));
+      partStart = i + 1;
+    }
+  }
+  pushKey(inner.slice(partStart));
+  return keys;
+}
+
+// One valid sample per live settings key collected by collectConfigSettings or
+// getFactoryAppSettings. If a new key appears there, the parity test fails
+// until it is supported by pickSettings and gets a sample here.
+const LIVE_SAMPLE_VALUES = {
+  sidebarOpen: true,
+  sidebarStatePerTab: true,
+  statusbarVisible: true,
+  closeToTray: true,
+  closeChoiceMade: true,
+  closeImageOnTray: true,
+  trayRecentImages: true,
+  showSuiteRecommendations: true,
+  autoStart: true,
+  startMinimized: true,
+  contextMenuEnabled: true,
+  restoreSession: true,
+  animateGifs: true,
+  autoSaveRotation: true,
+  compactSidebarCards: true,
+  showWelcomeRecents: true,
+  videoAutoplay: true,
+  mediaAutoAdvance: true,
+  videoLoop: true,
+  videoMuted: true,
+  mediaSiblingsNewTab: true,
+  keepMediaPausedOnTabReturn: true,
+  showTabMediaIcons: true,
+  tabsOpenNextToCurrent: true,
+  reuseOpenPath: true,
+  tabsCancelPendingEdits: true,
+  showFileName: true,
+  bannerAutoHide: true,
+  navAutoHide: true,
+  showShortcutGuide: true,
+  disableTooltips: true,
+  imageOutline: true,
+  slideshowLoop: true,
+  slideshowEnterFullscreen: true,
+  checkUpdatesOnStartup: true,
+  toolbarOpen: true,
+  onboardingDone: true,
+  alphaBgMigrated: true,
+  preferredDisplayId: 'display-2',
+  language: 'es',
+  accentColor: '#ff2d78',
+  appearanceTheme: 'light',
+  centerDropAction: 'replace',
+  folderSortBy: 'modified',
+  folderSortDir: 'desc',
+  toggleHotkey: 'Ctrl+Alt+V',
+  hudAutoHideDelay: 2500,
+  alphaBackground: 'auto',
+  modalOverlayOpacity: 72,
+  dblClickAction: 'fit',
+  navZoomMode: 'keep',
+  slideshowIntervalMs: 5000,
+  thumbnailCacheLimitMiB: 256,
+  waveformCacheLimitMiB: 32,
+  videoVolume: 0.35,
+  updateNotify: {
+    lastNotifiedAvailable: '9.9.9',
+    lastNotifiedDownloaded: '9.9.8',
+    skippedVersion: '9.9.7'
+  },
+  autoBackup: {
+    enabled: false,
+    frequency: 'weekly',
+    maxBackups: 3,
+    customPath: 'C:\\CyberViewerBackups',
+    lastBackupTime: 1700000000000
+  },
+  audioEqualizer: {
+    enabled: true,
+    preset: 'vocal',
+    preamp: -2,
+    gains: [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1],
+    customPresets: []
+  }
+};
 
 describe('pickSettings', () => {
   it('keeps known booleans and drops junk', () => {
@@ -114,6 +273,77 @@ describe('pickSettings', () => {
     });
     assert.deepEqual(out, {});
   });
+
+  it('keeps live media, tab and onboarding preferences', () => {
+    const out = pickSettings({
+      mediaAutoAdvance: false,
+      showWelcomeRecents: false,
+      mediaSiblingsNewTab: true,
+      videoLoop: true,
+      videoMuted: true,
+      tabsOpenNextToCurrent: false,
+      reuseOpenPath: true,
+      tabsCancelPendingEdits: false,
+      autoSaveRotation: true,
+      onboardingDone: true,
+      hasSeenTrayPinTip: true,
+      alphaBgMigrated: true
+    });
+    assert.deepEqual(out, {
+      mediaAutoAdvance: false,
+      showWelcomeRecents: false,
+      mediaSiblingsNewTab: true,
+      videoLoop: true,
+      videoMuted: true,
+      tabsOpenNextToCurrent: false,
+      reuseOpenPath: true,
+      tabsCancelPendingEdits: false,
+      autoSaveRotation: true,
+      onboardingDone: true,
+      hasSeenTrayPinTip: true,
+      alphaBgMigrated: true
+    });
+    assert.deepEqual(pickSettings({
+      mediaAutoAdvance: 'yes',
+      showWelcomeRecents: 0,
+      videoLoop: 'true',
+      autoSaveRotation: 1,
+      onboardingDone: null
+    }), {});
+  });
+
+  it('accepts the auto alpha background mode', () => {
+    for (const value of ['auto', 'checker-dark', 'checker-light', 'solid']) {
+      assert.equal(pickSettings({ alphaBackground: value }).alphaBackground, value);
+    }
+    assert.equal(pickSettings({ alphaBackground: 'checker' }).alphaBackground, undefined);
+  });
+
+  it('validates video volume range and type', () => {
+    assert.equal(pickSettings({ videoVolume: 0 }).videoVolume, 0);
+    assert.equal(pickSettings({ videoVolume: 0.35 }).videoVolume, 0.35);
+    assert.equal(pickSettings({ videoVolume: 1 }).videoVolume, 1);
+    for (const value of [undefined, null, '', '0.5', -0.01, 1.01, NaN, Infinity, true, {}, [], [0.5]]) {
+      assert.equal(pickSettings({ videoVolume: value }).videoVolume, undefined);
+    }
+  });
+
+  it('sanitizes update notification markers', () => {
+    assert.deepEqual(pickSettings({
+      updateNotify: {
+        lastNotifiedAvailable: ' 9.9.9 ',
+        lastNotifiedDownloaded: null,
+        skippedVersion: '9.9.8',
+        injected: 'drop'
+      }
+    }).updateNotify, {
+      lastNotifiedAvailable: '9.9.9',
+      lastNotifiedDownloaded: null,
+      skippedVersion: '9.9.8'
+    });
+    assert.equal(pickSettings({ updateNotify: [] }).updateNotify, undefined);
+    assert.equal(pickSettings({ updateNotify: { injected: true } }).updateNotify, undefined);
+  });
 });
 
 describe('sanitizeFavorites', () => {
@@ -189,6 +419,55 @@ describe('buildBackup / parseBackup', () => {
     assert.equal(parseBackup('{').error, 'INVALID_JSON');
     assert.equal(parseBackup([]).ok, false);
     assert.equal(parseBackup({ format: FORMAT, version: 1, settings: {}, favorites: [] }).error, 'EMPTY_BACKUP');
+  });
+
+  it('rejects backups from unsupported future format versions', () => {
+    const current = {
+      format: FORMAT,
+      version: FORMAT_VERSION,
+      settings: { closeToTray: true },
+      favorites: []
+    };
+    assert.equal(parseBackup(current).ok, true);
+    for (const version of [FORMAT_VERSION + 1, 99]) {
+      const parsed = parseBackup({ ...current, version });
+      assert.equal(parsed.ok, false, `version ${version} should be rejected`);
+      assert.equal(parsed.error, 'UNSUPPORTED_VERSION');
+    }
+  });
+
+  it('round-trips every live key collected by the settings UI and factory defaults', () => {
+    const sourceKeys = [...new Set([
+      ...returnedObjectKeys(appJs, 'collectConfigSettings'),
+      ...returnedObjectKeys(appJs, 'getFactoryAppSettings')
+    ])];
+    assert.ok(sourceKeys.length >= 45, `expected many live keys, got ${sourceKeys.length}`);
+    for (const key of [
+      'mediaAutoAdvance', 'showWelcomeRecents', 'mediaSiblingsNewTab', 'videoLoop',
+      'videoMuted', 'tabsOpenNextToCurrent', 'tabsCancelPendingEdits', 'autoSaveRotation',
+      'videoVolume', 'reuseOpenPath', 'onboardingDone'
+    ]) {
+      assert.ok(sourceKeys.includes(key), `${key} should still be live in js/app.js`);
+    }
+    const missingSamples = sourceKeys.filter(key =>
+      !Object.prototype.hasOwnProperty.call(LIVE_SAMPLE_VALUES, key));
+    assert.deepEqual(missingSamples, [],
+      `live keys need pickSettings support and a sample: ${missingSamples.join(', ')}`);
+
+    const input = {};
+    for (const key of sourceKeys) input[key] = LIVE_SAMPLE_VALUES[key];
+
+    const backup = buildBackup(input);
+    const dropped = sourceKeys.filter(key => !(key in backup.settings));
+    assert.deepEqual(dropped, [], `buildBackup dropped live keys: ${dropped.join(', ')}`);
+
+    const parsed = parseBackup(JSON.stringify(backup));
+    assert.equal(parsed.ok, true);
+    for (const key of sourceKeys) {
+      assert.deepEqual(backup.settings[key], LIVE_SAMPLE_VALUES[key], `buildBackup changed ${key}`);
+      assert.deepEqual(parsed.settings[key], LIVE_SAMPLE_VALUES[key], `parseBackup lost ${key}`);
+    }
+    assert.deepEqual(Object.keys(parsed.settings).sort(), sourceKeys.slice().sort());
   });
 });
 

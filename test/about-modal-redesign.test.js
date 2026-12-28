@@ -33,7 +33,7 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.doesNotMatch(tpl, /about-glow-accent/);
     assert.doesNotMatch(tpl, /about-glow-violet/);
     // close button carries a courtesy tooltip
-    assert.match(tpl, /id="about-close-btn" data-tooltip="\$\{t\.close \|\| 'Close'\}"/);
+    assert.match(tpl, /id="about-close-btn" data-tooltip="\$\{t\.close\}"/);
     assert.match(tpl, /class="win-btn modal-close-btn cyber-tooltip"/);
   });
 
@@ -44,9 +44,9 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     assert.match(tpl, /class="about-brand"/);
     assert.match(tpl, /about-brand-viewer">Viewer</);
     assert.match(tpl, /class="about-version-label">\$\{versionLabel\}/);
-    assert.match(tpl, /\$\{t\.about_tagline \|\| ''\}/);
+    assert.match(tpl, /\$\{t\.about_tagline\}/);
     // version label comes from i18n with {version} substitution
-    assert.match(appJs, /const versionLabel = \(t\.about_version_label \|\| 'VERSION \{version\}'\)/);
+    assert.match(appJs, /const versionLabel = \(t\.about_version_label\)/);
     assert.match(appJs, /\.replace\('\{version\}', version \|\|/);
   });
 
@@ -55,8 +55,8 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     const end = appJs.indexOf('overlay.querySelector(\'#about-close-btn\')', start);
     const tpl = appJs.slice(start, end);
     assert.match(tpl, /class="about-section-title">\s*<span class="about-section-rule"><\/span>/);
-    assert.match(tpl, /about_updates_heading \|\| t\.menu_updates \|\| 'Updates'/);
-    assert.match(tpl, /about_suite_title \|\| 'More from CyberGems'/);
+    assert.match(tpl, /about_updates_heading \|\| t\.menu_updates/);
+    assert.match(tpl, /\$\{t\.about_suite_title\}/);
     assert.match(tpl, /class="about-maintenance"/);
   });
 
@@ -88,7 +88,7 @@ describe('About modal redesign (CyberFeeds pattern)', () => {
     const end = appJs.indexOf('overlay.querySelector(\'#about-close-btn\')', start);
     const tpl = appJs.slice(start, end);
     assert.match(tpl, /\$\{suiteHtml\}/);
-    assert.match(tpl, /about_suite_more \|\| 'View all →'/);
+    assert.match(tpl, /\$\{t\.about_suite_more\}/);
     assert.match(tpl, /cybergems\.org\/#apps/);
   });
 

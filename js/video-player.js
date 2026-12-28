@@ -15,6 +15,10 @@ window.CVVideo = (() => {
   let startupTimeout = null;
   let generation = 0;
   let lastSavedSecond = -1;
+  let seekDragging = false;
+  const subtitleTracks = [];
+  let subtitleGeneration = 0;
+  let subtitleRequestToken = -1;
   let idleTimer = null;
   let interacting = false;
   let keyboardFocus = false;
@@ -54,6 +58,108 @@ window.CVVideo = (() => {
     'start-slideshow', 'slideshow-loop', 'slideshow-interval']);
   const imageButtons = ['btn-rot-l', 'btn-rot-r', 'btn-crop', 'btn-resize', 'btn-adjust',
     'btn-copy', 'btn-print', 'btn-slideshow'];
+
+  function clearSubtitleTracks() {
+    subtitleGeneration++;
+    for (const track of [...element.textTracks]) {
+      try { track.mode = 'disabled'; } catch (_) { /* track already detached */ }
+    }
+    for (const item of subtitleTracks) {
+      try { if (item.trackElement) item.trackElement.remove(); } catch (_) { /* already removed */ }
+      if (item.url) URL.revokeObjectURL(item.url);
+    }
+    subtitleTracks.length = 0;
+    const select = $('video-subtitle');
+    if (select) {
+      [...select.querySelectorAll('option[data-subtitle-dynamic]')].forEach(option => option.remove());
+      select.value = 'off';
+    }
+    const row = $('video-subtitle-row');
+    if (row) row.hidden = true;
+    window.CVConfigSelects?.sync?.();
+  }
+
+  function applySubtitleSelection(key, { persist = true } = {}) {
+    state.videoSubtitle = key;
+    if (owner) owner.videoSubtitle = key;
+    const select = $('video-subtitle');
+    if (select && select.value !== key) select.value = key;
+    for (const item of subtitleTracks) {
+      const active = item.key === key;
+      try { if (item.track) item.track.mode = active ? 'showing' : 'disabled'; } catch (_) { /* unsupported track */ }
+    }
+    window.CVConfigSelects?.sync?.();
+    if (persist) window.CVWorkspace?.changed?.();
+  }
+
+  // Chromium may auto-select a track matching the system language when a
+  // <track> finishes loading, even after an explicit mode. Keep only the
+  // subtitle chosen in the app visible.
+  element.textTracks.addEventListener('change', () => {
+    const selected = subtitleTracks.find(item => item.key === state.videoSubtitle);
+    for (const item of subtitleTracks) {
+      if (!item.track) continue;
+      const mode = item === selected ? 'showing' : 'disabled';
+      if (item.track.mode !== mode) {
+        try { item.track.mode = mode; } catch (_) { /* unsupported track */ }
+      }
+    }
+  });
+
+  async function prepareSubtitles(image, token) {
+    const request = subtitleGeneration;
+    let items = [];
+    try { items = await window.electronAPI?.getSubtitles?.(image.file.path) || []; } catch (_) { items = []; }
+    if (request !== subtitleGeneration || token !== generation || owner !== image) return;
+    // Native text tracks first (browsers that expose embedded captions), then
+    // sidecars discovered next to the video.
+    [...element.textTracks]
+      .filter(track => track.kind === 'subtitles' || track.kind === 'captions')
+      .forEach((track, index) => {
+        subtitleTracks.push({
+          key: `embedded:${index}`,
+          label: track.label || track.language || `${text('video_subtitles')} ${index + 1}`,
+          language: track.language || '',
+          track,
+          trackElement: null,
+          url: ''
+        });
+      });
+    for (const item of items) {
+      if (!item || typeof item.key !== 'string' || typeof item.content !== 'string') continue;
+      const url = URL.createObjectURL(new Blob([item.content], { type: 'text/vtt' }));
+      const trackElement = document.createElement('track');
+      trackElement.kind = 'subtitles';
+      trackElement.label = String(item.label || item.name || 'Subtitle').slice(0, 120);
+      trackElement.srclang = String(item.language || 'und').slice(0, 16);
+      trackElement.src = url;
+      element.appendChild(trackElement);
+      if (!trackElement.track) { URL.revokeObjectURL(url); trackElement.remove(); continue; }
+      trackElement.track.mode = 'disabled';
+      subtitleTracks.push({
+        key: item.key,
+        label: trackElement.label,
+        language: trackElement.srclang,
+        track: trackElement.track,
+        trackElement,
+        url
+      });
+    }
+    const select = $('video-subtitle');
+    const row = $('video-subtitle-row');
+    if (!select || !row) { clearSubtitleTracks(); return; }
+    for (const item of subtitleTracks) {
+      const option = document.createElement('option');
+      option.value = item.key;
+      option.textContent = item.label;
+      option.dataset.subtitleDynamic = 'true';
+      select.appendChild(option);
+    }
+    row.hidden = subtitleTracks.length === 0;
+    const saved = state.videoSubtitle;
+    const selected = subtitleTracks.some(item => item.key === saved) ? saved : 'off';
+    applySubtitleSelection(selected, { persist: false });
+  }
 
   function syncTools() {
     const video = active();
@@ -127,14 +233,16 @@ window.CVVideo = (() => {
     $('video-sibling-tabs').setAttribute('aria-checked', String(state.settings.app.mediaSiblingsNewTab === true));
     const duration = Number.isFinite(element.duration) ? element.duration : 0;
     const current = Number.isFinite(element.currentTime) ? element.currentTime : 0;
-    $('video-time').textContent = `${window.CVFormats.formatTime(current)} / ${window.CVFormats.formatTime(duration)}`;
     const seek = $('video-seek');
     seek.disabled = !duration;
     seek.max = String(duration || 1);
-    seek.value = String(current);
-    seek.style.setProperty('--video-progress', `${duration ? current / duration * 100 : 0}%`);
-    seek.setAttribute('aria-valuetext', $('video-time').textContent);
-    window.CVAudioWaveform.setProgress(current, duration);
+    if (!seekDragging) {
+      $('video-time').textContent = `${window.CVFormats.formatTime(current)} / ${window.CVFormats.formatTime(duration)}`;
+      seek.value = String(current);
+      seek.style.setProperty('--video-progress', `${duration ? current / duration * 100 : 0}%`);
+      seek.setAttribute('aria-valuetext', $('video-time').textContent);
+      window.CVAudioWaveform.setProgress(current, duration);
+    }
     syncSiblings();
     syncSpeedUi();
     if (owner?.loaded && !element.seeking && state.images[state.current] === owner) {
@@ -286,7 +394,11 @@ window.CVVideo = (() => {
 
   function unload() {
     generation++;
+    subtitleRequestToken = -1;
+    clearSubtitleTracks();
+    if (videoClickTimer) { clearTimeout(videoClickTimer); videoClickTimer = null; }
     disposeMp3?.(); disposeMp3 = null;
+    window.CVAudioEngine.suspend();
     sourceUrl = null;
     window.CVAudioVisuals.attach(null);
     window.CVAudioWaveform.attach(null);
@@ -337,6 +449,7 @@ window.CVVideo = (() => {
     $('video-controls').hidden = true;
     mainImg.hidden = false;
     lastSavedSecond = -1;
+    seekDragging = false;
   }
 
   // Tear down the active media stream before overwriting tags so Chromium and
@@ -371,10 +484,13 @@ window.CVVideo = (() => {
       url += (url.includes('?') ? '&' : '?') + 'playback=' + encodeURIComponent(String(Date.now()) + '-' + generation);
     }
     delete image.mediaError;
-    if (!recovery) delete image.mediaRecoveryStopped;
+    if (!recovery) { delete image.mediaRecoveryStopped; image.mp3RecoveryAttempts = 0; }
     const savedTime = recovery
       ? (Number.isFinite(recovery.time) ? recovery.time : 0)
       : window.CVWorkspace.viewFor(image)?.videoTime ?? image.videoTime ?? 0;
+    if (!recovery) {
+      state.videoSubtitle = window.CVWorkspace.viewFor(image)?.videoSubtitle ?? image.videoSubtitle ?? 'off';
+    }
     const navigationPlayback = pendingPlayback?.path === mediaPathKey(image.file.path) ? pendingPlayback.play : null;
     pendingPlayback = null;
     unload();
@@ -405,7 +521,8 @@ window.CVVideo = (() => {
     const live = () => token === generation && owner === image && state.images[state.current] === image;
     const fail = (reason) => {
       if (!live() || timing.failed) return;
-      if (audio && finished && image.loaded && disposeMp3) {
+      if (audio && finished && image.loaded && disposeMp3 && (image.mp3RecoveryAttempts || 0) < 2) {
+        image.mp3RecoveryAttempts = (image.mp3RecoveryAttempts || 0) + 1;
         timing.failed = true;
         const looping = element.loop;
         image.mediaRecoveryStopped = !looping;
@@ -467,6 +584,10 @@ window.CVVideo = (() => {
       $('video-heading').textContent = image.file.name;
       element.pause();
       syncTools(); sync(); reveal();
+      if (!audio && image.file.path && subtitleRequestToken !== token) {
+        subtitleRequestToken = token;
+        void prepareSubtitles(image, token);
+      }
       window.CVAudioVisuals.refresh();
       if (!audio && image.w * image.h >= PREVIEW_BULK_PIXELS && window.electronAPI?.primeVideoPreview) {
         const prime = () => window.electronAPI.primeVideoPreview();
@@ -566,7 +687,18 @@ window.CVVideo = (() => {
     return play();
   }
   function toggleMute() {
-    if (window.CVYouTube.active()) { window.CVYouTube.command('mute'); return; }
+    if (window.CVYouTube.active()) {
+      const muted = !(window.CVYouTube.info?.muted ?? state.settings.app.videoMuted === true);
+      window.CVYouTube.command('muted', { muted });
+      if (window.CVYouTube.info) window.CVYouTube.info.muted = muted;
+      const app = state.settings.app;
+      app.videoMuted = muted;
+      if (!muted && !(app.videoVolume > 0)) app.videoVolume = lastAudibleVolume > 0 ? lastAudibleVolume : 1;
+      if (window.electronAPI && window.electronAPI.saveSettings) window.electronAPI.saveSettings(app);
+      sync();
+      reveal();
+      return;
+    }
     if (audioStatus === 'unavailable') return;
     if (element.muted || element.volume === 0) {
       element.muted = false;
@@ -590,6 +722,12 @@ window.CVVideo = (() => {
       app.videoMuted = element.muted;
       if (window.electronAPI && window.electronAPI.saveSettings) window.electronAPI.saveSettings(app);
     } catch (_) { /* ignore */ }
+  }
+  // Shared preferences applied both to local media and to the YouTube embed.
+  function preferences() {
+    const app = state?.settings?.app || {};
+    const volume = Number.isFinite(app.videoVolume) ? Math.max(0, Math.min(1, app.videoVolume)) : 1;
+    return { rate: currentRate(), volume, muted: app.videoMuted === true };
   }
   function seekBy(seconds) {
     if (window.CVYouTube.active()) { window.CVYouTube.command('seek', { seconds }); return; }
@@ -628,7 +766,8 @@ window.CVVideo = (() => {
     rate = Math.max(0.25, Math.min(3, rate));
     rate = Number(rate.toFixed(2));
     try { localStorage.setItem('cv_video_rate', String(rate)); } catch (_) { /* storage unavailable */ }
-    if (!window.CVYouTube.active()) element.playbackRate = rate;
+    if (window.CVYouTube.active()) window.CVYouTube.command('rate', { rate });
+    else element.playbackRate = rate;
     syncSpeedUi();
     reveal();
   }
@@ -997,14 +1136,41 @@ window.CVVideo = (() => {
       reveal();
     });
     $('video-more').addEventListener('click', () => setMenu($('video-menu').hidden));
+    $('video-subtitle').addEventListener('change', event => {
+      if (!owner || window.CVYouTube.active()) return;
+      applySubtitleSelection(event.target.value);
+    });
     window.addEventListener('resize', () => {
       if (!$('video-menu').hidden) positionVideoMenu();
     });
     $('video-open').addEventListener('click', () => { closeMenu(); void openImageDialog(); });
     $('video-properties').addEventListener('click', () => { closeMenu(); openPropertiesForCurrent(); });
-    $('video-seek').addEventListener('input', event => {
-      if (owner && Number.isFinite(element.duration)) element.currentTime = Math.max(0, Math.min(element.duration, Number(event.target.value)));
+    const seekInput = $('video-seek');
+    seekInput.addEventListener('pointerdown', () => { seekDragging = true; });
+    seekInput.addEventListener('input', event => {
+      seekDragging = true;
+      const duration = Number.isFinite(element.duration) ? element.duration : 0;
+      const value = Number(event.target.value);
+      if (!duration) return;
+      const progress = Math.max(0, Math.min(1, value / duration));
+      event.target.style.setProperty('--video-progress', `${progress * 100}%`);
+      const label = `${window.CVFormats.formatTime(value)} / ${window.CVFormats.formatTime(duration)}`;
+      $('video-time').textContent = label;
+      event.target.setAttribute('aria-valuetext', label);
     });
+    seekInput.addEventListener('change', () => {
+      const value = Number(seekInput.value);
+      if (owner && Number.isFinite(element.duration)) element.currentTime = Math.max(0, Math.min(element.duration, value));
+      seekDragging = false;
+      sync();
+    });
+    window.addEventListener('pointerup', () => {
+      if (!seekDragging) return;
+      // Let the range input dispatch change first; a release without movement
+      // only ends the drag and returns the bar to the playback clock.
+      setTimeout(() => { if (seekDragging) { seekDragging = false; sync(); } }, 0);
+    });
+    window.addEventListener('pointercancel', () => { if (seekDragging) { seekDragging = false; sync(); } });
     // Seek bar hover: timestamp chip plus a frame preview. Normal files use a
     // muted twin decoder; QHD and above use a dedicated hidden window so a
     // full-resolution seek does not stall the main renderer. The twin remains
@@ -1155,6 +1321,15 @@ window.CVVideo = (() => {
     $('video-volume').addEventListener('input', event => {
       if (audioStatus === 'unavailable') return;
       const volume = Number(event.target.value);
+      if (window.CVYouTube.active()) {
+        window.CVYouTube.command('volume', { volume });
+        const app = state.settings.app;
+        app.videoVolume = volume;
+        app.videoMuted = volume === 0;
+        if (volume > 0) lastAudibleVolume = volume;
+        if (window.electronAPI && window.electronAPI.saveSettings) window.electronAPI.saveSettings(app);
+        return;
+      }
       element.volume = volume;
       element.muted = volume === 0;
       if (volume > 0) lastAudibleVolume = volume;
@@ -1165,7 +1340,7 @@ window.CVVideo = (() => {
     element.addEventListener('ended', advanceOnEnded);
     localize();
   }
-  return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,
+  return { element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate, preferences,
     openTiming: () => (openTiming ? { ...openTiming } : null),
     sourceUrl: () => sourceUrl,
     recoveryNotice: (clear = false) => {

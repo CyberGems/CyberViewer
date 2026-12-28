@@ -129,13 +129,21 @@ describe('bakePrintHtml', () => {
   });
 
   it('escapes < and > in the title', () => {
-    const html = bakePrintHtml('x', 10, 10, 'A<B>C');
+    const html = bakePrintHtml('data:image/png;base64,AAAA', 10, 10, 'A<B>C');
     assert.ok(html.indexOf('<title>A&lt;B&gt;C</title>') >= 0);
   });
 
   it('falls back to a neutral title', () => {
-    const html = bakePrintHtml('x', 10, 10, '');
+    const html = bakePrintHtml('data:image/png;base64,AAAA', 10, 10, '');
     assert.ok(html.indexOf('<title>CyberViewer</title>') >= 0);
+  });
+
+  it('rejects a non-image data URL and locks the print document with a CSP', () => {
+    assert.throws(() => bakePrintHtml('x', 10, 10, 'Title'), /Invalid image data/);
+    assert.throws(() => bakePrintHtml('data:image/svg+xml;base64,AAAA', 10, 10, 'Title'), /Invalid image data/);
+    assert.throws(() => bakePrintHtml('data:image/png;base64,AAAA" onerror="alert(1)', 10, 10, 'Title'), /Invalid image data/);
+    const html = bakePrintHtml('data:image/png;base64,AAAA', 10, 10, 'Photo');
+    assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">/);
   });
 });
 

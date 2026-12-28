@@ -179,9 +179,14 @@ describe('catalog sources', () => {
   it('keeps the generated ui.json and menu.json in sync with the sources', () => {
     const ui = JSON.parse(read('i18n/ui.json'));
     const menu = JSON.parse(read('i18n/menu.json'));
+    const uiJs = read('i18n/ui.js');
+    assert.match(uiJs, /^\/\* Auto-generated from i18n\/locales\//);
+    assert.match(uiJs, /window\.CV_I18N = /);
+    const parsedUiJs = JSON.parse(uiJs.split('window.CV_I18N = ')[1].replace(/;\s*$/, ''));
     for (const code of languages.CODES) {
       const source = JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8'));
       assert.deepEqual(ui[code], source.ui, `ui.json is stale for ${code}`);
+      assert.deepEqual(parsedUiJs[code], source.ui, `ui.js is stale for ${code}`);
       assert.deepEqual(menu[code], source.menu, `menu.json is stale for ${code}`);
     }
   });
@@ -207,6 +212,23 @@ describe('no module reads a raw catalog', () => {
       assert.doesNotMatch(source, /=== *'es'|!== *'es'/, 'branches on the Spanish language code');
     });
   }
+
+  it('does not add hardcoded fallbacks after catalog lookups', () => {
+    const lookup = String.raw`(?:CVI18n\.pack\(\)|\b(?:i18nLang|tMenu|pack|t)\b)`;
+    const access = String.raw`(?:${lookup}(?:\.[A-Za-z_$][A-Za-z0-9_$]*)+|${lookup}\[[^\]]+\])`;
+    const pattern = new RegExp(`${access}\\s*\\|\\|\\s*['"\`]`);
+    const files = fs.readdirSync(path.join(root, 'js'))
+      .filter(name => name.endsWith('.js'))
+      .map(name => path.join('js', name));
+    const problems = [];
+    for (const file of files) {
+      const source = read(file);
+      for (const match of source.matchAll(new RegExp(pattern.source, 'g'))) {
+        problems.push(`${file}: ${match[0]}`);
+      }
+    }
+    assert.deepEqual(problems, [], `hardcoded i18n fallbacks found:\n${problems.join('\n')}`);
+  });
 
   it('the tray popup uses the shared runtime and owns no inline dictionary', () => {
     const source = read('js/tray-menu.js');

@@ -62,7 +62,7 @@ window.captureVideoPreviewFrame = (url, time) => new Promise(resolve => {
     previewVideo.pause();
     resolve(value);
   };
-  const timer = setTimeout(() => finish(null), 8000);
+  const timer = setTimeout(() => finish(null), 3000);
   const draw = () => {
     if (settled || generation !== previewCaptureGeneration || !previewVideo.videoWidth || previewVideo.readyState < 2) return;
     try {
@@ -80,10 +80,24 @@ window.captureVideoPreviewFrame = (url, time) => new Promise(resolve => {
   };
   const present = () => {
     if (settled) return;
+    // After seeked, wait for the decoder to present the frame at the target
+    // time. Keep the preview paused: playing it advanced past the requested
+    // timestamp while the callback was pending, and a delayed draw captured a
+    // frame from later in the video.
     if (typeof previewVideo.requestVideoFrameCallback === 'function') {
-      previewVideo.requestVideoFrameCallback(draw);
-      previewVideo.play().catch(() => {});
-      frameFallback = setTimeout(draw, 600);
+      let framePresented = false;
+      const requestId = previewVideo.requestVideoFrameCallback(() => {
+        framePresented = true;
+        draw();
+      });
+      frameFallback = setTimeout(() => {
+        frameFallback = 0;
+        if (settled || framePresented) return;
+        if (typeof previewVideo.cancelVideoFrameCallback === 'function') {
+          previewVideo.cancelVideoFrameCallback(requestId);
+        }
+        draw();
+      }, 300);
     } else draw();
   };
   const seek = () => {
@@ -95,11 +109,15 @@ window.captureVideoPreviewFrame = (url, time) => new Promise(resolve => {
       previewVideo.currentTime = target;
     } else present();
   };
-  const ready = () => { if (previewVideo.readyState >= 2) seek(); };
+  const ready = () => { if (!settled && previewVideo.readyState >= 2) seek(); };
   previewVideo.onerror = () => finish(null);
+  previewVideo.onseeked = null;
+  // Always register onloadeddata before deciding whether to reload: reusing
+  // the same src with readyState < 2 previously waited for the 8 s timeout.
+  previewVideo.onloadeddata = ready;
   if (previewVideo.getAttribute('src') !== url) {
-    previewVideo.onloadeddata = ready;
     previewVideo.src = url;
     previewVideo.load();
-  } else ready();
+  } else if (previewVideo.readyState >= 2) ready();
+  else previewVideo.load();
 });

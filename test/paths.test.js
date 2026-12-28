@@ -94,6 +94,25 @@ describe('path allowlist', () => {
 
     fs.rmSync(tmp, { recursive: true, force: true });
   });
+
+  it('allowFile grants only the exact path, not its siblings or folder', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-allow-file-'));
+    const img = path.join(tmp, 'pic.png');
+    const sibling = path.join(tmp, 'sibling.png');
+    fs.writeFileSync(img, 'x');
+    fs.writeFileSync(sibling, 'x');
+
+    const allow = createPathAllowlist([]);
+    assert.equal(allow.allowFile(img), true);
+    assert.equal(allow.isFileAllowed(img), true);
+    assert.equal(allow.isAllowed(img), true);
+    assert.equal(allow.isFileAllowed(sibling), false);
+    assert.equal(allow.isAllowed(sibling), false);
+    assert.equal(allow.isAllowed(tmp), false);
+    assert.equal(allow.isAllowed(path.join(tmp, 'other.png')), false);
+
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
 });
 
 describe('evictThumbCache', () => {

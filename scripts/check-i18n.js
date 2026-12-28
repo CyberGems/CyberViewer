@@ -26,7 +26,7 @@ const NAMESPACES = ['ui', 'menu', 'tray'];
 
 /** `{name}` placeholders in a string, sorted and joined for comparison. */
 function placeholders(value) {
-  return [...String(value).matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort().join(',');
+  return [...String(value).matchAll(/\{([\p{L}\p{N}_]+)\}/gu)].map(match => match[1]).sort().join(',');
 }
 
 function readLocales() {
@@ -41,18 +41,28 @@ function readLocales() {
   return catalog;
 }
 
-/** Keys referenced by the static markup. */
+const MARKUP_FILES = [
+  { file: 'CyberViewer.html', namespace: 'ui' },
+  { file: 'tray-menu.html', namespace: 'tray' },
+  { file: 'tray-pin-tip.html', namespace: 'tray' }
+];
+
+/** Keys referenced by the static markup, with the namespace each file reads. */
 function markupKeys() {
-  const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
-  const keys = new Set();
+  const keys = [];
   const pattern = /data-i18n(?:-title|-aria|-tooltip|-tt|-alt|-placeholder)?="([^"]+)"/g;
-  for (const match of html.matchAll(pattern)) keys.add(match[1]);
+  for (const { file, namespace } of MARKUP_FILES) {
+    const full = path.join(root, file);
+    if (!fs.existsSync(full)) continue;
+    const html = fs.readFileSync(full, 'utf8');
+    for (const match of html.matchAll(pattern)) keys.push({ file, namespace, key: match[1] });
+  }
   return keys;
 }
 
 /** Numbers used as language-neutral limits or units are allowed to be empty. */
 function isEmpty(value) {
-  return value === '' || value == null;
+  return value == null || (typeof value === 'string' && value.trim() === '');
 }
 
 /**
@@ -120,22 +130,31 @@ function main() {
   }
 
   // Every key the markup asks for must exist in the reference locale.
-  const uiKeys = reference.ui || {};
-  for (const key of markupKeys()) {
-    if (!(key in uiKeys)) report('Markup keys', `markup: data-i18n key "${key}" is not in ${DEFAULT_LANGUAGE}.ui`);
+  for (const { file, namespace, key } of markupKeys()) {
+    const referenceMap = reference[namespace] || {};
+    if (!(key in referenceMap)) {
+      report('Markup keys', `${file}: data-i18n key "${key}" is not in ${DEFAULT_LANGUAGE}.${namespace}`);
+    }
   }
 
   // The generated artifacts must match the source locales; a stale ui.json
   // would make the app and the tests disagree about what ships.
   const expectedUi = {};
   const expectedMenu = {};
+  const expectedTray = {};
   for (const code of CODES) {
     expectedUi[code] = catalog[code].ui;
     expectedMenu[code] = catalog[code].menu;
+    expectedTray[code] = catalog[code].tray;
   }
+  const jsArtifact = (data, globalName) =>
+    '/* Auto-generated from i18n/locales/ — run: npm run i18n:sync */\n' +
+    `window.${globalName} = ` + JSON.stringify(data) + ';\n';
   const generated = [
     ['i18n/ui.json', JSON.stringify(expectedUi, null, 2) + '\n'],
-    ['i18n/menu.json', JSON.stringify(expectedMenu, null, 2) + '\n']
+    ['i18n/ui.js', jsArtifact(expectedUi, 'CV_I18N')],
+    ['i18n/menu.json', JSON.stringify(expectedMenu, null, 2) + '\n'],
+    ['i18n/tray.js', jsArtifact(expectedTray, 'CV_I18N_TRAY')]
   ];
   for (const [file, expected] of generated) {
     const actual = fs.readFileSync(path.join(root, file), 'utf8');
@@ -247,23 +266,34 @@ function typographyProblems(code, catalog) {
 
 function inlineAttributeProblems() {
   const problems = [];
-  const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
   const tagPattern = /<[a-zA-Z][^>]*>/g;
   const attributePattern = /\b(title|aria-label|placeholder|alt)="([^"]*)"/g;
-  // The runtime rewrites an attribute when the element carries the matching
-  // hook, so accept any of them on the same tag.
-  for (const tagMatch of html.matchAll(tagPattern)) {
-    const tag = tagMatch[0];
-    for (const match of tag.matchAll(attributePattern)) {
-      const [, attribute, value] = match;
-      if (value === '') continue; // decorative alt=""
-      if (!/[A-Za-zÀ-ÿ]/.test(value)) continue; // "-", "+", "1:1"
-      if (/data-i18n-(?:aria|title|tooltip|tt|alt|placeholder)=/.test(tag)) continue;
-      // A shortcut or URL sample carries no words; a sentence does.
-      if (attribute === 'placeholder' && !/\s/.test(value)) continue;
-      // Product names are not translated on purpose.
-      if (/^(CyberViewer|CyberGems)( Logo)?$/.test(value)) continue;
-      problems.push(`CyberViewer.html: ${attribute}="${value}" has no data-i18n hook`);
+  // updateLanguage only rewrites an attribute from its own paired hook, so a
+  // tag needs the matching hook, not just any data-i18n-* attribute.
+  const hooks = {
+    'aria-label': 'data-i18n-aria',
+    title: 'data-i18n-title',
+    placeholder: 'data-i18n-placeholder',
+    alt: 'data-i18n-alt'
+  };
+  for (const { file } of MARKUP_FILES) {
+    const full = path.join(root, file);
+    if (!fs.existsSync(full)) continue;
+    const html = fs.readFileSync(full, 'utf8');
+    for (const tagMatch of html.matchAll(tagPattern)) {
+      const tag = tagMatch[0];
+      for (const match of tag.matchAll(attributePattern)) {
+        const [, attribute, value] = match;
+        if (value === '') continue; // decorative alt=""
+        if (!/[A-Za-zÀ-ÿ]/.test(value)) continue; // "-", "+", "1:1"
+        const hook = hooks[attribute];
+        if (new RegExp(`(?:^|\\s)${hook}="[^"]*"`).test(tag)) continue;
+        // A shortcut or URL sample carries no words; a sentence does.
+        if (attribute === 'placeholder' && !/\s/.test(value)) continue;
+        // Product names are not translated on purpose.
+        if (/^(CyberViewer|CyberGems)( Logo)?$/.test(value)) continue;
+        problems.push(`${file}: ${attribute}="${value}" needs ${hook} on the same tag`);
+      }
     }
   }
   return problems;
@@ -395,26 +425,15 @@ function pluralProblems(reference) {
         continue;
       }
       const reachable = new Set();
-      for (const sample of [0, 1, 2, 5, 1000000, 2000000]) reachable.add(rules.select(sample));
+      for (const sample of [0, 1, 2, 3, 5, 10, 100, 1000, 1000000, 2000000]) reachable.add(rules.select(sample));
       const localeMap = byLocale[code] ? byLocale[code][namespace] : null;
       if (!localeMap) continue;
       for (const family of families) {
-        // The engine falls back to `_other`, then to `_many`, then to the bare
-        // key. A category that lands on `_other` is therefore covered; what the
-        // check has to catch is a family with neither, which would render the
-        // key itself once a count is passed.
-        const hasOther = localeMap[`${family}_other`] !== undefined;
-        const hasMany = localeMap[`${family}_many`] !== undefined;
-        if (!hasOther && !hasMany) {
-          report(
-            'Plural categories',
-            `${namespace}.${family}: no _other form in ${code}, so a count renders the key`
-          );
-          continue;
-        }
+        // Every category the language can select needs its own form: the
+        // runtime falls back to _other silently, which renders the plural for
+        // count === 1 when _one is missing.
         for (const category of reachable) {
-          if (category === 'other' || category === 'many') continue;
-          if (localeMap[`${family}_${category}`] === undefined && !hasOther) {
+          if (localeMap[`${family}_${category}`] === undefined) {
             report(
               'Plural categories',
               `${namespace}.${family}_${category}: missing in ${code} (the language selects it)`

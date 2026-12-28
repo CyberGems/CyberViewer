@@ -34,6 +34,24 @@ test('the tray palette ships a block for every appearance theme', () => {
   assert.match(trayCss, /html\[data-theme='light'\] \{[\s\S]*?rgba\(255, 255, 255, 0\.98\)/);
 });
 
+test('the gray tray palettes neutralise their status colours', () => {
+  const grayMenu = trayCss.match(/html\[data-theme='gray'\] \{([\s\S]*?)\n\}/);
+  assert.ok(grayMenu, 'gray tray block not found');
+  for (const token of ['--status-ok', '--status-info', '--status-danger', '--status-danger-strong']) {
+    const match = grayMenu[1].match(new RegExp(token.replace(/-/g, '\\-') + ':\\s*#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2});', 'i'));
+    assert.ok(match, `${token} not defined in the gray tray theme`);
+    assert.equal(match[1], match[2], `${token} should be neutral`);
+    assert.equal(match[2], match[3], `${token} should be neutral`);
+  }
+  const tipCss = read('css/tray-pin-tip.css');
+  const grayTip = tipCss.match(/html\[data-theme='gray'\] \{([\s\S]*?)\n\}/);
+  assert.ok(grayTip, 'gray pin-tip block not found');
+  const danger = grayTip[1].match(/--status-danger:\s*#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2});/i);
+  assert.ok(danger, '--status-danger not defined in the gray pin-tip theme');
+  assert.equal(danger[1], danger[2], '--status-danger should be neutral');
+  assert.equal(danger[2], danger[3], '--status-danger should be neutral');
+});
+
 test('the tray palette follows the accent and the theme tint', () => {
   assert.match(trayCss, /--accent: var\(--cyber-accent-ink/);
   assert.match(trayCss, /color-scheme: var\(--cyber-color-scheme, dark\)/);

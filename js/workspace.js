@@ -1760,7 +1760,7 @@ window.CVWorkspace = (() => {
       const key = event.key.toLowerCase();
       const isReopen = (event.shiftKey && event.key.toLowerCase() === 't');
       if (!['tab', 'w', 't', 'k'].includes(key)) return;
-      if (event.shiftKey && !isReopen && key !== 'w' && key !== 'tab') return;
+      if (event.shiftKey && !isReopen && key !== 'tab') return;
       if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Tab') {
         event.preventDefault(); event.stopImmediatePropagation();

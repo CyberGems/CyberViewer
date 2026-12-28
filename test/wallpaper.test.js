@@ -73,7 +73,7 @@ describe('wallpaper from in-memory images (pasted / no disk path)', () => {
     // raw bytes written with the real extension, path allowed, then delegated
     assert.match(mainJs, /Buffer\.from\(dataBase64, 'base64'\)/);
     assert.match(mainJs, /wallpaper_cache\.\$\{cleanExt\}/);
-    assert.match(mainJs, /pathAllowlist\.allow\(cachePath\);\s*\n\s*return setDesktopWallpaper\(cachePath, style\)/);
+    assert.match(mainJs, /pathAllowlist\.allowFile\(cachePath\);\s*\n\s*return setDesktopWallpaper\(cachePath, style\)/);
   });
 
   it('exposes setWallpaperFromData in preload.js', () => {

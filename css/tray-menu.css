@@ -37,10 +37,17 @@
 }
 
 html[data-theme='gray'] {
+  --cyber-accent: #c9c9c9;
+  --cyber-accent-rgb: 201, 201, 201;
+  --cyber-accent-ink: #dcdcdc;
   --text-main: #ededed;
   --text-muted: #a6a6a6;
   --text-dim: #7a7a7a;
   --bg-card: linear-gradient(165deg, rgba(32, 32, 32, 0.97) 0%, rgba(22, 22, 22, 0.98) 60%, rgba(14, 14, 14, 0.99) 100%);
+  --status-ok: #cfcfcf;
+  --status-info: #b2b2b2;
+  --status-danger: #c4c4c4;
+  --status-danger-strong: #dedede;
 }
 
 html[data-theme='light'] {

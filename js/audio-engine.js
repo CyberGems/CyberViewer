@@ -151,7 +151,7 @@ window.CVAudioEngine = (() => {
       context = null; source = null; preamp = null; limiter = null; analyser = null;
       filters = [];
       if (closing) await closing.close().catch(() => {});
-    })();
+    })().finally(() => { shutdownPromise = null; });
     return shutdownPromise;
   }
 

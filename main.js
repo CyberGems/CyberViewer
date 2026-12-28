@@ -11,6 +11,15 @@ const os = require('os');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { execFile, spawn } = require('child_process');
+// Main-window IPC is the only privileged surface: reject invoke calls from any
+// other webContents (tray popup, pin tip, isolated YouTube player, helpers).
+// The two pin-tip invokes keep their own sender check inside the handler.
+const PIN_TIP_INVOKE_CHANNELS = new Set(['tray-pin-tip:dismiss', 'tray-pin-tip:open-settings']);
+const electronHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, listener) => electronHandle(channel, (event, ...args) => {
+  if (!PIN_TIP_INVOKE_CHANNELS.has(channel) && !isMainRenderer(event)) return null;
+  return listener(event, ...args);
+});
 const { createGitHubStarAction } = require('./lib/github-star');
 const starRepository = createGitHubStarAction(() => shell.openExternal('https://github.com/CyberGems/CyberViewer'));
 ipcMain.handle('github:star', () => starRepository());
@@ -42,10 +51,13 @@ if (process.env.CV_E2E_USER_DATA) {
   const portableData = portableUserDataPath();
   try {
     fs.mkdirSync(portableData, { recursive: true });
+    fs.accessSync(portableData, fs.constants.W_OK);
+    app.setPath('userData', portableData);
   } catch (error) {
-    console.error('[PORTABLE] Failed to create portable data directory:', error);
+    // An unwritable stick must not leave the app without settings/session:
+    // keep Electron's default userData instead of pointing at a dead folder.
+    console.error('[PORTABLE] Portable data directory unusable; using default userData:', error);
   }
-  app.setPath('userData', portableData);
 }
 
 const {
@@ -58,6 +70,7 @@ const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thu
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { analyzeWaveform } = require('./lib/waveform-analysis');
 const { readMp3Tags, writeMp3Tags, MAX_COVER_BYTES } = require('./lib/mp3-tags');
+const { discoverSubtitles } = require('./lib/subtitles');
 const { analyzeTrackGain, analyzeBpm } = require('./lib/mp3-analysis');
 let waveformAnalysis = null;
 let mp3GainAnalysis = null;
@@ -69,7 +82,7 @@ app.on('before-quit', () => {
 });
 const { clampWindowBounds, MIN_W, MIN_H, nextBoundsAttempt, boundsMatch, provisionalBoundsForMaximize } = require('./lib/window-bounds');
 const { initUpdater, setAutoCheckEnabled, isPortableBuild } = require('./lib/updater');
-const { buildBackup, parseBackup } = require('./lib/settings-backup');
+const { buildBackup, parseBackup, pickSettings, sanitizeFavorites } = require('./lib/settings-backup');
 const autoBackup = require('./lib/auto-backup');
 const { SessionStore } = require('./lib/session-store');
 const { YouTubePlayer } = require('./lib/youtube-player');
@@ -220,6 +233,62 @@ function normalizeModalOverlayOpacity(value) {
   return Number.isFinite(number) ? Math.max(40, Math.min(95, Math.round(number))) : 84;
 }
 
+const LIVE_SETTINGS_LIST_LIMIT = 10;
+const LIVE_SETTINGS_PATH_LIMIT = 4096;
+
+/**
+ * Sanitize an app-settings blob at the IPC boundary. pickSettings validates
+ * durable preferences (also used by backups); the live-only lists and paths
+ * below never travel in backups but the renderer still persists them.
+ */
+function sanitizeAppSettings(src) {
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return {};
+  const out = pickSettings(src);
+  const cleanList = (list, allowUrl) => {
+    if (!Array.isArray(list)) return undefined;
+    const seen = new Set();
+    const result = [];
+    for (const item of list) {
+      if (typeof item !== 'string') continue;
+      const value = item.trim();
+      if (!value || value.length > LIVE_SETTINGS_PATH_LIMIT || value.includes('\0')) continue;
+      if (!path.isAbsolute(value) && !(allowUrl && parseYouTubeSource(value))) continue;
+      const key = value.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(value);
+      if (result.length >= LIVE_SETTINGS_LIST_LIMIT) break;
+    }
+    return result;
+  };
+  const recentFiles = cleanList(src.recentFiles, true);
+  if (recentFiles) out.recentFiles = recentFiles;
+  const recentFolders = cleanList(src.recentFolders, false);
+  if (recentFolders) out.recentFolders = recentFolders;
+  if (src.recentLabels && typeof src.recentLabels === 'object' && !Array.isArray(src.recentLabels)) {
+    const allowedKeys = recentFiles ? new Set(recentFiles) : null;
+    const labels = {};
+    for (const [key, value] of Object.entries(src.recentLabels)) {
+      if (typeof value !== 'string' || key.length > LIVE_SETTINGS_PATH_LIMIT) continue;
+      if (allowedKeys && !allowedKeys.has(key)) continue;
+      const label = value.trim().replace(/\s+/g, ' ').slice(0, 200);
+      if (label) labels[key] = label;
+    }
+    out.recentLabels = labels;
+  }
+  if (Array.isArray(src.favorites)) out.favorites = sanitizeFavorites(src.favorites);
+  if (typeof src.lastOpenDir === 'string' && src.lastOpenDir) {
+    const dir = src.lastOpenDir.trim();
+    if (dir && dir.length <= LIVE_SETTINGS_PATH_LIMIT && !dir.includes('\0') && path.isAbsolute(dir)) {
+      out.lastOpenDir = dir;
+    }
+  }
+  if (out.autoBackup && out.autoBackup.customPath && !path.isAbsolute(out.autoBackup.customPath)) {
+    out.autoBackup = { ...out.autoBackup, customPath: '' };
+  }
+  return out;
+}
+
 function loadSettings() {
   // The main file is authoritative, but a damaged one must not silently reset
   // every setting: fall back to the last valid copy saved beside it.
@@ -292,6 +361,7 @@ function loadSettings() {
         if (data.app.toggleHotkey === undefined || data.app.toggleHotkey === '') {
           data.app.toggleHotkey = DEFAULT_HOTKEY;
         }
+        data.app = sanitizeAppSettings(data.app);
       }
       return data;
     } catch (e) {
@@ -368,6 +438,7 @@ function saveSettings(data) {
     // Write a sibling file and rename it into place: a crash mid-write must
     // never leave settings.json unparsable. The previous valid copy stays
     // beside it as .bak for loadSettings to recover from.
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
     const tmpPath = settingsPath + '.tmp';
     const fd = fs.openSync(tmpPath, 'w');
     try {
@@ -407,6 +478,21 @@ function getFilePathFromArgs(args) {
 function resolveAllowedPath(rawPath) {
   const abs = cleanFsPath(rawPath);
   return pathAllowlist.assertAllowed(abs);
+}
+
+function resolveExistingMediaPath(rawPath, { imagesOnly = false } = {}) {
+  const abs = resolveAllowedPath(rawPath);
+  if (!isExistingMediaFile(abs)) {
+    const err = new Error('Path is not an existing media file');
+    err.code = 'PATH_NOT_ALLOWED';
+    throw err;
+  }
+  if (imagesOnly && !IMAGE_EXTS.has(path.extname(abs).toLowerCase())) {
+    const err = new Error('Path is not an image file');
+    err.code = 'PATH_NOT_ALLOWED';
+    throw err;
+  }
+  return abs;
 }
 
 function registerMediaProtocol() {
@@ -669,6 +755,7 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       preload: path.join(__dirname, 'preload.js'),
       spellcheck: false,
       enableWebSQL: false,
@@ -796,7 +883,8 @@ function createWindow() {
   };
 
   // Register before loadURL to avoid missing a fast ui-ready
-  const onUiReady = () => {
+  const onUiReady = (event) => {
+    if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
     ipcMain.removeListener('ui-ready', onUiReady);
     diagWindow('ui-ready');
     revealWindow();
@@ -987,6 +1075,14 @@ function lockWindowNavigation(win) {
     event.preventDefault();
     openWebLink(url);
   });
+}
+
+// Helper windows only show local static assets; they never navigate or open
+// child windows, so any attempt is denied outright.
+function lockAuxiliaryWindow(target) {
+  if (!target || target.isDestroyed()) return;
+  target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  target.webContents.on('will-navigate', (event) => event.preventDefault());
 }
 
 function hideToTray() {
@@ -1321,6 +1417,7 @@ function ensureTrayMenuWin() {
       preload: path.join(__dirname, 'tray-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       backgroundThrottling: false
     }
   });
@@ -1583,7 +1680,8 @@ function createTray() {
 }
 
 // IPC for the custom tray menu window.
-ipcMain.on('tray-menu-action', (_event, action, payload) => {
+ipcMain.on('tray-menu-action', (event, action, payload) => {
+  if (!trayMenuWin || trayMenuWin.isDestroyed() || event.sender !== trayMenuWin.webContents) return;
   hideCustomTrayMenu();
 
   if (action === 'quit') {
@@ -1682,7 +1780,8 @@ ipcMain.on('tray-menu-action', (_event, action, payload) => {
   }
 });
 
-ipcMain.on('tray-menu-hide', () => {
+ipcMain.on('tray-menu-hide', (event) => {
+  if (!trayMenuWin || trayMenuWin.isDestroyed() || event.sender !== trayMenuWin.webContents) return;
   hideCustomTrayMenu();
 });
 
@@ -1715,6 +1814,7 @@ ipcMain.on('tray-menu-ready', (event, rect) => {
 });
 
 ipcMain.on('tray-menu-request-state', (event) => {
+  if (!trayMenuWin || trayMenuWin.isDestroyed() || event.sender !== trayMenuWin.webContents) return;
   event.reply('tray-menu-state', buildTrayMenuState(false));
 });
 
@@ -1947,9 +2047,9 @@ ipcMain.handle('open-taskbar-settings', async () => {
 });
 
 // ── IPC ──
-ipcMain.on('win-minimize', () => win.minimize());
-ipcMain.on('win-maximize', () => {
-  if (!win || win.isDestroyed()) return;
+ipcMain.on('win-minimize', (event) => { if (isMainRenderer(event)) win.minimize(); });
+ipcMain.on('win-maximize', (event) => {
+  if (!isMainRenderer(event) || !win || win.isDestroyed()) return;
   // Leave exclusive fullscreen before toggle maximize/restore
   if (typeof win.isFullScreen === 'function' && win.isFullScreen()) {
     win.setFullScreen(false);
@@ -1957,7 +2057,7 @@ ipcMain.on('win-maximize', () => {
   if (win.isMaximized()) win.unmaximize();
   else win.maximize();
 });
-ipcMain.on('win-close', () => win.close());
+ipcMain.on('win-close', (event) => { if (isMainRenderer(event)) win.close(); });
 ipcMain.on('workspace-ready', event => {
   if (!win || event.sender !== win.webContents) return;
   workspaceReady = true;
@@ -2045,7 +2145,8 @@ ipcMain.handle('first-close-choice', (_e, action, remember) => {
   app.quit();
   return true;
 });
-ipcMain.on('win-devtools', () => {
+ipcMain.on('win-devtools', (event) => {
+  if (!isMainRenderer(event)) return;
   // DevTools only outside packaged builds
   if (!app.isPackaged && win && !win.isDestroyed()) {
     win.webContents.openDevTools();
@@ -2366,7 +2467,9 @@ ipcMain.handle('open-data-folder', async () => {
 ipcMain.handle('show-save-dialog', async (event, options) => {
   const result = await dialog.showSaveDialog(win, options);
   if (!result.canceled && result.filePath) {
-    pathAllowlist.allow(result.filePath);
+    // Grant only the chosen destination, never every sibling in its folder.
+    pathAllowlist.allowFile(result.filePath);
+    if (!path.extname(result.filePath)) pathAllowlist.allowFile(result.filePath + '.png');
   }
   return result;
 });
@@ -2694,6 +2797,7 @@ async function loadPrintWindow(html) {
     width: 800, height: 600, show: false,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
   });
+  lockAuxiliaryWindow(printWin);
 
   // Do not put the whole image-backed HTML into a data: URL. Large photos become
   // huge base64 strings and can exceed Chromium URL limits, causing PDF export to
@@ -2822,18 +2926,16 @@ ipcMain.handle('register-paths', (event, paths) => {
   }
 });
 
-/** Default directory for saving pasted images (no dialog). Allowlist it so save-image
-    can write files there without a per-file prompt. Falls back to app data on error. */
+/** Default directory for saving pasted images (no dialog). The directory is
+    not allowlisted as a whole: save-image grants the exact target file when it
+    writes a new pasted image there. Falls back to app data on error. */
 ipcMain.handle('get-default-save-dir', () => {
   try {
     const dir = app.getPath('pictures');
     try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { /* ignore */ }
-    pathAllowlist.allow(dir);
     return dir;
   } catch (e) {
-    const fallback = app.getPath('userData');
-    pathAllowlist.allow(fallback);
-    return fallback;
+    return app.getPath('userData');
   }
 });
 
@@ -2884,6 +2986,8 @@ ipcMain.handle('scan-folder', async (event, filePath) => {
 
 const thumbCachePath = path.join(app.getPath('userData'), 'thumb_cache');
 if (!fs.existsSync(thumbCachePath)) fs.mkdirSync(thumbCachePath, { recursive: true });
+const localThumbInFlight = new Map();
+let localThumbTmpCounter = 0;
 pathAllowlist.allow(thumbCachePath);
 
 // Recent thumbnails live in their own small directory, pruned to the active
@@ -3113,7 +3217,7 @@ async function ensureVideoPreviewWindow() {
   videoPreviewWin = preview;
   videoPreviewReady = preview.loadFile(path.join(__dirname, 'assets', 'video-thumbnail.html'));
   preview.webContents.setAudioMuted(true);
-  preview.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  lockAuxiliaryWindow(preview);
   preview.webContents.on('render-process-gone', () => {
     if (videoPreviewWin === preview) { videoPreviewWin = null; videoPreviewReady = null; }
   });
@@ -3122,7 +3226,8 @@ async function ensureVideoPreviewWindow() {
   return preview;
 }
 
-ipcMain.on('prime-video-preview', () => {
+ipcMain.on('prime-video-preview', (event) => {
+  if (!isMainRenderer(event)) return;
   ensureVideoPreviewWindow().catch(() => {});
 });
 
@@ -3185,6 +3290,7 @@ async function renderBrowserImageThumb(abs, cacheFile) {
     show: false,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
+  lockAuxiliaryWindow(frameWin);
   try {
     await frameWin.loadFile(path.join(__dirname, 'assets', 'image-thumbnail.html'));
     const result = await frameWin.webContents.executeJavaScript(`window.renderImageThumbnail(${JSON.stringify(toMediaUrl(abs))})`);
@@ -3203,6 +3309,7 @@ async function renderVideoThumb(abs, cacheFile) {
     width: 960, height: 540, show: false,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
+  lockAuxiliaryWindow(frameWin);
   try {
     await frameWin.loadFile(path.join(__dirname, 'assets', 'video-thumbnail.html'));
     const dataUrl = await frameWin.webContents.executeJavaScript(`window.renderVideoThumbnail(${JSON.stringify(toMediaUrl(abs))})`);
@@ -3223,7 +3330,7 @@ async function renderLocalThumb(abs, cacheFile, opts = {}) {
   const isVideo = isVideoPath(abs);
   const slotQueue = isVideo ? videoThumbSlots : thumbSlots;
   await slotQueue.acquire(priority);
-  const tmpFile = cacheFile + '.tmp';
+  const tmpFile = `${cacheFile}.${process.pid}.${++localThumbTmpCounter}.tmp`;
   try {
     if (!opts.force && fs.existsSync(cacheFile) && fs.statSync(cacheFile).size > 0) return true;
     try { fs.unlinkSync(tmpFile); } catch (_) { /* no partial file from an earlier crash */ }
@@ -3266,6 +3373,13 @@ async function renderLocalThumb(abs, cacheFile, opts = {}) {
       await fs.promises.rename(tmpFile, cacheFile);
     } catch (error) {
       if (!['EEXIST', 'EPERM'].includes(error.code)) throw error;
+      // Another writer published the cache file first. Keep its result instead
+      // of unlinking it, and only retry when the destination is missing/empty.
+      const existing = await fs.promises.stat(cacheFile).catch(() => null);
+      if (existing && existing.size > 0) {
+        await fs.promises.unlink(tmpFile).catch(() => {});
+        return true;
+      }
       await fs.promises.unlink(cacheFile).catch(() => {});
       await fs.promises.rename(tmpFile, cacheFile);
     }
@@ -3281,7 +3395,7 @@ async function renderLocalThumb(abs, cacheFile, opts = {}) {
 
 ipcMain.handle('get-thumbnail', async (event, filePath, opts) => {
   try {
-    const abs = resolveAllowedPath(filePath);
+    const abs = resolveExistingMediaPath(filePath);
     const isAudio = isAudioPath(abs);
     const wantsAudioCover = isAudio && !!(opts && opts.coverArt);
     if (isAudio && !wantsAudioCover) return pathToFileURL(path.join(__dirname, 'assets', 'audio-thumbnail.svg')).href;
@@ -3293,15 +3407,24 @@ ipcMain.handle('get-thumbnail', async (event, filePath, opts) => {
     const isAvif = ext === '.avif';
     const isVideo = isVideoPath(abs);
     const thumbVersion = wantsAudioCover ? 'audio-cover-v1' : isVideo ? 'video-frame-v2' : isGif ? 'gif-frame-v2' : isAvif ? 'avif-browser-v1' : 'still-v1';
-    const hash = crypto.createHash('md5').update(normalizedPath + stats.mtimeMs + thumbVersion).digest('hex');
+    const hash = crypto.createHash('md5').update(normalizedPath + stats.mtimeMs + stats.size + thumbVersion).digest('hex');
     const cacheFile = path.join(thumbCachePath, `${hash}.jpg`);
 
     // Cache hits never wait on the generation queue
-    if (fs.existsSync(cacheFile)) {
+    const cached = await fs.promises.stat(cacheFile).catch(() => null);
+    if (cached && cached.size > 0) {
       return toMediaUrl(cacheFile);
     }
 
-    const ok = await renderLocalThumb(abs, cacheFile, { coverArt: wantsAudioCover, priority });
+    // Two requests for the same unchanged file share one decoder window and
+    // one publish; the second never races the first writer's rename.
+    let job = localThumbInFlight.get(cacheFile);
+    if (!job) {
+      job = renderLocalThumb(abs, cacheFile, { coverArt: wantsAudioCover, priority })
+        .finally(() => { if (localThumbInFlight.get(cacheFile) === job) localThumbInFlight.delete(cacheFile); });
+      localThumbInFlight.set(cacheFile, job);
+    }
+    const ok = await job;
     return ok ? toMediaUrl(cacheFile) : null;
   } catch (e) {
     return null;
@@ -3311,8 +3434,36 @@ ipcMain.handle('get-thumbnail', async (event, filePath, opts) => {
 ipcMain.handle('save-image', async (event, { filePath, rotation, buffer, createCopy, copySuffix }) => {
   try {
     if (!filePath) return { success: false, error: 'Ruta no proporcionada' };
+    if (typeof filePath !== 'string') return { success: false, error: 'Ruta no proporcionada' };
+    const requestedPath = cleanFsPath(filePath);
+    if (!IMAGE_EXTS.has(path.extname(requestedPath).toLowerCase())) {
+      return { success: false, error: 'Formato de imagen no soportado por el motor nativo' };
+    }
 
-    const cleanPath = resolveAllowedPath(filePath);
+    let cleanPath;
+    let newPasted = false;
+    let newTarget = false;
+    try {
+      cleanPath = resolveAllowedPath(filePath);
+      if (isExistingMediaFile(cleanPath)) {
+        // Existing image edits and copies operate on a registered media file.
+      } else if (buffer && !fs.existsSync(cleanPath) && pathAllowlist.isFileAllowed(cleanPath)) {
+        // Save As picked this exact new destination through the native dialog.
+        newTarget = true;
+      } else {
+        return { success: false, error: 'Ruta no permitida' };
+      }
+    } catch (e) {
+      if (e.code !== 'PATH_NOT_ALLOWED' || !buffer) throw e;
+      // Pasted images have no disk path yet: allow a new file only inside the
+      // default save folder, and only when it does not overwrite an existing file.
+      const defaultDir = app.getPath('pictures');
+      const rel = path.relative(defaultDir, requestedPath);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || rel.includes(path.sep)) throw e;
+      if (fs.existsSync(requestedPath)) return { success: false, error: 'La imagen ya existe' };
+      cleanPath = requestedPath;
+      newPasted = true;
+    }
     if (isVideoPath(cleanPath) || isAudioPath(cleanPath)) return { success: false, error: tMenu('video_edit_unsupported', getUiLang()) };
     let targetPath = cleanPath;
 
@@ -3332,7 +3483,9 @@ ipcMain.handle('save-image', async (event, { filePath, rotation, buffer, createC
         candidate = path.join(dir, `${base}${suffix} (${counter})${ext}`);
       }
       targetPath = candidate;
-      pathAllowlist.allow(targetPath);
+      pathAllowlist.allowFile(targetPath);
+    } else if (newPasted || newTarget) {
+      pathAllowlist.allowFile(cleanPath);
     }
 
     let dataToWrite;
@@ -3404,8 +3557,9 @@ async function writeClipboardImage(buffer) {
 }
 
 ipcMain.on('copy-image', (event, filePath) => {
+  if (!isMainRenderer(event)) return;
   try {
-    const cleanPath = resolveAllowedPath(filePath);
+    const cleanPath = resolveExistingMediaPath(filePath, { imagesOnly: true });
     fs.readFile(cleanPath, (err, data) => {
       if (err) {
         console.error('Failed to read file for clipboard:', err);
@@ -3419,6 +3573,7 @@ ipcMain.on('copy-image', (event, filePath) => {
 });
 
 ipcMain.on('copy-image-buffer', (event, base64) => {
+  if (!isMainRenderer(event)) return;
   try {
     if (!base64 || typeof base64 !== 'string') return;
     writeClipboardImage(Buffer.from(base64, 'base64')).catch((e) => console.error('Error copying image buffer to clipboard:', e));
@@ -3503,7 +3658,7 @@ ipcMain.handle('clipboard:probe', async () => {
 });
 
 async function trashFile(filePath) {
-  const abs = resolveAllowedPath(filePath);
+  const abs = resolveExistingMediaPath(filePath);
   await shell.trashItem(abs);
   return { success: true };
 }
@@ -3518,9 +3673,10 @@ ipcMain.handle('move-to-trash', async (event, filePath) => {
 });
 
 ipcMain.on('show-item-in-folder', (event, filePath) => {
+  if (!isMainRenderer(event)) return;
   try {
     if (!filePath) return;
-    const abs = resolveAllowedPath(filePath);
+    const abs = resolveExistingMediaPath(filePath);
     if (fs.existsSync(abs)) shell.showItemInFolder(abs);
   } catch (e) {
     console.error('Error showing item in folder:', e);
@@ -3530,7 +3686,7 @@ ipcMain.on('show-item-in-folder', (event, filePath) => {
 ipcMain.handle('open-containing-folder', async (event, filePath) => {
   try {
     if (!filePath) return { success: false, error: 'BAD_PATH' };
-    const abs = resolveAllowedPath(filePath);
+    const abs = resolveExistingMediaPath(filePath);
     const dir = path.dirname(abs);
     if (!fs.existsSync(dir)) return { success: false, error: 'FOLDER_NOT_FOUND' };
     const error = await shell.openPath(dir);
@@ -3544,7 +3700,7 @@ ipcMain.handle('open-containing-folder', async (event, filePath) => {
 let propertiesScriptWritten = false;
 function openNativeProperties(rawPath) {
   try {
-    const absolutePath = resolveAllowedPath(rawPath);
+    const absolutePath = resolveExistingMediaPath(rawPath);
     const folderPath = path.dirname(absolutePath).replace(/\//g, '\\');
     const fileName = path.basename(absolutePath);
     const propsWsfPath = path.join(app.getPath('temp'), 'cyberviewer_properties.wsf');
@@ -3579,6 +3735,7 @@ function openNativeProperties(rawPath) {
 }
 
 ipcMain.on('open-native-properties', (event, filePath) => {
+  if (!isMainRenderer(event)) return;
   if (filePath) openNativeProperties(filePath);
 });
 
@@ -3588,7 +3745,7 @@ async function setDesktopWallpaper(filePath, style = 'fill') {
     if (process.platform !== 'win32') {
       return { success: false, error: 'Platform not supported' };
     }
-    const cleanPath = resolveAllowedPath(filePath);
+    const cleanPath = resolveExistingMediaPath(filePath, { imagesOnly: true });
     if (!fs.existsSync(cleanPath)) {
       return { success: false, error: 'File not found' };
     }
@@ -3689,7 +3846,7 @@ ipcMain.handle('set-wallpaper-data', (event, dataBase64, ext, style) => {
     if (!buffer.length) return { success: false, error: 'Invalid image data' };
     const cachePath = path.join(app.getPath('userData'), `wallpaper_cache.${cleanExt}`);
     fs.writeFileSync(cachePath, buffer);
-    pathAllowlist.allow(cachePath);
+    pathAllowlist.allowFile(cachePath);
     return setDesktopWallpaper(cachePath, style);
   } catch (err) {
     console.error('Error materializing wallpaper image:', err);
@@ -3699,7 +3856,7 @@ ipcMain.handle('set-wallpaper-data', (event, dataBase64, ext, style) => {
 
 ipcMain.handle('get-file-info', (event, filePath) => {
   try {
-    const stats = fs.statSync(resolveAllowedPath(filePath));
+    const stats = fs.statSync(resolveExistingMediaPath(filePath));
     return { size: stats.size, modified: stats.mtimeMs, created: stats.birthtimeMs };
   } catch (e) {
     return null;
@@ -3760,6 +3917,17 @@ ipcMain.handle('waveform-cache:clear', async () => {
   }
   try { return { ok: true, ...await clearing }; }
   catch (error) { console.warn('Waveform cache clear failed:', error.message); return { ok: false }; }
+});
+
+ipcMain.handle('get-subtitles', async (event, filePath) => {
+  if (!isMainRenderer(event) || typeof filePath !== 'string') return [];
+  try {
+    const abs = resolveExistingMediaPath(filePath);
+    if (!isVideoPath(abs)) return [];
+    return await discoverSubtitles(abs);
+  } catch (_) {
+    return [];
+  }
 });
 
 ipcMain.handle('get-video-audio-codec', async (event, filePath) => {
@@ -4193,11 +4361,13 @@ async function ensureContextMenuRegistration() {
   }
 }
 
-ipcMain.on('save-settings', (event, newSettings) => {
+ipcMain.on('save-settings', (event, rawSettings) => {
+  if (!isMainRenderer(event)) return;
   ipcCounters.count('save-settings');
+  const newSettings = sanitizeAppSettings(rawSettings);
   const currentSettings = loadSettings();
   saveSettings({ app: newSettings });
-  if (Array.isArray(newSettings?.recentFiles)) syncRecentThumbEntries(newSettings.recentFiles);
+  if (Array.isArray(newSettings.recentFiles)) syncRecentThumbEntries(newSettings.recentFiles);
   void applyCacheLimits().catch(error => console.warn('Cache pruning failed:', error.message));
 
   // The tray popup is a separate document with its own palette: drop the
@@ -4210,7 +4380,7 @@ ipcMain.on('save-settings', (event, newSettings) => {
   refreshTrayPinTip();
 
   const prevAuto = autoBackup.pickAutoBackupSettings(currentSettings.app.autoBackup);
-  const nextAuto = autoBackup.pickAutoBackupSettings(newSettings.autoBackup);
+  const nextAuto = autoBackup.pickAutoBackupSettings(newSettings.autoBackup ?? currentSettings.app.autoBackup);
   if (
     prevAuto.enabled !== nextAuto.enabled ||
     prevAuto.frequency !== nextAuto.frequency ||

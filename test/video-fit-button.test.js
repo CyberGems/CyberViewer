@@ -18,7 +18,7 @@ describe('video fit-to-window button', () => {
     const fitIndex = html.indexOf('id="video-fit"');
     const fsIndex = html.indexOf('id="video-fullscreen"');
     assert.ok(fitIndex !== -1 && fsIndex !== -1 && fitIndex < fsIndex);
-    assert.match(html, /<button type="button" id="video-fit" disabled aria-keyshortcuts="B" data-tooltip-kbd="B">\s*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"\/><\/svg>/);
+    assert.match(html, /<button type="button" id="video-fit" disabled aria-keyshortcuts="B" data-tooltip-kbd="B" data-i18n-aria="menu_fit" data-i18n-tooltip="menu_fit" aria-label="[^"]+">\s*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"\/><\/svg>\s*<span class="video-sr-only" data-i18n="menu_fit">[^<]+<\/span>\s*<\/button>/);
   });
 
   it('uses the image viewer fullscreen glyph on the video fullscreen button', () => {

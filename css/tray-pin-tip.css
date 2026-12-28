@@ -25,10 +25,14 @@
 }
 
 html[data-theme='gray'] {
+  --cyber-accent: #c9c9c9;
+  --cyber-accent-rgb: 201, 201, 201;
+  --cyber-accent-ink: #dcdcdc;
   --text-main: #fafafa;
   --text-muted: #a1a1aa;
   --text-dim: #71717a;
   --bg-card: linear-gradient(165deg, rgba(24, 24, 27, 0.98) 0%, rgba(12, 12, 14, 0.99) 60%, rgba(9, 9, 11, 1) 100%);
+  --status-danger: #c4c4c4;
 }
 
 html[data-theme='light'] {

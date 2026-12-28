@@ -24,7 +24,7 @@
 .youtube-playlist-controls[hidden], #youtube-copy-list[hidden], #youtube-repeat[hidden],
 body:not(.youtube-active) #youtube-repeat,
 body:not(.youtube-active) #youtube-links, body:not(.youtube-active) #youtube-import,
-body.youtube-active :is(#video-open, #video-sibling-tabs, #audio-visualizer-row) { display: none !important; }
+body.youtube-active :is(#video-open, #video-sibling-tabs, #audio-visualizer-row, #video-subtitle-row) { display: none !important; }
 #youtube-panel #youtube-retry { width: auto; color: var(--cyber-accent-ink); border: 1px solid var(--cyber-border); }
 .youtube-loop input:focus-visible, #youtube-url:focus-visible, .youtube-dialog-actions button:focus-visible { outline: 2px solid var(--cyber-accent); outline-offset: 2px; }
 .youtube-loop { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; white-space: nowrap; cursor: pointer; }

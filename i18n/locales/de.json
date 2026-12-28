@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Aktualisieren",
     "cfg_file_assoc_open": "Windows-Einstellungen öffnen",
     "cfg_file_assoc_default": "CyberViewer ist der Standardbetrachter",
-    "cfg_file_assoc_other": "Eine andere App ist Standard",
     "cfg_file_assoc_unset": "Noch kein Standard gewählt",
     "toggle_hotkey_restore": "Standard wiederherstellen (Alt+Shift+V)",
     "tabs_switcher_title": "Offene Tabs",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Tastaturkürzel",
     "menu_help_report_issue": "Ein Problem melden",
     "menu_help_check_updates": "Nach Updates suchen...",
-    "menu_help_about": "Über CyberViewer..."
+    "menu_help_about": "Über CyberViewer...",
+    "cfg_file_assoc_other_app": "Eine andere App ist Standard",
+    "cfg_search_count_many": "{count} Ergebnisse",
+    "tabs_unsaved_rot_many": "Diese Bilder haben ausstehende Drehungen.",
+    "tabs_unsaved_file_many": "Diese Bilder wurden noch nicht in einer Datei gespeichert.",
+    "tabs_unsaved_rot_file_many": "Diese Bilder haben ausstehende Drehungen und wurden noch nicht in einer Datei gespeichert.",
+    "tabs_close_all_confirm_many": "Alle {count} Tabs schließen?",
+    "tabs_list_many": "Offenen Tab finden ({count})",
+    "cfg_autobackup_status_count_many": "{count} Sicherungen, {size} gesamt",
+    "dialog_filter_png": "PNG-Bild",
+    "dialog_filter_jpeg": "JPEG-Bild",
+    "youtube_commands_dropped": "Einige Wiedergabebefehle kamen an, bevor YouTube bereit war, und wurden verworfen.",
+    "tag_saved_id3v1_skipped": "Tags gespeichert; ID3v1 wurde übersprungen, da es nur Latin-1-Zeichen unterstützt.",
+    "video_subtitles": "Untertitel",
+    "video_subtitles_off": "Aus"
   },
   "menu": {
     "file": "Datei",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Schließen",
     "pinTipOpenError": "Die Einstellungen für Symbole im Infobereich konnten nicht geöffnet werden.",
     "reportIssue": "Ein Problem melden",
-    "copyDiagnostics": "Diagnoseinformationen kopieren"
+    "copyDiagnostics": "Diagnoseinformationen kopieren",
+    "viewAllRecents_many": "Alle anzeigen ({count})"
   }
 }

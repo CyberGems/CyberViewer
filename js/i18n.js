@@ -88,12 +88,14 @@
     return languages.resolveLanguage(storedSetting, systemLanguage());
   }
 
-  /** Flat string map for the active language, falling back to the default one. */
+  /** Flat string map for the active language, falling back per key to the default one. */
   function pack(namespace) {
     const code = language();
     const active = table(namespace, code);
-    if (Object.keys(active).length) return active;
-    return table(namespace, DEFAULT_LANGUAGE);
+    if (code === DEFAULT_LANGUAGE) return active;
+    const fallback = table(namespace, DEFAULT_LANGUAGE);
+    if (!Object.keys(active).length) return fallback;
+    return { ...fallback, ...active };
   }
 
   /** Flat string map for one specific language, for language-neutral lookups. */
@@ -104,7 +106,7 @@
   /** Interpolate `{name}` placeholders; unknown placeholders are left as-is. */
   function interpolate(text, values) {
     if (!values) return String(text);
-    return String(text).replace(/\{(\w+)\}/g, (match, name) =>
+    return String(text).replace(/\{([\p{L}\p{N}_]+)\}/gu, (match, name) =>
       (values[name] === undefined || values[name] === null ? match : String(values[name])));
   }
 
