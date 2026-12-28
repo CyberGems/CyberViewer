@@ -1270,7 +1270,7 @@ window.CVWorkspace = (() => {
         : String(error);
       const pending = model.tabs
         .filter(tab => !isWelcome(tab) && !tab.image?.file?.path && !tab.image?.draftId)
-        .map(tab => `${tab.id}:${tab.image?.file?.name || '?'}:${String(tab.image?.url || '').slice(0, 80)}`)
+        .map(tab => `${tab.id}:${tab.image?.file?.name || '?'}:${JSON.stringify(tab.image?.file || null).slice(0, 240)}`)
         .join(' | ');
       console.error('Unable to save workspace:', detail + (pending ? ` (pending drafts: ${pending})` : ''));
       if (!saveErrorShown) showToast(text('tabs_session_save_error'), 'error', 5000);
