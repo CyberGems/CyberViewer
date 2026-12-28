@@ -209,12 +209,32 @@ body.tab-drag-active #image-tab-list .image-tab { cursor: grabbing; }
   display: flex;
   flex-direction: column;
 }
-#tab-search {
-  width: 100%; padding: 9px 11px; color: var(--cyber-text); font-family: var(--font-ui);
-  background: var(--cyber-black); border: 1px solid var(--cyber-border); border-radius: var(--radius-xs);
-  user-select: text;
+.tab-search-field {
+  position: relative; display: flex; align-items: center; min-width: 140px;
+  border: 1px solid var(--cyber-border); border-radius: var(--radius-xs); background: var(--cyber-black);
+  transition: background-color .3s ease-out, border-color .3s ease-out, box-shadow .3s ease-out;
 }
-#tab-search:focus { outline: 1px solid var(--cyber-accent); }
+.tab-search-field:hover {
+  border-color: color-mix(in srgb, var(--cyber-accent) 22%, var(--cyber-border));
+  background-color: color-mix(in srgb, var(--cyber-accent) 4%, var(--cyber-black));
+}
+.tab-search-field:focus-within {
+  border-color: color-mix(in srgb, var(--cyber-accent) 30%, var(--cyber-border));
+  background-color: color-mix(in srgb, var(--cyber-accent) 6%, var(--cyber-black));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--cyber-text) 6%, transparent);
+}
+.tab-search-icon {
+  display: inline-flex; flex: 0 0 13px; width: 13px; height: 13px; margin-left: 10px;
+  color: var(--cyber-muted); pointer-events: none; transition: color .2s ease-out;
+}
+.tab-search-field:focus-within .tab-search-icon { color: var(--cyber-accent); }
+.tab-search-icon svg { display: block; width: 100%; height: 100%; }
+#tab-search {
+  flex: 1 1 auto; min-width: 0; width: auto; padding: 9px 11px 9px 8px;
+  color: var(--cyber-text); font-family: var(--font-ui);
+  background: transparent; border: 0; border-radius: 0; outline: none;
+  caret-color: var(--cyber-accent); user-select: text;
+}
 .tab-switcher-head {
   display: flex;
   align-items: center;

@@ -372,4 +372,13 @@ describe('tab bar ui', () => {
     assert.match(tabsCss, /\.image-tab-ghost \{/);
     assert.match(tabsCss, /body\.tab-drag-active \{ user-select: none; \}/);
   });
+
+  it('wraps the tab filter in the suite search field with icon and underline', () => {
+    assert.match(html, /<div class="tab-search-field">\s*<span class="tab-search-icon" aria-hidden="true">[\s\S]*?<\/span>\s*<input id="tab-search"[^>]*>\s*<span class="search-underline" aria-hidden="true"><\/span>\s*<\/div>/);
+    assert.match(tabsCss, /\.tab-search-field:focus-within \{[\s\S]*?box-shadow:/);
+    assert.match(tabsCss, /\.tab-search-field:focus-within \.tab-search-icon \{ color: var\(--cyber-accent\); \}/);
+    assert.match(tabsCss, /#tab-search \{[\s\S]*?outline: none;[\s\S]*?caret-color: var\(--cyber-accent\);/);
+    assert.doesNotMatch(tabsCss, /#tab-search:focus \{ outline:/);
+    assert.match(appCss, /\.tab-search-field:focus-within \.search-underline/);
+  });
 });
