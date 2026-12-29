@@ -6,7 +6,11 @@ const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { convertSubtitle, discoverSubtitles, sidecarLabel, sidecarLanguage, matchesSidecar } = require('../lib/subtitles');
+const { EventEmitter } = require('node:events');
+const {
+  convertSubtitle, discoverSubtitles, discoverEmbeddedSubtitles, parseFfmpegSubtitleStreams,
+  normalizeEmbeddedLanguage, sidecarLabel, sidecarLanguage, matchesSidecar
+} = require('../lib/subtitles');
 const { cleanView, TabModel } = require('../js/tab-model');
 
 const root = path.join(__dirname, '..');
@@ -44,6 +48,59 @@ describe('subtitle conversion and discovery', () => {
     assert.equal(sidecarLanguage('forced en'), 'en');
     assert.equal(sidecarLanguage('es-ES'), 'es-ES');
     assert.equal(sidecarLanguage('forced'), '');
+  });
+
+  it('parses embedded subtitle metadata and extracts WebVTT through ffmpeg', async () => {
+    const stderr = [
+      "  Stream #0:0: Video: h264 (High), yuv420p, 320x180",
+      "  Stream #0:1[0x2](spa): Subtitle: mov_text (tx3g), 0 kb/s",
+      '    Metadata:',
+      '      title           : Español incrustado',
+      '  Stream #0:2(eng): Subtitle: subrip',
+      '    Metadata:',
+      '      title           : English embedded',
+      '  Stream #0:3: Subtitle: hdmv_pgs_subtitle'
+    ].join('\n');
+    assert.deepEqual(parseFfmpegSubtitleStreams(stderr), [
+      { index: 0, language: 'es', codec: 'mov_text', title: 'Español incrustado' },
+      { index: 1, language: 'en', codec: 'subrip', title: 'English embedded' },
+      { index: 2, language: '', codec: 'hdmv_pgs_subtitle', title: '' }
+    ]);
+    assert.equal(normalizeEmbeddedLanguage('spa'), 'es');
+    assert.equal(normalizeEmbeddedLanguage('und'), '');
+    assert.equal(normalizeEmbeddedLanguage('jpn'), 'jpn');
+
+    const calls = [];
+    const spawn = (_binary, args) => {
+      calls.push(args);
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.kill = () => {};
+      Promise.resolve().then(() => {
+        if (!args.includes('-map')) {
+          child.stderr.emit('data', Buffer.from(stderr));
+          child.emit('close', 1);
+        } else if (args[args.indexOf('-map') + 1] === '0:s:0') {
+          child.stdout.emit('data', Buffer.from('WEBVTT\n\n00:00.000 --> 00:02.000\nHola incrustado\n'));
+          child.emit('close', 0);
+        } else {
+          child.stdout.emit('data', Buffer.from('WEBVTT\n\n00:00.000 --> 00:02.000\nHello embedded\n'));
+          child.emit('close', 0);
+        }
+      });
+      return child;
+    };
+    const found = await discoverEmbeddedSubtitles('/tmp/movie.mkv', { binary: 'ffmpeg', spawn });
+    assert.deepEqual(found.map(item => ({ key: item.key, label: item.label, language: item.language })), [
+      { key: 'embedded:0', label: 'Español incrustado', language: 'es' },
+      { key: 'embedded:1', label: 'English embedded', language: 'en' }
+    ]);
+    assert.match(found[0].content, /00:00\.000 --> 00:02\.000\nHola incrustado/);
+    assert.match(found[1].content, /Hello embedded/);
+    assert.equal(calls.length, 3, 'one probe plus one extraction per text subtitle stream');
+    assert.ok(calls.slice(1).every(args => args.includes('-protocol_whitelist') && args.includes('file,pipe')));
+    assert.ok(calls.slice(1).every(args => !args.includes('0:s:2')), 'bitmap subtitle streams are skipped');
   });
 
   it('discovers sidecars near a video and ignores unrelated files', async () => {
@@ -89,12 +146,14 @@ describe('subtitle selection persistence', () => {
     const player = read('js/video-player.js');
     const app = read('js/app.js');
     assert.match(main, /ipcMain\.handle\('get-subtitles', async \(event, filePath\) => \{\s*if \(!isMainRenderer\(event\) \|\| typeof filePath !== 'string'\) return \[\];/);
-    assert.match(main, /if \(!isVideoPath\(abs\)\) return \[\];\s*return await discoverSubtitles\(abs\);/);
+    assert.match(main, /if \(!isVideoPath\(abs\)\) return \[\];\s*return await discoverSubtitles\(abs, \{ includeEmbedded: true \}\);/);
     assert.match(preload, /getSubtitles: \(path\) => ipcRenderer\.invoke\('get-subtitles', path\)/);
     assert.match(html, /id="video-subtitle-row"[\s\S]*?<select id="video-subtitle" class="cfg-select" data-i18n-aria="video_subtitles"/);
     assert.match(html, /<option value="off" data-i18n="video_subtitles_off">/);
     assert.match(player, /window\.electronAPI\?\.getSubtitles\?\.\(image\.file\.path\)/);
     assert.match(player, /trackElement\.kind = 'subtitles'/);
+    assert.match(player, /const extractedEmbedded = items\.some\(item =>[\s\S]*?item\.key\.startsWith\('embedded:'\)/);
+    assert.match(player, /if \(!extractedEmbedded\) \{/);
     assert.match(player, /if \(item\.track\) item\.track\.mode = active \? 'showing' : 'disabled'/);
     assert.match(player, /element\.textTracks\.addEventListener\('change', \(\) => \{[\s\S]*?const mode = item === selected \? 'showing' : 'disabled';/);
     assert.match(player, /state\.videoSubtitle = window\.CVWorkspace\.viewFor\(image\)\?\.videoSubtitle \?\? image\.videoSubtitle \?\? 'off'/);
