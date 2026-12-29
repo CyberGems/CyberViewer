@@ -1298,6 +1298,7 @@ function buildTrayMenuState(resetView) {
   }
   return {
     version: app.getVersion(),
+    dev: !app.isPackaged,
     lang,
     isVisible: isWindowShown(),
     shortcut: resolveToggleHotkey(s.toggleHotkey),
@@ -1628,7 +1629,7 @@ function clearRecentFilesFromMain() {
 
 function createTray() {
   if (tray) return;
-  tray = new Tray(path.join(__dirname, 'assets', 'icon.ico'));
+  tray = new Tray(path.join(__dirname, 'assets', app.isPackaged ? 'icon.ico' : 'icon-dev.ico'));
   tray.setToolTip(formatTrayTooltip(resolveToggleHotkey(loadSettings().app && loadSettings().app.toggleHotkey)));
   try {
     ensureTrayMenuWin();

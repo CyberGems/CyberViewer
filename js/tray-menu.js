@@ -338,6 +338,12 @@ function renderHead() {
   ver.className = 'head-ver';
   ver.textContent = `v${version}`;
   titleWrap.append(prefix, suffix, ' ', ver);
+  if (currentState && currentState.dev) {
+    const devChip = document.createElement('span');
+    devChip.className = 'head-dev';
+    devChip.textContent = 'Dev';
+    titleWrap.appendChild(devChip);
+  }
 
   headEl.appendChild(logo);
   headEl.appendChild(titleWrap);
