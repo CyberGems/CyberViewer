@@ -142,6 +142,7 @@ Most image viewers are either bloated with features you never use or so barebone
 
 ### ▶️ Video playback
 - Open MP4, M4V, WebM, MOV, and MKV through the file picker, drag and drop, folder navigation, or tabs. Support depends on the video and audio codecs inside each file and the computer's decoder capabilities.
+- **Subtitles:** CyberViewer finds matching sidecar `.srt` and `.vtt` files placed beside the video (same base name with an optional suffix, such as `movie.es.srt`), and detects text subtitle tracks embedded in MKV, MP4 (`mov_text`), and WebM files. When tracks are available, a **Subtitles** selector appears in the **…** menu to choose **Off** or a track; embedded tracks are extracted with the bundled FFmpeg and converted to WebVTT. The selection is saved per tab and restored with session restore. Image-based subtitles such as PGS or VobSub are not supported.
 - Play/pause, seek, adjust volume, mute, and loop. Videos play automatically on open by default; turn **Autoplay on open** off in the **…** menu for manual playback. The preference is saved. Press **Space** to play/pause, **Left/Right** to skip 5 seconds, or **M** to mute. **Up/Down** still navigates between files.
 - **YouTube-style touches:** click the video to pause or resume and double-click it for fullscreen; use the previous/next buttons to jump between videos in the folder; open the speed panel (0.25×–3×) from the **…** menu or cycle it with `>` / `<`; and hover the seek bar for a timestamp with a frame preview. Loop, volume, mute, and speed persist between sessions.
 - Open the ten-band **Equalizer** from the toolbar for local audio and video. It includes a preamp, limiter, six presets, reusable custom mixes, reset and DSP bypass; settings persist and YouTube stays outside the processing path.
@@ -151,7 +152,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - One active player keeps inactive tabs lightweight. Playback position survives tab changes and, when session restore is enabled, restarts.
 - Completed audio and video return to the start when revisited. Previous/next navigation preserves the current Play/Pause state: a completed track starts playing from 0:00 when navigating during playback, or stays paused at 0:00 when navigating while paused. Unfinished tracks retain their saved position, even just before the end.
 - Video thumbnails are static frames. Image editing, image copying, wallpaper, and print/export actions are disabled for videos. Slideshows continue to show images and skip videos.
-- Unsupported video codecs show an error. Silent videos play without automatic audio notices; volume and mute are dimmed and disabled when playback yields no decodable audio, and recover if audio becomes available later. Audio information is available on request in the playback menu. HEVC and multichannel audio are not universally supported; there is no bundled transcoder or external player dependency.
+- Unsupported video codecs show an error. Silent videos play without automatic audio notices; volume and mute are dimmed and disabled when playback yields no decodable audio, and recover if audio becomes available later. Audio information is available on request in the playback menu. HEVC and multichannel audio are not universally supported; there is no video transcoder or external player dependency.
 
 ### Audio playback and visualizations
 - Open MP3, PCM WAV, FLAC, Ogg Vorbis/Opus (.ogg, .oga, .opus), and AAC (.aac ADTS, .m4a MP4) directly, without conversion or an additional playback engine. Unusual codecs or profiles inside these containers may not be supported.
@@ -191,7 +192,7 @@ These are the container and codec combinations exercised by CyberViewer's local 
 | Audio | OGG, OGA, OPUS | Ogg Vorbis at 16 kHz; Ogg Opus, mono voice encoding |
 | Audio | AAC, M4A | AAC-LC in ADTS (`.aac`) and MP4 (`.m4a`) |
 
-Playback can still vary with codec profile, bitrate, sample rate, channel layout, and the decoders available to the Electron/Windows build. HEVC and multichannel audio are not universally supported; CyberViewer does not transcode media.
+Playback can still vary with codec profile, bitrate, sample rate, channel layout, and the decoders available to the Electron/Windows build. HEVC and multichannel audio are not universally supported; CyberViewer does not transcode video or audio.
 
 ### YouTube videos and playlists
 - Choose **Open YouTube link** in the main menu or press **Ctrl+L**. Paste a video, Shorts, live stream, or public playlist link. Links containing a video and a playlist retain that context; timestamps and playlist indexes are supported.
@@ -558,7 +559,7 @@ Enjoying **CyberViewer**? Leave a ⭐ on GitHub to support development and help 
 
 CyberViewer is distributed under the GNU General Public License v3.0 only (SPDX: GPL-3.0-only). See [LICENSE](./LICENSE) for the full license text.
 
-Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks. Analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`. <!-- license-check: allow -->
+Audio waveforms are analyzed locally in the background using bundled [FFmpeg](https://ffmpeg.org/), including long tracks, and embedded text subtitle tracks are extracted locally with the same binary. Waveform analysis streams samples into a fixed peak array instead of retaining the decoded track in memory. The Windows binary comes from [Gyan's builds](https://www.gyan.dev/ffmpeg/builds/) through [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static), under GPLv3. Its license, build information and corresponding source link are included beside the executable in `resources/app.asar.unpacked/node_modules/ffmpeg-static/`. <!-- license-check: allow -->
 
 This project uses AI coding assistants. See [AI disclosure](AI-DISCLOSURE.md).
 
