@@ -588,6 +588,7 @@
                 <select id="video-subtitle" class="cfg-select" data-i18n-aria="video_subtitles" aria-label="Subtítulos">
                   <option value="off" data-i18n="video_subtitles_off">Desactivados</option>
                 </select>
+                <span id="video-subtitle-note" class="video-subtitle-note" data-i18n="video_subtitles_bitmap_note" hidden></span>
               </label>
               <button type="button" id="youtube-import"><span data-i18n="youtube_import">Abrir archivo local...</span><kbd>Ctrl+O</kbd></button>
               <button type="button" id="video-open">
@@ -1861,6 +1862,41 @@
                   <input type="checkbox" id="cfg-image-outline">
                   <span class="slider"></span>
                 </label>
+              </div>
+            </div>
+            <div class="config-section">
+              <h3 class="config-label" data-i18n="cfg_subtitle_section">Subtítulos de vídeo</h3>
+              <p class="config-desc" data-i18n="cfg_subtitle_section_desc">Tamaño del texto, color y fondo de los subtítulos que se muestran sobre el vídeo.</p>
+              <div class="config-row">
+                <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_subtitle_size">Tamaño del texto</div>
+                </div>
+                <select id="cfg-subtitle-size" class="cfg-select" data-i18n-aria="cfg_subtitle_size" aria-label="Tamaño del texto">
+                  <option value="small" data-i18n="cfg_subtitle_size_small">Pequeño</option>
+                  <option value="medium" data-i18n="cfg_subtitle_size_medium">Mediano</option>
+                  <option value="large" data-i18n="cfg_subtitle_size_large">Grande</option>
+                  <option value="xlarge" data-i18n="cfg_subtitle_size_xlarge">Muy grande</option>
+                </select>
+              </div>
+              <div class="config-row">
+                <div class="config-info">
+                  <div class="config-name" data-i18n="cfg_subtitle_color">Color del texto</div>
+                </div>
+                <select id="cfg-subtitle-color" class="cfg-select" data-i18n-aria="cfg_subtitle_color" aria-label="Color del texto">
+                  <option value="white" data-i18n="cfg_subtitle_color_white">Blanco</option>
+                  <option value="yellow" data-i18n="cfg_subtitle_color_yellow">Amarillo</option>
+                  <option value="cyan" data-i18n="cfg_subtitle_color_cyan">Cian</option>
+                </select>
+              </div>
+              <div class="config-row" id="cfg-subtitle-opacity-row">
+                <div class="config-info">
+                  <label class="config-name" for="cfg-subtitle-opacity" data-i18n="cfg_subtitle_background">Opacidad del fondo</label>
+                  <div class="config-desc" data-i18n="cfg_subtitle_background_desc">Oscurecimiento del recuadro detrás del texto. 0% lo desactiva.</div>
+                </div>
+                <div class="cfg-range-control">
+                  <input type="range" id="cfg-subtitle-opacity" class="cfg-range" min="0" max="100" step="5" value="72" data-i18n-aria="cfg_subtitle_background" aria-label="Opacidad del fondo" aria-valuetext="72%">
+                  <output id="cfg-subtitle-opacity-val" for="cfg-subtitle-opacity" class="cfg-range-value" aria-live="off">72%</output>
+                </div>
               </div>
             </div>
           </section>

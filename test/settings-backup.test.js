@@ -127,6 +127,9 @@ const LIVE_SAMPLE_VALUES = {
   showShortcutGuide: true,
   disableTooltips: true,
   imageOutline: true,
+  subtitleTextSize: 'large',
+  subtitleTextColor: 'yellow',
+  subtitleBackgroundOpacity: 60,
   slideshowLoop: true,
   slideshowEnterFullscreen: true,
   checkUpdatesOnStartup: true,
@@ -317,6 +320,26 @@ describe('pickSettings', () => {
       assert.equal(pickSettings({ alphaBackground: value }).alphaBackground, value);
     }
     assert.equal(pickSettings({ alphaBackground: 'checker' }).alphaBackground, undefined);
+  });
+
+  it('validates subtitle appearance settings', () => {
+    for (const value of ['small', 'medium', 'large', 'xlarge']) {
+      assert.equal(pickSettings({ subtitleTextSize: value }).subtitleTextSize, value);
+    }
+    for (const value of ['white', 'yellow', 'cyan']) {
+      assert.equal(pickSettings({ subtitleTextColor: value }).subtitleTextColor, value);
+    }
+    assert.equal(pickSettings({ subtitleBackgroundOpacity: 0 }).subtitleBackgroundOpacity, 0);
+    assert.equal(pickSettings({ subtitleBackgroundOpacity: 65.4 }).subtitleBackgroundOpacity, 65);
+    assert.equal(pickSettings({ subtitleBackgroundOpacity: 120 }).subtitleBackgroundOpacity, 100);
+    assert.equal(pickSettings({ subtitleBackgroundOpacity: -5 }).subtitleBackgroundOpacity, 0);
+    for (const value of [undefined, null, '', '50', NaN, Infinity, true, {}, []]) {
+      assert.equal(pickSettings({ subtitleBackgroundOpacity: value }).subtitleBackgroundOpacity, undefined);
+    }
+    assert.deepEqual(pickSettings({
+      subtitleTextSize: 'gigantic',
+      subtitleTextColor: 'purple'
+    }), {});
   });
 
   it('validates video volume range and type', () => {

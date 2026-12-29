@@ -210,6 +210,13 @@ body.video-active.ghost-mode #video-fullscreen:hover { background: rgba(var(--cy
 #video-subtitle-row[hidden] { display: none !important; }
 #video-subtitle-row .cfg-select-shell { display: block; flex: 1 1 auto; min-width: 0; }
 #video-subtitle-row .cfg-select-trigger { width: 100%; padding-left: 9px; padding-right: 8px; }
+.video-subtitle-note {
+  display: block;
+  color: var(--cyber-muted);
+  font: 11px/1.4 var(--font-ui);
+  white-space: normal;
+}
+.video-subtitle-note[hidden] { display: none !important; }
 body.youtube-active #video-subtitle-row { display: none !important; }
 #video-menu button { width: 100%; height: auto; min-height: 36px; padding: 8px 10px; justify-content: flex-start; text-align: left; }
 #video-menu kbd { margin-left: auto; font: 10px var(--font-ui); color: #a9b6c6; }
@@ -710,4 +717,10 @@ body.audio-active #video-seek-preview-time { margin-top: 0; }
   background: rgba(0, 0, 0, 0.72);
   color: #fff;
   font-family: var(--font-ui);
+  font-size: 1em;
+  line-height: 1.3;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
+html[data-subtitle-size='small'] #main-video::cue { font-size: 0.85em; }
+html[data-subtitle-size='large'] #main-video::cue { font-size: 1.25em; }
+html[data-subtitle-size='xlarge'] #main-video::cue { font-size: 1.5em; }

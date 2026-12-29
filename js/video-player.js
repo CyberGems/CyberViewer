@@ -76,6 +76,49 @@ window.CVVideo = (() => {
     }
     const row = $('video-subtitle-row');
     if (row) row.hidden = true;
+    const note = $('video-subtitle-note');
+    if (note) note.hidden = true;
+    window.CVConfigSelects?.sync?.();
+  }
+
+  function subtitleLanguageName(code) {
+    const raw = String(code || '').trim();
+    if (!raw) return '';
+    try {
+      const locale = window.CVI18n?.intlLocale?.() || 'en';
+      const name = new Intl.DisplayNames([locale], { type: 'language' }).of(raw);
+      if (!name || name.toLowerCase() === raw.toLowerCase()) return '';
+      return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function subtitleTrackLabel(item, index) {
+    const rawLabel = String(item.rawLabel || '').trim();
+    const languageCode = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/i.test(rawLabel);
+    if (String(item.key || '').startsWith('embedded:')) {
+      if (rawLabel && !languageCode) return rawLabel;
+      return subtitleLanguageName(item.language) || rawLabel || `${text('video_subtitles')} ${index + 1}`;
+    }
+    if (languageCode) return subtitleLanguageName(item.language) || rawLabel;
+    return rawLabel || subtitleLanguageName(item.language) || `${text('video_subtitles')} ${index + 1}`;
+  }
+
+  function refreshSubtitleLabels() {
+    const select = $('video-subtitle');
+    if (select) {
+      for (const option of select.querySelectorAll('option[data-subtitle-dynamic]')) {
+        const index = subtitleTracks.findIndex(item => item.key === option.value);
+        if (index < 0) continue;
+        option.textContent = subtitleTrackLabel(subtitleTracks[index], index);
+      }
+    }
+    subtitleTracks.forEach((item, index) => {
+      if (!item.trackElement) return;
+      const label = subtitleTrackLabel(item, index).slice(0, 120);
+      if (item.trackElement.getAttribute('label') !== label) item.trackElement.setAttribute('label', label);
+    });
     window.CVConfigSelects?.sync?.();
   }
 
@@ -108,9 +151,12 @@ window.CVVideo = (() => {
 
   async function prepareSubtitles(image, token) {
     const request = subtitleGeneration;
-    let items = [];
-    try { items = await window.electronAPI?.getSubtitles?.(image.file.path) || []; } catch (_) { items = []; }
+    let info = null;
+    try { info = await window.electronAPI?.getSubtitles?.(image.file.path) || null; } catch (_) { info = null; }
     if (request !== subtitleGeneration || token !== generation || owner !== image) return;
+    if (Array.isArray(info)) info = { tracks: info, unsupported: [] };
+    const items = Array.isArray(info?.tracks) ? info.tracks : [];
+    const unsupported = Array.isArray(info?.unsupported) ? info.unsupported : [];
     // Native text tracks are a fallback for builds that expose embedded
     // captions directly. The main process already extracts embedded streams
     // through ffmpeg, so skip the native list when those are present to avoid
@@ -123,7 +169,7 @@ window.CVVideo = (() => {
         .forEach((track, index) => {
           subtitleTracks.push({
             key: `embedded:${index}`,
-            label: track.label || track.language || `${text('video_subtitles')} ${index + 1}`,
+            rawLabel: track.label || track.language || '',
             language: track.language || '',
             track,
             trackElement: null,
@@ -136,33 +182,38 @@ window.CVVideo = (() => {
       const url = URL.createObjectURL(new Blob([item.content], { type: 'text/vtt' }));
       const trackElement = document.createElement('track');
       trackElement.kind = 'subtitles';
-      const fallback = item.label || item.language || `${text('video_subtitles')} ${subtitleTracks.length + 1}`;
+      const entry = {
+        key: item.key,
+        rawLabel: item.label || '',
+        language: item.language || '',
+        track: null,
+        trackElement,
+        url
+      };
+      const fallback = subtitleTrackLabel(entry, subtitleTracks.length);
       trackElement.label = String(fallback).slice(0, 120);
-      trackElement.srclang = String(item.language || 'und').slice(0, 16);
+      const srclang = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(entry.language) ? entry.language : 'und';
+      trackElement.srclang = srclang.slice(0, 16);
       trackElement.src = url;
       element.appendChild(trackElement);
       if (!trackElement.track) { URL.revokeObjectURL(url); trackElement.remove(); continue; }
       trackElement.track.mode = 'disabled';
-      subtitleTracks.push({
-        key: item.key,
-        label: trackElement.label,
-        language: trackElement.srclang,
-        track: trackElement.track,
-        trackElement,
-        url
-      });
+      entry.track = trackElement.track;
+      subtitleTracks.push(entry);
     }
     const select = $('video-subtitle');
     const row = $('video-subtitle-row');
     if (!select || !row) { clearSubtitleTracks(); return; }
-    for (const item of subtitleTracks) {
+    subtitleTracks.forEach((item, index) => {
       const option = document.createElement('option');
       option.value = item.key;
-      option.textContent = item.label;
+      option.textContent = subtitleTrackLabel(item, index);
       option.dataset.subtitleDynamic = 'true';
       select.appendChild(option);
-    }
-    row.hidden = subtitleTracks.length === 0;
+    });
+    const note = $('video-subtitle-note');
+    if (note) note.hidden = unsupported.length === 0;
+    row.hidden = subtitleTracks.length === 0 && unsupported.length === 0;
     const saved = state.videoSubtitle;
     const selected = subtitleTracks.some(item => item.key === saved) ? saved : 'off';
     applySubtitleSelection(selected, { persist: false });
@@ -940,6 +991,7 @@ window.CVVideo = (() => {
     delete $('video-fullscreen').dataset.fullscreenLabel;
     sync();
     syncTools();
+    refreshSubtitleLabels();
     reveal();
     if (active() && document.body.classList.contains('image-error')) setImageError(state.images[state.current]);
   }

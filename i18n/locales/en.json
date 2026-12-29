@@ -1085,7 +1085,21 @@
     "youtube_commands_dropped": "Some playback commands arrived before YouTube was ready and were dropped.",
     "tag_saved_id3v1_skipped": "Tags saved; ID3v1 was skipped because it only supports Latin-1 characters.",
     "video_subtitles": "Subtitles",
-    "video_subtitles_off": "Off"
+    "video_subtitles_off": "Off",
+    "cfg_subtitle_section": "Video subtitles",
+    "cfg_subtitle_section_desc": "Text size, color, and background for subtitles shown over video.",
+    "cfg_subtitle_size": "Text size",
+    "cfg_subtitle_size_small": "Small",
+    "cfg_subtitle_size_medium": "Medium",
+    "cfg_subtitle_size_large": "Large",
+    "cfg_subtitle_size_xlarge": "Extra large",
+    "cfg_subtitle_color": "Text color",
+    "cfg_subtitle_color_white": "White",
+    "cfg_subtitle_color_yellow": "Yellow",
+    "cfg_subtitle_color_cyan": "Cyan",
+    "cfg_subtitle_background": "Background opacity",
+    "cfg_subtitle_background_desc": "Darkness of the box behind subtitle text; 0% turns it off.",
+    "video_subtitles_bitmap_note": "This video also has image-based subtitles, which cannot be shown."
   },
   "menu": {
     "file": "File",
