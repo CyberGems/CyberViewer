@@ -66,7 +66,7 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /if \(videoClickTimer\) return;\s*videoClickTimer = setTimeout\(\(\) => \{\s*videoClickTimer = null;\s*void toggle\(\);\s*\}, 230\);/);
     assert.match(player, /function handleVideoDblClick\(\) \{\s*if \(videoClickTimer\) \{ clearTimeout\(videoClickTimer\); videoClickTimer = null; \}/);
     assert.match(appJs, /if \(window\.CVVideo\.active\(\)\) \{ window\.CVVideo\.handleVideoDblClick\(\); return; \}/);
-    assert.match(player, /return \{ element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate,\s*openTiming:/);
+    assert.match(player, /return \{ element, active, load, unload, toggle, toggleMute, seekBy, sync, syncTools, localize, initialize, imageActions, reveal, closeMenu, handleVideoDblClick, cyclePlaybackRate, setPlaybackRate, preferences,\s*openTiming:/);
   });
 
   it('adds a youtube-style speed panel with display, track and presets', () => {
@@ -201,7 +201,7 @@ describe('video player youtube parity (phase 1)', () => {
     assert.match(player, /app\.videoLoop = element\.loop;/);
     assert.match(player, /app\.videoMuted = element\.muted;/);
     assert.match(player, /video-loop'\)\.addEventListener\('click', \(\) => \{\s*element\.loop = !element\.loop;\s*if \(element\.loop\) state\.settings\.app\.mediaAutoAdvance = false;\s*persistVideoPrefs\(\);\s*sync\(\);\s*\}\)/);
-    assert.match(player, /const volume = Number\(event\.target\.value\);\s*element\.volume = volume;\s*element\.muted = volume === 0;\s*if \(volume > 0\) lastAudibleVolume = volume;\s*persistVideoPrefs\(\);/);
+    assert.match(player, /element\.volume = volume;\s*element\.muted = volume === 0;\s*if \(volume > 0\) lastAudibleVolume = volume;\s*persistVideoPrefs\(\);/);
     assert.match(player, /element\.loop = prefs\.videoLoop === true;/);
     assert.match(player, /element\.muted = prefs\.videoMuted === true;/);
     assert.match(read('main.js'), /data\.app\.videoLoop === undefined/);
@@ -214,6 +214,23 @@ describe('video player youtube parity (phase 1)', () => {
     assert.ok(player.includes("$('video-volume').value = parked ? '0' : String(element.volume);"));
     assert.ok(player.includes("if (element.volume === 0) element.volume = lastAudibleVolume > 0 ? lastAudibleVolume : 1;"));
     assert.ok(player.includes('if (volume > 0) lastAudibleVolume = volume;'));
+  });
+
+  it('delegates speed, volume and mute to the YouTube embed', () => {
+    const embed = read('js/youtube-embed.js');
+    const native = read('lib/youtube-player.js');
+    assert.match(embed, /case 'rate': player\.setPlaybackRate\(/);
+    assert.match(embed, /case 'volume':/);
+    assert.match(embed, /player\.setVolume\(volume \* 100\)/);
+    assert.match(embed, /case 'muted': if \(command\.muted\) player\.mute\(\); else player\.unMute\(\);/);
+    assert.match(embed, /if \(Number\.isFinite\(options\.rate\)\) player\.setPlaybackRate\(/);
+    assert.match(native, /'toggle', 'pause', 'seek', 'mute', 'muted', 'rate', 'volume', 'next', 'previous', 'loop'/);
+    assert.match(native, /rate: Number\.isFinite\(value\.rate\)/);
+    assert.match(player, /if \(window\.CVYouTube\.active\(\)\) window\.CVYouTube\.command\('rate', \{ rate \}\);/);
+    assert.match(player, /window\.CVYouTube\.command\('muted', \{ muted \}\);/);
+    assert.match(player, /window\.CVYouTube\.command\('volume', \{ volume \}\);/);
+    assert.match(player, /function preferences\(\) \{/);
+    assert.match(read('js/youtube-player.js'), /\.\.\.window\.CVVideo\.preferences\(\),/);
   });
 
   it('unifies transport tooltip placement and slims the window diagnostics', () => {

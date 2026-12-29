@@ -93,6 +93,42 @@ describe('clampWindowBounds', () => {
     assert.equal(r.displayId, 1);
     assert.ok(r.x < secondary.workArea.x);
   });
+
+  it('never exceeds a work area narrower than the minimum width', () => {
+    const narrow = fakeDisplay(3, 0, 0, 800, 600);
+    const smallSet = [primary, narrow];
+    for (const bounds of [
+      null,
+      { x: 0, y: 0, width: 4000, height: 2500 },
+      { x: 50, y: 50, width: 640, height: 400 }
+    ]) {
+      const r = clampWindowBounds(bounds, { displays: smallSet, primary, preferredDisplayId: 3 });
+      assert.equal(r.width, narrow.workArea.width);
+      assert.ok(r.height <= narrow.workArea.height);
+      assert.ok(r.x >= narrow.workArea.x);
+      assert.ok(r.y >= narrow.workArea.y);
+      assert.ok(r.x + r.width <= narrow.workArea.x + narrow.workArea.width);
+      assert.ok(r.y + r.height <= narrow.workArea.y + narrow.workArea.height);
+    }
+  });
+
+  it('never exceeds a work area shorter than the minimum height', () => {
+    const short = fakeDisplay(4, 0, 0, 1280, 400);
+    const smallSet = [primary, short];
+    for (const bounds of [
+      null,
+      { x: 0, y: 0, width: 4000, height: 2500 },
+      { x: 50, y: 50, width: 640, height: 100 }
+    ]) {
+      const r = clampWindowBounds(bounds, { displays: smallSet, primary, preferredDisplayId: 4 });
+      assert.equal(r.height, short.workArea.height);
+      assert.ok(r.width <= short.workArea.width);
+      assert.ok(r.x >= short.workArea.x);
+      assert.ok(r.y >= short.workArea.y);
+      assert.ok(r.x + r.width <= short.workArea.x + short.workArea.width);
+      assert.ok(r.y + r.height <= short.workArea.y + short.workArea.height);
+    }
+  });
 });
 
 describe('nextBoundsAttempt', () => {

@@ -23,6 +23,11 @@ describe('editable text context menu', () => {
     assert.doesNotMatch(preload, /window\.addEventListener\('contextmenu'/);
   });
 
+  it('leaves non-text form controls to their native context menu', () => {
+    assert.match(app, /const formInput = e\.target\.closest\('input'\);\s*if \(formInput && !EDITABLE_INPUT_TYPES\.has\(formInput\.type \|\| 'text'\)\) return;/);
+    assert.match(app, /if \(e\.target\.closest\('select'\)\) return;/);
+  });
+
   it('offers all editing commands with availability checks and field-bound actions', () => {
     for (const command of ['undo', 'redo', 'cut', 'copy', 'paste', 'select_all', 'delete']) {
       assert.ok(app.includes(`item('edit_${command}'`), `Missing ${command}`);

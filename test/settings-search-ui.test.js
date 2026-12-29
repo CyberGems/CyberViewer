@@ -76,8 +76,10 @@ describe('Settings search surface', () => {
     assert.match(app, /document\.querySelectorAll\('\[data-i18n-placeholder\]'\)/);
     assert.match(app, /el\.setAttribute\('placeholder', pack\[key\]\)/);
     assert.match(app, /function updateLanguage[\s\S]*?refreshConfigSearch\(\);[\s\S]*?\n\}/);
-    assert.match(checker, /data-i18n\(\?:-title\|-aria\|-tooltip\|-tt\|-alt\|-placeholder\)\?/);
-    assert.match(checker, /data-i18n-\(\?:aria\|title\|tooltip\|tt\|alt\|placeholder\)=/);
+    assert.match(checker, /'aria-label': 'data-i18n-aria'/);
+    assert.match(checker, /title: 'data-i18n-title'/);
+    assert.match(checker, /placeholder: 'data-i18n-placeholder'/);
+    assert.match(checker, /alt: 'data-i18n-alt'/);
   });
 });
 

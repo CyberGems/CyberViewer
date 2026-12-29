@@ -135,6 +135,7 @@ window.CVYouTube = (() => {
   }
   function load(image, callback) {
     unload(); owner = image; id++; onReady = callback; blocked = false;
+    delete image.youtubeQueueWarned;
     const source = image.file.youtube || window.CVYouTubeSource.from(image);
     const view = window.CVWorkspace.viewFor(image);
     image.w = 16; image.h = 9; image.loaded = true;
@@ -149,6 +150,7 @@ window.CVYouTube = (() => {
     const value = { ...source, videoId: view?.youtubeVideoId || source.videoId,
       index: view?.youtubeIndex ?? source.index, startSeconds: view?.videoTime ?? source.startSeconds,
       autoplay: window.CVMedia.shouldPlayMediaOnOpen(state.settings.app, image),
+      ...window.CVVideo.preferences(),
       language: window.CVI18n.language(),
       playerLabel: window.CVI18n.t('youtube_player_label') };
     const current = id;
@@ -200,6 +202,10 @@ window.CVYouTube = (() => {
         }
       }
       window.CVWorkspace.changed();
+    }
+    if (value.dropped > 0 && owner && !owner.youtubeQueueWarned) {
+      owner.youtubeQueueWarned = true;
+      showToast(text('youtube_commands_dropped'), 'warning');
     }
     if (onReady && (value.ready || value.error)) { const done = onReady; onReady = null; done(); }
     status();

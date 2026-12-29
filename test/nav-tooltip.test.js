@@ -63,6 +63,23 @@ describe('nav arrow badge tooltips', () => {
     assert.doesNotMatch(tagById('video-fit'), /aria-keyshortcuts="F"/);
   });
 
+  it('gives every video transport button a localized accessible name', () => {
+    for (const [id, key] of [
+      ['video-back', 'video_back'],
+      ['video-forward', 'video_forward'],
+      ['video-speed', 'video_speed'],
+      ['video-fit', 'menu_fit'],
+      ['video-fullscreen', 'menu_fullscreen'],
+      ['video-more', 'video_more']
+    ]) {
+      const tag = tagById(id);
+      assert.match(tag, new RegExp(`data-i18n-aria="${key}"`), `${id} aria hook`);
+      assert.match(tag, /data-i18n-tooltip="[^"]+"/, `${id} tooltip hook`);
+      assert.match(tag, /aria-label="[^"]+"/, `${id} accessible name`);
+      assert.match(html, new RegExp(`id="${id}"[\\s\\S]*?<span class="video-sr-only"[^>]*data-i18n="[^"]+"`), `${id} sr-only label`);
+    }
+  });
+
   it('keeps the no-audio notice on the card instead of a CSS bubble', () => {
     // The old bubble on the sound group overlapped the mute badge card; the
     // notice now replaces the mute hint and marks the group's own card.

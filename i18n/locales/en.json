@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Refresh",
     "cfg_file_assoc_open": "Open Windows settings",
     "cfg_file_assoc_default": "CyberViewer is the default viewer",
-    "cfg_file_assoc_other": "Another app is the default",
     "cfg_file_assoc_unset": "No default chosen yet",
     "toggle_hotkey_restore": "Restore default (Alt+Shift+V)",
     "tabs_switcher_title": "Open tabs",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Keyboard shortcuts",
     "menu_help_report_issue": "Report an issue",
     "menu_help_check_updates": "Check for updates...",
-    "menu_help_about": "About CyberViewer..."
+    "menu_help_about": "About CyberViewer...",
+    "cfg_file_assoc_other_app": "Another app is the default",
+    "cfg_search_count_many": "{count} results",
+    "tabs_unsaved_rot_many": "These images have pending rotations.",
+    "tabs_unsaved_file_many": "These images have not been saved to a file yet.",
+    "tabs_unsaved_rot_file_many": "These images have pending rotations and have not been saved to a file yet.",
+    "tabs_close_all_confirm_many": "Close all {count} tabs?",
+    "tabs_list_many": "Find an open tab ({count})",
+    "cfg_autobackup_status_count_many": "{count} backups, {size} total",
+    "dialog_filter_png": "PNG image",
+    "dialog_filter_jpeg": "JPEG image",
+    "youtube_commands_dropped": "Some playback commands arrived before YouTube was ready and were dropped.",
+    "tag_saved_id3v1_skipped": "Tags saved; ID3v1 was skipped because it only supports Latin-1 characters.",
+    "video_subtitles": "Subtitles",
+    "video_subtitles_off": "Off"
   },
   "menu": {
     "file": "File",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Close",
     "pinTipOpenError": "Could not open Windows tray icon settings.",
     "reportIssue": "Report an issue",
-    "copyDiagnostics": "Copy diagnostic info"
+    "copyDiagnostics": "Copy diagnostic info",
+    "viewAllRecents_many": "View all ({count})"
   }
 }

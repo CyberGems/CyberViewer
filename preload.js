@@ -122,6 +122,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('waveform-cache-cleared', handler);
     return () => ipcRenderer.removeListener('waveform-cache-cleared', handler);
   },
+  getSubtitles: (path) => ipcRenderer.invoke('get-subtitles', path),
   getVideoAudioCodec: (path) => ipcRenderer.invoke('get-video-audio-codec', path),
   primeVideoPreview: () => ipcRenderer.send('prime-video-preview'),
   getVideoPreviewFrame: (path, time) => ipcRenderer.invoke('get-video-preview-frame', path, time),

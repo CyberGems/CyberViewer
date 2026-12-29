@@ -88,6 +88,15 @@ test('exempt two-modifier chords stay exactly the anchored conventions', () => {
   }
 });
 
+test('Ctrl+Shift+W is not accepted as a close-tab chord', () => {
+  const start = workspaceSource.indexOf("document.addEventListener('keydown', event => {");
+  assert.ok(start >= 0, 'workspace tab keydown handler moved');
+  const chunk = workspaceSource.slice(start, start + 2000);
+  assert.match(chunk, /const isReopen = \(event\.shiftKey && event\.key\.toLowerCase\(\) === 't'\);/);
+  assert.match(chunk, /if \(event\.shiftKey && !isReopen && key !== 'tab'\) return;/);
+  assert.doesNotMatch(chunk, /event\.shiftKey && !isReopen && key !== 'w'/);
+});
+
 test('no same-line two-modifier local chord beyond negated guards', () => {
   // Same-line scan after stripping negated guards (!e.shiftKey and
   // friends): the handlers in this codebase write their chord conditions

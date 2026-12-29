@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Aggiorna",
     "cfg_file_assoc_open": "Apri impostazioni di Windows",
     "cfg_file_assoc_default": "CyberViewer è il visualizzatore predefinito",
-    "cfg_file_assoc_other": "Un’altra app è predefinita",
     "cfg_file_assoc_unset": "Nessuna app predefinita scelta",
     "toggle_hotkey_restore": "Ripristina predefinita (Alt+Shift+V)",
     "tabs_switcher_title": "Schede aperte",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Scorciatoie da tastiera",
     "menu_help_report_issue": "Segnala un problema",
     "menu_help_check_updates": "Controlla aggiornamenti...",
-    "menu_help_about": "Informazioni su CyberViewer..."
+    "menu_help_about": "Informazioni su CyberViewer...",
+    "cfg_file_assoc_other_app": "Un’altra app è predefinita",
+    "cfg_search_count_many": "{count} risultati",
+    "tabs_unsaved_rot_many": "Queste immagini hanno rotazioni in sospeso.",
+    "tabs_unsaved_file_many": "Queste immagini non sono ancora state salvate in un file.",
+    "tabs_unsaved_rot_file_many": "Queste immagini hanno rotazioni in sospeso e non sono ancora state salvate in un file.",
+    "tabs_close_all_confirm_many": "Chiudere tutte le {count} schede?",
+    "tabs_list_many": "Trova una scheda aperta ({count})",
+    "cfg_autobackup_status_count_many": "{count} backup, {size} in totale",
+    "dialog_filter_png": "Immagine PNG",
+    "dialog_filter_jpeg": "Immagine JPEG",
+    "youtube_commands_dropped": "Alcuni comandi di riproduzione sono arrivati prima che YouTube fosse pronto e sono stati scartati.",
+    "tag_saved_id3v1_skipped": "Tag salvati; ID3v1 è stato ignorato perché supporta solo caratteri Latin-1.",
+    "video_subtitles": "Sottotitoli",
+    "video_subtitles_off": "Disattivati"
   },
   "menu": {
     "file": "File",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Chiudi",
     "pinTipOpenError": "Impossibile aprire le impostazioni delle icone dell'area di notifica.",
     "reportIssue": "Segnala un problema",
-    "copyDiagnostics": "Copia informazioni diagnostiche"
+    "copyDiagnostics": "Copia informazioni diagnostiche",
+    "viewAllRecents_many": "Vedi tutti ({count})"
   }
 }

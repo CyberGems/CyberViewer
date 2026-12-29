@@ -28,6 +28,17 @@ describe('workspace session persistence', () => {
     assert.equal(result.session.tabs[0].view.currentRotation, 90);
     assert.equal(result.session.tabs[0].view.panX, 25);
   });
+  it('round-trips a pending non-rotation edit and strips unknown view fields', t => {
+    const { store } = fixture(t);
+    const input = snapshot('C:/edited.png');
+    input.tabs[0].view = { currentRotation: 0, hasChanges: true, pendingCrop: { x: 1, y: 2 } };
+    store.write(input);
+    const result = store.read();
+    assert.equal(result.ok, true);
+    assert.equal(result.session.tabs[0].view.currentRotation, 0);
+    assert.equal(result.session.tabs[0].view.hasChanges, true);
+    assert.equal('pendingCrop' in result.session.tabs[0].view, false);
+  });
   it('round-trips sidebar state and normalizes missing or invalid values', t => {
     const { store } = fixture(t);
     const input = snapshot('C:/one.png');

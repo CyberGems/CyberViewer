@@ -178,9 +178,9 @@ describe('image file sync wiring', () => {
     assert.match(app, /mediaUrl\(im\.file\.path, im\.diskRevision \|\| null\)/);
     assert.match(app, /await bindImageToDiskPath\(im, savedPath\);/);
     assert.match(app, /return imageFileSync\.markBaseline\(im\);/);
-    assert.match(app, /if \(type === 'warning'\) \{/);
-    assert.match(app, /bg = 'rgba\(var\(--cyber-danger-rgb\), 0\.12\)'/);
-    assert.match(app, /color = 'var\(--cyber-danger-ink\)'/);
+    const appCss = read('css/app.css');
+    assert.match(app, /dataset\.toastType = isError \? 'error' : type;/);
+    assert.match(appCss, /\.cyber-toast\[data-toast-type='warning'\] \{[\s\S]*?background: rgba\(var\(--cyber-danger-rgb\), 0\.12\);[\s\S]*?color: var\(--cyber-danger-ink\);/);
     assert.doesNotMatch(app, /fs\.watch|watchFile|setInterval\([^\n]*checkImageFileChanges/);
     for (const lang of ['en', 'es']) {
       assert.ok(ui[lang].toast_image_reloaded);

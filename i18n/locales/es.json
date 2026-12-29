@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Actualizar",
     "cfg_file_assoc_open": "Abrir configuración de Windows",
     "cfg_file_assoc_default": "CyberViewer es el visor predeterminado",
-    "cfg_file_assoc_other": "Otra aplicación es la predeterminada",
     "cfg_file_assoc_unset": "Aún sin elección",
     "toggle_hotkey_restore": "Restaurar por defecto (Alt+Shift+V)",
     "tabs_switcher_title": "Pestañas abiertas",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Atajos de teclado",
     "menu_help_report_issue": "Reportar un problema",
     "menu_help_check_updates": "Buscar actualizaciones...",
-    "menu_help_about": "Acerca de CyberViewer..."
+    "menu_help_about": "Acerca de CyberViewer...",
+    "cfg_file_assoc_other_app": "Otra aplicación es la predeterminada",
+    "cfg_search_count_many": "{count} resultados",
+    "tabs_unsaved_rot_many": "Estas imágenes tienen rotaciones pendientes.",
+    "tabs_unsaved_file_many": "Estas imágenes aún no se han guardado en un archivo.",
+    "tabs_unsaved_rot_file_many": "Estas imágenes tienen rotaciones pendientes y aún no se han guardado en un archivo.",
+    "tabs_close_all_confirm_many": "¿Cerrar las {count} pestañas?",
+    "tabs_list_many": "Buscar una pestaña abierta ({count})",
+    "cfg_autobackup_status_count_many": "{count} copias, {size} en total",
+    "dialog_filter_png": "Imagen PNG",
+    "dialog_filter_jpeg": "Imagen JPEG",
+    "youtube_commands_dropped": "Algunos comandos de reproducción llegaron antes de que YouTube estuviera listo y se descartaron.",
+    "tag_saved_id3v1_skipped": "Etiquetas guardadas; se omitió ID3v1 porque solo admite caracteres Latin-1.",
+    "video_subtitles": "Subtítulos",
+    "video_subtitles_off": "Desactivados"
   },
   "menu": {
     "file": "Archivo",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Cerrar",
     "pinTipOpenError": "No se pudo abrir la configuración de iconos de Windows.",
     "reportIssue": "Reportar un problema",
-    "copyDiagnostics": "Copiar info de diagnóstico"
+    "copyDiagnostics": "Copiar info de diagnóstico",
+    "viewAllRecents_many": "Ver todos ({count})"
   }
 }

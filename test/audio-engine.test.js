@@ -100,7 +100,7 @@ describe('audio equalizer engine', () => {
     assert.equal(await engine.prepare(), true);
   });
 
-  it('closes the native context once and stays closed during renderer unload', async () => {
+  it('closes the previous context and rebuilds cleanly after shutdown', async () => {
     const { engine, contexts, navigator } = harness();
     navigator.userActivation.hasBeenActive = true;
     engine.load({ enabled: true });
@@ -112,8 +112,14 @@ describe('audio equalizer engine', () => {
     assert.equal(engine.getAnalyser(), null);
     assert.deepEqual(JSON.parse(JSON.stringify(engine.inspect())),
       { ready: false, state: 'closed', preamp: null, bands: [], limiter: null });
-    assert.equal(await engine.prepare(), false);
-    assert.equal(contexts.length, 1);
+    // The latch resets once close settles, so the next prepare builds a fresh graph.
+    assert.equal(await engine.prepare(), true);
+    assert.equal(contexts.length, 2);
+    assert.equal(contexts[1].state, 'running');
+    assert.equal(engine.isReady(), true);
+    assert.ok(engine.getAnalyser());
+    await engine.shutdown();
+    assert.equal(contexts[1].state, 'closed');
   });
 
   it('applies presets and neutralizes every DSP stage without reconnecting', async () => {

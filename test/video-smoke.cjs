@@ -296,11 +296,15 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate("return $('video-preview-frame').hasAttribute('src') && !$('video-preview-frame').hidden && getComputedStyle($('video-preview-frame')).opacity === '1' && !$('video-preview').hasAttribute('src') && !$('video-seek-preview').classList.contains('preview-pending');"), 'dedicated high-quality thumb renders after the pointer settles');
     assert.equal(await evaluate("return $('video-preview-frame').src.startsWith('data:image/jpeg');"), true, 'The dedicated preview returns a JPEG frame');
 
+    // Clearing the live path exercises the twin fallback below. Flush and pause
+    // session persistence first so a debounced save cannot snapshot this
+    // deliberately pathless video and try to encode it as an image draft.
+    await evaluate('window.CVWorkspace.capture(); await window.CVWorkspace.flush();');
     const fallbackPath = await evaluate('return state.images[state.current].file.path;');
-    await evaluate("state.images[state.current].file.path = '';");
+    await evaluate("state.settings.app.restoreSession = false; state.images[state.current].file.path = '';");
     await evaluate(`(() => { const s=$('video-seek'); s.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${sweepBar.left} + ${sweepBar.width} * 0.8,clientY:${sweepBar.top}})); })()`);
     await waitFor(() => evaluate("return $('video-preview').hasAttribute('src') && !$('video-preview').hidden && $('video-preview-frame').hidden && !$('video-seek-preview').classList.contains('preview-pending');"), 'dedicated preview falls back to the twin decoder');
-    await evaluate(`state.images[state.current].file.path = ${JSON.stringify(fallbackPath)};`);
+    await evaluate(`state.images[state.current].file.path = ${JSON.stringify(fallbackPath)}; state.settings.app.restoreSession = true;`);
     await evaluate("delete window.CVVideo.element.videoWidth; delete window.CVVideo.element.videoHeight; $('video-seek').dispatchEvent(new Event('mouseleave',{bubbles:true}));");
     console.log('PASS high-quality seek previews use the dedicated decoder with a twin fallback');
 

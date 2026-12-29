@@ -124,6 +124,33 @@ describe('image tab model', () => {
     assert.equal(result.tabs[1].draftId, 'draft.png');
     assert.ok(!('image' in result.tabs[0]));
   });
+  it('round-trips a pending non-rotation edit marker while keeping clean tabs clean', () => {
+    const model = new TabModel();
+    const edited = model.open(image('C:/edited.png'));
+    const clean = model.open(image('C:/clean.png'), { activate: false });
+    edited.view.hasChanges = true;
+    edited.view.pendingCrop = { x: 1, y: 2, w: 3, h: 4 };
+    const snapshot = model.snapshot();
+    assert.equal(snapshot.tabs[0].view.currentRotation, 0);
+    assert.equal(snapshot.tabs[0].view.visualRotation, 0);
+    assert.equal(snapshot.tabs[0].view.hasChanges, true);
+    assert.equal('pendingCrop' in snapshot.tabs[0].view, false, 'ephemeral view data stays out of snapshots');
+    assert.equal(snapshot.tabs[1].view.hasChanges, false);
+
+    const restored = new TabModel();
+    const restoredEdited = restored.open(image('C:/edited.png'), { view: snapshot.tabs[0].view });
+    const restoredClean = restored.open(image('C:/clean.png'), { view: snapshot.tabs[1].view });
+    assert.equal(restored.tabs.length, 2);
+    assert.equal(restoredEdited.view.hasChanges, true);
+    assert.equal(restoredEdited.view.currentRotation, 0);
+    assert.equal(restoredClean.view.hasChanges, false);
+    assert.equal(clean.view.hasChanges, false);
+  });
+  it('treats rotation as a pending edit even when the view says otherwise', () => {
+    const result = cleanView({ currentRotation: 90, hasChanges: false });
+    assert.equal(result.currentRotation, 90);
+    assert.equal(result.hasChanges, true);
+  });
   it('serializes each tab sidebar state without inventing one for new tabs', () => {
     const model = new TabModel();
     const first = model.open(image('C:/one.png'));

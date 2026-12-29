@@ -36,7 +36,7 @@ window.CVAudioEqualizer = (() => {
     // an empty string here instead of vanishing the way the runtime's default
     // would. The template still comes from the shared catalog.
     const template = window.CVI18n.t(key);
-    return String(template).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+    return String(template).replace(/\{([\p{L}\p{N}_]+)\}/gu, (_, name) => values[name] ?? '');
   };
   const frequencyLabel = frequency => frequency < 1000 ? `${frequency} Hz`
     : `${Number((frequency / 1000).toFixed(2))} kHz`;

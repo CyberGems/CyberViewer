@@ -379,20 +379,33 @@
     };
   }
 
+  const PRINT_IMAGE_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|bmp|avif);base64,[A-Za-z0-9+/]+={0,2}$/i;
+
   function bakePrintHtml(dataUrl, width, height, title) {
+    const src = String(dataUrl || '');
+    if (!PRINT_IMAGE_DATA_URL.test(src)) {
+      const error = new Error('Invalid image data');
+      error.code = 'INVALID_IMAGE_DATA';
+      throw error;
+    }
     const w = Number(width) || 0;
     const h = Number(height) || 0;
-    const lt = String.fromCharCode(38) + 'lt;';
-    const gt = String.fromCharCode(38) + 'gt;';
-    const safeTitle = String(title || 'CyberViewer').replace(/</g, lt).replace(/>/g, gt);
-    const src = String(dataUrl || '');
+    const escapeText = value => String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    const escapeAttr = value => escapeText(value).replace(/"/g, '&quot;');
+    const safeTitle = escapeText(title || 'CyberViewer');
+    const safeSrc = escapeAttr(src);
     const wAttr = w > 0 ? ' width="' + w + '"' : '';
     const hAttr = h > 0 ? ' height="' + h + '"' : '';
-    return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + safeTitle + '</title>' +
+    return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">' +
+      '<title>' + safeTitle + '</title>' +
       '<style>html,body{margin:0;padding:0;background:#fff;height:100%}' +
       'body{display:flex;align-items:center;justify-content:center;min-height:100%}' +
       'img{max-width:100%;max-height:100%;object-fit:contain;display:block}</style>' +
-      '</head><body><img src="' + src + '" alt=""' + wAttr + hAttr + '></body></html>';
+      '</head><body><img src="' + safeSrc + '" alt=""' + wAttr + hAttr + '></body></html>';
   }
 
   return {

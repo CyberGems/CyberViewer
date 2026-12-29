@@ -988,7 +988,8 @@ window.CVMp3TagEditor = (() => {
       if (hooks?.onSaved) {
         await hooks.onSaved(res, targetPath, imageRef);
       }
-      toast(t('tag_saved'), 'success');
+      if (res.id3v1Skipped) toast(t('tag_saved_id3v1_skipped'), 'warning');
+      else toast(t('tag_saved'), 'success');
       return true;
     } catch (_) {
       if (myToken === token) toast(t('tag_save_error'), 'error');

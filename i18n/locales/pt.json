@@ -811,7 +811,6 @@
     "cfg_file_assoc_refresh": "Atualizar",
     "cfg_file_assoc_open": "Abrir configurações do Windows",
     "cfg_file_assoc_default": "O CyberViewer é o visualizador padrão",
-    "cfg_file_assoc_other": "Outro app é o padrão",
     "cfg_file_assoc_unset": "Nenhum padrão escolhido ainda",
     "toggle_hotkey_restore": "Restaurar padrão (Alt+Shift+V)",
     "tabs_switcher_title": "Abas abertas",
@@ -1072,7 +1071,21 @@
     "menu_help_shortcuts": "Atalhos de teclado",
     "menu_help_report_issue": "Relatar um problema",
     "menu_help_check_updates": "Verificar atualizações...",
-    "menu_help_about": "Sobre o CyberViewer..."
+    "menu_help_about": "Sobre o CyberViewer...",
+    "cfg_file_assoc_other_app": "Outro app é o padrão",
+    "cfg_search_count_many": "{count} resultados",
+    "tabs_unsaved_rot_many": "Estas imagens têm rotações pendentes.",
+    "tabs_unsaved_file_many": "Estas imagens ainda não foram salvas em um arquivo.",
+    "tabs_unsaved_rot_file_many": "Estas imagens têm rotações pendentes e ainda não foram salvas em um arquivo.",
+    "tabs_close_all_confirm_many": "Fechar todas as {count} abas?",
+    "tabs_list_many": "Encontrar uma aba aberta ({count})",
+    "cfg_autobackup_status_count_many": "{count} backups, {size} no total",
+    "dialog_filter_png": "Imagem PNG",
+    "dialog_filter_jpeg": "Imagem JPEG",
+    "youtube_commands_dropped": "Alguns comandos de reprodução chegaram antes de o YouTube estar pronto e foram descartados.",
+    "tag_saved_id3v1_skipped": "Tags salvos; o ID3v1 foi ignorado porque só suporta caracteres Latin-1.",
+    "video_subtitles": "Legendas",
+    "video_subtitles_off": "Desativadas"
   },
   "menu": {
     "file": "Arquivo",
@@ -1148,6 +1161,7 @@
     "pinTipClose": "Fechar",
     "pinTipOpenError": "Não foi possível abrir as configurações dos ícones da bandeja.",
     "reportIssue": "Relatar um problema",
-    "copyDiagnostics": "Copiar informações de diagnóstico"
+    "copyDiagnostics": "Copiar informações de diagnóstico",
+    "viewAllRecents_many": "Ver todos ({count})"
   }
 }

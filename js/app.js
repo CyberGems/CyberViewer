@@ -369,6 +369,7 @@ const state = {
   visualRotation: 0,
   hasChanges: false,
   videoTime: 0,
+  videoSubtitle: 'off',
   youtubeIndex: 0,
   youtubeVideoId: '',
   isCropping: false,
@@ -782,7 +783,6 @@ decorateButtonIcons();
  */
 function updateLanguage(lang = CVI18n.language()) {
   const pack = CVI18n.pack();
-  window.CVVideo.localize();
   window.CVYouTube.localize();
   document.documentElement.lang = CVI18n.htmlLang();
   window.CVAudioEqualizer.localize();
@@ -841,6 +841,9 @@ function updateLanguage(lang = CVI18n.language()) {
       el.setAttribute('alt', pack[key]);
     }
   });
+  // Dynamic media labels swap with play/ghost state, so they run after the
+  // static hooks and win over the static fullscreen and fit labels.
+  window.CVVideo.localize();
   if (typeof syncFavoritesToggleButtonState === 'function') {
     syncFavoritesToggleButtonState(lang);
   }
@@ -2093,7 +2096,7 @@ async function openImageDialog() {
 async function openFolderDialog() {
   const t = CVI18n.pack();
   if (!isElectron || !window.electronAPI.openFolder) {
-    showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
+    showToast(t.toast_folder_empty, 'warning');
     return;
   }
   let res;
@@ -2107,9 +2110,9 @@ async function openFolderDialog() {
   if (!res || res.canceled) return;
   if (!res.ok) {
     if (res.empty) {
-      showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
+      showToast(t.toast_folder_empty, 'warning');
     } else {
-      showToast((res.error && String(res.error)) || (t.toast_folder_empty || 'ERROR'), 'error');
+      showToast((res.error && String(res.error)) || (t.toast_folder_empty), 'error');
     }
     return;
   }
@@ -2131,7 +2134,7 @@ async function openRecentPath(filePath) {
       const valid = await window.electronAPI.validatePaths([filePath]);
       if (!Array.isArray(valid) || !valid.length) {
         removeRecentFile(filePath);
-        showToast(t.toast_recent_missing || 'FILE NOT FOUND', 'warning');
+        showToast(t.toast_recent_missing, 'warning');
         return;
       }
       filePath = valid[0];
@@ -2140,14 +2143,14 @@ async function openRecentPath(filePath) {
       const reg = await window.electronAPI.registerPaths([filePath]);
       if (!reg || !reg.registered || !reg.registered.length) {
         removeRecentFile(filePath);
-        showToast(t.toast_recent_missing || 'FILE NOT FOUND', 'warning');
+        showToast(t.toast_recent_missing, 'warning');
         return;
       }
       filePath = reg.registered[0];
     }
   } catch (_) {
     removeRecentFile(filePath);
-    showToast(t.toast_recent_missing || 'FILE NOT FOUND', 'warning');
+    showToast(t.toast_recent_missing, 'warning');
     return;
   }
 
@@ -2162,9 +2165,9 @@ async function openRecentFolder(dirPath) {
   if (!res || !res.ok) {
     removeRecentFolder(dirPath);
     if (res && res.empty) {
-      showToast(t.toast_folder_empty || 'NO IMAGES IN FOLDER', 'warning');
+      showToast(t.toast_folder_empty, 'warning');
     } else {
-      showToast(t.toast_recent_folder_missing || 'FOLDER NOT FOUND', 'warning');
+      showToast(t.toast_recent_folder_missing, 'warning');
     }
     return;
   }
@@ -2376,8 +2379,8 @@ function updateSidebarFolderHeader() {
     el.classList.remove('is-empty');
     el.classList.add('is-favs');
     el.setAttribute('aria-hidden', 'false');
-    nameEl.textContent = t.sidebar_favorites || 'Favorites';
-    setCyberTooltip(el, t.sidebar_favorites || 'Favorites');
+    nameEl.textContent = t.sidebar_favorites;
+    setCyberTooltip(el, t.sidebar_favorites);
     el.classList.add('tooltip-bottom');
     return;
   }
@@ -2396,14 +2399,14 @@ function updateSidebarFolderHeader() {
   if (!filePath) {
     el.classList.add('is-empty');
     el.setAttribute('aria-hidden', 'true');
-    nameEl.textContent = t.sidebar_folder_empty || '—';
+    nameEl.textContent = t.sidebar_folder_empty;
     el.removeAttribute('data-tooltip');
     el.classList.remove('cyber-tooltip', 'tooltip-bottom');
     return;
   }
 
   const dir = folderDirFromPath(filePath);
-  const name = folderNameFromPath(dir) || folderNameFromPath(filePath) || (t.sidebar_folder_empty || '—');
+  const name = folderNameFromPath(dir) || folderNameFromPath(filePath) || (t.sidebar_folder_empty);
   el.classList.remove('is-empty');
   el.setAttribute('aria-hidden', 'false');
   nameEl.textContent = name;
@@ -2935,6 +2938,8 @@ window.addEventListener('contextmenu', (e) => {
     return;
   }
   if (e.target.closest('select')) return;
+  const formInput = e.target.closest('input');
+  if (formInput && !EDITABLE_INPUT_TYPES.has(formInput.type || 'text')) return;
   e.preventDefault();
   // The YouTube player is a native view above renderer menus. Its footer
   // already exposes the link actions, so suppress menus throughout this view.
@@ -3376,11 +3381,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 function buildMenuTemplate(type, data) {
-  const getTxt = (key, count) => {
-    let t = CVI18n.pack()[key] || '';
-    if (count !== undefined) t = t.replace('{count}', count);
-    return t;
-  };
+  const getTxt = (key, count) => CVI18n.t(key, count !== undefined ? { count } : undefined);
 
   const hasImages = state.images.length > 0;
   const isFav = hasImages && state.settings.app.favorites && state.images[state.currentIdx]?.file?.path && state.settings.app.favorites.includes(state.images[state.currentIdx].file.path);
@@ -4106,8 +4107,8 @@ function buildRecentContextItems(kind, t) {
   if (!list.length) {
     return [{
       label: isFolder
-        ? (t.menu_recent_folders_empty || 'No recent folders')
-        : (t.menu_recent_empty || 'No recent items'),
+        ? (t.menu_recent_folders_empty)
+        : (t.menu_recent_empty),
       icon: isFolder ? 'folder' : 'image',
       enabled: false
     }];
@@ -4128,23 +4129,23 @@ function buildRecentContextItems(kind, t) {
 function buildOpenFileContextItems(t) {
   return [
     {
-      label: t.menu_open || 'Open image',
+      label: t.menu_open,
       shortcut: 'Ctrl+O',
       action: () => openImageDialog()
     },
     {
-      label: t.menu_open_folder || 'Open folder',
+      label: t.menu_open_folder,
       shortcut: 'Alt+O',
       action: () => openFolderDialog()
     },
     { type: 'separator' },
     {
-      label: t.menu_recent || 'Recent images',
+      label: t.menu_recent,
       isSub: true,
       items: buildRecentContextItems('file', t)
     },
     {
-      label: t.menu_recent_folders || 'Recent folders',
+      label: t.menu_recent_folders,
       isSub: true,
       items: buildRecentContextItems('folder', t)
     }
@@ -4166,8 +4167,8 @@ async function showSaveAsDialog(filePath) {
       title: CVI18n.t('dialog_save_as_title'),
       defaultPath: defaultName,
       filters: [
-        { name: t.dialog_filter_png || 'PNG', extensions: ['png'] },
-        { name: t.dialog_filter_jpeg || 'JPEG', extensions: ['jpg', 'jpeg'] },
+        { name: t.dialog_filter_png, extensions: ['png'] },
+        { name: t.dialog_filter_jpeg, extensions: ['jpg', 'jpeg'] },
         { name: t.dialog_save_filter_all || CVI18n.t('dialog_save_filter_all'), extensions: ['*'] }
       ]
     });
@@ -5387,7 +5388,7 @@ async function flipImage(axis) {
       if (!fpath) return;
     }
 
-    showToast(i18nLang.toast_flipping || 'FLIPPING IMAGE...', 'info');
+    showToast(i18nLang.toast_flipping, 'info');
 
     const iw = mainImg.naturalWidth;
     const ih = mainImg.naturalHeight;
@@ -5491,7 +5492,7 @@ function discardPendingChanges() {
 
   if (hadRotation) {
     const t = CVI18n.pack();
-    showToast(t.toast_changes_discarded || 'CHANGES DISCARDED', 'info');
+    showToast(t.toast_changes_discarded, 'info');
   }
 }
 
@@ -6080,12 +6081,12 @@ function openResizeModal() {
     discardPendingRotationSilently();
 
     if (idx === undefined || idx === -1) {
-      showToast(i18nLang.toast_image_not_ready || 'IMAGE NOT READY', 'error');
+      showToast(i18nLang.toast_image_not_ready, 'error');
       return;
     }
     const im = state.images[idx];
     if (!im || !im.w) {
-      showToast(i18nLang.toast_image_not_ready || 'IMAGE NOT READY', 'error');
+      showToast(i18nLang.toast_image_not_ready, 'error');
       return;
     }
     
@@ -6538,12 +6539,12 @@ function openAdjustModal() {
     discardPendingRotationSilently();
 
     if (idx === undefined || idx === -1) {
-      showToast(i18nLang.toast_image_not_ready || 'IMAGE NOT READY', 'error');
+      showToast(i18nLang.toast_image_not_ready, 'error');
       return;
     }
     const im = state.images[idx];
     if (!im || !mainImg || !mainImg.naturalWidth) {
-      showToast(i18nLang.toast_image_not_ready || 'IMAGE NOT READY', 'error');
+      showToast(i18nLang.toast_image_not_ready, 'error');
       return;
     }
 
@@ -6659,7 +6660,7 @@ if ($('btn-confirm-adjust')) {
         Object.assign(adjustState, filters);
 
         if (isIdentityAdjust(filters)) {
-          showToast(i18nLang.toast_adjust_none || 'NO CHANGES TO APPLY', 'info');
+          showToast(i18nLang.toast_adjust_none, 'info');
           return;
         }
 
@@ -6675,7 +6676,7 @@ if ($('btn-confirm-adjust')) {
           fpath = await resolvePastedImagePath(im);
           if (!fpath) return;
         }
-        showToast(i18nLang.toast_adjusting || 'APPLYING ADJUSTMENTS...', 'info');
+        showToast(i18nLang.toast_adjusting, 'info');
 
         const iw = mainImg.naturalWidth;
         const ih = mainImg.naturalHeight;
@@ -6713,7 +6714,7 @@ if ($('btn-confirm-adjust')) {
           copySuffix: '_adjusted'
         });
         if (result.success) {
-          showToast(i18nLang.toast_adjust_success || 'ADJUSTMENTS APPLIED', 'success');
+          showToast(i18nLang.toast_adjust_success, 'success');
           closeModal('modal-adjust');
 
           if (createCopy) {
@@ -6729,7 +6730,7 @@ if ($('btn-confirm-adjust')) {
             }
           }
         } else {
-          showToast((i18nLang.toast_adjust_error || 'ERROR') + ': ' + (result.error || ''), 'error');
+          showToast((i18nLang.toast_adjust_error) + ': ' + (result.error || ''), 'error');
         }
       } catch (e) {
         console.error('Error confirming adjust:', e);
@@ -6760,7 +6761,7 @@ $('btn-confirm-resize').addEventListener('click', async () => {
       const targetH = parseInt($('resize-height').value) || 0;
 
       if (targetW < 1 || targetH < 1) {
-        showToast(i18nLang.toast_invalid_crop || 'Dimensiones inválidas', 'error');
+        showToast(i18nLang.toast_invalid_crop, 'error');
         return;
       }
       const historyError = window.CVWorkspace.history.validateDimensions(targetW, targetH);
@@ -6803,7 +6804,7 @@ $('btn-confirm-resize').addEventListener('click', async () => {
       });
 
       if (result.success) {
-        showToast(i18nLang.toast_resize_success || 'IMAGEN REDIMENSIONADA', 'success');
+        showToast(i18nLang.toast_resize_success, 'success');
         closeModal('modal-resize');
 
         if (createCopy) {
@@ -7204,7 +7205,7 @@ function slideshowAdvance(dir, opts = {}) {
         pauseSlideshow();
         const t = CVI18n.pack();
         if (opts.fromTimer && typeof showToast === 'function') {
-          showToast(t.toast_slideshow_end || 'SLIDESHOW END', 'info');
+          showToast(t.toast_slideshow_end, 'info');
         }
         updateSlideshowUI(); // keep fade state; end of set
         return;
@@ -7268,8 +7269,8 @@ function startSlideshow(opts = {}) {
 
   if (!wasActive && typeof showToast === 'function') {
     const modeTip = state.isGhost
-      ? (t.toast_slideshow_start_fs || t.toast_slideshow_start || 'SLIDESHOW')
-      : (t.toast_slideshow_start_win || t.toast_slideshow_start || 'SLIDESHOW');
+      ? (t.toast_slideshow_start_fs || t.toast_slideshow_start)
+      : (t.toast_slideshow_start_win || t.toast_slideshow_start);
     showToast(modeTip, 'info', 1000);
   }
 }
@@ -7356,7 +7357,7 @@ function stopSlideshow(opts = {}) {
   if (wasActive && !opts.silent) {
     const t = CVI18n.pack();
     if (typeof showToast === 'function') {
-      showToast(t.toast_slideshow_stop || 'SLIDESHOW STOPPED', 'info', 800);
+      showToast(t.toast_slideshow_stop, 'info', 800);
     }
   }
 }
@@ -7390,8 +7391,8 @@ function updateSlideshowUI(opts = {}) {
     playBtn.classList.toggle('is-playing', state.slideshowPlaying);
     const t = CVI18n.pack();
     const tip = state.slideshowPlaying
-      ? (t.ss_pause_title || 'Pause (Space)')
-      : (t.ss_play_title || 'Play (Space)');
+      ? (t.ss_pause_title)
+      : (t.ss_play_title);
     setCyberTooltip(playBtn, tip);
     playBtn.setAttribute('aria-label', tip);
     const iconPlay = playBtn.querySelector('.ss-ico-play');
@@ -7407,8 +7408,8 @@ function updateSlideshowUI(opts = {}) {
     loopBtn.setAttribute('aria-pressed', loopOn ? 'true' : 'false');
     const t = CVI18n.pack();
     setCyberTooltip(loopBtn, loopOn
-      ? (t.ss_loop_on_title || 'Loop: on (click to disable)')
-      : (t.ss_loop_off_title || 'Loop: off (click to enable)'));
+      ? (t.ss_loop_on_title)
+      : (t.ss_loop_off_title));
   }
 
   const sel = $('ss-interval');
@@ -7439,8 +7440,8 @@ function toggleSlideshowLoop() {
   if (typeof showToast === 'function') {
     showToast(
       isSlideshowLoop()
-        ? (t.toast_slideshow_loop_on || 'LOOP ON')
-        : (t.toast_slideshow_loop_off || 'LOOP OFF'),
+        ? (t.toast_slideshow_loop_on)
+        : (t.toast_slideshow_loop_off),
       'info',
       800
     );
@@ -7455,7 +7456,7 @@ function cycleSlideshowInterval() {
   const t = CVI18n.pack();
   const sec = (next / 1000).toFixed(next % 1000 === 0 ? 0 : 1);
   if (typeof showToast === 'function') {
-    showToast((t.toast_slideshow_interval || 'INTERVAL: {sec}s').replace('{sec}', sec), 'info', 800);
+    showToast((t.toast_slideshow_interval).replace('{sec}', sec), 'info', 800);
   }
 }
 
@@ -7495,7 +7496,7 @@ function updateCounter() {
 
   const labelText = currentNum + ' / ' + totalNum;
 
-  let tooltipText = t.image_counter_tooltip || 'Current image: {current} | Total in folder: {total}';
+  let tooltipText = t.image_counter_tooltip;
   tooltipText = tooltipText.replace('{current}', currentNum).replace('{total}', totalNum);
 
   el.textContent = labelText;
@@ -8287,10 +8288,10 @@ async function copyToClipboard() {
       throw new Error('clipboard unavailable');
     }
     // Success feedback goes to the view HUD (toast stays for errors).
-    showModeHud(i18nLang.toast_copied || 'IMAGEN COPIADA');
+    showModeHud(i18nLang.toast_copied);
   } catch (err) {
     console.error('Error al copiar:', err);
-    showToast(i18nLang.toast_copy_error || 'ERROR AL COPIAR', 'error');
+    showToast(i18nLang.toast_copy_error, 'error');
   }
 }
 
@@ -8383,7 +8384,7 @@ async function pasteYouTubeFromClipboard() {
     const ok = await window.CVYouTube.openUrl(text);
     if (ok) {
       const t = CVI18n.pack();
-      showToast(t.toast_youtube_pasted || 'YOUTUBE LINK OPENED', 'success');
+      showToast(t.toast_youtube_pasted, 'success');
     }
     return ok;
   } catch (_) { return false; }
@@ -8404,7 +8405,7 @@ async function pasteFromClipboard() {
       if (!res || !res.ok) {
         // No image: maybe a YouTube link instead.
         if (await pasteYouTubeFromClipboard()) return;
-        showToast(t.toast_paste_empty || 'NO IMAGE IN CLIPBOARD', 'info');
+        showToast(t.toast_paste_empty, 'info');
         return;
       }
       const raw = atob(res.buffer);
@@ -8412,12 +8413,12 @@ async function pasteFromClipboard() {
       for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
       const blob = new Blob([bytes], { type: res.mime || 'image/png' });
       insertPastedImage(blob, res.mime || 'image/png');
-      showToast(t.toast_pasted || 'IMAGE PASTED', 'success');
+      showToast(t.toast_pasted, 'success');
       return;
     }
 
     if (!navigator.clipboard || !navigator.clipboard.read) {
-      showToast(t.toast_paste_error || 'COULD NOT PASTE IMAGE', 'error');
+      showToast(t.toast_paste_error, 'error');
       return;
     }
     const items = await navigator.clipboard.read();
@@ -8426,13 +8427,13 @@ async function pasteFromClipboard() {
       if (!type) continue;
       const blob = await item.getType(type);
       insertPastedImage(blob, type);
-      showToast(t.toast_pasted || 'IMAGE PASTED', 'success');
+      showToast(t.toast_pasted, 'success');
       return;
     }
-    showToast(t.toast_paste_empty || 'NO IMAGE IN CLIPBOARD', 'info');
+    showToast(t.toast_paste_empty, 'info');
   } catch (err) {
     console.error('Error pegando desde clipboard:', err);
-    showToast(t.toast_paste_error || 'COULD NOT PASTE IMAGE', 'error');
+    showToast(t.toast_paste_error, 'error');
   } finally {
     pasting = false;
   }
@@ -8447,29 +8448,32 @@ function checkImageLoaded() {
   return true;
 }
 
+let pendingToast = null;
 function dismissToasts() {
-  document.querySelectorAll('.cyber-toast').forEach(el => el.remove());
+  pendingToast = null;
+  document.querySelectorAll('.cyber-toast').forEach(el => {
+    clearTimeout(el._toastTimer);
+    el.remove();
+  });
   document.body.classList.remove('toast-active');
 }
 
 function showToast(txt, type = 'info', durationMs = 2500) {
+  const isError = type === 'error' || type === 'danger';
+  const activeError = document.querySelector('.cyber-toast[data-toast-type="error"]');
+  // An error must not vanish because a later info/success toast arrived.
+  if (activeError && !isError) {
+    pendingToast = { txt, type, durationMs };
+    return;
+  }
   dismissToasts();
 
   const t = document.createElement('div');
   t.className = 'cyber-toast';
-  
-  let bg = 'rgba(0, 212, 255, 0.95)'; // Cyan por defecto (info)
-  let color = '#000';
-  let border = 'none';
-  let shadow = '';
-  if (type === 'error' || type === 'danger') bg = 'rgba(255, 80, 80, 0.95)';
-  if (type === 'success') bg = 'rgba(0, 255, 170, 0.95)';
-  if (type === 'warning') {
-    bg = 'rgba(var(--cyber-danger-rgb), 0.12)';
-    color = 'var(--cyber-danger-ink)';
-    border = '1px solid rgba(var(--cyber-danger-rgb), 0.45)';
-    shadow = '0 0 20px rgba(var(--cyber-danger-rgb), 0.18)';
-  }
+  t.dataset.toastType = isError ? 'error' : type;
+  t.setAttribute('role', isError ? 'alert' : 'status');
+  t.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+  t.setAttribute('aria-atomic', 'true');
 
   const duration = Math.max(400, Number(durationMs) || 2500);
   const fadeAt = Math.max(200, duration - 300);
@@ -8479,27 +8483,20 @@ function showToast(txt, type = 'info', durationMs = 2500) {
   const tabStrip = $('image-tabs');
   const chromeBottom = tabStrip && tabStrip.offsetHeight > 0 ? tabStrip.getBoundingClientRect().bottom : 0;
   const toastTop = Math.round(Math.max(64, chromeBottom + 12));
-  t.style.cssText = `
-    position:fixed;top:${toastTop}px;bottom:auto;left:50%;transform:translateX(-50%);
-    background:${bg};color:${color};padding:8px 24px;
-    border:${border};
-    border-radius:2px;font-family:var(--font-ui);
-    font-size:12px;font-weight:700;z-index:1000010;
-    box-shadow:${shadow || `0 0 20px ${bg.replace('0.95', '0.4')}`};
-    animation: toast-in 220ms ease, toast-out 280ms ease ${fadeAt}ms forwards;
-    pointer-events: none;
-    letter-spacing: 1px;
-    max-width: min(560px, calc(100vw - 48px));
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
-    line-height: 1.35;
-    box-sizing: border-box;
-  `;
+  t.style.top = `${toastTop}px`;
+  t.style.animation = `toast-in 220ms ease, toast-out 280ms ease ${fadeAt}ms forwards`;
   t.textContent = txt;
   document.body.appendChild(t);
   document.body.classList.add('toast-active');
-  setTimeout(() => { if (t.parentNode) t.remove(); document.body.classList.remove('toast-active'); }, duration);
+  t._toastTimer = setTimeout(() => {
+    if (t.parentNode) t.remove();
+    if (!document.querySelector('.cyber-toast')) document.body.classList.remove('toast-active');
+    if (pendingToast) {
+      const next = pendingToast;
+      pendingToast = null;
+      showToast(next.txt, next.type, next.durationMs);
+    }
+  }, duration);
 }
 
 const style = document.createElement('style');
@@ -8629,9 +8626,9 @@ if (btnDropYoutube) {
     const row = (label, labels) =>
       `<div class="drop-formats-row"><span class="drop-formats-label">${label}</span>${(labels || []).map(badge).join('')}</div>`;
     rows.innerHTML = [
-      row(t.about_formats_images || 'Images', formats.IMAGE_FORMAT_LABELS),
-      row(t.about_formats_videos || 'Videos', formats.VIDEO_FORMAT_LABELS),
-      row(t.audio_label || 'Audio', formats.AUDIO_FORMAT_LABELS)
+      row(t.about_formats_images, formats.IMAGE_FORMAT_LABELS),
+      row(t.about_formats_videos, formats.VIDEO_FORMAT_LABELS),
+      row(t.audio_label, formats.AUDIO_FORMAT_LABELS)
     ].join('');
   };
   build();
@@ -8687,14 +8684,14 @@ $('btn-fit-hud').addEventListener('click', () => {
   const im = state.images[state.current];
   if (im && im.w) {
     state.viewMode = 'fit'; state.selectedViewMode = 'fit'; state.panX=0; state.panY=0; fitToWindow(im.w, im.h);
-    showModeHud(CVI18n.pack().fit_to_window || 'FIT');
+    showModeHud(CVI18n.pack().fit_to_window);
   }
 });
 
 $('btn-orig-hud').addEventListener('click', () => {
   if (!checkImageLoaded()) return;
   setOriginalView(true);
-  showModeHud(CVI18n.pack().shortcuts_1_1 || 'ACTUAL SIZE');
+  showModeHud(CVI18n.pack().shortcuts_1_1);
 });
 
 $('btn-fs-hud').addEventListener('click', () => {
@@ -8789,9 +8786,9 @@ function sidebarStatePerTab() {
 function sidebarHandleTooltipText(open) {
   const t = CVI18n.pack();
   if (open) {
-    return t.sidebar_hide_tip || t.sidebar_title || 'Hide sidebar';
+    return t.sidebar_hide_tip || t.sidebar_title;
   }
-  return t.sidebar_show_tip || 'Show folder images and enable scan';
+  return t.sidebar_show_tip;
 }
 
 function syncSidebarHandleTooltip() {
@@ -8892,8 +8889,8 @@ function setSidebarOpen(open, opts = {}) {
 function toolbarHandleTooltipText(open) {
   const t = CVI18n.pack();
   return open
-    ? (t.toolbar_handle_hide || 'Hide action bar')
-    : (t.toolbar_handle_show || 'Show action bar');
+    ? (t.toolbar_handle_hide)
+    : (t.toolbar_handle_show);
 }
 
 function syncToolbarHandle() {
@@ -9045,7 +9042,7 @@ function syncGhostCloseTooltip() {
   const btn = $('ghost-close');
   if (!btn) return;
   const t = CVI18n.pack();
-  let tip = t.ghost_close_title || 'Exit Fullscreen';
+  let tip = t.ghost_close_title;
   if (state.slideshowActive) {
     tip = t.ghost_close_slideshow_title || tip;
   }
@@ -10071,16 +10068,16 @@ async function doExportPdf() {
       options: readPeOptions()
     });
     if (result && result.success) {
-      showToast(t.toast_pdf_saved || "PDF SAVED", "success");
+      showToast(t.toast_pdf_saved, "success");
       closeModal("modal-print-export");
     } else if (result && result.canceled) {
       // user dismissed the save dialog — keep the modal open
     } else {
-      showToast(t.toast_pdf_error || "PDF EXPORT ERROR", "error");
+      showToast(t.toast_pdf_error, "error");
     }
   } catch (e) {
     console.error("exportPdf error:", e);
-    showToast(CVI18n.pack().toast_pdf_error || "PDF EXPORT ERROR", "error");
+    showToast(CVI18n.pack().toast_pdf_error, "error");
   }
 }
 
@@ -10102,11 +10099,11 @@ async function doPrint() {
     if (result && result.success) {
       closeModal("modal-print-export");
     } else if (result && result.error) {
-      showToast(t.toast_print_error || "PRINT ERROR", "error");
+      showToast(t.toast_print_error, "error");
     }
   } catch (e) {
     console.error("print error:", e);
-    showToast(CVI18n.pack().toast_print_error || "PRINT ERROR", "error");
+    showToast(CVI18n.pack().toast_print_error, "error");
   }
 }
 
@@ -10127,7 +10124,7 @@ function openPrintExportModal() {
   let baked;
   try { baked = bakePrintCanvas(); }
   catch (e) {
-    showToast(CVI18n.pack().toast_image_not_ready || "IMAGE NOT READY", "error");
+    showToast(CVI18n.pack().toast_image_not_ready, "error");
     return;
   }
   peState.baked = baked;
@@ -10703,7 +10700,7 @@ function openConfig() {
   $('cfg-hotkey').value = (!s.toggleHotkey || s.toggleHotkey === 'disabled') ? '' : s.toggleHotkey;
   // Disabled state reads as the CyberNotes-style Disabled marker.
   $('cfg-hotkey').placeholder = (!s.toggleHotkey || s.toggleHotkey === 'disabled')
-    ? (CVI18n.pack().toggle_hotkey_disabled || 'Disabled')
+    ? (CVI18n.pack().toggle_hotkey_disabled)
     : DEFAULT_HOTKEY;
   
   // Auto-hide settings (independent per element)
@@ -11209,13 +11206,13 @@ async function refreshFileAssociations() {
   if (!Array.isArray(rows) || !rows.length) return;
   const t = CVI18n.pack();
   const statusLabel = (status) => status === 'default'
-    ? (t.cfg_file_assoc_default || 'CyberViewer is the default viewer')
+    ? (t.cfg_file_assoc_default)
     : status === 'other'
-      ? (t.cfg_file_assoc_other || 'Another app is the default')
-      : (t.cfg_file_assoc_unset || 'No default chosen yet');
+      ? (t.cfg_file_assoc_other_app)
+      : (t.cfg_file_assoc_unset);
   const groups = [
-    { key: 'image', label: t.about_formats_images || 'Images' },
-    { key: 'video', label: t.about_formats_videos || 'Videos' },
+    { key: 'image', label: t.about_formats_images },
+    { key: 'video', label: t.about_formats_videos },
     { key: 'audio', label: t.audio_label }
   ];
   container.innerHTML = groups.map((group) => {
@@ -11240,10 +11237,9 @@ if (resetFactoryBtn) {
   resetFactoryBtn.addEventListener('click', () => {
     const t = CVI18n.pack();
     showCyberConfirm({
-      title: t.cfg_reset_factory_confirm_title || 'Restore Factory Settings',
-      message: t.cfg_reset_factory_confirm_message ||
-        'Are you sure you want to restore all app preferences to their factory defaults?',
-      detail: t.cfg_reset_factory_confirm_detail || 'Your favorites and recent files will be kept.',
+      title: t.cfg_reset_factory_confirm_title,
+      message: t.cfg_reset_factory_confirm_message,
+      detail: t.cfg_reset_factory_confirm_detail,
       danger: false,
       onConfirm: resetFactorySettings
     });
@@ -11262,10 +11258,10 @@ async function exportSettingsBackup() {
     const res = await window.electronAPI.exportSettingsBackup(state.settings.app);
     if (!res || res.canceled) return;
     if (!res.ok) {
-      showToast(t.toast_backup_export_error || 'COULD NOT EXPORT SETTINGS', 'error');
+      showToast(t.toast_backup_export_error, 'error');
       return;
     }
-    showToast(t.toast_backup_exported || 'SETTINGS EXPORTED', 'success');
+    showToast(t.toast_backup_exported, 'success');
   } catch (err) {
     console.error('Error exporting settings:', err);
     showToast(CVI18n.t('toast_backup_export_error'), 'error');
@@ -11304,18 +11300,16 @@ async function applyImportedBackup(payload) {
   updateFavButtonState();
   setConfigAutosaveState(true);
   const t = backupUiText();
-  showToast(t.toast_backup_imported || 'SETTINGS IMPORTED', 'success');
+  showToast(t.toast_backup_imported, 'success');
 }
 
 function requestImportSettingsBackup() {
   if (!isElectron || !window.electronAPI || !window.electronAPI.importSettingsBackup) return;
   const t = backupUiText();
   showCyberConfirm({
-    title: t.cfg_backup_import_confirm_title || 'Import settings',
-    message: t.cfg_backup_import_confirm_message ||
-      'Replace current preferences and favorites with this backup?',
-    detail: t.cfg_backup_import_confirm_detail ||
-      'Recent files and folders are kept. This cannot be undone except by importing another backup.',
+    title: t.cfg_backup_import_confirm_title,
+    message: t.cfg_backup_import_confirm_message,
+    detail: t.cfg_backup_import_confirm_detail,
     danger: false,
     onConfirm: async () => {
       saveConfigSettings({ toast: false, silent: true });
@@ -11347,11 +11341,11 @@ async function openDataFolder() {
   try {
     const result = await window.electronAPI.openDataFolder();
     if (!result || !result.ok) {
-      showToast(t.toast_data_folder_error || 'COULD NOT OPEN DATA FOLDER', 'error');
+      showToast(t.toast_data_folder_error, 'error');
     }
   } catch (err) {
     console.error('Error opening data folder:', err);
-    showToast(t.toast_data_folder_error || 'COULD NOT OPEN DATA FOLDER', 'error');
+    showToast(t.toast_data_folder_error, 'error');
   }
 }
 
@@ -11430,7 +11424,7 @@ async function refreshAutoBackupDir() {
     const res = await window.electronAPI.autoBackupDir();
     if (!res || !res.ok) return;
     const t = backupUiText();
-    el.textContent = res.custom ? res.dir : (t.cfg_autobackup_location_default || 'Default app data folder');
+    el.textContent = res.custom ? res.dir : (t.cfg_autobackup_location_default);
     setCyberTooltip(el, res.dir);
     const resetBtn = $('cfg-autobackup-reset');
     if (resetBtn) resetBtn.hidden = !res.custom;
@@ -11446,7 +11440,7 @@ async function refreshAutoBackupList() {
   try {
     const res = await window.electronAPI.autoBackupList();
     if (!res || !res.ok) {
-      showToast(t.toast_autobackup_list_error || 'COULD NOT LOAD BACKUPS', 'error');
+      showToast(t.toast_autobackup_list_error, 'error');
       return;
     }
     const items = Array.isArray(res.backups) ? res.backups : [];
@@ -11463,7 +11457,7 @@ async function refreshAutoBackupList() {
       const sub = document.createElement('div');
       sub.className = 'cfg-backup-sub';
       const parts = [formatBackupTimestamp(item.timestamp), formatBackupBytes(item.sizeBytes)];
-      if (item.valid === false) parts.push(t.cfg_autobackup_corrupt || 'Unreadable');
+      if (item.valid === false) parts.push(t.cfg_autobackup_corrupt);
       sub.textContent = parts.join(' · ');
       meta.append(name, sub);
 
@@ -11472,13 +11466,13 @@ async function refreshAutoBackupList() {
       const restoreBtn = document.createElement('button');
       restoreBtn.type = 'button';
       restoreBtn.className = 'top-btn config-backup-btn';
-      restoreBtn.textContent = t.cfg_autobackup_restore || 'Restore';
+      restoreBtn.textContent = t.cfg_autobackup_restore;
       restoreBtn.disabled = item.valid === false;
       restoreBtn.addEventListener('click', () => requestRestoreAutoBackup(item));
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'top-btn config-backup-btn';
-      delBtn.textContent = t.cfg_autobackup_delete || 'Delete';
+      delBtn.textContent = t.cfg_autobackup_delete;
       delBtn.addEventListener('click', () => requestDeleteAutoBackup(item));
       actions.append(restoreBtn, delBtn);
 
@@ -11490,16 +11484,17 @@ async function refreshAutoBackupList() {
 
     if (statusEl) {
       const latest = items.length ? formatBackupTimestamp(items[0].timestamp) : '';
-      const summary = (t.cfg_autobackup_status_count || '{count} backups, {size} total')
-        .replace('{count}', String(res.count != null ? res.count : items.length))
-        .replace('{size}', formatBackupBytes(res.totalBytes != null ? res.totalBytes : 0));
+      const summary = CVI18n.t('cfg_autobackup_status_count', {
+        count: res.count != null ? res.count : items.length,
+        size: formatBackupBytes(res.totalBytes != null ? res.totalBytes : 0)
+      });
       statusEl.textContent = items.length
-        ? `${(t.cfg_autobackup_status_last || 'Last backup: {time}').replace('{time}', latest)} · ${summary}`
-        : (t.cfg_autobackup_status_never || 'No backup created yet.');
+        ? `${(t.cfg_autobackup_status_last).replace('{time}', latest)} · ${summary}`
+        : (t.cfg_autobackup_status_never);
     }
   } catch (err) {
     console.error('Error loading auto backups:', err);
-    showToast(t.toast_autobackup_list_error || 'COULD NOT LOAD BACKUPS', 'error');
+    showToast(t.toast_autobackup_list_error, 'error');
   }
 }
 
@@ -11511,14 +11506,14 @@ async function runAutoBackupNow() {
   try {
     const res = await window.electronAPI.autoBackupRun();
     if (!res || !res.ok) {
-      showToast(t.toast_autobackup_error || 'COULD NOT CREATE BACKUP', 'error');
+      showToast(t.toast_autobackup_error, 'error');
       return;
     }
-    showToast(t.toast_autobackup_created || 'BACKUP CREATED', 'success');
+    showToast(t.toast_autobackup_created, 'success');
     await refreshAutoBackupList();
   } catch (err) {
     console.error('Error running auto backup:', err);
-    showToast(t.toast_autobackup_error || 'COULD NOT CREATE BACKUP', 'error');
+    showToast(t.toast_autobackup_error, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -11531,7 +11526,7 @@ async function pickAutoBackupFolder() {
     const res = await window.electronAPI.autoBackupPickFolder();
     if (!res || res.canceled) return;
     if (!res.ok) {
-      showToast(t.toast_autobackup_error || 'COULD NOT CREATE BACKUP', 'error');
+      showToast(t.toast_autobackup_error, 'error');
       return;
     }
     const app = ensureAppSettings();
@@ -11542,7 +11537,7 @@ async function pickAutoBackupFolder() {
     await refreshAutoBackupList();
   } catch (err) {
     console.error('Error picking backup folder:', err);
-    showToast(t.toast_autobackup_error || 'COULD NOT CREATE BACKUP', 'error');
+    showToast(t.toast_autobackup_error, 'error');
   }
 }
 
@@ -11561,11 +11556,11 @@ async function openAutoBackupFolder() {
   try {
     const res = await window.electronAPI.autoBackupOpenFolder();
     if (!res || !res.ok) {
-      showToast(t.toast_autobackup_folder_error || 'COULD NOT OPEN BACKUP FOLDER', 'error');
+      showToast(t.toast_autobackup_folder_error, 'error');
     }
   } catch (err) {
     console.error('Error opening backup folder:', err);
-    showToast(t.toast_autobackup_folder_error || 'COULD NOT OPEN BACKUP FOLDER', 'error');
+    showToast(t.toast_autobackup_folder_error, 'error');
   }
 }
 
@@ -11573,11 +11568,9 @@ function requestRestoreAutoBackup(item) {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupRestore) return;
   const t = backupUiText();
   showCyberConfirm({
-    title: t.cfg_autobackup_restore_confirm_title || 'Restore backup',
-    message: t.cfg_autobackup_restore_confirm_message ||
-      'Replace current preferences and favorites with this backup?',
-    detail: t.cfg_autobackup_restore_confirm_detail ||
-      'A safety backup of the current state is saved automatically before restoring.',
+    title: t.cfg_autobackup_restore_confirm_title,
+    message: t.cfg_autobackup_restore_confirm_message,
+    detail: t.cfg_autobackup_restore_confirm_detail,
     danger: false,
     onConfirm: async () => {
       try {
@@ -11585,8 +11578,8 @@ function requestRestoreAutoBackup(item) {
         if (!res || res.canceled) return;
         if (!res.ok) {
           const msg = res.error === 'SAFETY_BACKUP_FAILED'
-            ? (t.toast_autobackup_error || 'COULD NOT CREATE BACKUP')
-            : (t.toast_autobackup_restore_error || 'COULD NOT RESTORE BACKUP');
+            ? (t.toast_autobackup_error)
+            : (t.toast_autobackup_restore_error);
           showToast(msg, 'error');
           return;
         }
@@ -11594,7 +11587,7 @@ function requestRestoreAutoBackup(item) {
         await refreshAutoBackupList();
       } catch (err) {
         console.error('Error restoring auto backup:', err);
-        showToast(t.toast_autobackup_restore_error || 'COULD NOT RESTORE BACKUP', 'error');
+        showToast(t.toast_autobackup_restore_error, 'error');
       }
     }
   });
@@ -11604,22 +11597,22 @@ function requestDeleteAutoBackup(item) {
   if (!isElectron || !window.electronAPI || !window.electronAPI.autoBackupDelete) return;
   const t = backupUiText();
   showCyberConfirm({
-    title: t.cfg_autobackup_delete_confirm_title || 'Delete backup',
-    message: t.cfg_autobackup_delete_confirm_message || 'Delete this backup file permanently?',
-    detail: t.cfg_autobackup_delete_confirm_detail || 'This cannot be undone.',
+    title: t.cfg_autobackup_delete_confirm_title,
+    message: t.cfg_autobackup_delete_confirm_message,
+    detail: t.cfg_autobackup_delete_confirm_detail,
     danger: true,
     onConfirm: async () => {
       try {
         const res = await window.electronAPI.autoBackupDelete(item.filePath);
         if (!res || !res.ok) {
-          showToast(t.toast_autobackup_delete_error || 'COULD NOT DELETE BACKUP', 'error');
+          showToast(t.toast_autobackup_delete_error, 'error');
           return;
         }
-        showToast(t.toast_autobackup_deleted || 'BACKUP DELETED', 'info');
+        showToast(t.toast_autobackup_deleted, 'info');
         await refreshAutoBackupList();
       } catch (err) {
         console.error('Error deleting auto backup:', err);
-        showToast(t.toast_autobackup_delete_error || 'COULD NOT DELETE BACKUP', 'error');
+        showToast(t.toast_autobackup_delete_error, 'error');
       }
     }
   });
@@ -11651,11 +11644,9 @@ if (autoBackupResetBtn) {
 function clearRecentHistory() {
   const t = backupUiText();
   showCyberConfirm({
-    title: t.cfg_recent_data_confirm_title || 'Clear Recent History',
-    message: t.cfg_recent_data_confirm_message ||
-      'Clear the list of recently opened files, links and folders?',
-    detail: t.cfg_recent_data_confirm_detail ||
-      'Favorites and the actual files on disk will not be affected.',
+    title: t.cfg_recent_data_confirm_title,
+    message: t.cfg_recent_data_confirm_message,
+    detail: t.cfg_recent_data_confirm_detail,
     danger: false,
     onConfirm: () => {
       const app = ensureAppSettings();
@@ -11664,7 +11655,7 @@ function clearRecentHistory() {
       app.recentLabels = {};
       persistAppSettings();
       renderWelcomeRecents();
-      showToast(t.toast_recent_history_cleared || 'RECENT HISTORY CLEARED', 'info');
+      showToast(t.toast_recent_history_cleared, 'info');
     }
   });
 }
@@ -11674,11 +11665,9 @@ function requestClearThumbnailCache() {
   if ($('cfg-clear-thumbnail-cache').disabled) return;
   const t = backupUiText();
   showCyberConfirm({
-    title: t.cfg_cache_confirm_title || 'Clear Thumbnail Cache',
-    message: t.cfg_cache_confirm_message ||
-      'Delete all generated thumbnails from CyberViewer’s local cache?',
-    detail: t.cfg_cache_confirm_detail ||
-      'Your images, settings, favorites, and recent lists will not be affected.',
+    title: t.cfg_cache_confirm_title,
+    message: t.cfg_cache_confirm_message,
+    detail: t.cfg_cache_confirm_detail,
     danger: false,
     onConfirm: async () => {
       const button = $('cfg-clear-thumbnail-cache');
@@ -11686,14 +11675,14 @@ function requestClearThumbnailCache() {
       try {
         const result = await window.electronAPI.clearThumbnailCache();
         if (!result || !result.ok) {
-          showToast(t.toast_cache_clear_error || 'COULD NOT CLEAR THUMBNAIL CACHE', 'error');
+          showToast(t.toast_cache_clear_error, 'error');
           return;
         }
         resetRecentThumbnailCache();
-        showToast(t.toast_cache_cleared || 'THUMBNAIL CACHE CLEARED', 'success');
+        showToast(t.toast_cache_cleared, 'success');
       } catch (err) {
         console.error('Error clearing thumbnail cache:', err);
-        showToast(t.toast_cache_clear_error || 'COULD NOT CLEAR THUMBNAIL CACHE', 'error');
+        showToast(t.toast_cache_clear_error, 'error');
       } finally {
         await cacheStatsPending.get('cfg-thumbnail-cache-size');
         await refreshThumbnailCacheStats();
@@ -11826,12 +11815,12 @@ if (clearRecentImagesBtn) {
   // Translation keys for the capture placeholder hint.
   function tCapture() {
     const pack = CVI18n.pack();
-    return pack.toggle_hotkey_press || 'Press keys…';
+    return pack.toggle_hotkey_press;
   }
 
   function tDisabled() {
     const pack = CVI18n.pack();
-    return pack.toggle_hotkey_disabled || 'Disabled';
+    return pack.toggle_hotkey_disabled;
   }
 
   // Placeholder reflects the state: a value hides it, "disabled" reads as the
@@ -11916,8 +11905,8 @@ function applySettings() {
   s.accentColor = normalizeAccentColor(s.accentColor);
   window.CVAudioEqualizer.applySettings(s.audioEqualizer);
 
-  // Appearance theme (CyberViewer / gray / light) + accent. The gray theme owns
-  // its own neutral accent, so the user accent is ignored there.
+  // Appearance theme (CyberViewer / gray / light) + accent. Gray accepts the
+  // chosen accent tint too; Silver keeps it monochrome.
   applyAppearanceTheme(s.appearanceTheme, s.accentColor);
 
   // Visibility. The panel can also be opened per tab or automatically when a
@@ -12150,7 +12139,7 @@ if (isElectron) {
     if (state.slideshowActive) {
       const t = CVI18n.pack();
       if (typeof showToast === 'function') {
-        showToast(t.toast_slideshow_window || 'SLIDESHOW · WINDOW', 'info', 900);
+        showToast(t.toast_slideshow_window, 'info', 900);
       }
     }
   });
@@ -12176,7 +12165,7 @@ if (isElectron) {
       btn.classList.add('maximized');
       btn.innerHTML = WIN_RESTORE_ICO;
       // Tooltip card text and gesture badge: Windows restores with Win+Down.
-      btn.dataset.tooltip = t.menu_restore || 'Restore';
+      btn.dataset.tooltip = t.menu_restore;
       btn.dataset.tooltipKbd = 'Win+↓';
       // Win+Down restores, so Minimize has no shortcut to advertise.
       delete minBtn.dataset.tooltipKbd;
@@ -12184,7 +12173,7 @@ if (isElectron) {
       document.body.classList.remove('window-maximized');
       btn.classList.remove('maximized');
       btn.innerHTML = WIN_MAX_ICO;
-      btn.dataset.tooltip = t.maximize || 'Maximize';
+      btn.dataset.tooltip = t.maximize;
       btn.dataset.tooltipKbd = 'Win+↑';
       minBtn.dataset.tooltipKbd = 'Win+↓';
     }
@@ -12491,7 +12480,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       headline.textContent = t.about_up_to_date;
       const detail = document.createElement('span');
       detail.className = 'about-update-detail';
-      detail.textContent = (t.about_up_to_date_detail || 'You\'re up to date on {version}')
+      detail.textContent = t.about_up_to_date_detail
         .replace('{version}', aboutVersion || '—');
       line.replaceChildren(headline, detail);
     } else {
@@ -12623,9 +12612,9 @@ $('btn-go-end').addEventListener('click', (e) => {
           <h2 class="update-popup-title" id="update-popup-title">${title}</h2>
           <div class="update-popup-version-tags">
             ${installedVersion ? `
-            <span class="update-popup-badge update-popup-badge-current" aria-label="${(t.update_installed_version || 'Installed version {version}').replace('{version}', escapePopupHtml(installedVersion))}">v${escapePopupHtml(installedVersion)}</span>
+            <span class="update-popup-badge update-popup-badge-current" aria-label="${(t.update_installed_version).replace('{version}', escapePopupHtml(installedVersion))}">v${escapePopupHtml(installedVersion)}</span>
             <span class="update-popup-version-arrow" aria-hidden="true">&#8594;</span>` : ''}
-            <span class="update-popup-badge update-popup-badge-latest" aria-label="${(t.update_available_version || 'Available version {version}').replace('{version}', escapePopupHtml(version))}">v${escapePopupHtml(version)}</span>
+            <span class="update-popup-badge update-popup-badge-latest" aria-label="${(t.update_available_version).replace('{version}', escapePopupHtml(version))}">v${escapePopupHtml(version)}</span>
           </div>
         </div>
         <button type="button" class="update-popup-close" data-popup-action="dismiss"
@@ -12782,7 +12771,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       ? await window.electronAPI.getVersion()
       : '';
     aboutVersion = version;
-    const versionLabel = (t.about_version_label || 'VERSION {version}')
+    const versionLabel = (t.about_version_label)
       .replace('{version}', version || '—');
 
     // Suite strip: 4 random sibling apps (icons are local copies, offline-safe).
@@ -12818,7 +12807,7 @@ $('btn-go-end').addEventListener('click', (e) => {
         </div>
         <div class="modal-header about-modal-header">
           <div class="about-header-spacer"></div>
-          <button class="win-btn modal-close-btn cyber-tooltip" id="about-close-btn" data-tooltip="${t.close || 'Close'}" aria-label="${t.close || 'Close'}">&#10005;</button>
+          <button class="win-btn modal-close-btn cyber-tooltip" id="about-close-btn" data-tooltip="${t.close}" aria-label="${t.close}">&#10005;</button>
         </div>
         <div class="modal-body about-modal-body">
           <div class="about-hero">
@@ -12844,28 +12833,28 @@ $('btn-go-end').addEventListener('click', (e) => {
               <span class="about-brand-cyber">Cyber</span><span class="about-brand-viewer">Viewer</span>
             </h1>
             <div class="about-version-label">${versionLabel}</div>
-            <p class="about-desc">${t.about_tagline || ''}</p>
+            <p class="about-desc">${t.about_tagline}</p>
             <div class="about-formats">
               <div class="about-formats-row">
-                <span class="about-formats-label">${t.about_formats_images || 'Images'}</span>
+                <span class="about-formats-label">${t.about_formats_images}</span>
                 ${ABOUT_IMAGE_FORMATS.map((f) => `<kbd class="about-format-badge">${f}</kbd>`).join('')}
               </div>
               <div class="about-formats-row">
-                <span class="about-formats-label">${t.about_formats_videos || 'Videos'}</span>
+                <span class="about-formats-label">${t.about_formats_videos}</span>
                 ${ABOUT_VIDEO_FORMATS.map((f) => `<kbd class="about-format-badge">${f}</kbd>`).join('')}
               </div>
               <div class="about-formats-row">
                 <span class="about-formats-label">${t.audio_label}</span>
                 ${window.CVFormats.AUDIO_FORMAT_LABELS.map((f) => `<kbd class="about-format-badge">${f}</kbd>`).join('')}
               </div>
-              <span class="about-formats-tech">${t.about_formats_tech || ''}</span>
+              <span class="about-formats-tech">${t.about_formats_tech}</span>
             </div>
           </div>
 
           <div class="about-section">
             <div class="about-section-title">
               <span class="about-section-rule"></span>
-              <span>${t.about_updates_heading || t.menu_updates || 'Updates'}</span>
+              <span>${t.about_updates_heading || t.menu_updates}</span>
               <span class="about-section-rule"></span>
             </div>
             <div class="about-maintenance">
@@ -12881,14 +12870,14 @@ $('btn-go-end').addEventListener('click', (e) => {
           <div class="about-section">
             <div class="about-section-title">
               <span class="about-section-rule"></span>
-              <span>${t.about_suite_title || 'More from CyberGems'}</span>
+              <span>${t.about_suite_title}</span>
               <span class="about-section-rule"></span>
             </div>
             <div class="about-suite">
               ${suiteHtml}
             </div>
             <div class="about-suite-more-row">
-              <a class="about-suite-more" href="https://cybergems.org/#apps" target="_blank" rel="noopener noreferrer">${t.about_suite_more || 'View all →'}</a>
+              <a class="about-suite-more" href="https://cybergems.org/#apps" target="_blank" rel="noopener noreferrer">${t.about_suite_more}</a>
             </div>
           </div>
           ` : ''}
@@ -13205,15 +13194,15 @@ $('btn-config').addEventListener('click', openConfig);
       action: 'open-recent',
       clearAction: 'clear-recent',
       isFolder: false,
-      emptyLabel: t.menu_recent_empty || 'No recent items',
-      clearLabel: t.menu_clear_recent || 'Clear recent'
+      emptyLabel: t.menu_recent_empty,
+      clearLabel: t.menu_clear_recent
     });
     fillRecentList(panel.querySelector('#menu-recent-folders-list'), getRecentFolders(), {
       action: 'open-recent-folder',
       clearAction: 'clear-recent-folders',
       isFolder: true,
-      emptyLabel: t.menu_recent_folders_empty || 'No recent folders',
-      clearLabel: t.menu_clear_recent_folders || 'Clear recent folders'
+      emptyLabel: t.menu_recent_folders_empty,
+      clearLabel: t.menu_clear_recent_folders
     });
   }
 
@@ -14027,7 +14016,7 @@ let propsRequestToken = 0;
 function formatYoutubePlaylistPosition(index, count, i18nLang) {
   const current = Math.max(0, Number.isSafeInteger(index) ? index : 0) + 1;
   if (!Number.isSafeInteger(count) || count <= 0) return String(current);
-  return (i18nLang.props_playlist_position_format || '{current} of {total}')
+  return (i18nLang.props_playlist_position_format)
     .replace('{current}', String(current))
     .replace('{total}', String(count));
 }
@@ -14048,8 +14037,8 @@ window.addEventListener('cv-youtube-info', event => {
 
   propsYoutubePosition = position;
   $('props-index').textContent = position;
-  $('props-readout').textContent = `${i18nLang.props_youtube_playlist || 'YouTube playlist'} · ${position}`;
-  const label = `${i18nLang.props_k_playlist_position || 'Playlist position'}:`;
+  $('props-readout').textContent = `${i18nLang.props_youtube_playlist} · ${position}`;
+  const label = `${i18nLang.props_k_playlist_position}:`;
   const lines = propsSummaryText ? propsSummaryText.split('\n') : [];
   const lineIndex = lines.findIndex(line => line.startsWith(label));
   const summaryLine = `${label} ${position}`;
@@ -14680,9 +14669,9 @@ if ($('props-copy-name')) {
       } else {
         throw new Error('no clipboard');
       }
-      showToast(i18nLang.toast_name_copied || 'NAME COPIED', 'success');
+      showToast(i18nLang.toast_name_copied, 'success');
     } catch (_) {
-      showToast(i18nLang.toast_copy_error || 'ERROR COPYING', 'error');
+      showToast(i18nLang.toast_copy_error, 'error');
     }
   });
 }
@@ -14691,7 +14680,7 @@ if ($('props-copy-path')) {
   $('props-copy-path').addEventListener('click', async () => {
     const i18nLang = CVI18n.pack();
     if (!propsNativePath) {
-      showToast(i18nLang.toast_path_not_found || 'PATH NOT FOUND', 'error');
+      showToast(i18nLang.toast_path_not_found, 'error');
       return;
     }
     try {
@@ -14702,9 +14691,9 @@ if ($('props-copy-path')) {
       } else {
         throw new Error('no clipboard');
       }
-      showToast(i18nLang[$('modal-properties').dataset.source === 'youtube' ? 'youtube_link_copied' : 'toast_path_copied'] || 'COPIED', 'success');
+      showToast(CVI18n.t($('modal-properties').dataset.source === 'youtube' ? 'youtube_link_copied' : 'toast_path_copied'), 'success');
     } catch (_) {
-      showToast(i18nLang.toast_copy_error || 'ERROR COPYING', 'error');
+      showToast(i18nLang.toast_copy_error, 'error');
     }
   });
 }
@@ -14722,9 +14711,9 @@ if ($('props-copy-summary')) {
       } else {
         throw new Error('no clipboard');
       }
-      showToast(i18nLang.toast_summary_copied || 'SUMMARY COPIED', 'success');
+      showToast(i18nLang.toast_summary_copied, 'success');
     } catch (_) {
-      showToast(i18nLang.toast_copy_error || 'ERROR COPYING', 'error');
+      showToast(i18nLang.toast_copy_error, 'error');
     }
   });
 }

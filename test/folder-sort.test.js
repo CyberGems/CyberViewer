@@ -37,7 +37,26 @@ describe('folder sort order', () => {
     assert.deepEqual(names(FolderSort.sortItems(FILES, 'modified', 'asc')),
       ['beta.jpg', 'Alpha.jpg', 'gamma.mp4', 'alpha.png']);
     assert.deepEqual(names(FolderSort.sortItems(FILES, 'modified', 'desc')),
-      ['alpha.png', 'gamma.mp4', 'Alpha.jpg', 'beta.jpg']);
+      ['alpha.png', 'Alpha.jpg', 'gamma.mp4', 'beta.jpg']);
+  });
+
+  it('keeps name ties ascending in both directions for non-name keys', () => {
+    const tied = [
+      { name: 'beta.jpg', path: 'C:/p/beta.jpg', size: 10, mtimeMs: 500, birthtimeMs: 500 },
+      { name: 'alpha.jpg', path: 'C:/p/alpha.jpg', size: 10, mtimeMs: 500, birthtimeMs: 500 },
+      { name: 'gamma.jpg', path: 'C:/p/gamma.jpg', size: 10, mtimeMs: 500, birthtimeMs: 500 }
+    ];
+    for (const key of ['modified', 'created', 'size', 'type']) {
+      assert.deepEqual(names(FolderSort.sortItems(tied, key, 'desc')),
+        ['alpha.jpg', 'beta.jpg', 'gamma.jpg'], `descending ${key} ties`);
+    }
+    assert.deepEqual(names(FolderSort.sortItems(tied.slice().reverse(), 'size', 'desc')),
+      ['alpha.jpg', 'beta.jpg', 'gamma.jpg']);
+  });
+
+  it('reverses names for an explicit descending name sort', () => {
+    assert.deepEqual(names(FolderSort.sortItems(FILES, 'name', 'desc')),
+      ['gamma.mp4', 'beta.jpg', 'alpha.png', 'Alpha.jpg']);
   });
 
   it('orders by creation time and by size', () => {
@@ -53,7 +72,7 @@ describe('folder sort order', () => {
     const result = FolderSort.sortItems(FILES, 'type', 'asc');
     assert.deepEqual(names(result), ['Alpha.jpg', 'beta.jpg', 'gamma.mp4', 'alpha.png']);
     assert.deepEqual(names(FolderSort.sortItems(FILES, 'type', 'desc')),
-      ['alpha.png', 'gamma.mp4', 'beta.jpg', 'Alpha.jpg']);
+      ['alpha.png', 'gamma.mp4', 'Alpha.jpg', 'beta.jpg']);
   });
 
   it('keeps missing timestamps at zero instead of producing NaN order', () => {

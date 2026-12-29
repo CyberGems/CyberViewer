@@ -1265,7 +1265,14 @@ window.CVWorkspace = (() => {
       lastSession = serialized; saveErrorShown = false;
       return true;
     }).catch(error => {
-      console.error('Unable to save workspace:', error);
+      const detail = error && typeof error === 'object'
+        ? [error.name, error.message, error.stack].filter(Boolean).join('\n') || String(error)
+        : String(error);
+      const pending = model.tabs
+        .filter(tab => !isWelcome(tab) && !tab.image?.file?.path && !tab.image?.draftId)
+        .map(tab => `${tab.id}:${tab.image?.file?.name || '?'}:${JSON.stringify(tab.image?.file || null).slice(0, 240)}`)
+        .join(' | ');
+      console.error('Unable to save workspace:', detail + (pending ? ` (pending drafts: ${pending})` : ''));
       if (!saveErrorShown) showToast(text('tabs_session_save_error'), 'error', 5000);
       saveErrorShown = true;
       return false;
@@ -1760,7 +1767,7 @@ window.CVWorkspace = (() => {
       const key = event.key.toLowerCase();
       const isReopen = (event.shiftKey && event.key.toLowerCase() === 't');
       if (!['tab', 'w', 't', 'k'].includes(key)) return;
-      if (event.shiftKey && !isReopen && key !== 'w' && key !== 'tab') return;
+      if (event.shiftKey && !isReopen && key !== 'tab') return;
       if (event.target?.closest?.('input, textarea, [contenteditable="true"]') && event.key !== 'Tab') return;
       if ((event.ctrlKey || event.metaKey) && event.key === 'Tab') {
         event.preventDefault(); event.stopImmediatePropagation();

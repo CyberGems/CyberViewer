@@ -33,7 +33,7 @@
   }
   function defaultView() {
     return { viewMode: 'auto', selectedViewMode: 'auto', zoom: 1, panX: 0, panY: 0,
-      currentRotation: 0, visualRotation: 0, hasChanges: false, videoTime: 0, youtubeIndex: 0, youtubeVideoId: '' };
+      currentRotation: 0, visualRotation: 0, hasChanges: false, videoTime: 0, videoSubtitle: 'off', youtubeIndex: 0, youtubeVideoId: '' };
   }
   function cleanView(value = {}) {
     const result = defaultView();
@@ -44,12 +44,19 @@
       if (Number.isFinite(value[key])) result[key] = key === 'zoom'
         ? Math.min(20, Math.max(0.05, value[key])) : Math.min(1e7, Math.max(-1e7, value[key]));
     }
-    if (Number.isFinite(value.currentRotation) && value.currentRotation % 90 === 0) {
+    const rotationValid = value.currentRotation === undefined ||
+      (Number.isFinite(value.currentRotation) && value.currentRotation % 90 === 0);
+    if (value.currentRotation !== undefined && rotationValid) {
       result.currentRotation = ((value.currentRotation % 360) + 360) % 360;
     }
     result.visualRotation = result.currentRotation;
-    result.hasChanges = result.currentRotation !== 0;
+    // Rotation is always a pending edit; crop, adjust and conflict markers set
+    // hasChanges without rotating, so persist that flag when the view is sane.
+    result.hasChanges = result.currentRotation !== 0 || (rotationValid && value.hasChanges === true);
     if (Number.isFinite(value.videoTime)) result.videoTime = Math.max(0, Math.min(1e9, value.videoTime));
+    if (typeof value.videoSubtitle === 'string' && /^(?:off|(?:embedded|sidecar):[^\x00-\x1f]{1,255})$/.test(value.videoSubtitle)) {
+      result.videoSubtitle = value.videoSubtitle;
+    }
     if (Number.isSafeInteger(value.youtubeIndex)) result.youtubeIndex = Math.max(0, Math.min(100000, value.youtubeIndex));
     if (youtube?.VIDEO_ID.test(value.youtubeVideoId)) result.youtubeVideoId = value.youtubeVideoId;
     return result;
