@@ -111,26 +111,33 @@ window.CVVideo = (() => {
     let items = [];
     try { items = await window.electronAPI?.getSubtitles?.(image.file.path) || []; } catch (_) { items = []; }
     if (request !== subtitleGeneration || token !== generation || owner !== image) return;
-    // Native text tracks first (browsers that expose embedded captions), then
-    // sidecars discovered next to the video.
-    [...element.textTracks]
-      .filter(track => track.kind === 'subtitles' || track.kind === 'captions')
-      .forEach((track, index) => {
-        subtitleTracks.push({
-          key: `embedded:${index}`,
-          label: track.label || track.language || `${text('video_subtitles')} ${index + 1}`,
-          language: track.language || '',
-          track,
-          trackElement: null,
-          url: ''
+    // Native text tracks are a fallback for builds that expose embedded
+    // captions directly. The main process already extracts embedded streams
+    // through ffmpeg, so skip the native list when those are present to avoid
+    // duplicate entries.
+    const extractedEmbedded = items.some(item =>
+      item && typeof item.key === 'string' && item.key.startsWith('embedded:'));
+    if (!extractedEmbedded) {
+      [...element.textTracks]
+        .filter(track => track.kind === 'subtitles' || track.kind === 'captions')
+        .forEach((track, index) => {
+          subtitleTracks.push({
+            key: `embedded:${index}`,
+            label: track.label || track.language || `${text('video_subtitles')} ${index + 1}`,
+            language: track.language || '',
+            track,
+            trackElement: null,
+            url: ''
+          });
         });
-      });
+    }
     for (const item of items) {
       if (!item || typeof item.key !== 'string' || typeof item.content !== 'string') continue;
       const url = URL.createObjectURL(new Blob([item.content], { type: 'text/vtt' }));
       const trackElement = document.createElement('track');
       trackElement.kind = 'subtitles';
-      trackElement.label = String(item.label || item.name || 'Subtitle').slice(0, 120);
+      const fallback = item.label || item.language || `${text('video_subtitles')} ${subtitleTracks.length + 1}`;
+      trackElement.label = String(fallback).slice(0, 120);
       trackElement.srclang = String(item.language || 'und').slice(0, 16);
       trackElement.src = url;
       element.appendChild(trackElement);

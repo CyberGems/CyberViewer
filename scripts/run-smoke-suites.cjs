@@ -25,6 +25,7 @@ const SUITES = [
   { file: 'test/media-startup-smoke.cjs' },
   { file: 'test/media-recovery-smoke.cjs' },
   { file: 'test/media-ended-resume-smoke.cjs' },
+  { file: 'test/subtitles-smoke.cjs' },
   { file: 'test/mp3-window-smoke.cjs' },
   { file: 'test/sidebar-caption-smoke.cjs' },
   { file: 'test/folder-sort-smoke.cjs' },

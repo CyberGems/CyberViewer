@@ -3924,7 +3924,7 @@ ipcMain.handle('get-subtitles', async (event, filePath) => {
   try {
     const abs = resolveExistingMediaPath(filePath);
     if (!isVideoPath(abs)) return [];
-    return await discoverSubtitles(abs);
+    return await discoverSubtitles(abs, { includeEmbedded: true });
   } catch (_) {
     return [];
   }
