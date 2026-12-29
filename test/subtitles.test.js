@@ -16,6 +16,28 @@ const { cleanView, TabModel } = require('../js/tab-model');
 const root = path.join(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
+function createSpawnMock(calls, getCue, delayMs = 0) {
+  return (_binary, args) => {
+    calls.push(args);
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = () => {};
+    const emit = () => {
+      if (!args.includes('-map')) {
+        child.stderr.emit('data', Buffer.from('  Stream #0:1(spa): Subtitle: subrip\n'));
+        child.emit('close', 1);
+        return;
+      }
+      child.stdout.emit('data', Buffer.from(`WEBVTT\n\n00:00.000 --> 00:02.000\n${getCue()}\n`));
+      child.emit('close', 0);
+    };
+    if (delayMs) setTimeout(emit, delayMs);
+    else Promise.resolve().then(emit);
+    return child;
+  };
+}
+
 describe('subtitle conversion and discovery', () => {
   it('converts SubRip cues into WebVTT with dotted timestamps', () => {
     const srt = '\uFEFF1\r\n00:00:01,000 --> 00:00:04,250\r\nHello\r\n\r\n2\r\n01:02:03,500 --> 01:02:05,000\r\n<i>World</i>\r\n';
@@ -101,6 +123,62 @@ describe('subtitle conversion and discovery', () => {
     assert.equal(calls.length, 3, 'one probe plus one extraction per text subtitle stream');
     assert.ok(calls.slice(1).every(args => args.includes('-protocol_whitelist') && args.includes('file,pipe')));
     assert.ok(calls.slice(1).every(args => !args.includes('0:s:2')), 'bitmap subtitle streams are skipped');
+  });
+
+  it('caches embedded subtitle discovery per file until size or mtime changes', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-subs-cache-'));
+    try {
+      const video = path.join(dir, 'clip.mkv');
+      fs.writeFileSync(video, 'v1');
+      const calls = [];
+      let cue = 'Primera';
+      const spawn = createSpawnMock(calls, () => cue);
+      const first = await discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn });
+      assert.equal(calls.length, 2, 'first discovery probes and extracts once');
+      assert.match(first[0].content, /Primera/);
+      const second = await discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn });
+      assert.equal(calls.length, 2, 'unchanged file reuses cached tracks');
+      assert.deepEqual(second, first);
+      assert.notEqual(second, first);
+      assert.notEqual(second[0], first[0]);
+
+      const touched = new Date(Date.now() + 5000);
+      fs.utimesSync(video, touched, touched);
+      cue = 'Tras tocar la fecha';
+      const third = await discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn });
+      assert.equal(calls.length, 4, 'mtime change reprobes and extracts');
+      assert.match(third[0].content, /Tras tocar la fecha/);
+
+      fs.writeFileSync(video, 'longer file content');
+      const resized = new Date(Date.now() + 10000);
+      fs.utimesSync(video, resized, resized);
+      cue = 'Tras cambiar el tamano';
+      const fourth = await discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn });
+      assert.equal(calls.length, 6, 'size change reprobes and extracts');
+      assert.match(fourth[0].content, /Tras cambiar el tamano/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('shares an in-flight extraction between concurrent requests', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-subs-pending-'));
+    try {
+      const video = path.join(dir, 'clip.mkv');
+      fs.writeFileSync(video, 'video');
+      const calls = [];
+      const spawn = createSpawnMock(calls, () => 'Compartida', 5);
+      const [first, second] = await Promise.all([
+        discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn }),
+        discoverEmbeddedSubtitles(video, { binary: 'ffmpeg', spawn })
+      ]);
+      assert.equal(calls.length, 2, 'concurrent calls share one probe and extraction');
+      assert.deepEqual(first, second);
+      assert.notEqual(first, second);
+      assert.match(first[0].content, /Compartida/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('discovers sidecars near a video and ignores unrelated files', async () => {
