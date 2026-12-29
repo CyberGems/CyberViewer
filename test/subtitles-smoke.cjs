@@ -12,10 +12,17 @@ if (!process.versions.electron) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-subtitle-test-'));
   const ffmpeg = require('ffmpeg-static');
   const srt = (file, text) => fs.writeFileSync(path.join(dir, file), `1\n00:00:00,000 --> 00:00:02,000\n${text}\n`);
+  const encode = args => {
+    const result = spawnSync(ffmpeg, ['-v', 'error', '-y', ...args], { encoding: 'utf8', windowsHide: true });
+    if (result.status === 0) return;
+    console.error(result.stderr || result.error || 'Exit code: ' + result.status);
+    console.error('Subtitle test data: ' + dir);
+    process.exit(1);
+  };
   srt('embedded-es.srt', 'Hola incrustado');
   srt('embedded-en.srt', 'Hello embedded');
-  const generated = spawnSync(ffmpeg, [
-    '-v', 'error', '-y',
+  srt('mp4-source.srt', 'Hola MP4');
+  encode([
     '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:d=2',
     '-i', path.join(dir, 'embedded-es.srt'),
     '-i', path.join(dir, 'embedded-en.srt'),
@@ -24,12 +31,25 @@ if (!process.versions.electron) {
     '-metadata:s:s:0', 'language=spa', '-metadata:s:s:0', 'title=Spanish embedded',
     '-metadata:s:s:1', 'language=eng', '-metadata:s:s:1', 'title=English embedded',
     path.join(dir, 'sample.mkv')
-  ], { encoding: 'utf8', windowsHide: true });
-  if (generated.status !== 0) {
-    console.error(generated.stderr);
-    console.error('Subtitle test data: ' + dir);
-    process.exit(1);
-  }
+  ]);
+  encode([
+    '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:d=2',
+    '-i', path.join(dir, 'mp4-source.srt'),
+    '-t', '2', '-map', '0:v:0', '-map', '1:s:0',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:s', 'mov_text',
+    '-metadata:s:s:0', 'language=spa', path.join(dir, 'movie.mp4')
+  ]);
+  fs.writeFileSync(path.join(dir, 'webm-source.vtt'),
+    'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello WebM\n');
+  encode([
+    '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:d=2',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+    '-i', path.join(dir, 'webm-source.vtt'),
+    '-t', '2', '-map', '0:v:0', '-map', '1:a:0', '-map', '2:s:0',
+    '-c:v', 'libvpx', '-b:v', '200k', '-c:a', 'libvorbis', '-c:s', 'webvtt',
+    '-metadata:s:s:0', 'language=eng', '-metadata:s:s:0', 'title=English WebM',
+    '-f', 'webm', path.join(dir, 'movie.webm')
+  ]);
   srt('sample.fr.srt', 'Bonjour latéral');
   fs.writeFileSync(path.join(dir, 'sample.it.vtt'),
     'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nCiao laterale\n');
@@ -90,14 +110,24 @@ if (!process.versions.electron) {
     });
     const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
     await until(() => evaluate('return window.CVWorkspace?.ready;'), 'workspace ready');
+    const openVideo = async name => {
+      await evaluate('await openImagePath(' + JSON.stringify(path.join(dir, name)) + ');');
+      await until(() => evaluate(`const v=window.CVVideo.element;
+        return !state.transitioning && v.readyState >= 2 && v.videoWidth === 320 &&
+          state.images[state.current]?.file?.name === ${JSON.stringify(name)};`), name + ' video ready', 25000);
+      await until(() => evaluate("return !$('video-subtitle-row').hidden;"), name + ' subtitle row');
+    };
+    const optionsNow = () => evaluate("return [...$('video-subtitle').options].map(o=>({value:o.value,text:o.textContent}));");
     if (phase === 'initial') {
-      await evaluate('await openImagePath(' + JSON.stringify(path.join(dir, 'sample.mkv')) + ');');
+      await openVideo('sample.mkv');
+    } else {
+      await until(() => evaluate(`const v=window.CVVideo.element;
+        return !state.transitioning && v.readyState >= 2 && v.videoWidth === 320 &&
+          state.images[state.current]?.file?.name === 'sample.mkv';`), 'video ready', 25000);
+      await until(() => evaluate("return !$('video-subtitle-row').hidden;"), 'subtitle row');
     }
-    await until(() => evaluate(`const v=window.CVVideo.element;
-      return !state.transitioning && v.readyState >= 2 && v.videoWidth === 320 &&
-        state.images[state.current]?.file?.name === 'sample.mkv';`), 'video ready', 25000);
-    await until(() => evaluate("return !$('video-subtitle-row').hidden;"), 'subtitle row');
-    const options = await evaluate("return [...$('video-subtitle').options].map(o=>({value:o.value,text:o.textContent}));");
+    const mkvTab = await evaluate('return window.CVWorkspace.model.activeId;');
+    const options = await optionsNow();
     assert.deepEqual(options, [
       { value: 'off', text: 'Desactivados' },
       { value: 'sidecar:sample.fr.srt', text: 'fr' },
@@ -149,15 +179,38 @@ if (!process.versions.electron) {
       shown = await cueText();
       assert.deepEqual(shown, { label: 'it', language: 'it', cues: ['Ciao laterale'] });
 
+      const verifyEmbeddedContainer = async (name, expectedOptions, expectedCue) => {
+        await openVideo(name);
+        assert.deepEqual(await optionsNow(), expectedOptions);
+        assert.equal(await evaluate("return $('main-video').querySelectorAll('track').length;"), 1);
+        assert.ok(await evaluate("return $('main-video').querySelector('track').src.startsWith('blob:');"));
+        await selectSubtitle('embedded:0');
+        const cue = await cueText();
+        assert.deepEqual(cue, expectedCue);
+        const active = await evaluate('return window.CVWorkspace.model.activeId;');
+        assert.notEqual(active, mkvTab);
+        await evaluate(`await window.CVWorkspace.closeTabs([${JSON.stringify(active)}], { discard: true, remember: false });`);
+        await until(() => evaluate(`const v=window.CVVideo.element;
+          return window.CVWorkspace.model.activeId === ${JSON.stringify(mkvTab)} &&
+            state.images[state.current]?.file?.name === 'sample.mkv' &&
+            v.readyState >= 2 && $('video-subtitle').options.length === 5;`), 'back to MKV tab');
+      };
+      await verifyEmbeddedContainer('movie.mp4',
+        [{ value: 'off', text: 'Desactivados' }, { value: 'embedded:0', text: 'es' }],
+        { label: 'es', language: 'es', cues: ['Hola MP4'] });
+      await verifyEmbeddedContainer('movie.webm',
+        [{ value: 'off', text: 'Desactivados' }, { value: 'embedded:0', text: 'English WebM' }],
+        { label: 'English WebM', language: 'en', cues: ['Hello WebM'] });
+
       await selectSubtitle('embedded:0');
       await evaluate('window.CVWorkspace.changed();');
       await until(() => {
         try {
           const saved = JSON.parse(fs.readFileSync(path.join(dir, 'session.json'), 'utf8'));
-          return saved.tabs?.[0]?.view?.videoSubtitle === 'embedded:0';
+          return saved.tabs?.some(tab => tab.id === mkvTab && tab.view?.videoSubtitle === 'embedded:0');
         } catch (_) { return false; }
       }, 'session saved embedded subtitle');
-      console.log('PASS sidecars and embedded ffmpeg subtitles, CSP blob tracks, selection and session write');
+      console.log('PASS sidecars and embedded MKV, MP4 mov_text and WebM subtitles, CSP blob tracks, selection and session write');
     }
     assert.deepEqual(errors, [], 'no console errors');
     clearTimeout(watchdog);
