@@ -19,19 +19,59 @@ if (!process.versions.electron) {
     console.error('Subtitle test data: ' + dir);
     process.exit(1);
   };
+  const pgsSegment = (pts, type, payload) => {
+    const header = Buffer.alloc(13);
+    header.write('PG', 0, 'ascii');
+    header.writeUInt32BE(pts >>> 0, 2);
+    header.writeUInt32BE(0, 6);
+    header[10] = type;
+    header.writeUInt16BE(payload.length, 11);
+    return Buffer.concat([header, payload]);
+  };
+  const writePgsFixture = file => {
+    const pcs = Buffer.alloc(19);
+    pcs.writeUInt16BE(320, 0);
+    pcs.writeUInt16BE(180, 2);
+    pcs[4] = 0x10; // 23.976 fps display rate code.
+    pcs[7] = 0x80; // Epoch start composition state.
+    pcs[10] = 1; // One composition object.
+    pcs.writeUInt16BE(0, 11); // Object id.
+    pcs.writeUInt16BE(20, 15);
+    pcs.writeUInt16BE(20, 17);
+    const palette = Buffer.from([0, 0, 0, 0, 128, 128, 128, 0, 1, 235, 128, 128, 255]);
+    const window = Buffer.from([1, 0, 0, 0, 0, 0, 0, 100, 0, 40]);
+    const object = Buffer.from([0, 0, 0, 0xC0, 0, 1, 0, 1, 0x01, 0x01, 0x00]);
+    // Minimal display set so FFmpeg exposes the stream as hdmv_pgs_subtitle.
+    fs.writeFileSync(file, Buffer.concat([
+      pgsSegment(0, 0x16, pcs),
+      pgsSegment(0, 0x17, window),
+      pgsSegment(0, 0x14, palette),
+      pgsSegment(0, 0x15, object),
+      pgsSegment(0, 0x80, Buffer.alloc(0))
+    ]));
+  };
   srt('embedded-es.srt', 'Hola incrustado');
   srt('embedded-en.srt', 'Hello embedded');
   srt('mp4-source.srt', 'Hola MP4');
+  writePgsFixture(path.join(dir, 'bitmap.sup'));
   encode([
     '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:d=2',
     '-i', path.join(dir, 'embedded-es.srt'),
     '-i', path.join(dir, 'embedded-en.srt'),
-    '-t', '2', '-map', '0:v:0', '-map', '1:s:0', '-map', '2:s:0',
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:s', 'srt',
+    '-f', 'sup', '-i', path.join(dir, 'bitmap.sup'),
+    '-t', '2', '-map', '0:v:0', '-map', '1:s:0', '-map', '2:s:0', '-map', '3:s:0',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+    '-c:s:0', 'srt', '-c:s:1', 'srt', '-c:s:2', 'copy',
     '-metadata:s:s:0', 'language=spa', '-metadata:s:s:0', 'title=Spanish embedded',
     '-metadata:s:s:1', 'language=eng', '-metadata:s:s:1', 'title=English embedded',
+    '-metadata:s:s:2', 'language=fra', '-metadata:s:s:2', 'title=Bitmap PGS',
     path.join(dir, 'sample.mkv')
   ]);
+  const sampleProbe = spawnSync(ffmpeg, ['-hide_banner', '-i', path.join(dir, 'sample.mkv')], {
+    encoding: 'utf8', windowsHide: true
+  });
+  assert.match(sampleProbe.stderr, /Subtitle: hdmv_pgs_subtitle/,
+    'MKV fixture includes a real bitmap subtitle stream');
   encode([
     '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=24:d=2',
     '-i', path.join(dir, 'mp4-source.srt'),
@@ -128,6 +168,7 @@ if (!process.versions.electron) {
     }
     const mkvTab = await evaluate('return window.CVWorkspace.model.activeId;');
     const options = await optionsNow();
+    // The MKV also carries a PGS bitmap track; only its two text tracks are offered.
     assert.deepEqual(options, [
       { value: 'off', text: 'Desactivados' },
       { value: 'sidecar:sample.fr.srt', text: 'fr' },
@@ -210,7 +251,7 @@ if (!process.versions.electron) {
           return saved.tabs?.some(tab => tab.id === mkvTab && tab.view?.videoSubtitle === 'embedded:0');
         } catch (_) { return false; }
       }, 'session saved embedded subtitle');
-      console.log('PASS sidecars and embedded MKV, MP4 mov_text and WebM subtitles, CSP blob tracks, selection and session write');
+      console.log('PASS sidecars and embedded MKV text tracks (PGS bitmap skipped), MP4 mov_text and WebM subtitles, CSP blob tracks, selection and session write');
     }
     assert.deepEqual(errors, [], 'no console errors');
     clearTimeout(watchdog);
