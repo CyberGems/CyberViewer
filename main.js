@@ -70,7 +70,7 @@ const { clearThumbCache, evictThumbCache, thumbCacheStats } = require('./lib/thu
 const { AudioWaveformCache } = require('./lib/audio-waveform-cache');
 const { analyzeWaveform } = require('./lib/waveform-analysis');
 const { readMp3Tags, writeMp3Tags, MAX_COVER_BYTES } = require('./lib/mp3-tags');
-const { discoverSubtitles } = require('./lib/subtitles');
+const { discoverSubtitleInfo } = require('./lib/subtitles');
 const { analyzeTrackGain, analyzeBpm } = require('./lib/mp3-analysis');
 let waveformAnalysis = null;
 let mp3GainAnalysis = null;
@@ -326,6 +326,9 @@ function loadSettings() {
         }
         if (data.app.alphaBackground === undefined) data.app.alphaBackground = 'auto';
         if (data.app.imageOutline === undefined) data.app.imageOutline = false;
+        if (data.app.subtitleTextSize === undefined) data.app.subtitleTextSize = 'medium';
+        if (data.app.subtitleTextColor === undefined) data.app.subtitleTextColor = 'white';
+        if (data.app.subtitleBackgroundOpacity === undefined) data.app.subtitleBackgroundOpacity = 72;
         data.app.modalOverlayOpacity = normalizeModalOverlayOpacity(data.app.modalOverlayOpacity);
         if (!Array.isArray(data.app.recentFiles)) data.app.recentFiles = [];
         if (!Array.isArray(data.app.recentFolders)) data.app.recentFolders = [];
@@ -401,6 +404,9 @@ function loadSettings() {
       showShortcutGuide: true,
       alphaBackground: 'auto',
       imageOutline: false,
+      subtitleTextSize: 'medium',
+      subtitleTextColor: 'white',
+      subtitleBackgroundOpacity: 72,
       recentFiles: [],
       recentFolders: [],
       recentLabels: {},
@@ -3920,13 +3926,13 @@ ipcMain.handle('waveform-cache:clear', async () => {
 });
 
 ipcMain.handle('get-subtitles', async (event, filePath) => {
-  if (!isMainRenderer(event) || typeof filePath !== 'string') return [];
+  if (!isMainRenderer(event) || typeof filePath !== 'string') return { tracks: [], unsupported: [] };
   try {
     const abs = resolveExistingMediaPath(filePath);
-    if (!isVideoPath(abs)) return [];
-    return await discoverSubtitles(abs, { includeEmbedded: true });
+    if (!isVideoPath(abs)) return { tracks: [], unsupported: [] };
+    return await discoverSubtitleInfo(abs, { includeEmbedded: true });
   } catch (_) {
-    return [];
+    return { tracks: [], unsupported: [] };
   }
 });
 

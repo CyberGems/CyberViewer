@@ -10170,6 +10170,9 @@ const CONFIG_CONTROL_ICON_BY_ID = {
   'cfg-alpha-bg': 'grid',
   'cfg-modal-overlay-opacity': 'sliders',
   'cfg-image-outline': 'eye',
+  'cfg-subtitle-size': 'tag',
+  'cfg-subtitle-color': 'eye',
+  'cfg-subtitle-opacity': 'sliders',
   'cfg-sidebar': 'panel-left',
   'cfg-sidebar-per-tab': 'panel-left',
   'cfg-statusbar': 'panel-bottom',
@@ -10718,6 +10721,14 @@ function openConfig() {
   if ($('cfg-alpha-bg')) $('cfg-alpha-bg').value = alphaBg;
   applyModalOverlayOpacity(s.modalOverlayOpacity);
   if ($('cfg-image-outline')) $('cfg-image-outline').checked = s.imageOutline === true;
+  if ($('cfg-subtitle-size')) $('cfg-subtitle-size').value = normalizeSubtitleTextSize(s.subtitleTextSize);
+  if ($('cfg-subtitle-color')) $('cfg-subtitle-color').value = normalizeSubtitleTextColor(s.subtitleTextColor);
+  const subtitleOpacity = normalizeSubtitleBackgroundOpacity(s.subtitleBackgroundOpacity);
+  if ($('cfg-subtitle-opacity')) {
+    $('cfg-subtitle-opacity').value = String(subtitleOpacity);
+    $('cfg-subtitle-opacity').setAttribute('aria-valuetext', `${subtitleOpacity}%`);
+  }
+  if ($('cfg-subtitle-opacity-val')) $('cfg-subtitle-opacity-val').textContent = `${subtitleOpacity}%`;
   refreshFileAssociations();
 
   // Auto-backup settings
@@ -10982,6 +10993,9 @@ function collectConfigSettings() {
     modalOverlayOpacity: normalizeModalOverlayOpacity($('cfg-modal-overlay-opacity') && $('cfg-modal-overlay-opacity').value),
     alphaBgMigrated: !!(state.settings && state.settings.app && state.settings.app.alphaBgMigrated),
     imageOutline: !!($('cfg-image-outline') && $('cfg-image-outline').checked),
+    subtitleTextSize: normalizeSubtitleTextSize($('cfg-subtitle-size') && $('cfg-subtitle-size').value),
+    subtitleTextColor: normalizeSubtitleTextColor($('cfg-subtitle-color') && $('cfg-subtitle-color').value),
+    subtitleBackgroundOpacity: normalizeSubtitleBackgroundOpacity($('cfg-subtitle-opacity') && $('cfg-subtitle-opacity').value),
     dblClickAction: normalizeDblClickAction(($('cfg-dbl-click') && $('cfg-dbl-click').value) || 'fullscreen'),
     navZoomMode: normalizeNavZoomMode(($('cfg-nav-zoom-mode') && $('cfg-nav-zoom-mode').value) || 'reset'),
     slideshowIntervalMs: parseInt(($('cfg-ss-interval') && $('cfg-ss-interval').value) || '3000', 10),
@@ -11029,6 +11043,9 @@ function getFactoryAppSettings() {
     alphaBackground: 'auto',
     modalOverlayOpacity: 84,
     imageOutline: false,
+    subtitleTextSize: 'medium',
+    subtitleTextColor: 'white',
+    subtitleBackgroundOpacity: 72,
     slideshowIntervalMs: 3000,
     slideshowLoop: true,
     slideshowEnterFullscreen: true,
@@ -11173,8 +11190,18 @@ $('cfg-modal-overlay-opacity').addEventListener('input', (e) => {
   scheduleConfigAutosave();
 });
 
+$('cfg-subtitle-opacity').addEventListener('input', (e) => {
+  const value = normalizeSubtitleBackgroundOpacity(e.target.value);
+  const label = `${value}%`;
+  $('cfg-subtitle-opacity-val').textContent = label;
+  e.target.setAttribute('aria-valuetext', label);
+  applySubtitleAppearance({ subtitleBackgroundOpacity: value });
+  scheduleConfigAutosave();
+});
+
 document.querySelectorAll('#modal-config input, #modal-config select').forEach(ctrl => {
-  if (ctrl.id === 'cfg-hud-delay' || ctrl.id === 'cfg-modal-overlay-opacity' || ctrl.id === 'cfg-hotkey') return;
+  if (ctrl.id === 'cfg-hud-delay' || ctrl.id === 'cfg-modal-overlay-opacity' ||
+      ctrl.id === 'cfg-subtitle-opacity' || ctrl.id === 'cfg-hotkey') return;
   ctrl.addEventListener('change', () => scheduleConfigAutosave({ immediate: true }));
 });
 
@@ -11951,6 +11978,7 @@ function applySettings() {
   applyAlphaBackground(s.alphaBackground);
   applyModalOverlayOpacity(s.modalOverlayOpacity);
   applyImageOutline(s.imageOutline);
+  applySubtitleAppearance(s);
 
   // Animated GIF playback
   syncGifAnimationSetting();
@@ -12019,6 +12047,59 @@ function applyImageOutline(value) {
   document.body.setAttribute('data-image-outline', enabled ? 'on' : 'off');
   if (state.settings && state.settings.app) {
     state.settings.app.imageOutline = enabled;
+  }
+}
+
+const SUBTITLE_TEXT_COLORS = {
+  white: '#ffffff',
+  yellow: '#ffe45c',
+  cyan: '#7fe7ff'
+};
+
+function normalizeSubtitleTextSize(value) {
+  if (value === 'small' || value === 'medium' || value === 'large' || value === 'xlarge') return value;
+  return 'medium';
+}
+
+function normalizeSubtitleTextColor(value) {
+  if (value === 'white' || value === 'yellow' || value === 'cyan') return value;
+  return 'white';
+}
+
+function normalizeSubtitleBackgroundOpacity(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 72;
+  return Math.max(0, Math.min(100, Math.round(number)));
+}
+
+/** Apply the subtitle overlay appearance tokens read by #main-video::cue. */
+function applySubtitleAppearance(settings) {
+  const base = state.settings && state.settings.app ? state.settings.app : {};
+  const source = settings || base;
+  const size = normalizeSubtitleTextSize(source.subtitleTextSize ?? base.subtitleTextSize);
+  const color = normalizeSubtitleTextColor(source.subtitleTextColor ?? base.subtitleTextColor);
+  const opacity = normalizeSubtitleBackgroundOpacity(
+    source.subtitleBackgroundOpacity ?? base.subtitleBackgroundOpacity
+  );
+  const root = document.documentElement;
+  root.setAttribute('data-subtitle-size', size);
+  root.setAttribute('data-subtitle-color', color);
+  let style = document.getElementById('cv-subtitle-appearance');
+  if (!style && document.head) {
+    style = document.createElement('style');
+    style.id = 'cv-subtitle-appearance';
+    document.head.appendChild(style);
+  }
+  if (style) {
+    // Chromium rejects var() inside ::cue, so the colour and background are
+    // written as concrete values into a dedicated rule.
+    const rule = `#main-video::cue { background: rgba(0, 0, 0, ${opacity / 100}); color: ${SUBTITLE_TEXT_COLORS[color]}; }`;
+    if (style.textContent !== rule) style.textContent = rule;
+  }
+  if (state.settings && state.settings.app) {
+    state.settings.app.subtitleTextSize = size;
+    state.settings.app.subtitleTextColor = color;
+    state.settings.app.subtitleBackgroundOpacity = opacity;
   }
 }
 

@@ -1085,7 +1085,21 @@
     "youtube_commands_dropped": "Algunos comandos de reproducción llegaron antes de que YouTube estuviera listo y se descartaron.",
     "tag_saved_id3v1_skipped": "Etiquetas guardadas; se omitió ID3v1 porque solo admite caracteres Latin-1.",
     "video_subtitles": "Subtítulos",
-    "video_subtitles_off": "Desactivados"
+    "video_subtitles_off": "Desactivados",
+    "cfg_subtitle_section": "Subtítulos de vídeo",
+    "cfg_subtitle_section_desc": "Tamaño del texto, color y fondo de los subtítulos que se muestran sobre el vídeo.",
+    "cfg_subtitle_size": "Tamaño del texto",
+    "cfg_subtitle_size_small": "Pequeño",
+    "cfg_subtitle_size_medium": "Mediano",
+    "cfg_subtitle_size_large": "Grande",
+    "cfg_subtitle_size_xlarge": "Muy grande",
+    "cfg_subtitle_color": "Color del texto",
+    "cfg_subtitle_color_white": "Blanco",
+    "cfg_subtitle_color_yellow": "Amarillo",
+    "cfg_subtitle_color_cyan": "Cian",
+    "cfg_subtitle_background": "Opacidad del fondo",
+    "cfg_subtitle_background_desc": "Oscurecimiento del recuadro detrás del texto; el 0% lo desactiva.",
+    "video_subtitles_bitmap_note": "Este vídeo también tiene subtítulos basados en imagen, que no se pueden mostrar."
   },
   "menu": {
     "file": "Archivo",

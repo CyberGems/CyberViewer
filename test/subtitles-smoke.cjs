@@ -93,6 +93,13 @@ if (!process.versions.electron) {
   srt('sample.fr.srt', 'Bonjour latéral');
   fs.writeFileSync(path.join(dir, 'sample.it.vtt'),
     'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nCiao laterale\n');
+  fs.writeFileSync(path.join(dir, 'sample.pt.srt'),
+    Buffer.from('1\n00:00:00,000 --> 00:00:02,000\nOlá ação: \x80 5\n', 'latin1'));
+  fs.writeFileSync(path.join(dir, 'sample.de.ass'), [
+    '[Script Info]', 'ScriptType: v4.00+', '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    'Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,Hallo ASS\\Nzweite Zeile'
+  ].join('\n'));
 
   const electron = require('electron');
   for (const phase of ['initial', 'restore']) {
@@ -171,13 +178,18 @@ if (!process.versions.electron) {
     // The MKV also carries a PGS bitmap track; only its two text tracks are offered.
     assert.deepEqual(options, [
       { value: 'off', text: 'Desactivados' },
-      { value: 'sidecar:sample.fr.srt', text: 'fr' },
-      { value: 'sidecar:sample.it.vtt', text: 'it' },
+      { value: 'sidecar:sample.de.ass', text: 'Alemán' },
+      { value: 'sidecar:sample.fr.srt', text: 'Francés' },
+      { value: 'sidecar:sample.it.vtt', text: 'Italiano' },
+      { value: 'sidecar:sample.pt.srt', text: 'Portugués' },
       { value: 'embedded:0', text: 'Spanish embedded' },
       { value: 'embedded:1', text: 'English embedded' }
     ]);
-    assert.equal(await evaluate("return $('main-video').querySelectorAll('track').length;"), 4);
+    assert.equal(await evaluate("return $('main-video').querySelectorAll('track').length;"), 6);
     assert.ok(await evaluate("return [...$('main-video').querySelectorAll('track')].every(t=>t.src.startsWith('blob:'));"));
+    assert.equal(await evaluate("return $('video-subtitle-note').hidden;"), false);
+    assert.equal(await evaluate("return $('video-subtitle-note').textContent;"),
+      'Este vídeo también tiene subtítulos basados en imagen, que no se pueden mostrar.');
 
     const selectSubtitle = async key => {
       await evaluate("const s=$('video-subtitle'); s.value=" + JSON.stringify(key) +
@@ -210,15 +222,54 @@ if (!process.versions.electron) {
       shown = await cueText();
       assert.deepEqual(shown, { label: 'English embedded', language: 'en', cues: ['Hello embedded'] });
       assert.deepEqual(await evaluate("return [...$('main-video').textTracks].map(t=>t.mode);"),
-        ['disabled', 'disabled', 'disabled', 'showing']);
+        ['disabled', 'disabled', 'disabled', 'disabled', 'disabled', 'showing']);
 
       await selectSubtitle('sidecar:sample.fr.srt');
       shown = await cueText();
-      assert.deepEqual(shown, { label: 'fr', language: 'fr', cues: ['Bonjour latéral'] });
+      assert.deepEqual(shown, { label: 'Francés', language: 'fr', cues: ['Bonjour latéral'] });
 
       await selectSubtitle('sidecar:sample.it.vtt');
       shown = await cueText();
-      assert.deepEqual(shown, { label: 'it', language: 'it', cues: ['Ciao laterale'] });
+      assert.deepEqual(shown, { label: 'Italiano', language: 'it', cues: ['Ciao laterale'] });
+
+      await selectSubtitle('sidecar:sample.pt.srt');
+      shown = await cueText();
+      assert.deepEqual(shown, { label: 'Portugués', language: 'pt', cues: ['Olá ação: € 5'] });
+
+      await selectSubtitle('sidecar:sample.de.ass');
+      shown = await cueText();
+      assert.deepEqual(shown, { label: 'Alemán', language: 'de', cues: ['Hallo ASS\nzweite Zeile'] });
+
+      const appearance = await evaluate(`
+        state.settings.app.subtitleTextSize = 'large';
+        state.settings.app.subtitleTextColor = 'yellow';
+        state.settings.app.subtitleBackgroundOpacity = 40;
+        applySettings();
+        const root = document.documentElement;
+        const applied = {
+          size: root.getAttribute('data-subtitle-size'),
+          color: root.getAttribute('data-subtitle-color'),
+          style: document.getElementById('cv-subtitle-appearance')?.textContent || ''
+        };
+        openConfig();
+        const controls = {
+          size: $('cfg-subtitle-size').value,
+          color: $('cfg-subtitle-color').value,
+          opacity: $('cfg-subtitle-opacity').value,
+          output: $('cfg-subtitle-opacity-val').textContent
+        };
+        closeModal('modal-config');
+        state.settings.app.subtitleTextSize = 'medium';
+        state.settings.app.subtitleTextColor = 'white';
+        state.settings.app.subtitleBackgroundOpacity = 72;
+        applySettings();
+        return { applied, controls };`);
+      assert.deepEqual(appearance.applied, {
+        size: 'large',
+        color: 'yellow',
+        style: '#main-video::cue { background: rgba(0, 0, 0, 0.4); color: #ffe45c; }'
+      });
+      assert.deepEqual(appearance.controls, { size: 'large', color: 'yellow', opacity: '40', output: '40%' });
 
       const verifyEmbeddedContainer = async (name, expectedOptions, expectedCue) => {
         await openVideo(name);
@@ -234,11 +285,11 @@ if (!process.versions.electron) {
         await until(() => evaluate(`const v=window.CVVideo.element;
           return window.CVWorkspace.model.activeId === ${JSON.stringify(mkvTab)} &&
             state.images[state.current]?.file?.name === 'sample.mkv' &&
-            v.readyState >= 2 && $('video-subtitle').options.length === 5;`), 'back to MKV tab');
+            v.readyState >= 2 && $('video-subtitle').options.length === 7;`), 'back to MKV tab');
       };
       await verifyEmbeddedContainer('movie.mp4',
-        [{ value: 'off', text: 'Desactivados' }, { value: 'embedded:0', text: 'es' }],
-        { label: 'es', language: 'es', cues: ['Hola MP4'] });
+        [{ value: 'off', text: 'Desactivados' }, { value: 'embedded:0', text: 'Español' }],
+        { label: 'Español', language: 'es', cues: ['Hola MP4'] });
       await verifyEmbeddedContainer('movie.webm',
         [{ value: 'off', text: 'Desactivados' }, { value: 'embedded:0', text: 'English WebM' }],
         { label: 'English WebM', language: 'en', cues: ['Hello WebM'] });

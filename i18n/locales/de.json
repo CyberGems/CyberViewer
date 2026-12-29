@@ -1085,7 +1085,21 @@
     "youtube_commands_dropped": "Einige Wiedergabebefehle kamen an, bevor YouTube bereit war, und wurden verworfen.",
     "tag_saved_id3v1_skipped": "Tags gespeichert; ID3v1 wurde übersprungen, da es nur Latin-1-Zeichen unterstützt.",
     "video_subtitles": "Untertitel",
-    "video_subtitles_off": "Aus"
+    "video_subtitles_off": "Aus",
+    "cfg_subtitle_section": "Video-Untertitel",
+    "cfg_subtitle_section_desc": "Textgröße, Farbe und Hintergrund für Untertitel über dem Video.",
+    "cfg_subtitle_size": "Textgröße",
+    "cfg_subtitle_size_small": "Klein",
+    "cfg_subtitle_size_medium": "Mittel",
+    "cfg_subtitle_size_large": "Groß",
+    "cfg_subtitle_size_xlarge": "Sehr groß",
+    "cfg_subtitle_color": "Textfarbe",
+    "cfg_subtitle_color_white": "Weiß",
+    "cfg_subtitle_color_yellow": "Gelb",
+    "cfg_subtitle_color_cyan": "Türkis",
+    "cfg_subtitle_background": "Hintergrunddeckkraft",
+    "cfg_subtitle_background_desc": "Abdunklung des Kastens hinter dem Untertiteltext; 0 % schaltet sie aus.",
+    "video_subtitles_bitmap_note": "Dieses Video enthält außerdem bildbasierte Untertitel, die nicht angezeigt werden können."
   },
   "menu": {
     "file": "Datei",

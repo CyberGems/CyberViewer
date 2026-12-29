@@ -1085,7 +1085,21 @@
     "youtube_commands_dropped": "Alguns comandos de reprodução chegaram antes de o YouTube estar pronto e foram descartados.",
     "tag_saved_id3v1_skipped": "Tags salvos; o ID3v1 foi ignorado porque só suporta caracteres Latin-1.",
     "video_subtitles": "Legendas",
-    "video_subtitles_off": "Desativadas"
+    "video_subtitles_off": "Desativadas",
+    "cfg_subtitle_section": "Legendas de vídeo",
+    "cfg_subtitle_section_desc": "Tamanho do texto, cor e fundo das legendas exibidas sobre o vídeo.",
+    "cfg_subtitle_size": "Tamanho do texto",
+    "cfg_subtitle_size_small": "Pequeno",
+    "cfg_subtitle_size_medium": "Médio",
+    "cfg_subtitle_size_large": "Grande",
+    "cfg_subtitle_size_xlarge": "Muito grande",
+    "cfg_subtitle_color": "Cor do texto",
+    "cfg_subtitle_color_white": "Branco",
+    "cfg_subtitle_color_yellow": "Amarelo",
+    "cfg_subtitle_color_cyan": "Ciano",
+    "cfg_subtitle_background": "Opacidade do fundo",
+    "cfg_subtitle_background_desc": "Escurecimento da caixa atrás do texto das legendas; 0% a desativa.",
+    "video_subtitles_bitmap_note": "Este vídeo também tem legendas baseadas em imagem, que não podem ser exibidas."
   },
   "menu": {
     "file": "Arquivo",

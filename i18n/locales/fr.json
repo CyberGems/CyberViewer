@@ -1085,7 +1085,21 @@
     "youtube_commands_dropped": "Certaines commandes de lecture sont arrivées avant que YouTube soit prêt et ont été ignorées.",
     "tag_saved_id3v1_skipped": "Tags enregistrés ; ID3v1 a été ignoré car il ne prend en charge que les caractères Latin-1.",
     "video_subtitles": "Sous-titres",
-    "video_subtitles_off": "Désactivés"
+    "video_subtitles_off": "Désactivés",
+    "cfg_subtitle_section": "Sous-titres vidéo",
+    "cfg_subtitle_section_desc": "Taille du texte, couleur et arrière-plan des sous-titres affichés sur la vidéo.",
+    "cfg_subtitle_size": "Taille du texte",
+    "cfg_subtitle_size_small": "Petit",
+    "cfg_subtitle_size_medium": "Moyen",
+    "cfg_subtitle_size_large": "Grand",
+    "cfg_subtitle_size_xlarge": "Très grand",
+    "cfg_subtitle_color": "Couleur du texte",
+    "cfg_subtitle_color_white": "Blanc",
+    "cfg_subtitle_color_yellow": "Jaune",
+    "cfg_subtitle_color_cyan": "Cyan",
+    "cfg_subtitle_background": "Opacité de l'arrière-plan",
+    "cfg_subtitle_background_desc": "Assombrissement du cadre derrière le texte des sous-titres. 0 % le désactive.",
+    "video_subtitles_bitmap_note": "Cette vidéo contient aussi des sous-titres basés sur des images, qui ne peuvent pas être affichés."
   },
   "menu": {
     "file": "Fichier",
