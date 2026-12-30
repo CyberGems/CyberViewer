@@ -42,12 +42,10 @@ describe('Prism audio visualization', () => {
   });
 
   it('registers Prism for selection, cycling and saved-preference migration', () => {
-    const styles = visualizer.match(/const styles = new Set\(\[([\s\S]*?)\]\)/)[1];
     const order = visualizer.match(/const order = \[([\s\S]*?)\];/)[1];
-    assert.match(styles, /'prism'/);
     assert.match(order, /'prism'/);
-    assert.doesNotMatch(styles, /'flares'/);
     assert.doesNotMatch(order, /'flares'/);
+    assert.match(visualizer, /const styles = new Set\(order\);/);
     assert.match(visualizer, /if \(saved === 'flares'\) \{\s*mode = 'prism';\s*localStorage\.setItem\('cv_audio_visualizer', mode\);/);
     assert.match(visualizer, /else if \(mode === 'prism'\) prism\(w, h, unit\);/);
     assert.doesNotMatch(visualizer, /function flares|mode === 'flares'/);
@@ -143,5 +141,38 @@ describe('visualization picker and dropdown navigation', () => {
     assert.equal(i18n.es.cfg_select_scroll_up, 'Desplazar arriba');
     assert.equal(i18n.en.cfg_select_scroll_down, 'Scroll down');
     assert.equal(i18n.es.cfg_select_scroll_down, 'Desplazar abajo');
+  });
+});
+
+describe('visualization frequency mapping and accessibility', () => {
+  it('maps bands from Hz through the shared helper and raises FFT resolution', () => {
+    assert.match(engine, /analyser\.fftSize = 2048;/);
+    assert.match(visualizer, /const math = window\.CVAudioVisualMath;/);
+    assert.match(visualizer, /bandRanges = math\.bandRanges\(analyser\.context\.sampleRate, analyser\.fftSize, bands\.length\);/);
+    assert.match(visualizer, /const start = bandRanges\[i \* 2\], end = bandRanges\[i \* 2 \+ 1\];/);
+    assert.doesNotMatch(visualizer, /Math\.pow\(440,/);
+    assert.ok(html.indexOf('js/audio-visual-math.js') < html.indexOf('js/matrix-envelope.js'));
+    assert.ok(html.indexOf('js/audio-visual-math.js') < html.indexOf('js/audio-visualizer.js'));
+  });
+
+  it('draws spectrum bars and caps with the same height scale', () => {
+    const spectrum = visualizer.match(/function spectrum\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    assert.equal((spectrum.match(/math\.spectrumHeight\(/g) || []).length, 2);
+    assert.match(spectrum, /const peak = Math\.min\(1, peaks\[i\] \* level\);/);
+  });
+
+  it('hides the canvas when reduced motion is requested', () => {
+    assert.match(visualizer, /if \(mode === 'off'\) \{ canvas\.width = 1; canvas\.height = 1; return; \}\s*if \(reducedMotion\.matches\) return;/);
+    assert.match(visualizer, /canvas\.hidden = mode === 'off' \|\| reducedMotion\.matches;/);
+    assert.match(visualizer, /if \(!document\.hidden && !reducedMotion\.matches\) \{ resize\(\); paint\(\); \}/);
+  });
+
+  it('announces style changes from every path with a live region', () => {
+    assert.match(html, /<span id="audio-visual-live" class="video-sr-only" role="status" aria-live="polite"><\/span>/);
+    assert.match(visualizer, /if \(liveRegion\) liveRegion\.textContent = label;/);
+    const change = visualizer.match(/select\.addEventListener\('change', \(\) => \{[\s\S]*?\}\);/)[0];
+    assert.match(change, /flashName\(mode\);/);
+    const cycle = visualizer.match(/function cycle\(step\) \{[\s\S]*?\n  \}/)[0];
+    assert.doesNotMatch(cycle, /flashName\(next\)/);
   });
 });

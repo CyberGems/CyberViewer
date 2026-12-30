@@ -3,10 +3,14 @@
 // Matrix uses unclipped FFT decibels instead of the shared byte-band maxima.
 // The fixed vectors and time-based envelopes keep it independent of frame rate.
 (function (root) {
+  const shared = typeof module === 'object' && module.exports
+    ? require('./audio-visual-math.js')
+    : root.CVAudioVisualMath;
   class MatrixEnvelope {
     constructor() {
       this.levels = new Float32Array(64);
       this.peaks = new Float32Array(64);
+      this.ranges = new Int32Array(64 * 2);
       this.upperHz = 0;
     }
     reset() { this.levels.fill(0); this.peaks.fill(0); this.upperHz = 0; }
@@ -24,10 +28,9 @@
         this.upperHz = this.upperHz ? this.upperHz + (target - this.upperHz) * (1 - Math.exp(-delta / 1.5)) : target;
       }
       const upperHz = this.upperHz || Math.min(12000, sampleRate * .42);
+      const ranges = shared.bandRanges(sampleRate, frequencies.length * 2, this.levels.length, 60, upperHz, this.ranges);
       for (let i = 0; i < this.levels.length; i++) {
-        const start = Math.max(1, Math.floor(60 * (upperHz / 60) ** (i / this.levels.length) / binHz));
-        const end = Math.min(frequencies.length, Math.max(start + 1,
-          Math.ceil(60 * (upperHz / 60) ** ((i + 1) / this.levels.length) / binHz)));
+        const start = ranges[i * 2], end = ranges[i * 2 + 1];
         let power = 0;
         for (let bin = start; bin < end; bin++) if (Number.isFinite(frequencies[bin])) power += 10 ** (frequencies[bin] / 10);
         const db = power ? 10 * Math.log10(power / Math.max(1, end - start)) : -Infinity;
