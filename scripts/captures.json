@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 1,
+  "app": "CyberViewer",
+  "slug": "cyberviewer",
+  "harness": {
+    "stack": "Electron 45 · vanilla JavaScript",
+    "publishMode": "publish-helper",
+    "defaultCommand": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+    "profileIsolation": "Temporary user-data-dir via CV_E2E_USER_DATA with sample media placed in a neutral _AgentsTemp/cv-samples/CyberGems folder when running locally so Home Recent paths never leak local usernames.",
+    "backdrop": {
+      "default": "#070b13",
+      "light": "#eef1f6",
+      "gray": "#09090b"
+    },
+    "technicalNotes": [
+      "All 10 website views capture raw at 1280x710 and stage to 1600x900 desktop-framed scenes with Windows 11 taskbar; raw unframed main-{lang}.png and main-light-{lang}.png feed the diagonal Dark/Light README featured banner.",
+      "Keep WEBSITE_PUBLISH (1600x900) in scripts/capture-readme-shots.mjs and DIMS in scripts/check-publish-dims.mjs synced with _Website/docs/screenshots-log.md, and merge _Website PR before CyberViewer PR."
+    ]
+  },
+  "learned": [
+    {
+      "id": "CYBERVIEWER_REAL_PHOTOGRAPHY",
+      "date": "2026-12-30",
+      "scope": "all",
+      "rule": "Use the 5 curated original photographs in scripts/fixtures/photos/ (01-lighthouse.jpg through 05-aurora.jpg) for viewer tabs, Home thumbnails, Adjust preview, and Video playback instead of procedural placeholder triangles.",
+      "reason": "Real photography showcases image viewing, tone adjustments, thumbnails, and video playback far more realistically than vector placeholders.",
+      "enforcedBy": "scripts/capture-readme-shots.mjs writeSampleImages()"
+    },
+    {
+      "id": "CYBERVIEWER_NO_PERSONAL_TEMP_PATH",
+      "date": "2026-12-30",
+      "scope": "home",
+      "rule": "When _AgentsTemp is available beside the repo, place sample media under _AgentsTemp/cv-samples/CyberGems instead of os.tmpdir() so the Home Recent list never exposes a local Windows username.",
+      "reason": "Previous home/home-light captures displayed C:\\Users\\CARLOS\\AppData\\Local\\Temp\\... paths under Recent items.",
+      "enforcedBy": "scripts/capture-readme-shots.mjs captureLanguage()"
+    },
+    {
+      "id": "CYBERVIEWER_NO_STRAY_HOVER",
+      "date": "2026-12-30",
+      "scope": "all",
+      "rule": "Park the real OS cursor at (0, 0) outside the window (restoring it in finally), move the Playwright pointer to (4, 4), and blur the active element before capturing (except video, which intentionally hovers the bottom transport bar).",
+      "reason": "Prevents stray hover rings or active focus outlines on tabs, swatches, or titlebar buttons.",
+      "enforcedBy": "scripts/capture-readme-shots.mjs captureLanguage()"
+    },
+    {
+      "id": "CYBERVIEWER_PUBLISH_DIMS_SYNC",
+      "date": "2026-12-30",
+      "scope": "all",
+      "rule": "Keep WEBSITE_PUBLISH (1600x900) in scripts/capture-readme-shots.mjs and DIMS in scripts/check-publish-dims.mjs aligned with _Website/docs/screenshots-log.md, and merge _Website PR before CyberViewer PR.",
+      "reason": "check-publish-dims.mjs compares _Website main docs/screenshots-log.md against WEBSITE_PUBLISH and DIMS.",
+      "enforcedBy": "scripts/check-publish-dims.mjs"
+    },
+    {
+      "id": "CYBERVIEWER_SUBTLE_CANVAS_GRID",
+      "date": "2026-12-30",
+      "scope": "all",
+      "rule": "Inject #viewer-wrap::before { opacity: 0.65; } via addStyleTag on Dark and Gray captures (matching css/app.css 0.012 grid lines) so downscaling and WebP encoding do not exaggerate the 40px decorative canvas grid beyond real-monitor visibility.",
+      "reason": "Maintainer noted the 40px dark canvas grid looked slightly more prominent in WebP captures than on his live monitor.",
+      "enforcedBy": "scripts/capture-readme-shots.mjs captureLanguage()"
+    }
+  ],
+  "views": {
+    "main": {
+      "label": {
+        "en": "Main Viewer (Default Dark)",
+        "es": "Principal (Oscuro)"
+      },
+      "status": "ready",
+      "targets": [
+        "website",
+        "readme"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "wave-bloom",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "featured": {
+        "preset": "single",
+        "mainSrc": "CyberViewer/docs/screenshots/main-{lang}.png",
+        "lightSrc": "CyberViewer/docs/screenshots/main-light-{lang}.png"
+      },
+      "seed": "Multi-tab workspace with 7 overflowing tabs (including Favorites star and Home), populated thumbnail sidebar, and Nordic Lighthouse photograph on Default dark theme",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "main-{lang}.png",
+      "recipe": [
+        "Launch CyberViewer with CV_E2E_USER_DATA and fit viewport to 1280x710.",
+        "Copy the 5 curated photos from scripts/fixtures/photos/ into the localized media folder, open showcase tabs (7 overflowing tabs with Favorites star and right fade), and keep the thumbnail sidebar open.",
+        "Save raw main-{lang}.png for README and featured banner; stage onto wave-bloom (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Multi-tab dark image viewer displaying the Nordic Lighthouse photograph, folder thumbnail sidebar, editing HUD and overflowing tab strip over wave-bloom."
+      ],
+      "mustSee": [
+        "Real photograph loaded cleanly on canvas and in sidebar thumbnails.",
+        "7 tabs with Favorites star and clipped right edge fade."
+      ],
+      "mustNotSee": [
+        "Procedural placeholder triangle artwork or stray hover highlight."
+      ],
+      "assertions": [
+        "sidebar open with thumbnails",
+        "7+ tabs with tab-fade-right",
+        "no stray hover/focus"
+      ]
+    },
+    "main-light": {
+      "label": {
+        "en": "Main Viewer (Light)",
+        "es": "Principal (Claro)"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "light",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-coast",
+        "taskbar": true,
+        "taskbarTheme": "light"
+      },
+      "seed": "Same multi-tab photography workspace on the warm off-white Light theme",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "main-light-{lang}.png",
+      "recipe": [
+        "Capture the same showcase workspace under appearanceTheme='light'.",
+        "Save raw main-light-{lang}.png (also feeds README featured diagonal split); stage onto landscape-coast (1600x900) with light taskbar."
+      ],
+      "scene": [
+        "Multi-tab image viewer on the Light theme displaying the Nordic Lighthouse photograph, thumbnail sidebar and editing HUD over landscape-coast."
+      ],
+      "mustSee": [
+        "Warm off-white Light chrome with legible controls and real photo thumbnails."
+      ],
+      "mustNotSee": [
+        "Washed-out text or stray hover highlight."
+      ],
+      "assertions": [
+        "data-theme === 'light'",
+        "sidebar open with thumbnails"
+      ]
+    },
+    "main-gray": {
+      "label": {
+        "en": "Main Viewer (Gray)",
+        "es": "Principal (Gris)"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "gray",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-dusk",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Same multi-tab photography workspace on the sober Gray theme",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "main-gray-{lang}.png",
+      "recipe": [
+        "Capture the same showcase workspace under appearanceTheme='gray'.",
+        "Stage onto landscape-dusk (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Multi-tab image viewer on the sober Gray theme displaying the Nordic Lighthouse photograph, thumbnail sidebar and editing HUD over landscape-dusk."
+      ],
+      "mustSee": [
+        "Sober gray chrome keeping the accent crisp on active indicators."
+      ],
+      "mustNotSee": [
+        "Stray hover highlight or placeholder artwork."
+      ],
+      "assertions": [
+        "data-theme === 'gray'",
+        "sidebar open with thumbnails"
+      ]
+    },
+    "home": {
+      "label": {
+        "en": "Home Screen (Dark)",
+        "es": "Inicio (Oscuro)"
+      },
+      "status": "ready",
+      "targets": [
+        "website",
+        "readme"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "wave-cobalt",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Home tab with Open, Paste image and YouTube link actions plus expanded Recent panel showing 5 photo thumbnails from neutral workspace paths",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "home-{lang}.png",
+      "recipe": [
+        "Activate Home tab with sidebar collapsed and Recent panel expanded showing all 5 real-photo thumbnails.",
+        "Ensure media paths sit under neutral _AgentsTemp/cv-samples/CyberGems (never C:\\Users\\<name>\\...).",
+        "Stage onto wave-cobalt (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Home screen on Default dark theme with quick action buttons and Recent list displaying photo thumbnails over wave-cobalt."
+      ],
+      "mustSee": [
+        "Open, Paste image and YouTube link actions plus 5 loaded Recent photo thumbnails."
+      ],
+      "mustNotSee": [
+        "Personal OS username paths in Recent items or stray hover ring."
+      ],
+      "assertions": [
+        "welcome tab active and sidebar closed",
+        "5 recent thumbnails loaded"
+      ]
+    },
+    "home-light": {
+      "label": {
+        "en": "Home Screen (Light)",
+        "es": "Inicio (Claro)"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "light",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-coast",
+        "taskbar": true,
+        "taskbarTheme": "light"
+      },
+      "seed": "Home tab on the Light theme with Open, Paste image and YouTube link actions plus 5 photo thumbnails",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "home-light-{lang}.png",
+      "recipe": [
+        "Capture the same Home scene under appearanceTheme='light'.",
+        "Stage onto landscape-coast (1600x900) with light taskbar."
+      ],
+      "scene": [
+        "Home screen on Light theme with quick action buttons and Recent list displaying photo thumbnails over landscape-coast."
+      ],
+      "mustSee": [
+        "Crisp Light surface with 5 loaded Recent photo thumbnails."
+      ],
+      "mustNotSee": [
+        "Personal OS username paths in Recent items or stray hover ring."
+      ],
+      "assertions": [
+        "data-theme === 'light'",
+        "5 recent thumbnails loaded"
+      ]
+    },
+    "adjust": {
+      "label": {
+        "en": "Live Image Adjustments",
+        "es": "Ajustes de imagen"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-aurora",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Adjustments drawer open over the Nordic Lighthouse photo with Brightness +8, Contrast +14 and Saturation +18 live preview",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "adjust-{lang}.png",
+      "recipe": [
+        "Open #btn-adjust, apply brightness=8, contrast=14, saturation=18 with live preview.",
+        "Stage onto landscape-aurora (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Live color and tone adjustments drawer showing brightness, contrast, saturation and blur sliders over the real photograph on landscape-aurora."
+      ],
+      "mustSee": [
+        "Active live preview filter over real photograph and visible A/B + Apply controls."
+      ],
+      "mustNotSee": [
+        "Placeholder artwork or clipped drawer controls."
+      ],
+      "assertions": [
+        "modal-adjust active",
+        "live preview filter applied"
+      ]
+    },
+    "audio": {
+      "label": {
+        "en": "Audio Player & Equalizer",
+        "es": "Audio y ecualizador"
+      },
+      "status": "ready",
+      "targets": [
+        "website",
+        "readme"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "wave-ribbon",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "18-second stereo WAV chord playing with real-time spectrum bars, waveform seek bar and 10-band equalizer set to Electronic",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "audio-{lang}.png",
+      "recipe": [
+        "Open synthesized 18s WAV track, wait for waveform-ready, enable equalizer with Electronic preset.",
+        "Stage onto wave-ribbon (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Audio playback tab displaying real-time spectrum visualizer, full-track waveform seek bar and active 10-band equalizer over wave-ribbon."
+      ],
+      "mustSee": [
+        "Spectrum bars, loaded waveform and active 10-band equalizer."
+      ],
+      "mustNotSee": [
+        "Empty seek bar or hidden equalizer panel."
+      ],
+      "assertions": [
+        "waveform-ready",
+        "equalizer panel visible and enabled"
+      ]
+    },
+    "video": {
+      "label": {
+        "en": "Video Player",
+        "es": "Reproductor de video"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-dusk",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "8-second pan-zoom MP4 generated from the Aurora Fjord photo playing with visible bottom transport controls",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "video-{lang}.png",
+      "recipe": [
+        "Generate 8s MP4 from 05-aurora.jpg, play it, hover bottom transport bar so controls remain visible.",
+        "Stage onto landscape-dusk (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Local video playback showing the Aurora Fjord frame with visible seek bar, volume, speed and fullscreen controls over landscape-dusk."
+      ],
+      "mustSee": [
+        "Crisp Aurora Fjord video frame distinct from main view and visible transport controls."
+      ],
+      "mustNotSee": [
+        "Black video frame, paused placeholder, or hidden transport bar."
+      ],
+      "assertions": [
+        "video readyState >= 2 and playing"
+      ]
+    },
+    "settings-search": {
+      "label": {
+        "en": "Settings Search",
+        "es": "Búsqueda en ajustes"
+      },
+      "status": "ready",
+      "targets": [
+        "website",
+        "readme"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "landscape-aurora",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Settings modal open with live query ('tab' / 'pestaña') filtering controls grouped across multiple tabs",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "settings-search-{lang}.png",
+      "recipe": [
+        "Open Settings, fill #cfg-search with localized query, assert >= 2 tab groups and result count.",
+        "Stage onto landscape-aurora (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Settings modal showing live search results grouped by tab and section over landscape-aurora."
+      ],
+      "mustSee": [
+        "Active query, localized result count and editable filtered controls across >= 2 tabs."
+      ],
+      "mustNotSee": [
+        "Empty-state message or stray focus ring."
+      ],
+      "assertions": [
+        "config-searching active",
+        ">= 2 tab headings visible"
+      ]
+    },
+    "appearance": {
+      "label": {
+        "en": "Appearance Settings",
+        "es": "Apariencia"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "wave-cobalt",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Settings modal open on the Appearance tab showing CyberViewer, Gray and Light theme cards plus accent color swatches",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --out \"{outDir}\"",
+      "outPattern": "appearance-{lang}.png",
+      "recipe": [
+        "Open Settings -> Appearance tab and assert all 3 theme preview cards are visible.",
+        "Park pointer and blur focus, save appearance-{lang}.png, and stage onto wave-cobalt (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Appearance settings tab displaying the three theme preview cards and accent swatches over wave-cobalt."
+      ],
+      "mustSee": [
+        "CyberViewer, Gray and Light theme cards plus accent swatches."
+      ],
+      "mustNotSee": [
+        "Stray hover highlight or scrolled-past theme cards."
+      ],
+      "assertions": [
+        "3 .theme-card visible in #cfg-theme-group"
+      ]
+    }
+  }
+}

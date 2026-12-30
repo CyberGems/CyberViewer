@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
-// Captures the README screenshot pairs (main, home, settings search, adjust,
-// audio, video) from the real Electron app, in every requested language and
-// the default theme, plus the main and home Light-theme twins.
+// Captures the website/README screenshot sets (main, main-light, main-gray,
+// home, home-light, settings-search, appearance, adjust, audio, video) from
+// the real Electron app in every requested language.
 // Usage: node scripts/capture-readme-shots.mjs [--out <dir>] [--langs en,es] [--views main,home,...]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,27 +13,48 @@ import { _electron as electron } from '@playwright/test';
 const require = createRequire(import.meta.url);
 
 const SUPPORTED_LANGS = ['en', 'es', 'de', 'fr', 'it', 'pt'];
-// The site pairs publish at 1280x710, so capture at that DIP size: the WebP
-// export is then a no-op on 100% machines and a clean downscale on scaled
-// ones, keeping the published aspect stable everywhere.
+// Capture raw windows at 1280x710 DIP; website staging outputs 1600x900.
 const WINDOW = { width: 1280, height: 710 };
-export const WEBSITE_PUBLISH = WINDOW;
+export const WEBSITE_PUBLISH = { width: 1600, height: 900 };
 const THEME = 'cyberviewer';
 const LIGHT_THEME = 'light';
+const GRAY_THEME = 'gray';
+const FIXTURE_PHOTOS_DIR = path.resolve(import.meta.dirname, 'fixtures', 'photos');
+const FIXTURE_PHOTO_FILES = [
+  '01-lighthouse.jpg',
+  '02-prism.jpg',
+  '03-workbench.jpg',
+  '04-studio.jpg',
+  '05-aurora.jpg',
+];
+
+function hasFixturePhotos() {
+  return FIXTURE_PHOTO_FILES.every((file) => fs.existsSync(path.join(FIXTURE_PHOTOS_DIR, file)));
+}
+
+/** Moves the real OS cursor outside the window so stray OS hover cannot paint a tile or button. */
+function moveCursor(point) {
+  if (process.platform !== 'win32') return;
+  execFileSync('powershell.exe', [
+    '-NoProfile',
+    '-Command',
+    `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(${point.x}, ${point.y})`,
+  ]);
+}
 
 // Sample media names follow the capture's language, per the docs rules.
 const NAMES = {
-  en: { images: ['CyberGems-Horizon.png', 'CyberGems-Architecture.png', 'CyberGems-Spectrum.png', 'CyberGems-Orbital.png', 'CyberGems-Workspace.png'], audio: 'CyberGems-Horizon-Mix.wav', video: 'CyberGems-Showcase.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
-  es: { images: ['CyberGems-Horizonte.png', 'CyberGems-Arquitectura.png', 'CyberGems-Espectro.png', 'CyberGems-Orbital.png', 'CyberGems-Estudio.png'], audio: 'CyberGems-Horizonte-Mezcla.wav', video: 'CyberGems-Demostracion.mp4', caption: 'CYBERGEMS · CONCEPTO 01' },
-  de: { images: ['CyberGems-Horizont.png', 'CyberGems-Architektur.png', 'CyberGems-Spektrum.png', 'CyberGems-Orbital.png', 'CyberGems-Studio.png'], audio: 'CyberGems-Horizont-Mix.wav', video: 'CyberGems-Vorfuehrung.mp4', caption: 'CYBERGEMS · KONZEPT 01' },
-  fr: { images: ['CyberGems-Horizon.png', 'CyberGems-Architecture.png', 'CyberGems-Spectre.png', 'CyberGems-Orbital.png', 'CyberGems-Atelier.png'], audio: 'CyberGems-Horizon-Mix.wav', video: 'CyberGems-Demonstration.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
-  it: { images: ['CyberGems-Orizzonte.png', 'CyberGems-Architettura.png', 'CyberGems-Spettro.png', 'CyberGems-Orbitale.png', 'CyberGems-Studio.png'], audio: 'CyberGems-Orizzonte-Mix.wav', video: 'CyberGems-Dimostrazione.mp4', caption: 'CYBERGEMS · CONCETTO 01' },
-  pt: { images: ['CyberGems-Horizonte.png', 'CyberGems-Arquitetura.png', 'CyberGems-Espectro.png', 'CyberGems-Orbital.png', 'CyberGems-Estudio.png'], audio: 'CyberGems-Horizonte-Mix.wav', video: 'CyberGems-Demonstracao.mp4', caption: 'CYBERGEMS · CONCEITO 01' },
+  en: { images: ['Nordic-Lighthouse.jpg', 'Chromatic-Prism.jpg', 'Audio-Workbench.jpg', 'Studio-Desk.jpg', 'Aurora-Fjord.jpg'], audio: 'CyberGems-Horizon-Mix.wav', video: 'Aurora-Fjord-Preview.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
+  es: { images: ['Faro-del-Norte.jpg', 'Prisma-Cromatico.jpg', 'Taller-de-Audio.jpg', 'Estudio-Nocturno.jpg', 'Fiordo-Aurora.jpg'], audio: 'CyberGems-Horizonte-Mezcla.wav', video: 'Fiordo-Aurora-Demo.mp4', caption: 'CYBERGEMS · CONCEPTO 01' },
+  de: { images: ['Nordischer-Leuchtturm.jpg', 'Chromatisches-Prisma.jpg', 'Audio-Werkbank.jpg', 'Studio-Tisch.jpg', 'Aurora-Fjord.jpg'], audio: 'CyberGems-Horizont-Mix.wav', video: 'Aurora-Fjord-Vorschau.mp4', caption: 'CYBERGEMS · KONZEPT 01' },
+  fr: { images: ['Phare-Nordique.jpg', 'Prisme-Chromatique.jpg', 'Atelier-Audio.jpg', 'Bureau-Studio.jpg', 'Fjord-Aurore.jpg'], audio: 'CyberGems-Horizon-Mix.wav', video: 'Fjord-Aurore-Apercu.mp4', caption: 'CYBERGEMS · CONCEPT 01' },
+  it: { images: ['Faro-Nordico.jpg', 'Prisma-Cromatico.jpg', 'Banco-Audio.jpg', 'Scrivania-Studio.jpg', 'Fiordo-Aurora.jpg'], audio: 'CyberGems-Orizzonte-Mix.wav', video: 'Fiordo-Aurora-Anteprima.mp4', caption: 'CYBERGEMS · CONCETTO 01' },
+  pt: { images: ['Farol-Nordico.jpg', 'Prisma-Cromatico.jpg', 'Bancada-Audio.jpg', 'Mesa-Estudio.jpg', 'Fiorde-Aurora.jpg'], audio: 'CyberGems-Horizonte-Mix.wav', video: 'Fiorde-Aurora-Previa.mp4', caption: 'CYBERGEMS · CONCEITO 01' },
 };
 
 const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
 const SETTINGS_SEARCH_QUERY = { en: 'tab', es: 'pestaña', de: 'Tab', fr: 'onglet', it: 'sched', pt: 'aba' };
-const ALL_VIEWS = ['main', 'home', 'settings-search', 'adjust', 'audio', 'video'];
+const ALL_VIEWS = ['main', 'home', 'settings-search', 'appearance', 'adjust', 'audio', 'video'];
 
 function parseArgs(argv) {
   const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null, views: ALL_VIEWS };
@@ -135,8 +156,17 @@ async function capture(page, outDir, filename) {
   console.log(`shot: ${filename} (${Math.round(fs.statSync(target).size / 1024)} KB)`);
 }
 
-// Draws five abstract pieces of sample artwork in the page and writes them to disk.
+// Copies the 5 curated real photographs from scripts/fixtures/photos/ when
+// available, falling back to procedural artwork if the fixtures are absent.
 export async function writeSampleImages(page, dir, lang) {
+  if (hasFixturePhotos()) {
+    return FIXTURE_PHOTO_FILES.map((fixture, index) => {
+      const name = NAMES[lang].images[index];
+      const filePath = path.join(dir, name);
+      fs.copyFileSync(path.join(FIXTURE_PHOTOS_DIR, fixture), filePath);
+      return { path: filePath, name, size: fs.statSync(filePath).size };
+    });
+  }
   const { caption } = NAMES[lang];
   const payloads = await page.evaluate((label) => {
     const W = 1280, H = 760;
@@ -258,7 +288,7 @@ export async function writeSampleImages(page, dir, lang) {
     });
   }, caption);
   return payloads.map((data, index) => {
-    const name = NAMES[lang].images[index];
+    const name = NAMES[lang].images[index].replace(/\.jpg$/i, '.png');
     const filePath = path.join(dir, name);
     fs.writeFileSync(filePath, Buffer.from(data, 'base64'));
     return { path: filePath, name, size: fs.statSync(filePath).size };
@@ -455,6 +485,34 @@ async function captureSettingsSearch(win, outDir, lang, webpOut = null) {
   await win.waitForTimeout(200);
 }
 
+async function captureAppearance(win, outDir, lang, webpOut = null) {
+  await win.locator('#btn-config').click();
+  await win.waitForFunction(() => document.getElementById('modal-config')?.classList.contains('active'));
+  await win.locator('#modal-config [data-config-tab="appearance"]').click();
+  await win.waitForFunction(() => {
+    const group = document.getElementById('cfg-theme-group');
+    const cards = group ? group.querySelectorAll('.theme-card').length : 0;
+    return cards >= 3;
+  });
+  await assertScene(win, (expected) => {
+    if (window.CVI18n?.language?.() !== expected.lang) return { ok: false, why: `language is ${window.CVI18n?.language?.()}` };
+    if (document.documentElement.getAttribute('data-theme') !== expected.theme) return { ok: false, why: 'theme is not the default' };
+    const cards = document.querySelectorAll('#cfg-theme-group .theme-card').length;
+    if (cards < 3) return { ok: false, why: `expected 3 theme cards, got ${cards}` };
+    return { ok: true };
+  }, 'appearance scene', { lang, theme: THEME });
+  await win.mouse.move(4, 4);
+  await win.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await win.waitForTimeout(300);
+  await capture(win, outDir, `appearance-${lang}.png`);
+  if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'appearance', lang);
+  await win.locator('#modal-config .modal-close-btn').click();
+  await win.waitForFunction(() => !document.getElementById('modal-config')?.classList.contains('active'));
+  await win.waitForTimeout(200);
+}
+
 /**
  * Seeds the Home tab and its Recent panel with the sample media. The README
  * `--views home` captures and the wiki Home scene share this state so both
@@ -553,11 +611,16 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
   const selected = new Set(views);
   const ffmpeg = resolveFfmpeg();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberviewer-readme-'));
-  // The sidebar header shows the folder name, so give the media folder the
-  // localized name the README captures expect.
-  const mediaDir = path.join(dataDir, FOLDERS[lang]);
+  // Use a neutral workspace folder when running locally so Home Recent paths
+  // never expose a personal Windows username.
+  const suiteTempRoot = path.resolve(import.meta.dirname, '..', '..', '_AgentsTemp');
+  const neutralRoot = fs.existsSync(suiteTempRoot)
+    ? fs.mkdtempSync(path.join(suiteTempRoot, 'cv-samples-'))
+    : null;
+  const mediaDir = path.join(neutralRoot || dataDir, FOLDERS[lang]);
   fs.mkdirSync(mediaDir, { recursive: true });
   let win;
+  let savedCursor = null;
   try {
     fs.writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({
       window: { ...WINDOW, maximized: false },
@@ -570,9 +633,18 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
     const env = { ...process.env, CV_E2E_USER_DATA: dataDir };
     delete env.ELECTRON_RUN_AS_NODE;
     app = await electron.launch({ args: [path.resolve(import.meta.dirname, '..')], env });
+    if (process.platform === 'win32') {
+      savedCursor = await app.evaluate(({ screen }) => screen.getCursorScreenPoint()).catch(() => null);
+      moveCursor({ x: 0, y: 0 });
+    }
     win = await waitForMainPage(app);
     await win.waitForLoadState('domcontentloaded');
     await win.waitForFunction(() => !!(window.CVWorkspace && window.CVWorkspace.ready));
+    // Soften the decorative 40px canvas grid slightly in dark/gray captures so
+    // downscaling + WebP encoding does not exaggerate it beyond real-monitor visibility.
+    if (theme !== LIGHT_THEME) {
+      await win.addStyleTag({ content: '#viewer-wrap::before { opacity: 0.65; }' });
+    }
     // The display may be smaller than the capture size, so force the viewport
     // once the startup bounds settle.
     await fitViewport(app, win, WINDOW);
@@ -604,13 +676,19 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
         if (!list.classList.contains('tab-fade-right')) return { ok: false, why: 'the clipped right edge is not faded' };
         return { ok: true };
       }, 'main viewer scene');
-      const mainView = theme === LIGHT_THEME ? 'main-light' : 'main';
+      await win.mouse.move(4, 4);
+      await win.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+      await win.waitForTimeout(250);
+      const mainView = theme === LIGHT_THEME ? 'main-light' : theme === GRAY_THEME ? 'main-gray' : 'main';
       await capture(win, outDir, `${mainView}-${lang}.png`);
       if (webpOut) await exportWebsiteWebp(outDir, webpOut, mainView, lang);
     }
     await win.evaluate(() => { if (state.sidebarOpen) document.getElementById('sidebar-handle').click(); });
     await win.waitForFunction(() => state.sidebarOpen === false);
 
+    if (theme === GRAY_THEME) return;
     if (selected.has('home')) await captureHome(win, outDir, lang, theme, webpOut, images);
 
     // The light run only publishes the main and Home twins; the media views are dark.
@@ -619,6 +697,9 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
 
     // Settings search across every tab with grouped results.
     if (selected.has('settings-search')) await captureSettingsSearch(win, outDir, lang, webpOut);
+
+    // Appearance settings tab with all 3 theme cards and accent swatches.
+    if (selected.has('appearance')) await captureAppearance(win, outDir, lang, webpOut);
 
     if (selected.has('adjust')) {
       // Adjustments panel with a live preview.
@@ -681,9 +762,9 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
     }
 
     if (selected.has('video')) {
-      // Video player.
+      // Video player using the Aurora Fjord photo so it stays distinct from main.
       const videoPath = path.join(mediaDir, NAMES[lang].video);
-      const videoSize = writeSampleVideo(ffmpeg, images[0].path, videoPath);
+      const videoSize = writeSampleVideo(ffmpeg, images[4].path, videoPath);
       await win.evaluate(async (item) => { await window.CVWorkspace.openFiles([item]); }, { path: videoPath, name: NAMES[lang].video, size: videoSize });
       await waitIdle(win);
       await win.waitForFunction(() => window.CVVideo?.element?.readyState >= 2, null, { timeout: 30000 });
@@ -701,10 +782,19 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
       if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'video', lang);
     }
   } finally {
+    if (savedCursor) {
+      try { moveCursor(savedCursor); } catch { /* ignore */ }
+    }
     if (app) await app.close().catch(() => {});
     for (let attempt = 0; attempt < 6; attempt++) {
       try { fs.rmSync(dataDir, { recursive: true, force: true }); break; }
       catch { await new Promise((resolve) => setTimeout(resolve, 500)); }
+    }
+    if (neutralRoot) {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try { fs.rmSync(neutralRoot, { recursive: true, force: true }); break; }
+        catch { await new Promise((resolve) => setTimeout(resolve, 500)); }
+      }
     }
   }
 }
@@ -716,14 +806,14 @@ async function main() {
   const webpOut = opts.webp ? path.resolve(process.cwd(), opts.webp) : null;
   for (const lang of opts.langs) {
     console.log(`Capturing ${lang}...`);
-    for (const theme of [THEME, LIGHT_THEME]) {
+    for (const theme of [THEME, LIGHT_THEME, GRAY_THEME]) {
       await captureLanguage(null, outDir, lang, theme, webpOut, opts.views);
     }
   }
   console.log(`Captured ${opts.langs.length} language(s) -> ${outDir}`);
 }
 
-const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isDirectRun = process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href;
 if (isDirectRun) {
   main().catch((err) => {
     console.error(err);
