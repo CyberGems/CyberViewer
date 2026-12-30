@@ -55,6 +55,13 @@ const NAMES = {
 const FOLDERS = { en: 'CyberGems', es: 'CyberGems', de: 'CyberGems', fr: 'CyberGems', it: 'CyberGems', pt: 'CyberGems' };
 const SETTINGS_SEARCH_QUERY = { en: 'tab', es: 'pestaña', de: 'Tab', fr: 'onglet', it: 'sched', pt: 'aba' };
 const ALL_VIEWS = ['main', 'home', 'settings-search', 'appearance', 'adjust', 'audio', 'video'];
+const OPTIONAL_VIEWS = ['youtube'];
+const KNOWN_VIEWS = [...ALL_VIEWS, ...OPTIONAL_VIEWS];
+const YOUTUBE_CANDIDATES = [
+  { url: 'https://www.youtube.com/watch?v=LXb3EKWsInQ&t=45', start: 45 },
+  { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=12', start: 12 },
+  { url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE&t=12', start: 12 },
+];
 
 function parseArgs(argv) {
   const opts = { out: 'test-results/readme-shots', langs: ['en', 'es'], webp: null, views: ALL_VIEWS };
@@ -65,8 +72,8 @@ function parseArgs(argv) {
     else if (arg === '--langs' && argv[i + 1]) {
       opts.langs = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => SUPPORTED_LANGS.includes(s));
     } else if (arg === '--views' && argv[i + 1]) {
-      const views = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => ALL_VIEWS.includes(s));
-      if (!views.length) throw new Error(`No valid views. Supported: ${ALL_VIEWS.join(', ')}`);
+      const views = argv[++i].split(',').map((s) => s.trim().toLowerCase()).filter((s) => KNOWN_VIEWS.includes(s));
+      if (!views.length) throw new Error(`No valid views. Supported: ${KNOWN_VIEWS.join(', ')}`);
       opts.views = views;
     }
   }
@@ -781,6 +788,10 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
       await capture(win, outDir, `video-${lang}.png`);
       if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'video', lang);
     }
+
+    if (selected.has('youtube')) {
+      await captureYouTube(app, win, outDir, lang, webpOut);
+    }
   } finally {
     if (savedCursor) {
       try { moveCursor(savedCursor); } catch { /* ignore */ }
@@ -799,14 +810,149 @@ async function captureLanguage(app, outDir, lang, theme = THEME, webpOut = null,
   }
 }
 
+async function captureYouTube(app, win, outDir, lang, webpOut = null) {
+  const BOT_WALL_RE = /no eres un bot|Sign in to confirm|confirm you.?re not a bot/i;
+  const checkBotWall = async () => {
+    const hostStatus = await win.evaluate(() => document.getElementById('youtube-status')?.textContent || '').catch(() => '');
+    if (BOT_WALL_RE.test(hostStatus)) {
+      throw new Error(`YOUTUBE_BOT_WALL: ${hostStatus.trim()}`);
+    }
+    const frameTexts = await app.evaluate(({ webContents }) => {
+      const child = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/assets/youtube-player.html'));
+      if (!child) return [];
+      return Promise.all(
+        child.mainFrame.frames.map((f) => f.executeJavaScript('document.body ? document.body.innerText.slice(0, 1200) : ""').catch(() => '')),
+      );
+    }).catch(() => []);
+    for (const text of frameTexts) {
+      if (BOT_WALL_RE.test(text)) {
+        throw new Error(`YOUTUBE_BOT_WALL: YouTube presented a sign-in or bot verification wall.`);
+      }
+    }
+  };
+
+  const loadAndPlay = async (url, startSeconds) => {
+    await win.evaluate((targetUrl) => {
+      window.CVYouTube.openDialog();
+      const input = document.getElementById('youtube-url');
+      input.value = targetUrl;
+      document.getElementById('youtube-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    }, url);
+    await win.waitForFunction(() => !document.getElementById('youtube-panel')?.hidden, null, { timeout: 15000 });
+    await win.waitForFunction(() => Boolean(window.CVYouTube?.info?.videoId), null, { timeout: 30000 });
+    await checkBotWall();
+    await win.evaluate(() => window.CVYouTube.command('mute'));
+    await win.waitForFunction(() => Boolean(window.CVYouTube?.info?.muted), null, { timeout: 10000 }).catch(() => {});
+    await win.evaluate(() => window.CVYouTube.command('toggle'));
+
+    const playDeadline = Date.now() + 25000;
+    let clickedOfficialPlay = false;
+    while (Date.now() < playDeadline) {
+      await checkBotWall();
+      const info = await win.evaluate(() => window.CVYouTube?.info || {});
+      if (info.error && typeof info.error === 'number') {
+        throw new Error(`YOUTUBE_EMBED_ERROR: ${info.error}`);
+      }
+      if (info.state === 1 && info.time > startSeconds + 0.8) return info;
+      if (!clickedOfficialPlay && info.state !== 1) {
+        const statusText = await win.evaluate(() => document.getElementById('youtube-status')?.textContent || '').catch(() => '');
+        if (/pulsa|press|autoplay|play/i.test(statusText) || info.state === 5 || info.state === 2) {
+          clickedOfficialPlay = true;
+          await app.evaluate(({ BrowserWindow, webContents }) => {
+            const mainWin = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
+            const child = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/assets/youtube-player.html'));
+            if (!mainWin || !child) return false;
+            mainWin.show();
+            mainWin.focus();
+            child.focus();
+            const frame = child.mainFrame.frames.find((f) => /^https:\/\/www\.youtube(?:-nocookie)?\.com\//.test(f.url));
+            if (!frame) return false;
+            return frame.executeJavaScript(
+              '(() => { const btn = document.querySelector(".ytp-large-play-button, .ytp-play-button, .ytmCuedOverlayPlayButton"); if (btn) { btn.click(); return true; } return false; })()',
+              true,
+            ).catch(() => false);
+          }).catch(() => {});
+        }
+      }
+      await win.waitForTimeout(400);
+    }
+    throw new Error('YOUTUBE_PLAY_TIMEOUT: Video did not reach active playback in time.');
+  };
+
+  let info = null;
+  let lastError = null;
+  for (let i = 0; i < YOUTUBE_CANDIDATES.length; i += 1) {
+    const candidate = YOUTUBE_CANDIDATES[i];
+    try {
+      info = await loadAndPlay(candidate.url, candidate.start);
+      break;
+    } catch (err) {
+      if (String(err.message || err).startsWith('YOUTUBE_BOT_WALL')) throw err;
+      lastError = err;
+      console.warn(`YouTube candidate ${i + 1} (${candidate.url}) failed (${err.message}); trying next...`);
+      await win.evaluate(() => {
+        const ws = window.CVWorkspace;
+        if (ws?.model?.activeId) ws.closeTabs([ws.model.activeId], { discard: true, remember: false });
+      }).catch(() => {});
+      await win.waitForTimeout(300);
+    }
+  }
+  if (!info) throw lastError || new Error('All YouTube sample candidates failed.');
+
+  console.log(`  YouTube playing: id=${info.videoId} state=${info.state} t=${info.time.toFixed(1)}s`);
+  await win.waitForTimeout(1600);
+  await checkBotWall();
+  await win.mouse.move(4, 4);
+  await win.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await win.waitForTimeout(250);
+
+  const hostBuf = await win.screenshot({ scale: 'css' });
+  const childShot = await app.evaluate(async ({ BrowserWindow, webContents }) => {
+    const mainWin = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('CyberViewer.html'));
+    const child = webContents.getAllWebContents().find((w) => w.getURL().endsWith('/assets/youtube-player.html'));
+    if (!mainWin || !child) throw new Error('YouTube WebContentsView not found for capture.');
+    const view = mainWin.contentView.children.find((item) => item.webContents === child);
+    if (!view || !view.getVisible()) throw new Error('YouTube WebContentsView is not visible.');
+    await child.executeJavaScript('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const bounds = view.getBounds();
+    const img = await child.capturePage();
+    return { bounds, pngBase64: img.toPNG().toString('base64') };
+  });
+
+  const sharp = (await import('sharp')).default;
+  const targetW = Math.max(1, Math.round(childShot.bounds.width));
+  const targetH = Math.max(1, Math.round(childShot.bounds.height));
+  const childPng = await sharp(Buffer.from(childShot.pngBase64, 'base64'))
+    .resize(targetW, targetH, { kernel: 'lanczos3' })
+    .png()
+    .toBuffer();
+
+  const outPath = path.join(outDir, `youtube-${lang}.png`);
+  await sharp(hostBuf)
+    .composite([{
+      input: childPng,
+      left: Math.max(0, Math.round(childShot.bounds.x)),
+      top: Math.max(0, Math.round(childShot.bounds.y)),
+    }])
+    .png()
+    .toFile(outPath);
+
+  console.log(`shot: youtube-${lang}.png (${Math.round(fs.statSync(outPath).size / 1024)} KB, view=${Math.round(childShot.bounds.x)},${Math.round(childShot.bounds.y)} ${targetW}x${targetH})`);
+  if (webpOut) await exportWebsiteWebp(outDir, webpOut, 'youtube', lang);
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const outDir = path.resolve(process.cwd(), opts.out);
   fs.mkdirSync(outDir, { recursive: true });
   const webpOut = opts.webp ? path.resolve(process.cwd(), opts.webp) : null;
+  const onlyYouTube = opts.views.length === 1 && opts.views[0] === 'youtube';
+  const themes = onlyYouTube ? [THEME] : [THEME, LIGHT_THEME, GRAY_THEME];
   for (const lang of opts.langs) {
     console.log(`Capturing ${lang}...`);
-    for (const theme of [THEME, LIGHT_THEME, GRAY_THEME]) {
+    for (const theme of themes) {
       await captureLanguage(null, outDir, lang, theme, webpOut, opts.views);
     }
   }
