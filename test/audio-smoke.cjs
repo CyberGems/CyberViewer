@@ -737,8 +737,9 @@ app.whenReady().then(async () => {
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await waitFor(() => evaluate('return matchMedia("(prefers-reduced-motion: reduce)").matches;'), 'reduced motion');
     await delay(100);
-    const reduced = await evaluate("return $('audio-canvas').toDataURL();"); await delay(150);
-    assert.equal(await evaluate("return $('audio-canvas').toDataURL();"), reduced, 'Reduced motion keeps the visualization static');
+    const reduced = await evaluate("return {hidden:$('audio-canvas').hidden,data:$('audio-canvas').toDataURL()};"); await delay(150);
+    assert.equal(reduced.hidden, true, 'Reduced motion hides the visualization');
+    assert.equal(await evaluate("return $('audio-canvas').toDataURL();"), reduced.data, 'Reduced motion keeps the hidden visualization static');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     win.webContents.debugger.detach();
     await delay(100);

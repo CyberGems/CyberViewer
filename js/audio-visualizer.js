@@ -9,12 +9,19 @@ window.CVAudioVisuals = (() => {
   const ctx = canvas.getContext('2d', { alpha: false });
   const select = document.getElementById('audio-visualizer');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const styles = new Set(['spectrum', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
-    'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off']);
+  const math = window.CVAudioVisualMath;
+  // Every style the picker can reach, in menu order. 'off' stays last so the
+  // cycle can step through the visual styles and land on it predictably. The
+  // Set derives from the order so the picker, cycling and validation cannot
+  // drift apart.
+  const order = ['spectrum', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
+    'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off'];
+  const styles = new Set(order);
   const bands = new Float32Array(64);
   const peaks = new Float32Array(64);
   const matrix = new window.CVMatrixEnvelope();
   let matrixFrequencies = null;
+  let bandRanges = null;
   // RMS per slice plus its held peak; both accumulate only while playing, so a
   // paused canvas keeps the exact envelope it froze at.
   const slices = new Float32Array(64);
@@ -55,6 +62,7 @@ window.CVAudioVisuals = (() => {
   // Style-name flash shown after stepping with the arrows or the keyboard. It
   // is a DOM layer over the canvas, so painting stays free of UI state.
   const flash = document.getElementById('audio-visual-flash');
+  const liveRegion = document.getElementById('audio-visual-live');
   let flashTimer = 0;
   const flashMs = 1150;
   // One envelope column every 1/24 s keeps the scroll time-accurate even when
@@ -83,6 +91,7 @@ window.CVAudioVisuals = (() => {
     matrixFrequencies = new Float32Array(analyser.frequencyBinCount);
     waveform = new Uint8Array(analyser.fftSize);
     waveform.fill(128);
+    bandRanges = math.bandRanges(analyser.context.sampleRate, analyser.fftSize, bands.length);
   }
 
   function color(hue, alpha = 1, lightness = 64) {
@@ -161,6 +170,7 @@ window.CVAudioVisuals = (() => {
   function resize() {
     if (!image || document.hidden) return;
     if (mode === 'off') { canvas.width = 1; canvas.height = 1; return; }
+    if (reducedMotion.matches) return;
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const scale = Math.min(window.devicePixelRatio || 1, 1.25, 1440 / rect.width, 810 / rect.height);
@@ -244,8 +254,7 @@ window.CVAudioVisuals = (() => {
     }
     let sum = 0, low = 0, top = 0;
     for (let i = 0; i < bands.length; i++) {
-      const start = Math.max(1, Math.floor(Math.pow(440, i / bands.length)));
-      const end = Math.min(511, Math.max(start + 1, Math.floor(Math.pow(440, (i + 1) / bands.length))));
+      const start = bandRanges[i * 2], end = bandRanges[i * 2 + 1];
       let value = 0;
       for (let j = start; j < end; j++) value = Math.max(value, frequencies[j] / 255);
       const smooth = 1 - Math.exp(-delta / (value > bands[i] ? .045 : .18));
@@ -288,18 +297,21 @@ window.CVAudioVisuals = (() => {
     ctx.fillStyle = color(palette.hue, .08 + bass * level * .4);
     ctx.fillRect(w * inset, baseline + 3, span, unit * .005);
     for (let i = 0; i < bands.length; i++) {
-      const value = bands[i] * level, bar = unit * .005 + Math.pow(value, .65) * maxBar;
+      const value = bands[i] * level, bar = math.spectrumHeight(value, unit, maxBar);
       const x = (w - span) / 2 + i * step + sway, width = Math.max(2, step * .64);
       ctx.fillStyle = barGradient; ctx.fillRect(x, baseline - bar, width, bar);
       // A bounded reflection and two crisp facets give depth without blurs.
       ctx.globalAlpha = .15; ctx.fillRect(x, baseline + 5, width, Math.min(bar * .12, h * .02)); ctx.globalAlpha = 1;
       ctx.fillStyle = color(palette.hue, .2 + value * .45, 92);
       ctx.fillRect(x, baseline - bar, Math.max(1, width * .12), bar);
-      // Caps flare up while a band is still touching its recent peak.
+      // Caps flare up while a band is still touching its recent peak. The cap
+      // uses the same height curve as the bar, so at rest it stays just above
+      // the bar top instead of sinking inside taller bars.
       const hot = 1 - Math.min(1, (peaks[i] - bands[i]) * 4);
       ctx.fillStyle = palette.white;
       ctx.globalAlpha = .2 + level * .5 + hot * .3;
-      ctx.fillRect(x, baseline - unit * .006 - peaks[i] * level * maxBar - 4, width, 2);
+      const peak = Math.min(1, peaks[i] * level);
+      ctx.fillRect(x, baseline - math.spectrumHeight(peak, unit, maxBar) - 4, width, 2);
       ctx.globalAlpha = 1;
       // Crosscuts in the field colour make these feel like stacked cells.
       ctx.fillStyle = palette.cutout;
@@ -761,13 +773,16 @@ window.CVAudioVisuals = (() => {
     ctx.globalAlpha = 1;
   }
 
-  // A brief style name over the composition, so stepping with the arrows or V
-  // confirms itself without looking at the menu. It lives in its own DOM layer
-  // instead of the canvas: the canvas stays a pure function of the audio state,
-  // so the "paused means a frozen frame" invariant is untouched, and the label
-  // can still fade while paused.
+  // A brief style name over the composition, so stepping with the arrows, V or
+  // the picker confirms itself without looking at the menu. It lives in its own
+  // DOM layer instead of the canvas: the canvas stays a pure function of the
+  // audio state, so the "paused means a frozen frame" invariant is untouched,
+  // and the label can still fade while paused. The same name goes to the
+  // screen-reader status region.
   function flashName(next) {
-    flash.textContent = text(next === 'off' ? 'audio_effects_off' : 'audio_' + next);
+    const label = text(next === 'off' ? 'audio_effects_off' : 'audio_' + next);
+    flash.textContent = label;
+    if (liveRegion) liveRegion.textContent = label;
     flash.classList.remove('is-visible');
     // Restart the CSS animation on every step, even when it is already showing.
     void flash.offsetWidth;
@@ -809,7 +824,9 @@ window.CVAudioVisuals = (() => {
     localize();
     if (!visible()) {
       stopFrames(); level = 0;
-      if (!document.hidden) { resize(); paint(); }
+      // Reduced motion hides the canvas instead of painting an empty rest
+      // frame; once the preference clears, updateMode resizes and resumes.
+      if (!document.hidden && !reducedMotion.matches) { resize(); paint(); }
       return;
     }
     if (!palette) resize();
@@ -819,7 +836,7 @@ window.CVAudioVisuals = (() => {
   }
 
   function localize() {
-    select.value = mode; canvas.hidden = mode === 'off';
+    select.value = mode; canvas.hidden = mode === 'off' || reducedMotion.matches;
     select.setAttribute('aria-label', text('audio_visualizer'));
     const key = mode === 'off' ? 'audio_effects_off' : reducedMotion.matches ? 'audio_motion_reduced'
       : media?.paused || media?.ended ? 'audio_paused' : `audio_${mode}`;
@@ -905,10 +922,6 @@ window.CVAudioVisuals = (() => {
     catch (error) { console.error('Audio visualization failed:', error); }
     resize(); refresh();
   }
-  // Every style the picker can reach, in menu order. 'off' stays last so the
-  // cycle can step through the visual styles and land on it predictably.
-  const order = ['spectrum', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
-    'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off'];
 
   // Single entry point for arrows and keyboard: they all drive the real select,
   // so the value, the styled label, persistence and the change handler stay in
@@ -920,9 +933,9 @@ window.CVAudioVisuals = (() => {
     const next = order[(from + step + order.length) % order.length];
     if (next === mode) return;
     select.value = next;
+    // The change handler names the style, so arrows, keyboard and the picker
+    // share one announcement path.
     select.dispatchEvent(new Event('change', { bubbles: true }));
-    // Name the style that was just selected, so stepping is self-evident.
-    flashName(next);
   }
 
   // Arrows flanking the styled picker, so one click steps a style instead of
@@ -980,6 +993,7 @@ window.CVAudioVisuals = (() => {
     select.addEventListener('change', () => {
       mode = styles.has(select.value) ? select.value : 'off';
       try { localStorage.setItem('cv_audio_visualizer', mode); } catch (_) { /* optional */ }
+      flashName(mode);
       void updateMode();
     });
     buildPicker();

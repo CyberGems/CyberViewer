@@ -116,7 +116,8 @@ window.CVAudioEngine = (() => {
     limiter.attack.value = .003;
     limiter.release.value = .18;
     analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
+    // 2048 points give 23 Hz bins at 48 kHz, enough to separate the low bands.
+    analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = .65;
     source.connect(preamp);
     let previous = preamp;

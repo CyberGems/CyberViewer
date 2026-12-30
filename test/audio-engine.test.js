@@ -86,6 +86,7 @@ describe('audio equalizer engine', () => {
     const [preamp] = context.gains;
     const [limiter] = context.compressors;
     const [analyser] = context.analysers;
+    assert.equal(analyser.fftSize, 2048);
     assert.equal(media.connections[0], preamp);
     assert.equal(preamp.connections[0], context.filters[0]);
     context.filters.forEach((filter, index) => {
