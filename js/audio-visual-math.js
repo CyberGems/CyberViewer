@@ -38,6 +38,42 @@
     return unit * .005 + Math.pow(clamped, .65) * maxBar;
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = { bandRanges, spectrumHeight };
-  else root.CVAudioVisualMath = { bandRanges, spectrumHeight };
+  function hslToRgb(hue, saturation, lightness) {
+    const s = saturation / 100, l = lightness / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const h = ((hue % 360) + 360) % 360;
+    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+
+  // 256-entry RGBA lookup for the spectrogram waterfall, packed as little-endian
+  // 32-bit pixels ready for ImageData. Silence stays transparent so the themed
+  // backdrop shows through; light themes ramp into darkened ink instead of
+  // washing out, and gray themes keep the ramp monochrome.
+  function spectrogramLut(palette) {
+    const hue = Number.isFinite(palette?.hue) ? palette.hue : 195;
+    const saturation = palette?.gray ? 0 : 88;
+    const light = palette?.light === true;
+    const lut = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      const [r, g, b] = light
+        ? hslToRgb(hue + t * 18, saturation, 68 - t * 42)
+        : hslToRgb(hue + t * 28, saturation, 16 + t * 60);
+      const alpha = Math.round(Math.min(1, t * (light ? 1.5 : 1.35)) * 255);
+      lut[i] = (alpha << 24) | (b << 16) | (g << 8) | r;
+    }
+    return lut;
+  }
+
+  if (typeof module === 'object' && module.exports) module.exports = { bandRanges, spectrumHeight, spectrogramLut };
+  else root.CVAudioVisualMath = { bandRanges, spectrumHeight, spectrogramLut };
 })(typeof window !== 'undefined' ? window : globalThis);

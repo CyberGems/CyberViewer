@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { bandRanges, spectrumHeight } = require('../js/audio-visual-math');
+const { bandRanges, spectrumHeight, spectrogramLut } = require('../js/audio-visual-math');
 
 const duplicates = ranges => {
   let count = 0;
@@ -59,4 +59,27 @@ test('spectrum bars and caps share one height scale', () => {
   assert.equal(spectrumHeight(NaN, unit, maxBar), spectrumHeight(0, unit, maxBar));
   assert.ok(spectrumHeight(.5, unit, maxBar) > unit * .005 + .5 * maxBar,
     'the shared curve lifts mid bands above a linear cap');
+});
+
+test('spectrogram color table follows the theme palette', () => {
+  const dark = spectrogramLut({ hue: 195, gray: false, light: false });
+  const light = spectrogramLut({ hue: 195, gray: false, light: true });
+  const gray = spectrogramLut({ hue: 195, gray: true, light: false });
+  assert.equal(dark.length, 256);
+  const channel = (lut, index, shift) => (lut[index] >>> shift) & 255;
+  const brightness = (lut, index) => (channel(lut, index, 0) + channel(lut, index, 8) + channel(lut, index, 16)) / 3;
+  assert.equal(channel(dark, 0, 24), 0, 'silence stays transparent');
+  assert.equal(channel(light, 0, 24), 0, 'silence stays transparent in the light theme');
+  assert.equal(channel(gray, 0, 24), 0, 'silence stays transparent in the gray theme');
+  for (let i = 1; i < 256; i += 17) {
+    assert.ok(channel(dark, i, 24) >= channel(dark, i - 1, 24), 'dark alpha stays monotonic');
+    assert.ok(channel(light, i, 24) >= channel(light, i - 1, 24), 'light alpha stays monotonic');
+  }
+  assert.ok(channel(dark, 255, 24) > 200);
+  for (let i = 0; i < 256; i += 15) {
+    assert.equal(channel(gray, i, 0), channel(gray, i, 8), 'gray keeps R = G');
+    assert.equal(channel(gray, i, 8), channel(gray, i, 16), 'gray keeps G = B');
+  }
+  assert.ok(brightness(light, 255) < brightness(light, 80), 'light peaks use darker ink');
+  assert.ok(brightness(dark, 255) > brightness(dark, 80), 'dark peaks get brighter');
 });

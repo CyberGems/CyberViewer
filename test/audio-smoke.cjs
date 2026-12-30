@@ -12,12 +12,13 @@ if (!process.versions.electron) {
   for (const name of formatSamples) fs.copyFileSync(path.join(__dirname, 'fixtures', 'audio', name), path.join(dataDir, sampleName(name)));
   const env = { ...process.env, CV_AUDIO_TEST_DIR: dataDir };
   delete env.ELECTRON_RUN_AS_NODE;
-  // Each phase decodes seven formats, animates eleven styles through both
+  // Each phase decodes seven formats, animates twelve styles through both
   // audible and silenced samples and reads the full-track waveform. A
   // software-rendered machine needs several minutes; this only catches hangs.
   for (const phase of ['initial', 'restore']) {
     const result = require('node:child_process').spawnSync(require('electron'), [__filename], {
-      env: { ...env, CV_AUDIO_TEST_PHASE: phase }, windowsHide: true, encoding: 'utf8', timeout: 240000
+      env: { ...env, CV_AUDIO_TEST_PHASE: phase }, windowsHide: true, encoding: 'utf8',
+      timeout: phase === 'initial' ? 270000 : 210000
     });
     console.log(result.stdout || '');
     if (result.stderr) console.error(result.stderr);
@@ -440,7 +441,7 @@ app.whenReady().then(async () => {
     await evaluate('window.CVVideo.element.currentTime=.5;');
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'visualizer playback rewind');
     const renderStats = {}, reactivity = {};
-    for (const mode of ['spectrum', 'waveform', 'envelope', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
+    for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
       await evaluate(`const e=window.CVVideo.element;
         if(e.ended || e.currentTime>8){ e.currentTime=.5;
           await new Promise(resolve=>{ if(!e.seeking) return resolve(); e.addEventListener('seeked',resolve,{once:true}); });
@@ -462,7 +463,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(dataDir, mode + '.png'), (await win.webContents.capturePage()).toPNG());
       assert.equal(await evaluate("return $('audio-canvas').width<=1440 && $('audio-canvas').height<=810;"), true);
       renderStats[mode] = await evaluate('return window.__paintTimes.reduce((a,b)=>a+b,0)/Math.max(1,window.__paintTimes.length);');
-      if (['spectrum', 'terrain', 'grid'].includes(mode)) {
+      if (['spectrum', 'spectrogram', 'terrain', 'grid'].includes(mode)) {
         const layout = await evaluate('return window.__visualLayout();');
         console.log(`VISUAL_LAYOUT ${mode} ${JSON.stringify(layout)}`);
         if (mode === 'grid') {
@@ -470,6 +471,11 @@ app.whenReady().then(async () => {
           // Matrix used to lift this fixture almost to the top on every beat.
           assert.ok(layout.top > layout.height * .18 && layout.top < layout.height * .65,
             'Matrix leaves headroom while retaining visible columns: ' + JSON.stringify(layout));
+        } else if (mode === 'spectrogram') {
+          // High bands are silent in this fixture, so the lit rows start lower
+          // than the spectrum bars but still stay above the caption.
+          assert.ok(layout.top >= 0 && layout.top < layout.startY,
+            'Spectrogram draws inside the caption-safe area: ' + JSON.stringify(layout));
         } else {
           const topLimit = mode === 'spectrum' ? .18 : .17;
           // 2 px of slack: the runner's smaller work area changes the canvas
@@ -508,8 +514,8 @@ app.whenReady().then(async () => {
       console.log(`AUDIO_REACTIVITY ${mode} ${JSON.stringify(reactivity[mode])}`);
       assert.ok(audible.mean > silent.mean * 1.05 && audible.lit > silent.lit * 1.12 && audible.variance > silent.variance * 1.2,
         mode + ' changes materially when the analyser is silenced: ' + JSON.stringify({ audible, silent }));
-      if (['spectrum', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix'].includes(mode)) {
-        const label = { spectrum: 'Spectrum', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix' }[mode];
+      if (['spectrum', 'spectrogram', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix'].includes(mode)) {
+        const label = { spectrum: 'Spectrum', spectrogram: 'Spectrogram', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix' }[mode];
         for (const theme of ['cyberviewer', 'gray', 'light']) {
           await evaluate(`applyAppearanceTheme('${theme}','#00d4ff');`);
           await delay(100);
@@ -520,6 +526,24 @@ app.whenReady().then(async () => {
       }
     }
     console.log('Mean drawing time (ms, software-rendered test): ' + JSON.stringify(renderStats));
+    // Spectrogram must keep the 30 fps cadence in the gray and light themes.
+    await evaluate(`const e=window.CVVideo.element;
+      if(e.ended || e.currentTime>6){ e.pause(); e.currentTime=.5;
+        await new Promise(r=>{ if(!e.seeking) return r(); e.addEventListener('seeked',r,{once:true}); }); }
+      if(e.paused) await window.CVVideo.toggle();`);
+    for (const theme of ['gray', 'light']) {
+      await evaluate(`applyAppearanceTheme('${theme}','#00d4ff'); window.__paintTimes=[]; $('audio-visualizer').value='spectrogram'; $('audio-visualizer').dispatchEvent(new Event('change'));`);
+      await delay(350);
+      const base = await evaluate('return {reads:window.__analysisReads,time:performance.now()};');
+      await delay(1200);
+      const themeFps = await evaluate(`return (window.__analysisReads-${base.reads})*1000/(performance.now()-${base.time});`);
+      const paintMs = await evaluate('return window.__paintTimes.length ? window.__paintTimes.reduce((a,b)=>a+b,0)/window.__paintTimes.length : 0;');
+      assert.ok(themeFps > 10 && themeFps <= 32, 'Spectrogram keeps the 30 fps cap in the ' + theme + ' theme: ' + themeFps);
+      assert.ok(paintMs < 33, 'Spectrogram paint stays inside the 30 fps frame budget in the ' + theme + ' theme: ' + paintMs);
+      fs.writeFileSync(path.join(dataDir, `spectrogram-${theme}-30fps.png`), (await win.webContents.capturePage()).toPNG());
+      console.log(`SPECTROGRAM_PERF ${theme} fps=${themeFps.toFixed(1)} paintMs=${paintMs.toFixed(2)}`);
+    }
+    await evaluate("applyAppearanceTheme('cyberviewer','#00d4ff');");
     await evaluate(`const e=window.CVVideo.element;
       e.pause(); e.currentTime=.4;
       await new Promise(resolve=>{ if(!e.seeking) return resolve(); e.addEventListener('seeked',resolve,{once:true}); });
@@ -1210,4 +1234,4 @@ app.whenReady().then(async () => {
   }
   app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });
-setTimeout(() => { console.error('Audio smoke timeout'); app.exit(2); }, 180000);
+setTimeout(() => { console.error('Audio smoke timeout'); app.exit(2); }, restoring ? 180000 : 240000);
