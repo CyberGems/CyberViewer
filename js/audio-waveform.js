@@ -183,14 +183,19 @@ window.CVAudioWaveform = (() => {
         const offline = new OfflineAudioContext(1, 1, 8000);
         const decoded = await offline.decodeAudioData(job.bytes.buffer);
         if (job.token !== segmentToken) return;
-        const pcm = decoded.getChannelData(0);
+        // Use the loudest channel so a right-only peak or anti-phase stereo is
+        // not lost; the background analysis keeps the same maximum.
+        const channelCount = Math.max(1, decoded.numberOfChannels || 1);
+        const channels = Array.from({ length: channelCount }, (_, channel) => decoded.getChannelData(channel));
         const from = Math.max(0, Math.floor(job.start/job.duration*BUCKETS));
         const to = Math.min(BUCKETS, Math.ceil(job.end/job.duration*BUCKETS));
         for (let bucket = from; bucket < to; bucket++) {
-          const a = Math.max(0, Math.floor((bucket*job.duration/BUCKETS-job.start)/(job.end-job.start)*pcm.length));
-          const b = Math.min(pcm.length, Math.ceil(((bucket+1)*job.duration/BUCKETS-job.start)/(job.end-job.start)*pcm.length));
+          const a = Math.max(0, Math.floor((bucket*job.duration/BUCKETS-job.start)/(job.end-job.start)*decoded.length));
+          const b = Math.min(decoded.length, Math.ceil(((bucket+1)*job.duration/BUCKETS-job.start)/(job.end-job.start)*decoded.length));
           let peak = 0;
-          for (let sample = a; sample < b; sample++) peak = Math.max(peak, Math.abs(pcm[sample]));
+          for (const pcm of channels) {
+            for (let sample = a; sample < b; sample++) peak = Math.max(peak, Math.abs(pcm[sample]));
+          }
           job.entry.peaks[bucket] = Math.max(job.entry.peaks[bucket], peak);
           job.entry.known[bucket] = 1;
         }
@@ -268,9 +273,14 @@ window.CVAudioWaveform = (() => {
     off.width = w; off.height = h;
     const octx = off.getContext('2d');
     const [r, g, b] = accentRgb();
+    // Peaks store absolute amplitude; scale for display against the loudest
+    // known bucket so full and progressive shapes share one readable height.
+    let maxPeak = 0;
+    for (let i = 0; i < BUCKETS; i++) if (!known || known[i]) maxPeak = Math.max(maxPeak, peaks[i]);
+    const gain = maxPeak > 0 ? 1 / maxPeak : 0;
     // Half a pixel of floor keeps silent gaps readable as a thin line.
     const ratio = known && referenceDuration && displayDuration ? displayDuration/referenceDuration : 1;
-    const at = x => peaks[Math.min(BUCKETS - 1, Math.floor(x / w * BUCKETS * ratio))] * amplitude;
+    const at = x => Math.min(1, peaks[Math.min(BUCKETS - 1, Math.floor(x / w * BUCKETS * ratio))] * gain) * amplitude;
     octx.beginPath();
     octx.moveTo(.5, mid - Math.max(.5, at(0)));
     for (let x = 1; x < w; x++) octx.lineTo(x + .5, mid - Math.max(.5, at(x)));

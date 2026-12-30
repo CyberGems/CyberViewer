@@ -48,7 +48,8 @@ function harness({ snapshot = null, fail = false } = {}) {
       if (fail) throw Error('unreadable');
       return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }; },
     OfflineAudioContext: class { async decodeAudioData() {
-      return { length: 3000, getChannelData: () => new Float32Array(3000).fill(.5) };
+      return { length: 3000, numberOfChannels: 2,
+        getChannelData: channel => channel === 0 ? new Float32Array(3000) : new Float32Array(3000).fill(.4) };
     } }
   });
   const api = window.CVAudioWaveform;
@@ -122,6 +123,17 @@ test('switching tracks cancels obsolete analysis and cache clearing does not sca
   await h.run(1200);
   assert.equal(h.reads.length, 1);
   assert.equal(h.api.diagnostics().full, false);
+});
+
+test('progressive MP3 segments keep the loudest channel', async () => {
+  const h = harness({ fail: true });
+  h.api.attach(h.track); h.api.setDuration(h.track, 120);
+  await h.run(1200);
+  h.api.offerSegment(h.track, new Uint8Array(100), 0, 10, 120);
+  await h.run(100);
+  const saved = h.saves.at(-1)[1];
+  assert.ok(Math.max(...saved.peaks.slice(0, 150)) > 6000,
+    'a right-only channel is not dropped by the segment decoder: ' + Math.max(...saved.peaks));
 });
 
 test('MP3s above 50 MiB still get a full shape when duration and memory are bounded', async () => {
