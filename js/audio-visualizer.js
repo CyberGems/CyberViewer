@@ -14,7 +14,7 @@ window.CVAudioVisuals = (() => {
   // cycle can step through the visual styles and land on it predictably. The
   // Set derives from the order so the picker, cycling and validation cannot
   // drift apart.
-  const order = ['spectrum', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
+  const order = ['spectrum', 'spectrogram', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
     'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off'];
   const styles = new Set(order);
   const bands = new Float32Array(64);
@@ -22,6 +22,14 @@ window.CVAudioVisuals = (() => {
   const matrix = new window.CVMatrixEnvelope();
   let matrixFrequencies = null;
   let bandRanges = null;
+  // Spectrogram history is a fixed-resolution waterfall: 128 columns at 24
+  // columns per second hold about 5.3 seconds. Levels stay as intensity bytes
+  // so a theme change recolors the stored history through the shared LUT.
+  const spectrogramColumns = 128, spectrogramRows = bands.length;
+  const spectrogramStep = 1 / 24;
+  const spectrogramLevels = new Uint8Array(spectrogramColumns * spectrogramRows);
+  let spectrogramClock = 0, spectrogramDirty = true, spectrogramLut = null;
+  let spectrogramCanvas = null, spectrogramContext = null, spectrogramImage = null, spectrogramPixels = null;
   // RMS per slice plus its held peak; both accumulate only while playing, so a
   // paused canvas keeps the exact envelope it froze at.
   const slices = new Float32Array(64);
@@ -165,6 +173,8 @@ window.CVAudioVisuals = (() => {
       gradient.addColorStop(1, color(hue + i * 50, .65));
       return gradient;
     });
+    spectrogramLut = math.spectrogramLut(palette);
+    spectrogramDirty = true;
   }
 
   function resize() {
@@ -265,6 +275,18 @@ window.CVAudioVisuals = (() => {
     energy += (sum / bands.length - energy) * (1 - Math.exp(-delta / .12));
     bass += (low / 25 - bass) * (1 - Math.exp(-delta / .1));
     highs += (top / (bands.length - 44) - highs) * (1 - Math.exp(-delta / .1));
+    if (mode === 'spectrogram') {
+      spectrogramClock += delta;
+      while (spectrogramClock >= spectrogramStep) {
+        spectrogramClock -= spectrogramStep;
+        spectrogramLevels.copyWithin(0, spectrogramRows);
+        const last = (spectrogramColumns - 1) * spectrogramRows;
+        for (let i = 0; i < spectrogramRows; i++) {
+          spectrogramLevels[last + spectrogramRows - 1 - i] = Math.round(Math.min(1, bands[i] * level) * 255);
+        }
+        spectrogramDirty = true;
+      }
+    }
     // Tunnel integrates its own slow motion instead of multiplying phases whose
     // speeds can change abruptly from one audio frame to the next.
     const tunnelSmooth = 1 - Math.exp(-delta / .22);
@@ -753,6 +775,38 @@ window.CVAudioVisuals = (() => {
     ctx.stroke(); ctx.globalAlpha = 1;
   }
 
+  function renderSpectrogram() {
+    if (!spectrogramImage) {
+      spectrogramCanvas = document.createElement('canvas');
+      spectrogramCanvas.width = spectrogramColumns;
+      spectrogramCanvas.height = spectrogramRows;
+      spectrogramContext = spectrogramCanvas.getContext('2d');
+      if (!spectrogramContext) return false;
+      spectrogramImage = spectrogramContext.createImageData(spectrogramColumns, spectrogramRows);
+      spectrogramPixels = new Uint32Array(spectrogramImage.data.buffer);
+    }
+    if (!spectrogramLut) return false;
+    const levels = spectrogramLevels, lut = spectrogramLut;
+    for (let i = 0; i < levels.length; i++) spectrogramPixels[i] = lut[levels[i]];
+    spectrogramContext.putImageData(spectrogramImage, 0, 0);
+    spectrogramDirty = false;
+    return true;
+  }
+
+  // A time-versus-frequency waterfall: newest audio enters at the right edge,
+  // low bands sit at the bottom, and the measured area above the caption bounds
+  // it like Spectrum and Matrix.
+  function spectrogram(w, h, unit) {
+    if (spectrogramDirty && !renderSpectrogram()) return;
+    if (!spectrogramCanvas) return;
+    const left = w * inset, top = visualTop;
+    const width = w * (1 - inset * 2);
+    const height = Math.max(h * .12, visualBottom - visualTop - h * .02);
+    ctx.drawImage(spectrogramCanvas, left, top, width, height);
+    ctx.fillStyle = palette.soft;
+    ctx.fillRect(left, top + height + 1, width, Math.max(1, unit * .0015));
+  }
+
   function paint() {
     if (!palette) return;
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
@@ -760,6 +814,7 @@ window.CVAudioVisuals = (() => {
     ctx.fillStyle = backdrop; ctx.fillRect(0, 0, w, h);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     if (mode === 'spectrum') spectrum(w, h, unit);
+    else if (mode === 'spectrogram') spectrogram(w, h, unit);
     else if (mode === 'waveform') ribbon(w, h, unit);
     else if (mode === 'envelope') envelope(w, h, unit);
     else if (mode === 'radial') eclipse(w, h, unit);
@@ -891,6 +946,7 @@ window.CVAudioVisuals = (() => {
     bands.fill(0); peaks.fill(0); tunnelBands.fill(0); tunnelPeaks.fill(0); waveform?.fill(128);
     matrix.reset();
     wavePoints.fill(0); slices.fill(0); slicePeaks.fill(0);
+    spectrogramLevels.fill(0); spectrogramDirty = true; spectrogramClock = 0;
     image = next && window.CVFormats.isAudio(next) ? next : null;
     stage.hidden = !image;
     document.getElementById('audio-visualizer-row').hidden = !image;

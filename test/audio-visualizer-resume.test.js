@@ -102,10 +102,11 @@ describe('caption-safe visualization layout', () => {
     assert.match(visualizer, /new ResizeObserver\(resize\)\.observe\(caption\)/);
   });
 
-  it('expands Spectrum, Matrix and Terrain through that space', () => {
+  it('expands Spectrum, Spectrogram, Matrix and Terrain through that space', () => {
     const spectrum = visualizer.match(/function spectrum\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
     const grid = visualizer.match(/function ledGrid\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
     const terrain = visualizer.match(/function terrain\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    const spectrogram = visualizer.match(/function spectrogram\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
     assert.match(spectrum, /baseline = visualBottom - h \* \.025/);
     assert.match(spectrum, /maxBar = baseline - visualTop/);
     assert.match(grid, /bottom = visualBottom - h \* \.02/);
@@ -116,6 +117,7 @@ describe('caption-safe visualization layout', () => {
     assert.match(grid, /matrix\.at\(position\)/);
     assert.match(terrain, /floor = visualBottom - h \* \.008/);
     assert.match(terrain, /area = visualBottom - visualTop/);
+    assert.match(spectrogram, /const height = Math\.max\(h \* \.12, visualBottom - visualTop - h \* \.02\);/);
   });
 });
 
@@ -174,5 +176,33 @@ describe('visualization frequency mapping and accessibility', () => {
     assert.match(change, /flashName\(mode\);/);
     const cycle = visualizer.match(/function cycle\(step\) \{[\s\S]*?\n  \}/)[0];
     assert.doesNotMatch(cycle, /flashName\(next\)/);
+  });
+});
+
+describe('Spectrogram audio visualization', () => {
+  it('offers the style in the picker and all six languages', () => {
+    assert.match(html, /<option value="spectrogram" data-i18n="audio_spectrogram">Espectrograma<\/option>/);
+    assert.match(visualizer, /const order = \['spectrum', 'spectrogram',/);
+    assert.equal(i18n.en.audio_spectrogram, 'Spectrogram');
+    assert.equal(i18n.es.audio_spectrogram, 'Espectrograma');
+    assert.equal(i18n.de.audio_spectrogram, 'Spektrogramm');
+    assert.equal(i18n.fr.audio_spectrogram, 'Spectrogramme');
+    assert.equal(i18n.it.audio_spectrogram, 'Spettrogramma');
+    assert.equal(i18n.pt.audio_spectrogram, 'Espectrograma');
+    assert.match(bundledI18n, /"audio_spectrogram":"Spectrogram"/);
+  });
+
+  it('scrolls a bounded theme-aware waterfall from live bands', () => {
+    const sample = visualizer.match(/function sample\(delta\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(sample, /if \(mode === 'spectrogram'\)/);
+    assert.match(sample, /spectrogramLevels\.copyWithin\(0, spectrogramRows\)/);
+    assert.match(sample, /spectrogramLevels\[last \+ spectrogramRows - 1 - i\] = Math\.round\(Math\.min\(1, bands\[i\] \* level\) \* 255\);/);
+    const paint = visualizer.match(/function paint\(\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(paint, /mode === 'spectrogram'\) spectrogram\(w, h, unit\)/);
+    assert.match(visualizer, /spectrogramLut = math\.spectrogramLut\(palette\);/);
+    const spectrogram = visualizer.match(/function spectrogram\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(spectrogram, /drawImage\(spectrogramCanvas, left, top, width, height\)/);
+    assert.match(spectrogram, /visualBottom - visualTop/);
+    assert.match(visualizer, /spectrogramLevels\.fill\(0\); spectrogramDirty = true; spectrogramClock = 0;/);
   });
 });

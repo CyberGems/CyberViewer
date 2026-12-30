@@ -847,6 +847,7 @@
     "audio_visual_next": "Nächste Visualisierung",
     "audio_visualizer_hint": "Visualisierung wechseln",
     "audio_spectrum": "Spektrum",
+    "audio_spectrogram": "Spektrogramm",
     "audio_waveform": "Oszilloskop",
     "audio_envelope": "Wellenform",
     "audio_radial": "Radial",
