@@ -2730,8 +2730,8 @@
     inset: 0;
     background:
       radial-gradient(ellipse 60% 50% at 50% 50%, rgba(var(--cyber-accent-rgb),0.03) 0%, transparent 70%),
-      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(var(--cyber-accent-rgb),0.025) 40px),
-      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(var(--cyber-accent-rgb),0.025) 40px);
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(var(--cyber-accent-rgb),0.012) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(var(--cyber-accent-rgb),0.012) 40px);
     pointer-events: none;
     z-index: 0;
   }
