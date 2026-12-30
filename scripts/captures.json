@@ -57,6 +57,14 @@
       "rule": "Inject #viewer-wrap::before { opacity: 0.65; } via addStyleTag on Dark and Gray captures (matching css/app.css 0.012 grid lines) so downscaling and WebP encoding do not exaggerate the 40px decorative canvas grid beyond real-monitor visibility.",
       "reason": "Maintainer noted the 40px dark canvas grid looked slightly more prominent in WebP captures than on his live monitor.",
       "enforcedBy": "scripts/capture-readme-shots.mjs captureLanguage()"
+    },
+    {
+      "id": "CYBERVIEWER_AUDIO_MATRIX_VISUALIZER",
+      "date": "2026-12-30",
+      "scope": "audio",
+      "rule": "On the next audio recapture, select the Matrix audio visualization as the background effect and ensure its frequency columns span the full width of the player stage behind the equalizer.",
+      "reason": "Maintainer preference recorded after approving the CyberViewer gallery.",
+      "enforcedBy": "scripts/capture-readme-shots.mjs (next audio recapture)"
     }
   ],
   "views": {
@@ -499,6 +507,51 @@
       ],
       "assertions": [
         "3 .theme-card visible in #cfg-theme-group"
+      ]
+    },
+    "youtube": {
+      "label": {
+        "en": "YouTube Player",
+        "es": "Reproductor de YouTube"
+      },
+      "status": "ready",
+      "targets": [
+        "website"
+      ],
+      "langs": [
+        "en",
+        "es"
+      ],
+      "theme": "dark",
+      "width": 1600,
+      "height": 900,
+      "framing": {
+        "mode": "desktop",
+        "wallpaper": "wave-cobalt",
+        "taskbar": true,
+        "taskbarTheme": "dark"
+      },
+      "seed": "Official embedded YouTube player inside a sandboxed WebContentsView playing a public 4K embeddable YouTube video (Costa Rica 4K HDR or Blender Big Buck Bunny fallback) alongside local photo tabs and the CyberViewer YouTube dock bar",
+      "command": "node scripts/capture-readme-shots.mjs --langs {lang} --views youtube --out \"{outDir}\"",
+      "outPattern": "youtube-{lang}.png",
+      "recipe": [
+        "Launch CyberViewer with CV_E2E_USER_DATA, fit viewport to 1280x710, and open the 3 sample photo tabs.",
+        "Open the YouTube link dialog, load the public embeddable video URL, mute, play, and wait for decoded video frames (abort immediately if YouTube presents a sign-in or bot wall).",
+        "Capture main window and child WebContentsView, composite precisely at view.getBounds(), and stage onto wave-cobalt (1600x900) with dark taskbar."
+      ],
+      "scene": [
+        "Official embedded YouTube player playing inside CyberViewer's sandboxed view with its YouTube tab, local photo tabs and compact dock bar over wave-cobalt."
+      ],
+      "mustSee": [
+        "Decoded video frame inside the official YouTube player, aligned inside CyberViewer's stage.",
+        "YouTube tab alongside local photo tabs and visible dock controls (Copy link, Open in YouTube, Fullscreen, More)."
+      ],
+      "mustNotSee": [
+        "Sign-in/bot wall, black video stage, misaligned WebContentsView border, or stray hover ring."
+      ],
+      "assertions": [
+        "YouTube state === 1 and actively playing",
+        "child WebContentsView composited cleanly at exact bounds"
       ]
     }
   }

@@ -13,7 +13,7 @@ import { WEBSITE_PUBLISH as P } from './capture-readme-shots.mjs'
  */
 
 const SLUG = 'cyberviewer'
-const DIMS = Object.fromEntries(['main', 'main-light', 'main-gray', 'home', 'home-light', 'adjust', 'audio', 'video', 'settings-search', 'appearance'].map((v) => [v, P]))
+const DIMS = Object.fromEntries(['main', 'main-light', 'main-gray', 'home', 'home-light', 'adjust', 'audio', 'video', 'youtube', 'settings-search', 'appearance'].map((v) => [v, P]))
 const LOG_URL = 'https://raw.githubusercontent.com/CyberGems/CyberGems.github.io/main/docs/screenshots-log.md'
 
 function parseArgs(argv) {
