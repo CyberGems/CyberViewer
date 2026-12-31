@@ -178,7 +178,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - Forma de onda desplaza una envolvente estilo editor con cuerpo RMS y topes de pico alrededor de un eje central.
 - Niveles traza los niveles RMS y de pico del analizador sobre una escala compartida de -60 a 0 dBFS, con marcador de pico retenido, marcas en decibelios y un piloto de clip que sigue al tema activo.
 - Prisma convierte la onda en directo en un haz de entrada y divide el espectro de frecuencias en cintas de color: los bajos expanden el núcleo, los medios dan forma al abanico y los agudos destellan en las puntas.
-- Los efectos aparecen suavemente al reproducir y reposan gradualmente al pausar o finalizar, tras lo cual dejan de dibujar. Funcionan hasta a 30 fps en un canvas limitado a 1440 × 810 píxeles y se detienen de inmediato al ocultar la ventana. La preferencia de movimiento reducido oculta la animación y mantiene el rótulo de la pista. El audio en reproducción continúa al ocultar en la bandeja.
+- Los efectos aparecen suavemente al reproducir y reposan gradualmente al pausar o finalizar, tras lo cual dejan de dibujar. Funcionan hasta a 30 fps en un canvas limitado a 1440 × 810 píxeles y se detienen de inmediato al ocultar la ventana. La preferencia de movimiento reducido oculta la animación y mantiene el rótulo de la pista. El audio en reproducción continúa al ocultar en la bandeja. En pantalla completa, cuando se oculta el HUD, las composiciones se expanden hacia el espacio inferior liberado.
 
 ### Compatibilidad de códecs
 

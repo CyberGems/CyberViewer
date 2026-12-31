@@ -577,6 +577,37 @@
     transform: translateX(0) translateY(0) !important;
   }
 
+  /* Mirror of align-right for controls close to a panel's left edge. */
+  .cyber-tooltip.tooltip-align-left::after {
+    left: 0 !important;
+    right: auto !important;
+    transform: translateX(0) translateY(8px) !important;
+  }
+  .cyber-tooltip.tooltip-align-left::before {
+    left: 12px !important;
+    right: auto !important;
+    transform: translateX(0) translateY(8px) !important;
+  }
+  .cyber-tooltip.tooltip-align-left:hover::after,
+  .cyber-tooltip.tooltip-align-left:hover::before {
+    transform: translateX(0) translateY(0) !important;
+  }
+
+  .cyber-tooltip.tooltip-bottom.tooltip-align-left::after {
+    left: 0 !important;
+    right: auto !important;
+    transform: translateX(0) translateY(-8px) !important;
+  }
+  .cyber-tooltip.tooltip-bottom.tooltip-align-left::before {
+    left: 10px !important;
+    right: auto !important;
+    transform: translateX(0) translateY(-8px) !important;
+  }
+  .cyber-tooltip.tooltip-bottom.tooltip-align-left:hover::after,
+  .cyber-tooltip.tooltip-bottom.tooltip-align-left:hover::before {
+    transform: translateX(0) translateY(0) !important;
+  }
+
   /* Tooltip Left */
   .cyber-tooltip.tooltip-left::after {
     bottom: auto;

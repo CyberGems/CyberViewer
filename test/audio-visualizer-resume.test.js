@@ -121,6 +121,17 @@ describe('caption-safe visualization layout', () => {
     assert.match(spectrogram, /const height = Math\.max\(h \* \.12, visualBottom - visualTop - h \* \.02\);/);
   });
 
+  it('expands the caption-safe band while fullscreen audio is idle', () => {
+    const resize = visualizer.match(/function resize\(\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(visualizer, /let idleLayout = document\.body\.classList\.contains\('video-idle'\);/);
+    assert.match(resize, /if \(idleLayout\) \{\s*visualTop = h \* \.06;\s*visualBottom = h \* \.94;/);
+    assert.match(visualizer, /new MutationObserver\(\(\) => \{\s*const idle = document\.body\.classList\.contains\('video-idle'\);\s*if \(idle === idleLayout\) return;\s*idleLayout = idle;\s*resize\(\);\s*\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class'\] \}\);/);
+    for (const style of ['eclipse', 'constellation', 'tunnel', 'helix', 'prism']) {
+      const fn = visualizer.match(new RegExp(`function ${style}\\(w, h, unit\\) \\{[\\s\\S]*?\\n  \\}`))[0];
+      assert.match(fn, /cy = \(visualTop \+ visualBottom\) \/ 2/, style + ' centres in the measured band');
+    }
+  });
+
   it('keeps Waveform, Oscilloscope, Prism and Aurora inside the caption-safe band', () => {
     const ribbon = visualizer.match(/function ribbon\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
     const envelope = visualizer.match(/function envelope\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
@@ -139,14 +150,18 @@ describe('caption-safe visualization layout', () => {
 });
 
 describe('visualization picker and dropdown navigation', () => {
-  it('isolates arrow tooltips and aligns the right one inside the edge', () => {
+  it('isolates arrow tooltips and aligns both inside the menu edges', () => {
     assert.match(visualizer, /visualizer-arrow-\$\{direction < 0 \? 'prev' : 'next'\}/);
-    assert.match(visualizer, /if \(button === next\) button\.classList\.add\('tooltip-align-right'\)/);
+    assert.match(visualizer, /button\.classList\.add\('tooltip-bottom', button === next \? 'tooltip-align-right' : 'tooltip-align-left'\);/);
+    assert.match(html, /<div id="audio-visualizer-row" hidden>/);
+    assert.doesNotMatch(html, /<label id="audio-visualizer-row"/, 'the picker row must not forward clicks to the first button');
     const styles = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
+    const shared = fs.readFileSync(path.join(root, 'css', 'app.css'), 'utf8');
     assert.match(styles, /visualizer-arrow\.is-hovered::after/);
     assert.match(styles, /visualizer-picker\.select-open \.visualizer-arrow::after/);
     assert.match(visualizer, /button\.classList\.add\('is-hovered'\)/);
     assert.match(visualizer, /MutationObserver\(syncOpenState\)/);
+    assert.match(shared, /\.cyber-tooltip\.tooltip-bottom\.tooltip-align-left::after \{\s*left: 0 !important;\s*right: auto !important;/);
   });
 
   it('adds localized scroll chevrons and keyboard paging to overflowing selects', () => {
