@@ -29,12 +29,17 @@ function harness() {
     }
   }
   class Analyser extends Node { constructor() { super(); this.frequencyBinCount = 512; this.fftSize = 1024; } }
+  class ChannelSplitter extends Node {
+    constructor(channels) { super(); this.channels = channels; this.outputs = []; }
+    connect(node, output = 0) { this.connections.push(node); this.outputs.push(output); }
+  }
   class MediaSource extends Node {}
   const contexts = [];
   class AudioContext {
     constructor() {
       this.state = 'suspended'; this.currentTime = 0; this.destination = {};
       this.sources = []; this.gains = []; this.filters = []; this.compressors = []; this.analysers = [];
+      this.splitters = [];
       contexts.push(this);
     }
     createMediaElementSource() { const node = new MediaSource(); this.sources.push(node); return node; }
@@ -42,6 +47,7 @@ function harness() {
     createBiquadFilter() { const node = new Filter(); this.filters.push(node); return node; }
     createDynamicsCompressor() { const node = new Compressor(); this.compressors.push(node); return node; }
     createAnalyser() { const node = new Analyser(); this.analysers.push(node); return node; }
+    createChannelSplitter(channels) { const node = new ChannelSplitter(channels); this.splitters.push(node); return node; }
     resume() { this.state = 'running'; return Promise.resolve(); }
     suspend() { this.state = 'suspended'; return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
@@ -83,9 +89,10 @@ describe('audio equalizer engine', () => {
     assert.equal(contexts.length, 1);
     const context = contexts[0];
     const [media] = context.sources;
-    const [preamp] = context.gains;
+    const [preamp, stereoMute] = context.gains;
     const [limiter] = context.compressors;
-    const [analyser] = context.analysers;
+    const [analyser, stereoLeft, stereoRight] = context.analysers;
+    const [splitter] = context.splitters;
     assert.equal(analyser.fftSize, 2048);
     assert.equal(media.connections[0], preamp);
     assert.equal(preamp.connections[0], context.filters[0]);
@@ -93,9 +100,22 @@ describe('audio equalizer engine', () => {
       if (index < context.filters.length - 1) assert.equal(filter.connections[0], context.filters[index + 1]);
     });
     assert.equal(context.filters[9].connections[0], limiter);
-    assert.equal(limiter.connections[0], analyser);
+    assert.deepEqual(limiter.connections, [analyser, splitter]);
     assert.equal(analyser.connections[0], context.destination);
+    assert.equal(splitter.channels, 2);
+    assert.deepEqual(splitter.connections, [stereoLeft, stereoRight]);
+    assert.deepEqual(splitter.outputs, [0, 1]);
+    assert.equal(stereoMute.gain.value, 0);
+    assert.equal(stereoLeft.fftSize, 2048);
+    assert.equal(stereoRight.fftSize, 2048);
+    assert.deepEqual(stereoLeft.connections, [stereoMute]);
+    assert.deepEqual(stereoRight.connections, [stereoMute]);
+    assert.deepEqual(stereoMute.connections, [context.destination]);
     assert.equal(engine.getAnalyser(), analyser);
+    const stereo = engine.getStereoAnalysers();
+    assert.equal(stereo.left, stereoLeft);
+    assert.equal(stereo.right, stereoRight);
+    assert.notEqual(stereo.left, engine.getAnalyser());
     engine.suspend();
     assert.equal(context.state, 'suspended');
     assert.equal(await engine.prepare(), true);
@@ -111,6 +131,7 @@ describe('audio equalizer engine', () => {
     assert.equal(context.state, 'closed');
     assert.equal(engine.isReady(), false);
     assert.equal(engine.getAnalyser(), null);
+    assert.equal(engine.getStereoAnalysers(), null);
     assert.deepEqual(JSON.parse(JSON.stringify(engine.inspect())),
       { ready: false, state: 'closed', preamp: null, bands: [], limiter: null });
     // The latch resets once close settles, so the next prepare builds a fresh graph.
@@ -119,6 +140,7 @@ describe('audio equalizer engine', () => {
     assert.equal(contexts[1].state, 'running');
     assert.equal(engine.isReady(), true);
     assert.ok(engine.getAnalyser());
+    assert.ok(engine.getStereoAnalysers().left && engine.getStereoAnalysers().right);
     await engine.shutdown();
     assert.equal(contexts[1].state, 'closed');
   });

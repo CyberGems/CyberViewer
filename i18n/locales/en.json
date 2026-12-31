@@ -851,6 +851,8 @@
     "audio_waveform": "Oscilloscope",
     "audio_envelope": "Waveform",
     "audio_meter": "Levels",
+    "audio_meter_left": "Left",
+    "audio_meter_right": "Right",
     "audio_radial": "Radial",
     "audio_particles": "Particles",
     "audio_effects_off": "Effects off",

@@ -62,16 +62,21 @@ window.CVAudioVisuals = (() => {
   } catch (_) { /* optional preferences */ }
   let media = null, image = null, analyser = null;
   let frequencies = null, waveform = null, timeDomain = null;
+  let meterLeft = null, meterRight = null, meterLeftSamples = null, meterRightSamples = null;
   let frame = 0, lastPaint = 0, elapsed = 0, level = 0;
   let energy = 0, bass = 0, highs = 0, waveGain = 1, spin = 0, flow = 0;
   let tunnelBass = 0, tunnelEnergy = 0, tunnelHighs = 0, tunnelTravel = 0, tunnelSpin = 0;
   let scopeGain = 1, envelopeClock = 0;
-  // Level meter state in dBFS: smoothed RMS, instantaneous peak, a held peak
-  // that waits before falling, and the latched clip lamp clock.
+  // Level meter state in dBFS, indexed 0 for left and 1 for right: smoothed
+  // RMS, instantaneous peak, a held peak that waits before falling, and the
+  // shared latched clip lamp clock.
   const meterFloor = -60;
   const meterTicks = [0, -3, -6, -12, -24, -36, -48, -60];
-  let meterRmsDb = meterFloor, meterPeakDb = meterFloor, meterHoldDb = meterFloor;
-  let meterHoldClock = 0, meterClipClock = 0;
+  const meterRmsDb = new Float32Array(2).fill(meterFloor);
+  const meterPeakDb = new Float32Array(2).fill(meterFloor);
+  const meterHoldDb = new Float32Array(2).fill(meterFloor);
+  const meterHoldClock = new Float32Array(2);
+  let meterClipClock = 0;
   let visualTop = 0, visualBottom = 0;
   // Fullscreen audio hides the caption when the HUD idles; this tracks that
   // class so resize can hand the freed lower space to the composition.
@@ -109,6 +114,15 @@ window.CVAudioVisuals = (() => {
     waveform = new Uint8Array(analyser.fftSize);
     waveform.fill(128);
     timeDomain = new Float32Array(analyser.fftSize);
+    const stereo = window.CVAudioEngine.getStereoAnalysers?.();
+    if (stereo) {
+      meterLeft = stereo.left; meterRight = stereo.right;
+      meterLeftSamples = new Float32Array(stereo.left.fftSize);
+      meterRightSamples = new Float32Array(stereo.right.fftSize);
+    } else {
+      meterLeft = meterRight = analyser;
+      meterLeftSamples = meterRightSamples = timeDomain;
+    }
     bandRanges = math.bandRanges(analyser.context.sampleRate, analyser.fftSize, bands.length);
   }
 
@@ -241,8 +255,38 @@ window.CVAudioVisuals = (() => {
   }
 
   function resetMeter() {
-    meterRmsDb = meterFloor; meterPeakDb = meterFloor; meterHoldDb = meterFloor;
-    meterHoldClock = 0; meterClipClock = 0;
+    meterRmsDb.fill(meterFloor); meterPeakDb.fill(meterFloor); meterHoldDb.fill(meterFloor);
+    meterHoldClock.fill(0); meterClipClock = 0;
+  }
+
+  function readMeterChannel(source, samples) {
+    source.getFloatTimeDomainData(samples);
+    let sum = 0, peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const value = samples[i];
+      sum += value * value;
+      const magnitude = Math.abs(value);
+      if (magnitude > peak) peak = magnitude;
+    }
+    return {
+      rmsDb: math.meterDecibels(Math.sqrt(sum / samples.length), meterFloor),
+      peakDb: math.meterDecibels(peak, meterFloor),
+      peak
+    };
+  }
+
+  function updateMeterChannel(index, levels, delta) {
+    const rms = meterRmsDb[index], peak = meterPeakDb[index];
+    meterRmsDb[index] = rms + (levels.rmsDb - rms) * (1 - Math.exp(-delta / (levels.rmsDb > rms ? .055 : .45)));
+    if (levels.peakDb >= peak) meterPeakDb[index] = levels.peakDb;
+    else meterPeakDb[index] = peak + (levels.peakDb - peak) * (1 - Math.exp(-delta / .35));
+    if (levels.peakDb >= meterHoldDb[index]) {
+      meterHoldDb[index] = levels.peakDb; meterHoldClock[index] = 1.2;
+    } else if (meterHoldClock[index] > 0) {
+      meterHoldClock[index] = Math.max(0, meterHoldClock[index] - delta);
+    } else {
+      meterHoldDb[index] = Math.max(levels.peakDb, meterHoldDb[index] - delta * 16);
+    }
   }
 
   function sample(delta) {
@@ -252,25 +296,13 @@ window.CVAudioVisuals = (() => {
       matrix.update(matrixFrequencies, analyser.context.sampleRate, delta);
     }
     if (mode === 'meter') {
-      analyser.getFloatTimeDomainData(timeDomain);
-      let sum = 0, peak = 0;
-      for (let i = 0; i < timeDomain.length; i++) {
-        const value = timeDomain[i];
-        sum += value * value;
-        const magnitude = Math.abs(value);
-        if (magnitude > peak) peak = magnitude;
-      }
-      const rmsDb = math.meterDecibels(Math.sqrt(sum / timeDomain.length), meterFloor);
-      const peakDb = math.meterDecibels(peak, meterFloor);
-      // Fast RMS attack and a slower fall read like a VU movement; the peak
+      const left = readMeterChannel(meterLeft, meterLeftSamples);
+      const right = meterLeft === meterRight ? left : readMeterChannel(meterRight, meterRightSamples);
+      // Fast RMS attack and a slower fall read like a VU movement; each peak
       // snaps upward, holds for a beat and then falls at a visible rate.
-      meterRmsDb += (rmsDb - meterRmsDb) * (1 - Math.exp(-delta / (rmsDb > meterRmsDb ? .055 : .45)));
-      if (peakDb >= meterPeakDb) meterPeakDb = peakDb;
-      else meterPeakDb += (peakDb - meterPeakDb) * (1 - Math.exp(-delta / .35));
-      if (peakDb >= meterHoldDb) { meterHoldDb = peakDb; meterHoldClock = 1.2; }
-      else if (meterHoldClock > 0) meterHoldClock = Math.max(0, meterHoldClock - delta);
-      else meterHoldDb = Math.max(peakDb, meterHoldDb - delta * 16);
-      meterClipClock = peak >= .98 ? 1.4 : Math.max(0, meterClipClock - delta);
+      updateMeterChannel(0, left, delta);
+      updateMeterChannel(1, right, delta);
+      meterClipClock = Math.max(left.peak, right.peak) >= .98 ? 1.4 : Math.max(0, meterClipClock - delta);
     }
     if (mode === 'waveform' || mode === 'helix' || mode === 'envelope' || mode === 'prism') {
       analyser.getByteTimeDomainData(waveform);
@@ -893,35 +925,48 @@ window.CVAudioVisuals = (() => {
     ctx.fillRect(left, top + height + 1, width, Math.max(1, unit * .0015));
   }
 
-  // A peak-and-RMS level meter driven by float time-domain samples. Both rows
-  // share a -60..0 dBFS scale with a held peak marker, dB ticks and a latched
-  // clip lamp; colour zones come from the active theme's status tokens.
+  // A stereo peak-and-RMS level meter driven by the float time-domain taps.
+  // Left and right each get an RMS and a peak row on the shared -60..0 dBFS
+  // scale, with held peak markers, dB ticks and a latched clip lamp; colour
+  // zones come from the active theme's status tokens.
   function meter(w, h, unit) {
     const area = visualBottom - visualTop;
     const span = Math.min(w * .62, unit * 2.1);
     const left = (w - span) / 2;
-    const barHeight = Math.min(area * .17, unit * .12);
-    const gap = Math.min(area * .075, unit * .05);
+    const barHeight = Math.min(area * .105, unit * .075);
+    const rowGap = Math.min(area * .03, unit * .022);
+    const groupGap = Math.min(area * .065, unit * .045);
     const labelSize = Math.max(10, unit * .018);
     const readoutSize = Math.max(12, unit * .024);
-    const top = visualTop + (area - barHeight * 2 - gap) / 2 + readoutSize * .35;
-    const bottom = top + barHeight * 2 + gap;
+    const blockHeight = barHeight * 4 + rowGap * 2 + groupGap;
+    const top = visualTop + (area - blockHeight) / 2 + readoutSize * .35;
+    const rows = [
+      top,
+      top + barHeight + rowGap,
+      top + barHeight * 2 + rowGap + groupGap,
+      top + barHeight * 3 + rowGap * 2 + groupGap
+    ];
+    const bottom = rows[3] + barHeight;
     // Pausing fades the readings toward the floor instead of freezing a loud
     // frame, matching the release tail of the other compositions.
     const fade = meterFloor * (1 - Math.min(1, Math.max(0, level)));
     const db = value => Math.max(meterFloor, value + fade);
-    const rmsDb = db(meterRmsDb), peakDb = db(meterPeakDb), holdDb = db(meterHoldDb);
-    const rmsX = left + span * math.meterPosition(rmsDb, meterFloor);
-    const peakX = left + span * math.meterPosition(peakDb, meterFloor);
-    const holdX = left + span * math.meterPosition(holdDb, meterFloor);
-    const rows = [top, top + barHeight + gap];
+    const channels = [0, 1].map(channel => {
+      const rmsDb = db(meterRmsDb[channel]), peakDb = db(meterPeakDb[channel]), holdDb = db(meterHoldDb[channel]);
+      return {
+        rmsDb, peakDb, holdDb,
+        rmsX: left + span * math.meterPosition(rmsDb, meterFloor),
+        peakX: left + span * math.meterPosition(peakDb, meterFloor),
+        holdX: left + span * math.meterPosition(holdDb, meterFloor)
+      };
+    });
     for (const y of rows) {
       ctx.fillStyle = color(palette.hue, palette.light ? .07 : .055);
       ctx.fillRect(left, y, span, barHeight);
       ctx.strokeStyle = palette.soft; ctx.lineWidth = Math.max(1, unit * .0015);
       ctx.strokeRect(left + .5, y + .5, span - 1, barHeight - 1);
     }
-    // One dB grid crosses both rows; labels sit under the lower bar.
+    // One dB grid crosses all four rows; labels sit under the lower bar.
     ctx.font = `600 ${labelSize}px ${palette.font}`;
     ctx.textBaseline = 'top'; ctx.textAlign = 'center';
     ctx.strokeStyle = palette.soft; ctx.lineWidth = 1;
@@ -933,18 +978,26 @@ window.CVAudioVisuals = (() => {
       ctx.textAlign = edge;
       ctx.fillText(String(tick), tick === 0 ? x - 2 : tick === meterFloor ? x + 2 : x, bottom + labelSize * .45);
     }
-    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    ctx.globalAlpha = .62; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText(text('audio_meter_left'), left, rows[0] - labelSize * .3);
+    ctx.fillText(text('audio_meter_right'), left, rows[2] - labelSize * .3);
+    ctx.globalAlpha = 1;
     // The gradient spans the full track, so each dB zone keeps its colour no
-    // matter how far the bar reaches.
+    // matter how far each bar reaches.
     ctx.fillStyle = meterGradient;
-    if (rmsX > left) ctx.fillRect(left, top, rmsX - left, barHeight);
-    if (peakX > left) ctx.fillRect(left, top + barHeight + gap, peakX - left, barHeight);
-    if (meterHoldClock > 0 && holdDb > meterFloor + .01) {
-      ctx.fillStyle = palette.white; ctx.globalAlpha = .9;
-      ctx.fillRect(holdX - 1, top + barHeight + gap - unit * .004, Math.max(2, unit * .003), barHeight + unit * .008);
-      ctx.globalAlpha = 1;
+    for (let channel = 0; channel < 2; channel++) {
+      const values = channels[channel];
+      const rmsY = rows[channel * 2], peakY = rows[channel * 2 + 1];
+      if (values.rmsX > left) ctx.fillRect(left, rmsY, values.rmsX - left, barHeight);
+      if (values.peakX > left) ctx.fillRect(left, peakY, values.peakX - left, barHeight);
+      if (meterHoldClock[channel] > 0 && values.holdDb > meterFloor + .01) {
+        ctx.fillStyle = palette.white; ctx.globalAlpha = .9;
+        ctx.fillRect(values.holdX - 1, peakY - unit * .004, Math.max(2, unit * .003), barHeight + unit * .008);
+        ctx.globalAlpha = 1; ctx.fillStyle = meterGradient;
+      }
     }
     // Peak-hold readout and clip lamp at the top-right of the meter block.
+    const holdDb = Math.max(channels[0].holdDb, channels[1].holdDb);
     const lampRadius = Math.max(5, unit * .011);
     const lampX = left + span - lampRadius - 1, lampY = top - readoutSize * .75;
     ctx.font = `700 ${readoutSize}px ${palette.font}`;
@@ -1056,6 +1109,9 @@ window.CVAudioVisuals = (() => {
     const key = mode === 'off' ? 'audio_effects_off' : reducedMotion.matches ? 'audio_motion_reduced'
       : media?.paused || media?.ended ? 'audio_paused' : `audio_${mode}`;
     document.getElementById('audio-visual-status').textContent = text(key);
+    // Canvas labels (the meter channel names) follow a language change even
+    // while the visual is paused and no animation frame is running.
+    if (!frame && palette && visible()) paint();
   }
 
   // Tags enrich the caption but never gate playback: the file name paints
