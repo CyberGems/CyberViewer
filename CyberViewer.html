@@ -735,11 +735,16 @@
                       <stop offset="0" stop-color="var(--cyber-accent)" stop-opacity=".2"/>
                       <stop offset="1" stop-color="var(--cyber-accent)" stop-opacity="0"/>
                     </linearGradient>
+                    <linearGradient id="audio-equalizer-spectrum-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="var(--cyber-accent)" stop-opacity=".34"/>
+                      <stop offset="1" stop-color="var(--cyber-accent2)" stop-opacity=".1"/>
+                    </linearGradient>
                   </defs>
                   <g class="audio-equalizer-grid">
                     <path d="M50 16H950M50 51H950M50 86H950M50 121H950M50 156H950"/>
                     <path d="M50 8V164M150 8V164M250 8V164M350 8V164M450 8V164M550 8V164M650 8V164M750 8V164M850 8V164M950 8V164"/>
                   </g>
+                  <g id="audio-equalizer-spectrum" class="audio-equalizer-spectrum" fill="url(#audio-equalizer-spectrum-fill)" aria-hidden="true"></g>
                   <path id="audio-equalizer-area" fill="url(#audio-equalizer-fill)"/>
                   <path id="audio-equalizer-line" fill="none" stroke="url(#audio-equalizer-stroke)" stroke-width="3" vector-effect="non-scaling-stroke"/>
                   <g id="audio-equalizer-nodes"></g>
@@ -2734,8 +2739,8 @@
 <script src="js/audio-engine.js"></script>
 <script src="js/mp3-stream.js"></script>
 <script src="js/video-player.js"></script>
-<script src="js/audio-equalizer.js"></script>
 <script src="js/audio-visual-math.js"></script>
+<script src="js/audio-equalizer.js"></script>
 <script src="js/matrix-envelope.js"></script>
 <script src="js/audio-visualizer.js"></script>
 <script src="js/audio-waveform.js"></script>

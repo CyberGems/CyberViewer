@@ -18,6 +18,7 @@ const bundled = read('i18n/ui.js');
 describe('audio equalizer interface', () => {
   it('loads the shared engine and equalizer before the visualizer', () => {
     assert.ok(html.indexOf('js/audio-engine.js') < html.indexOf('js/audio-equalizer.js'));
+    assert.ok(html.indexOf('js/audio-visual-math.js') < html.indexOf('js/audio-equalizer.js'));
     assert.ok(html.indexOf('js/audio-equalizer.js') < html.indexOf('js/audio-visualizer.js'));
     assert.match(html, /id="audio-equalizer-toggle"[^>]*aria-controls="audio-equalizer-panel"/);
     assert.match(html, /id="audio-equalizer-panel"[^>]*role="dialog"/);
@@ -70,6 +71,29 @@ describe('audio equalizer interface', () => {
     assert.match(ui, /mode !== 'rename' \|\| item\.id !== editing\.id/);
     assert.match(ui, /presetLabel\(settings\)/);
     assert.match(ui, /window\.ttBind\(renamePreset\)/);
+  });
+
+  it('draws a live spectrum behind the curve only while open and playing', () => {
+    assert.match(html, /id="audio-equalizer-spectrum"[^>]*fill="url\(#audio-equalizer-spectrum-fill\)"/);
+    assert.match(html, /<linearGradient id="audio-equalizer-spectrum-fill"[\s\S]*?--cyber-accent[\s\S]*?--cyber-accent2/);
+    assert.ok(html.indexOf('id="audio-equalizer-spectrum"') < html.indexOf('id="audio-equalizer-area"'),
+      'the spectrum group sits behind the curve area');
+    assert.match(styles, /\.audio-equalizer-spectrum \{ pointer-events: none; \}/);
+    assert.match(styles, /#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum \{ opacity: \.55; \}/);
+    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{\s*\.audio-equalizer-spectrum \{ display: none; \}/);
+    assert.match(ui, /getElementById\('audio-equalizer-spectrum'\)/);
+    assert.match(ui, /bar\.setAttribute\('x', String\(50 \+ index \* 100 - 32\)\)/);
+    assert.match(ui, /window\.CVAudioVisualMath\.centerBandRanges\(\s*window\.CVAudioEngine\.bands, analyser\.context\.sampleRate, analyser\.fftSize\)/);
+    assert.match(ui, /spectrumAnalyser\.getByteFrequencyData\(spectrumFrequencies\)/);
+    assert.match(ui, /if \(!opened \|\| reducedMotion\.matches \|\| document\.hidden/);
+    assert.match(ui, /if \(!spectrumActive\(\)\)/);
+    assert.match(ui, /!media\.paused && !media\.ended/);
+    assert.match(ui, /now - spectrumLast >= 1000 \/ 30/);
+    assert.match(ui, /requestAnimationFrame\(tickSpectrum\)/);
+    assert.match(ui, /cancelAnimationFrame\(spectrumFrame\)/);
+    assert.match(ui, /window\.CVAudioEngine\.prepare\(\)\.then\(\(\) => \{ if \(opened\) syncSpectrum\(\); \}\)/);
+    assert.match(ui, /\['play', 'playing', 'pause', 'ended', 'emptied'\]\.forEach/);
+    assert.match(ui, /reducedMotion\.addEventListener\('change', syncSpectrum\)/);
   });
 
   it('persists defaults, live changes and factory resets through app settings', () => {

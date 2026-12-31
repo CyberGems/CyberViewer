@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut } = require('../js/audio-visual-math');
+const { bandRanges, centerBandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut } = require('../js/audio-visual-math');
 
 const duplicates = ranges => {
   let count = 0;
@@ -59,6 +59,30 @@ test('spectrum bars and caps share one height scale', () => {
   assert.equal(spectrumHeight(NaN, unit, maxBar), spectrumHeight(0, unit, maxBar));
   assert.ok(spectrumHeight(.5, unit, maxBar) > unit * .005 + .5 * maxBar,
     'the shared curve lifts mid bands above a linear cap');
+});
+
+test('equalizer band windows tile the spectrum around each centre frequency', () => {
+  const centers = [62, 115, 250, 450, 630, 1250, 2700, 5300, 7500, 13000];
+  for (const [rate, fft] of [[44100, 2048], [48000, 2048], [96000, 2048]]) {
+    const bins = fft / 2, binHz = rate / fft;
+    const ranges = centerBandRanges(centers, rate, fft);
+    assert.equal(ranges.length, centers.length * 2);
+    for (let i = 0; i < centers.length; i++) {
+      const start = ranges[i * 2], end = ranges[i * 2 + 1];
+      assert.ok(start >= 1 && start < bins, `${rate} band ${i} start ${start}`);
+      assert.ok(end > start && end <= bins, `${rate} band ${i} end ${end}`);
+      if (i) assert.equal(start, ranges[(i - 1) * 2 + 1], 'adjacent windows tile without a gap or overlap');
+      const centerBin = Math.min(bins - 1, Math.max(1, Math.round(centers[i] / binHz)));
+      assert.ok(centerBin >= start && centerBin < end,
+        `${rate} band ${i} covers its centre bin ${centerBin} in [${start}, ${end})`);
+    }
+  }
+  const out = new Int32Array(centers.length * 2);
+  assert.equal(centerBandRanges(centers, 48000, 2048, out), out);
+  assert.ok(out[1] > out[0]);
+  assert.equal(centerBandRanges([], 48000, 2048).length, 0);
+  const single = centerBandRanges([1000], 48000, 2048);
+  assert.ok(single[0] >= 1 && single[1] > single[0]);
 });
 
 test('meter decibels and positions share the -60..0 dBFS scale', () => {

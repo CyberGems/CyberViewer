@@ -30,6 +30,36 @@
     return ranges;
   }
 
+  // FFT bin windows for a list of band centre frequencies. Adjacent windows
+  // meet at their geometric mean, so non-uniform equalizer bands still tile
+  // the spectrum without gaps or overlaps; pass `out` to reuse a buffer.
+  function centerBandRanges(centers, sampleRate, fftSize, out = null) {
+    const count = centers && typeof centers.length === 'number' ? centers.length : 0;
+    const ranges = out || new Int32Array(count * 2);
+    if (!count) return ranges;
+    const bins = Math.max(2, Math.floor(fftSize / 2));
+    const binHz = sampleRate / fftSize;
+    const top = Math.max(1, sampleRate / 2);
+    const frequency = index => {
+      const value = Number(centers[index]);
+      return Math.max(1, Math.min(top, Number.isFinite(value) && value > 0 ? value : 1));
+    };
+    for (let i = 0; i < count; i++) {
+      const center = frequency(i);
+      const lowerEdge = i === 0
+        ? center / (count > 1 ? Math.sqrt(frequency(1) / center) : Math.SQRT2)
+        : Math.sqrt(frequency(i - 1) * center);
+      const upperEdge = i === count - 1
+        ? center * (count > 1 ? Math.sqrt(center / frequency(count - 2)) : Math.SQRT2)
+        : Math.sqrt(center * frequency(i + 1));
+      const start = Math.max(1, Math.min(bins - 1, Math.round(lowerEdge / binHz)));
+      const end = Math.max(start + 1, Math.min(bins, Math.round(upperEdge / binHz)));
+      ranges[i * 2] = start;
+      ranges[i * 2 + 1] = end;
+    }
+    return ranges;
+  }
+
   // Vertical scale for the spectrum bars and their cap marks. A small floor
   // keeps silent bands visible, and the same curve lifts both the bar and its
   // cap so the cap always sits above the bar it belongs to.
@@ -92,6 +122,10 @@
     return lut;
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut };
-  else root.CVAudioVisualMath = { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut };
+  if (typeof module === 'object' && module.exports) module.exports = {
+    bandRanges, centerBandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut
+  };
+  else root.CVAudioVisualMath = {
+    bandRanges, centerBandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
