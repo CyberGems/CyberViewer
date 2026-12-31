@@ -73,6 +73,9 @@ window.CVAudioVisuals = (() => {
   let meterRmsDb = meterFloor, meterPeakDb = meterFloor, meterHoldDb = meterFloor;
   let meterHoldClock = 0, meterClipClock = 0;
   let visualTop = 0, visualBottom = 0;
+  // Fullscreen audio hides the caption when the HUD idles; this tracks that
+  // class so resize can hand the freed lower space to the composition.
+  let idleLayout = document.body.classList.contains('video-idle');
   // Style-name flash shown after stepping with the arrows or the keyboard. It
   // is a DOM layer over the canvas, so painting stays free of UI state.
   const flash = document.getElementById('audio-visual-flash');
@@ -165,12 +168,13 @@ window.CVAudioVisuals = (() => {
     const meterClip = cssRgb(css, '--cyber-danger', rgb);
     palette.meterClip = `rgb(${meterClip[0]}, ${meterClip[1]}, ${meterClip[2]})`;
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
+    const visualMid = (visualTop + visualBottom) / 2;
     // A near-black neutral field with a faint vignette. Earlier this was an
     // accent wash at 10% lightness, which read as a coloured patch behind every
     // shape and competed with the composition itself. The ground is now a pure
     // grey ramp (R=G=B), so it carries no hue of its own and the accent lives
     // only in the shapes.
-    backdrop = ctx.createRadialGradient(w * .5, h * .42, 0, w * .5, h * .42, unit * .78);
+    backdrop = ctx.createRadialGradient(w * .5, visualMid, 0, w * .5, visualMid, unit * .78);
     // Still a neutral ramp with no hue of its own: only its direction flips
     // with the theme, so the accent keeps living in the shapes.
     backdrop.addColorStop(0, light ? '#ffffff' : '#070707');
@@ -193,7 +197,7 @@ window.CVAudioVisuals = (() => {
     ribbonGradient.addColorStop(.35, color(hue + 65, .7));
     ribbonGradient.addColorStop(.7, color(hue, .85)); ribbonGradient.addColorStop(1, color(hue, .05));
     // Mirrored halves meet at the centre axis, so both read as one shape.
-    envelopeGradient = ctx.createLinearGradient(0, h * .09, 0, h * .73);
+    envelopeGradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
     envelopeGradient.addColorStop(0, color(hue, .9, 72));
     envelopeGradient.addColorStop(.42, color(hue, .78));
     envelopeGradient.addColorStop(.5, color(hue + 20, .28, 88));
@@ -204,7 +208,7 @@ window.CVAudioVisuals = (() => {
     prismGradient.addColorStop(.45, color(hue, .12, 42));
     prismGradient.addColorStop(1, color(hue, .03, 16));
     auroraGradients = [0, 1, 2].map(i => {
-      const gradient = ctx.createLinearGradient(0, h * .15, 0, h * .64);
+      const gradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
       gradient.addColorStop(0, color(hue + i * 50, 0));
       gradient.addColorStop(.5, color(hue + i * 50, .08));
       gradient.addColorStop(1, color(hue + i * 50, .65));
@@ -224,9 +228,14 @@ window.CVAudioVisuals = (() => {
     const w = Math.max(1, Math.round(rect.width * scale)), h = Math.max(1, Math.round(rect.height * scale));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const captionRect = caption.getBoundingClientRect();
-    visualTop = h * .075;
-    visualBottom = Math.max(visualTop + h * .24,
-      Math.min(h * .74, (captionRect.top - rect.top) * h / rect.height - h * .018));
+    if (idleLayout) {
+      visualTop = h * .06;
+      visualBottom = h * .94;
+    } else {
+      visualTop = h * .075;
+      visualBottom = Math.max(visualTop + h * .24,
+        Math.min(h * .74, (captionRect.top - rect.top) * h / rect.height - h * .018));
+    }
     rebuildPalette();
     if (!frame) paint();
   }
@@ -474,7 +483,7 @@ window.CVAudioVisuals = (() => {
   }
 
   function eclipse(w, h, unit) {
-    const cx = w * .5, cy = h * .4, radius = unit * (.16 + bass * level * .025);
+    const cx = w * .5, cy = (visualTop + visualBottom) / 2, radius = unit * (.16 + bass * level * .025);
     const count = 96;
     ctx.fillStyle = palette.core; ctx.beginPath(); ctx.arc(cx, cy, radius * .96, 0, tau); ctx.fill();
     ctx.strokeStyle = palette.soft; ctx.lineWidth = 1;
@@ -520,7 +529,7 @@ window.CVAudioVisuals = (() => {
   }
 
   function constellation(w, h, unit) {
-    const cx = w * .5, cy = h * .4;
+    const cx = w * .5, cy = (visualTop + visualBottom) / 2;
     for (let i = 0; i < stars.length; i++) {
       const p = stars[i], value = bands[i] * level;
       // Each star twists a little further when its own band gets loud.
@@ -605,7 +614,7 @@ window.CVAudioVisuals = (() => {
   // band, while bass drives the forward rush and highs light the outer sparks.
   function tunnel(w, h, unit) {
     const cx = w * .5 + Math.sin(elapsed * .16) * unit * .004 * tunnelEnergy * level;
-    const cy = h * .4 + Math.cos(elapsed * .13) * unit * .004 * tunnelEnergy * level;
+    const cy = (visualTop + visualBottom) / 2 + Math.cos(elapsed * .13) * unit * .004 * tunnelEnergy * level;
     const travel = tunnelTravel;
     for (let i = 0; i < tunnelRings; i++) {
       const progress = (i / tunnelRings + travel) % 1;
@@ -712,7 +721,7 @@ window.CVAudioVisuals = (() => {
 
   // Twin strands rotate through each other, amplitude riding the waveform.
   function helix(w, h, unit) {
-    const n = 96, cy = h * .4, left = w * inset, span = w * (1 - inset * 2);
+    const n = 96, cy = (visualTop + visualBottom) / 2, left = w * inset, span = w * (1 - inset * 2);
     const response = Math.min(1, energy * 3.2 + bass * .45);
     const amp = h * (.025 + response * .16) * level;
     const sway = i => {
@@ -784,7 +793,7 @@ window.CVAudioVisuals = (() => {
   }
 
   function prism(w, h, unit) {
-    const cx = w * .43, cy = h * .4, radius = unit * (.052 + bass * level * .024);
+    const cx = w * .43, cy = (visualTop + visualBottom) / 2, radius = unit * (.052 + bass * level * .024);
     const apexX = cx - radius, faceX = cx + radius * .72;
     const faceTop = cy - radius * .9, faceBottom = cy + radius * .9;
     const count = prismTipsX.length, spread = .62 + energy * level * .22;
@@ -1190,8 +1199,7 @@ window.CVAudioVisuals = (() => {
       for (const button of [prev, next]) {
         window.setCyberTooltip(button, hint);
         button.dataset.tooltipKbd = 'V';
-        button.classList.add('tooltip-bottom');
-        if (button === next) button.classList.add('tooltip-align-right');
+        button.classList.add('tooltip-bottom', button === next ? 'tooltip-align-right' : 'tooltip-align-left');
       }
     }
   }
@@ -1212,6 +1220,12 @@ window.CVAudioVisuals = (() => {
     new ResizeObserver(resize).observe(stage);
     new ResizeObserver(resize).observe(caption);
     new MutationObserver(resize).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
+    new MutationObserver(() => {
+      const idle = document.body.classList.contains('video-idle');
+      if (idle === idleLayout) return;
+      idleLayout = idle;
+      resize();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
   return { initialize, attach, prepare, refresh, localize, cycle, refreshTags: () => { if (image) void showTags(image); } };
 })();

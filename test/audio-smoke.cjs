@@ -337,6 +337,14 @@ app.whenReady().then(async () => {
       'Windowed audio keeps its transport controls visible after inactivity');
     assert.equal(await evaluate("const c=document.querySelector('.audio-caption'); return !c.inert && getComputedStyle(c).opacity === '1';"), true,
       'Windowed audio keeps the track caption visible after inactivity');
+    const visualExtent = () => evaluate(`const c=$('audio-canvas'),x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;
+      let top=-1,bottom=-1;
+      for(let y=0;y<c.height;y++){for(let px=0;px<c.width;px+=4){const i=(y*c.width+px)*4;if((d[i]+d[i+1]+d[i+2])/3>12){if(top<0)top=y;bottom=y;break;}}}
+      return {top,bottom,height:c.height};`);
+    await evaluate(`$('audio-visualizer').value='spectrum'; $('audio-visualizer').dispatchEvent(new Event('change'));
+      if(window.CVVideo.element.paused) await window.CVVideo.toggle();`);
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.1;'), 'playback for fullscreen layout');
+    await delay(300);
     await evaluate("$('video-fullscreen').click();");
     await waitFor(() => win.isFullScreen(), 'audio fullscreen enabled');
     await waitFor(() => evaluate('return state.isGhost;'), 'audio fullscreen viewport');
@@ -344,11 +352,19 @@ app.whenReady().then(async () => {
     win.webContents.sendInputEvent({ type: 'mouseMove', ...center });
     await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0';"), 'fullscreen audio controls idle');
     await waitFor(() => evaluate("const c=document.querySelector('.audio-caption'); return c.inert && Number(getComputedStyle(c).opacity) === 0;"), 'fullscreen audio caption fades with the HUD');
-    await evaluate("window.CVVideo.reveal(); $('video-fullscreen').click();");
+    const idleExtent = await visualExtent();
+    assert.ok(idleExtent.bottom > idleExtent.height * .82,
+      'Fullscreen idle expands visualizations toward the lower edge: ' + JSON.stringify(idleExtent));
+    await evaluate('state.settings.app.hudAutoHideDelay=2200; window.CVVideo.reveal();');
+    await delay(220);
+    const revealedExtent = await visualExtent();
+    assert.ok(revealedExtent.bottom < idleExtent.bottom - idleExtent.height * .1,
+      'Revealed fullscreen HUD restores the caption-safe band: ' + JSON.stringify({ idleExtent, revealedExtent }));
+    await evaluate("$('video-fullscreen').click();");
     await waitFor(() => !win.isFullScreen(), 'audio fullscreen disabled');
     await waitFor(() => evaluate('return !state.isGhost;'), 'windowed audio restored');
     assert.equal(await evaluate("return document.querySelector('.audio-caption').inert === false;"), true, 'Leaving idle restores the caption');
-    await evaluate('state.settings.app.hudAutoHideDelay=2000; window.CVVideo.reveal();');
+    await evaluate('window.CVVideo.element.pause(); state.settings.app.hudAutoHideDelay=2000; window.CVVideo.reveal();');
     console.log('PASS audio controls stay visible in window and idle only in fullscreen');
     const thumb = await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(wav) + ');');
     assert.ok(thumb.endsWith('audio-thumbnail.svg'));
@@ -871,6 +887,22 @@ app.whenReady().then(async () => {
     assert.equal(hover.find(item => item.direction === 'next').tooltipRight, '0px', 'The right tooltip is aligned inside the window edge');
     assert.equal(hover.find(item => item.active).tooltipTop, '42px', 'The tooltip uses the compact arrow offset');
     assert.equal(42 - hover.find(item => item.active).buttonHeight, 8, 'The tooltip keeps the standard 8px gap');
+    await move('.visualizer-arrow-prev');
+    await waitFor(() => evaluate("const b=document.querySelector('.visualizer-arrow-prev');return b.classList.contains('is-hovered') && Number(getComputedStyle(b,'::after').opacity)>.9;"), 'left visualization tooltip');
+    const leftTip = await evaluate(`const b=document.querySelector('.visualizer-arrow-prev'),tip=getComputedStyle(b,'::after'),button=b.getBoundingClientRect(),menu=$('video-menu').getBoundingClientRect();
+      return {opacity:Number(tip.opacity),left:tip.left,width:parseFloat(tip.width),buttonLeft:button.left,menuLeft:menu.left,menuRight:menu.right};`);
+    assert.ok(leftTip.opacity > .9, 'The left arrow tooltip is visible: ' + JSON.stringify(leftTip));
+    assert.equal(leftTip.left, '0px', 'The left tooltip aligns with the left arrow');
+    assert.ok(leftTip.buttonLeft + leftTip.width <= leftTip.menuRight + .5,
+      'The left tooltip stays inside the visualization menu: ' + JSON.stringify(leftTip));
+    assert.ok(leftTip.buttonLeft >= leftTip.menuLeft, 'The left arrow sits inside the visualization menu');
+    const headerPoint = await point('#audio-visualizer-row > span');
+    const styleBeforeHeader = await evaluate("return $('audio-visualizer').value;");
+    await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mousePressed', ...headerPoint, button: 'left', clickCount: 1 });
+    await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseReleased', ...headerPoint, button: 'left', clickCount: 1 });
+    await delay(160);
+    assert.equal(await evaluate("return $('audio-visualizer').value;"), styleBeforeHeader,
+      'Clicking the visualization heading does not trigger the left arrow');
     fs.writeFileSync(path.join(dataDir, 'visualizer-arrow-tooltip.png'), (await win.webContents.capturePage()).toPNG());
     const triggerPoint = await point('#audio-visualizer-row .cfg-select-trigger');
     await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mousePressed', ...triggerPoint, button: 'left', clickCount: 1 });
