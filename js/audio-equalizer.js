@@ -25,11 +25,16 @@ window.CVAudioEqualizer = (() => {
   const line = document.getElementById('audio-equalizer-line');
   const area = document.getElementById('audio-equalizer-area');
   const nodesHost = document.getElementById('audio-equalizer-nodes');
+  const spectrumHost = document.getElementById('audio-equalizer-spectrum');
   const status = document.getElementById('audio-equalizer-status');
   const svgNs = 'http://www.w3.org/2000/svg';
   const controls = [];
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const spectrumBars = [], spectrumLevels = new Float32Array(window.CVAudioEngine.bands.length);
   let initialized = false, opened = false, saveTimer = 0, presetSignature = '';
   let editing = null;
+  let spectrumFrame = 0, spectrumLast = 0;
+  let spectrumAnalyser = null, spectrumFrequencies = null, spectrumRanges = null;
 
   const text = (key, values = {}) => {
     // Preset names interpolate counted values, so an unknown placeholder leaves
@@ -65,12 +70,94 @@ window.CVAudioEqualizer = (() => {
       const node = document.createElementNS(svgNs, 'circle');
       node.setAttribute('r', '5.5');
       nodesHost.appendChild(node);
+      if (spectrumHost) {
+        const bar = document.createElementNS(svgNs, 'rect');
+        bar.setAttribute('x', String(50 + index * 100 - 32));
+        bar.setAttribute('y', '164');
+        bar.setAttribute('width', '64');
+        bar.setAttribute('height', '0');
+        bar.setAttribute('rx', '4');
+        spectrumHost.appendChild(bar);
+        spectrumBars.push(bar);
+      }
       controls.push({ input, value, node, label });
       input.addEventListener('input', () => {
         window.CVAudioEngine.setBand(index, Number(input.value));
         render(); scheduleSave();
       });
     });
+  }
+
+  // The live spectrum reads the shared post-EQ analyser and draws one bar per
+  // equalizer band behind the curve. It only animates while the panel is open
+  // and the track is playing, and stays hidden under reduced motion.
+  function renderSpectrum() {
+    for (let i = 0; i < spectrumBars.length; i++) {
+      const height = spectrumLevels[i] * 140;
+      spectrumBars[i].setAttribute('y', (164 - height).toFixed(1));
+      spectrumBars[i].setAttribute('height', height.toFixed(1));
+    }
+  }
+
+  function clearSpectrum() {
+    spectrumLevels.fill(0);
+    renderSpectrum();
+  }
+
+  function prepareSpectrum() {
+    const analyser = window.CVAudioEngine.getAnalyser();
+    if (!analyser) return false;
+    if (analyser === spectrumAnalyser && spectrumFrequencies && spectrumRanges) return true;
+    spectrumAnalyser = analyser;
+    spectrumFrequencies = new Uint8Array(analyser.frequencyBinCount);
+    spectrumRanges = window.CVAudioVisualMath.centerBandRanges(
+      window.CVAudioEngine.bands, analyser.context.sampleRate, analyser.fftSize);
+    clearSpectrum();
+    return true;
+  }
+
+  function spectrumActive() {
+    if (!opened || reducedMotion.matches || document.hidden || !spectrumAnalyser) return false;
+    const media = window.CVVideo.element;
+    return !!media && !media.paused && !media.ended;
+  }
+
+  function stopSpectrum(clear = true) {
+    if (spectrumFrame) cancelAnimationFrame(spectrumFrame);
+    spectrumFrame = 0;
+    if (clear) clearSpectrum();
+  }
+
+  function tickSpectrum(now) {
+    spectrumFrame = 0;
+    if (!spectrumActive()) { stopSpectrum(true); return; }
+    // Match the 30 fps cadence of the canvas visualizer instead of redrawing
+    // the panel on every display refresh.
+    if (now - spectrumLast >= 1000 / 30) {
+      const delta = spectrumLast ? Math.min(.12, Math.max(.001, (now - spectrumLast) / 1000)) : .016;
+      spectrumLast = now;
+      spectrumAnalyser.getByteFrequencyData(spectrumFrequencies);
+      const rise = 1 - Math.exp(-delta / .05), fall = 1 - Math.exp(-delta / .22);
+      for (let i = 0; i < spectrumLevels.length; i++) {
+        let peak = 0;
+        const start = spectrumRanges[i * 2], end = spectrumRanges[i * 2 + 1];
+        for (let j = start; j < end; j++) if (spectrumFrequencies[j] > peak) peak = spectrumFrequencies[j];
+        const target = Math.min(1, Math.pow(peak / 255, .9));
+        spectrumLevels[i] += (target - spectrumLevels[i]) * (target > spectrumLevels[i] ? rise : fall);
+      }
+      renderSpectrum();
+    }
+    spectrumFrame = requestAnimationFrame(tickSpectrum);
+  }
+
+  function syncSpectrum() {
+    if (!opened || reducedMotion.matches || document.hidden) { stopSpectrum(true); return; }
+    const media = window.CVVideo.element;
+    if (!media || media.paused || media.ended || !prepareSpectrum()) { stopSpectrum(true); return; }
+    if (!spectrumFrame) {
+      spectrumLast = 0;
+      spectrumFrame = requestAnimationFrame(tickSpectrum);
+    }
   }
 
   function curvePath(points) {
@@ -255,9 +342,14 @@ window.CVAudioEqualizer = (() => {
     if (opened) {
       window.CVVideo.closeMenu();
       render();
+      syncSpectrum();
+      // Opening the panel is a user gesture, so it can build or resume the
+      // shared graph even when the canvas visualizer is off.
+      void window.CVAudioEngine.prepare().then(() => { if (opened) syncSpectrum(); }).catch(() => {});
     } else {
       cancelPresetEdit();
       window.CVConfigSelects.close();
+      stopSpectrum(true);
     }
     window.CVVideo.reveal();
     if (restoreFocus) (opened ? power : toggle).focus();
@@ -316,6 +408,10 @@ window.CVAudioEqualizer = (() => {
       if (editing) cancelPresetEdit(true);
       else setOpen(false, true);
     });
+    ['play', 'playing', 'pause', 'ended', 'emptied'].forEach(event =>
+      window.CVVideo.element.addEventListener(event, syncSpectrum));
+    document.addEventListener('visibilitychange', syncSpectrum);
+    reducedMotion.addEventListener('change', syncSpectrum);
     initialized = true;
     render();
   }
