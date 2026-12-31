@@ -34,6 +34,8 @@ window.CVAudioEqualizer = (() => {
   const spectrumBars = [], spectrumPreBars = [];
   const spectrumLevels = new Float32Array(window.CVAudioEngine.bands.length);
   const spectrumPreLevels = new Float32Array(window.CVAudioEngine.bands.length);
+  const spectrumLayers = { pre: true, post: true };
+  const spectrumLayerButtons = [...panel.querySelectorAll('[data-spectrum-layer]')];
   let initialized = false, opened = false, saveTimer = 0, presetSignature = '';
   let editing = null;
   let spectrumFrame = 0, spectrumLast = 0;
@@ -151,8 +153,22 @@ window.CVAudioEqualizer = (() => {
 
   function spectrumActive() {
     if (!opened || reducedMotion.matches || document.hidden || !spectrumAnalyser) return false;
+    if (!spectrumLayers.pre && !spectrumLayers.post) return false;
     const media = window.CVVideo.element;
     return !!media && !media.paused && !media.ended;
+  }
+
+  function applySpectrumLayers() {
+    spectrumLayerButtons.forEach(button => {
+      const layer = button.dataset.spectrumLayer;
+      button.setAttribute('aria-pressed', String(spectrumLayers[layer] === true));
+    });
+    spectrumPreHost?.classList.toggle('is-hidden', !spectrumLayers.pre);
+    spectrumHost?.classList.toggle('is-hidden', !spectrumLayers.post);
+    if (!spectrumLayers.pre) spectrumPreLevels.fill(0);
+    if (!spectrumLayers.post) spectrumLevels.fill(0);
+    renderSpectrum();
+    syncSpectrum();
   }
 
   function stopSpectrum(clear = true) {
@@ -169,18 +185,20 @@ window.CVAudioEqualizer = (() => {
     if (now - spectrumLast >= 1000 / 30) {
       const delta = spectrumLast ? Math.min(.12, Math.max(.001, (now - spectrumLast) / 1000)) : .016;
       spectrumLast = now;
-      spectrumAnalyser.getByteFrequencyData(spectrumFrequencies);
-      spectrumPreAnalyser.getByteFrequencyData(spectrumPreFrequencies);
+      if (spectrumLayers.post) spectrumAnalyser.getByteFrequencyData(spectrumFrequencies);
+      if (spectrumLayers.pre) spectrumPreAnalyser.getByteFrequencyData(spectrumPreFrequencies);
       const rise = 1 - Math.exp(-delta / .05), fall = 1 - Math.exp(-delta / .22);
-      updateSpectrumLevels(spectrumLevels, spectrumFrequencies, rise, fall);
-      updateSpectrumLevels(spectrumPreLevels, spectrumPreFrequencies, rise, fall);
+      if (spectrumLayers.post) updateSpectrumLevels(spectrumLevels, spectrumFrequencies, rise, fall);
+      if (spectrumLayers.pre) updateSpectrumLevels(spectrumPreLevels, spectrumPreFrequencies, rise, fall);
       renderSpectrum();
     }
     spectrumFrame = requestAnimationFrame(tickSpectrum);
   }
 
   function syncSpectrum() {
-    if (!opened || reducedMotion.matches || document.hidden) { stopSpectrum(true); return; }
+    if (!opened || reducedMotion.matches || document.hidden || (!spectrumLayers.pre && !spectrumLayers.post)) {
+      stopSpectrum(true); return;
+    }
     const media = window.CVVideo.element;
     if (!media || media.paused || media.ended || !prepareSpectrum()) { stopSpectrum(true); return; }
     if (!spectrumFrame) {
@@ -400,6 +418,14 @@ window.CVAudioEqualizer = (() => {
     window.ttBind(deletePreset);
     toggle.addEventListener('click', () => setOpen(!opened, true));
     close.addEventListener('click', () => setOpen(false, true));
+    spectrumLayerButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        const layer = button.dataset.spectrumLayer;
+        if (!(layer in spectrumLayers)) return;
+        spectrumLayers[layer] = !spectrumLayers[layer];
+        applySpectrumLayers();
+      });
+    });
     savePreset.addEventListener('click', () => beginPresetEdit('save'));
     renamePreset.addEventListener('click', () => beginPresetEdit('rename'));
     deletePreset.addEventListener('click', () => beginPresetEdit('delete'));

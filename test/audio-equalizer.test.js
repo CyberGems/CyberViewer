@@ -36,7 +36,8 @@ describe('audio equalizer interface', () => {
       'audio_equalizer_reset', 'audio_equalizer_close', 'audio_equalizer_band', 'audio_equalizer_scope',
       'audio_equalizer_save_preset', 'audio_equalizer_rename_preset', 'audio_equalizer_delete_preset',
       'audio_equalizer_preset_name', 'audio_equalizer_new_preset', 'audio_equalizer_name_required',
-      'audio_equalizer_name_exists', 'audio_equalizer_preset_limit', 'audio_equalizer_delete_confirm'
+      'audio_equalizer_name_exists', 'audio_equalizer_preset_limit', 'audio_equalizer_delete_confirm',
+      'audio_equalizer_spectrum_layers', 'audio_equalizer_spectrum_pre', 'audio_equalizer_spectrum_post'
     ];
     for (const key of keys) {
       assert.ok(i18n.en[key], `English missing ${key}`);
@@ -82,9 +83,30 @@ describe('audio equalizer interface', () => {
     assert.ok(html.indexOf('id="audio-equalizer-spectrum"') < html.indexOf('id="audio-equalizer-area"'),
       'the spectrum groups sit behind the curve area');
     assert.match(styles, /\.audio-equalizer-spectrum,\s*\.audio-equalizer-spectrum-pre \{ pointer-events: none; \}/);
+    assert.match(styles, /\.audio-equalizer-spectrum\.is-hidden,\s*\.audio-equalizer-spectrum-pre\.is-hidden \{ display: none; \}/);
     assert.match(styles, /\.audio-equalizer-spectrum-pre rect \{ fill: rgba\(var\(--cyber-tint-rgb\), 0\.14\); \}/);
     assert.match(styles, /#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum,\s*#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum-pre \{ opacity: \.55; \}/);
-    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{\s*\.audio-equalizer-spectrum,\s*\.audio-equalizer-spectrum-pre \{ display: none; \}/);
+    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{\s*\.audio-equalizer-spectrum,\s*\.audio-equalizer-spectrum-pre \{ display: none; \}\s*\.audio-equalizer-spectrum-layers \{ display: none; \}/);
+    assert.match(styles, /#audio-equalizer-panel \.audio-equalizer-layer\[aria-pressed="false"\] \{ opacity: \.62; \}/);
+    assert.match(styles, /\.audio-equalizer-layer-swatch-post \{\s*background: linear-gradient\(to top, var\(--cyber-accent\), var\(--cyber-accent2\)\);/);
+    assert.match(html, /class="audio-equalizer-spectrum-layers" role="group" aria-label="Capas del espectro" data-i18n-aria="audio_equalizer_spectrum_layers"/);
+    assert.match(html, /class="audio-equalizer-layer" data-spectrum-layer="pre" aria-pressed="true"/);
+    assert.match(html, /class="audio-equalizer-layer" data-spectrum-layer="post" aria-pressed="true"/);
+    assert.match(html, /data-i18n="audio_equalizer_spectrum_pre">Pre-EQ</);
+    assert.match(html, /data-i18n="audio_equalizer_spectrum_post">Post-EQ</);
+    assert.match(ui, /const spectrumLayers = \{ pre: true, post: true \};/);
+    assert.match(ui, /const spectrumLayerButtons = \[\.\.\.panel\.querySelectorAll\('\[data-spectrum-layer\]'\)\];/);
+    assert.match(ui, /button\.setAttribute\('aria-pressed', String\(spectrumLayers\[layer\] === true\)\);/);
+    assert.match(ui, /spectrumPreHost\?\.classList\.toggle\('is-hidden', !spectrumLayers\.pre\);/);
+    assert.match(ui, /spectrumHost\?\.classList\.toggle\('is-hidden', !spectrumLayers\.post\);/);
+    assert.match(ui, /if \(!spectrumLayers\.pre\) spectrumPreLevels\.fill\(0\);/);
+    assert.match(ui, /if \(!spectrumLayers\.post\) spectrumLevels\.fill\(0\);/);
+    assert.match(ui, /if \(spectrumLayers\.post\) spectrumAnalyser\.getByteFrequencyData\(spectrumFrequencies\);/);
+    assert.match(ui, /if \(spectrumLayers\.pre\) spectrumPreAnalyser\.getByteFrequencyData\(spectrumPreFrequencies\);/);
+    assert.match(ui, /if \(spectrumLayers\.post\) updateSpectrumLevels\(spectrumLevels, spectrumFrequencies, rise, fall\);/);
+    assert.match(ui, /if \(spectrumLayers\.pre\) updateSpectrumLevels\(spectrumPreLevels, spectrumPreFrequencies, rise, fall\);/);
+    assert.match(ui, /if \(!spectrumLayers\.pre && !spectrumLayers\.post\) return false;/);
+    assert.match(ui, /spectrumLayers\[layer\] = !spectrumLayers\[layer\];\s*applySpectrumLayers\(\);/);
     assert.match(engine, /preamp\.connect\(preAnalyser\);\s*let previous = preAnalyser;/);
     assert.match(engine, /getPreAnalyser: \(\) => preAnalyser/);
     assert.match(ui, /getElementById\('audio-equalizer-spectrum'\)/);
@@ -106,6 +128,15 @@ describe('audio equalizer interface', () => {
     assert.match(ui, /window\.CVAudioEngine\.prepare\(\)\.then\(\(\) => \{ if \(opened\) syncSpectrum\(\); \}\)/);
     assert.match(ui, /\['play', 'playing', 'pause', 'ended', 'emptied'\]\.forEach/);
     assert.match(ui, /reducedMotion\.addEventListener\('change', syncSpectrum\)/);
+  });
+
+  it('ships the spectrum layer labels with real translations in every shipped locale', () => {
+    for (const code of ['en', 'es', 'de', 'fr', 'it', 'pt']) {
+      const catalog = JSON.parse(read(`i18n/locales/${code}.json`));
+      for (const key of ['audio_equalizer_spectrum_layers', 'audio_equalizer_spectrum_pre', 'audio_equalizer_spectrum_post']) {
+        assert.ok(typeof catalog.ui[key] === 'string' && catalog.ui[key].trim(), `${code} missing ${key}`);
+      }
+    }
   });
 
   it('persists defaults, live changes and factory resets through app settings', () => {

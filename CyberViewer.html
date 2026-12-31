@@ -755,6 +755,16 @@
             </div>
             <footer class="audio-equalizer-footer">
               <span class="audio-equalizer-range">±12 dB</span>
+              <div class="audio-equalizer-spectrum-layers" role="group" aria-label="Capas del espectro" data-i18n-aria="audio_equalizer_spectrum_layers">
+                <button type="button" class="audio-equalizer-layer" data-spectrum-layer="pre" aria-pressed="true">
+                  <span class="audio-equalizer-layer-swatch audio-equalizer-layer-swatch-pre" aria-hidden="true"></span>
+                  <span data-i18n="audio_equalizer_spectrum_pre">Pre-EQ</span>
+                </button>
+                <button type="button" class="audio-equalizer-layer" data-spectrum-layer="post" aria-pressed="true">
+                  <span class="audio-equalizer-layer-swatch audio-equalizer-layer-swatch-post" aria-hidden="true"></span>
+                  <span data-i18n="audio_equalizer_spectrum_post">Post-EQ</span>
+                </button>
+              </div>
               <output id="audio-equalizer-status" role="status" aria-live="polite">Inactivo</output>
             </footer>
           </section>

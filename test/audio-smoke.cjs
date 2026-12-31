@@ -649,6 +649,44 @@ app.whenReady().then(async () => {
     assert.ok(spectrum.preHeights.some(height => height > 4), 'Pre-EQ spectrum follows the playing audio: ' + JSON.stringify(spectrum.preHeights));
     assert.deepEqual(spectrum.xs, Array.from({length:10},(_,i)=>50+i*100-32));
     assert.deepEqual(spectrum.preXs, Array.from({length:10},(_,i)=>50+i*100-42));
+    const layers = await evaluate(`const group=document.querySelector('.audio-equalizer-spectrum-layers');
+      return {role:group?.getAttribute('role'),label:group?.getAttribute('aria-label'),
+        buttons:[...group.querySelectorAll('[data-spectrum-layer]')].map(button=>({layer:button.dataset.spectrumLayer,
+          pressed:button.getAttribute('aria-pressed'),text:button.textContent.trim(),swatch:!!button.querySelector('.audio-equalizer-layer-swatch')}))};`);
+    assert.equal(layers.role, 'group');
+    assert.equal(layers.label, 'Capas del espectro');
+    assert.deepEqual(layers.buttons.map(button => button.layer), ['pre', 'post']);
+    assert.deepEqual(layers.buttons.map(button => button.pressed), ['true', 'true']);
+    assert.deepEqual(layers.buttons.map(button => button.text), ['Pre-EQ', 'Post-EQ']);
+    assert.ok(layers.buttons.every(button => button.swatch), 'Each spectrum layer legend shows its swatch');
+    const layerState = () => evaluate(`const group=document.querySelector('#audio-equalizer-spectrum'),pre=document.querySelector('#audio-equalizer-spectrum-pre');
+      const heights=host=>[...host.querySelectorAll('rect')].map(r=>Number(r.getAttribute('height')));
+      const button=layer=>document.querySelector('[data-spectrum-layer="'+layer+'"]');
+      return {postDisplay:getComputedStyle(group).display,preDisplay:getComputedStyle(pre).display,
+        postPressed:button('post').getAttribute('aria-pressed'),prePressed:button('pre').getAttribute('aria-pressed'),
+        postHeights:heights(group),preHeights:heights(pre)};`);
+    await evaluate("document.querySelector('[data-spectrum-layer=\"post\"]').click();");
+    await waitFor(async () => {
+      const state = await layerState();
+      return state.postPressed === 'false' && state.postDisplay === 'none' && state.postHeights.every(height => height === 0) &&
+        state.prePressed === 'true' && state.preDisplay !== 'none' && state.preHeights.some(height => height > 4);
+    }, 'post-EQ layer hides while pre-EQ keeps updating');
+    await evaluate("document.querySelector('[data-spectrum-layer=\"post\"]').click();");
+    await waitFor(async () => {
+      const state = await layerState();
+      return state.postPressed === 'true' && state.postDisplay !== 'none' && state.postHeights.some(height => height > 4);
+    }, 'post-EQ layer restores');
+    await evaluate("document.querySelector('[data-spectrum-layer=\"pre\"]').click();");
+    await waitFor(async () => {
+      const state = await layerState();
+      return state.prePressed === 'false' && state.preDisplay === 'none' && state.preHeights.every(height => height === 0) &&
+        state.postPressed === 'true' && state.postDisplay !== 'none' && state.postHeights.some(height => height > 4);
+    }, 'pre-EQ layer hides while post-EQ keeps updating');
+    await evaluate("document.querySelector('[data-spectrum-layer=\"pre\"]').click();");
+    await waitFor(async () => {
+      const state = await layerState();
+      return state.prePressed === 'true' && state.preDisplay !== 'none' && state.preHeights.some(height => height > 4);
+    }, 'pre-EQ layer restores');
     await evaluate('window.CVVideo.element.pause();');
     await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'equalizer spectra clear on pause');
     await evaluate('await window.CVVideo.toggle();');
