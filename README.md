@@ -178,7 +178,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - Waveform scrolls an editor-style envelope of RMS body and peak caps around a centre axis.
 - Levels plots the left and right channels' RMS and peak levels on a shared -60 to 0 dBFS scale, with held peak markers on each channel, dB ticks and a clip lamp that follow the active theme.
 - Prism turns the live waveform into an incoming beam and splits the frequency spectrum into coloured ribbons: bass expands its core, mids shape the fan and highs spark at the tips.
-- Visuals ease in when playback starts and settle smoothly when paused or finished, then stop drawing. They run at up to 30 fps on a canvas capped at 1440 × 810 pixels and stop immediately while hidden. Reduced-motion preferences hide the animation and keep the track caption. Playing audio continues when hidden to the tray. In fullscreen, when the HUD hides, the compositions expand into the freed lower space.
+- Visuals ease in when playback starts and settle smoothly when paused or finished, then stop drawing. They run at up to 30 fps on a canvas capped at 1440 × 810 pixels and stop immediately while hidden. Reduced-motion preferences hide the animation and keep the track caption. Playing audio continues when hidden to the tray. In fullscreen, when the HUD hides, the compositions ease into the freed lower space over about 160 ms, matching the caption fade.
 
 ### Codec compatibility
 

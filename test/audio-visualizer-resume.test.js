@@ -98,7 +98,7 @@ describe('Oscilloscope audio visualization', () => {
 
 describe('caption-safe visualization layout', () => {
   it('measures the space above the track caption', () => {
-    assert.match(visualizer, /visualTop = h \* \.075/);
+    assert.match(visualizer, /nextTop = h \* \.075/);
     assert.match(visualizer, /captionRect\.top - rect\.top/);
     assert.match(visualizer, /new ResizeObserver\(resize\)\.observe\(caption\)/);
   });
@@ -123,8 +123,22 @@ describe('caption-safe visualization layout', () => {
 
   it('expands the caption-safe band while fullscreen audio is idle', () => {
     const resize = visualizer.match(/function resize\(\) \{[\s\S]*?\n  \}/)[0];
+    const advance = visualizer.match(/function advanceLayout\(delta\) \{[\s\S]*?\n  \}/)[0];
     assert.match(visualizer, /let idleLayout = document\.body\.classList\.contains\('video-idle'\);/);
-    assert.match(resize, /if \(idleLayout\) \{\s*visualTop = h \* \.06;\s*visualBottom = h \* \.94;/);
+    assert.match(visualizer, /const layoutDuration = \.16;/);
+    assert.match(resize, /if \(idleLayout\) \{\s*nextTop = h \* \.06;\s*nextBottom = h \* \.94;/);
+    assert.match(resize, /if \(!resized && layoutAnimating && sameGoal\) return;/);
+    assert.match(resize, /layoutFromTop = visualTop; layoutFromBottom = visualBottom;/);
+    assert.match(resize, /layoutAnimating = true;/);
+    assert.match(advance, /layoutElapsed = Math\.min\(layoutDuration, layoutElapsed \+ delta\);/);
+    assert.match(advance, /const eased = progress \* progress \* \(3 - 2 \* progress\);/);
+    assert.match(advance, /visualTop = layoutFromTop \+ \(layoutTop - layoutFromTop\) \* eased;/);
+    assert.match(advance, /visualBottom = layoutFromBottom \+ \(layoutBottom - layoutFromBottom\) \* eased;/);
+    assert.match(advance, /if \(progress >= 1\) \{\s*visualTop = layoutTop; visualBottom = layoutBottom;\s*layoutAnimating = false;/);
+    assert.match(advance, /rebuildPalette\(\);/);
+    assert.match(visualizer, /if \(layoutAnimating\) advanceLayout\(delta\);/);
+    assert.match(visualizer, /if \(live \|\| level > 0 \|\| layoutAnimating\) frame = requestAnimationFrame\(tick\);/);
+    assert.match(visualizer, /if \(playing\(\) \|\| level > 0 \|\| layoutAnimating\) \{/);
     assert.match(visualizer, /new MutationObserver\(\(\) => \{\s*const idle = document\.body\.classList\.contains\('video-idle'\);\s*if \(idle === idleLayout\) return;\s*idleLayout = idle;\s*resize\(\);\s*\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class'\] \}\);/);
     for (const style of ['eclipse', 'constellation', 'tunnel', 'helix', 'prism']) {
       const fn = visualizer.match(new RegExp(`function ${style}\\(w, h, unit\\) \\{[\\s\\S]*?\\n  \\}`))[0];
@@ -196,7 +210,7 @@ describe('visualization frequency mapping and accessibility', () => {
   });
 
   it('hides the canvas when reduced motion is requested', () => {
-    assert.match(visualizer, /if \(mode === 'off'\) \{ canvas\.width = 1; canvas\.height = 1; return; \}\s*if \(reducedMotion\.matches\) return;/);
+    assert.match(visualizer, /if \(mode === 'off'\) \{ canvas\.width = 1; canvas\.height = 1; layoutAnimating = false; return; \}\s*if \(reducedMotion\.matches\) return;/);
     assert.match(visualizer, /canvas\.hidden = mode === 'off' \|\| reducedMotion\.matches;/);
     assert.match(visualizer, /if \(!document\.hidden && !reducedMotion\.matches\) \{ resize\(\); paint\(\); \}/);
   });

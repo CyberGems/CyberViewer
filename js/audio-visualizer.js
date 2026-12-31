@@ -79,8 +79,12 @@ window.CVAudioVisuals = (() => {
   let meterClipClock = 0;
   let visualTop = 0, visualBottom = 0;
   // Fullscreen audio hides the caption when the HUD idles; this tracks that
-  // class so resize can hand the freed lower space to the composition.
+  // class so resize can hand the freed lower space to the composition. The
+  // band eases toward its target over the same 160 ms as the caption fade.
   let idleLayout = document.body.classList.contains('video-idle');
+  const layoutDuration = .16;
+  let layoutTop = 0, layoutBottom = 0, layoutFromTop = 0, layoutFromBottom = 0;
+  let layoutElapsed = 0, layoutAnimating = false;
   // Style-name flash shown after stepping with the arrows or the keyboard. It
   // is a DOM layer over the canvas, so painting stays free of UI state.
   const flash = document.getElementById('audio-visual-flash');
@@ -234,24 +238,55 @@ window.CVAudioVisuals = (() => {
 
   function resize() {
     if (!image || document.hidden) return;
-    if (mode === 'off') { canvas.width = 1; canvas.height = 1; return; }
+    if (mode === 'off') { canvas.width = 1; canvas.height = 1; layoutAnimating = false; return; }
     if (reducedMotion.matches) return;
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const scale = Math.min(window.devicePixelRatio || 1, 1.25, 1440 / rect.width, 810 / rect.height);
     const w = Math.max(1, Math.round(rect.width * scale)), h = Math.max(1, Math.round(rect.height * scale));
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    const captionRect = caption.getBoundingClientRect();
+    const resized = canvas.width !== w || canvas.height !== h;
+    if (resized) { canvas.width = w; canvas.height = h; }
+    let nextTop, nextBottom;
     if (idleLayout) {
-      visualTop = h * .06;
-      visualBottom = h * .94;
+      nextTop = h * .06;
+      nextBottom = h * .94;
     } else {
-      visualTop = h * .075;
-      visualBottom = Math.max(visualTop + h * .24,
+      const captionRect = caption.getBoundingClientRect();
+      nextTop = h * .075;
+      nextBottom = Math.max(nextTop + h * .24,
         Math.min(h * .74, (captionRect.top - rect.top) * h / rect.height - h * .018));
     }
+    const sameGoal = Math.abs(layoutTop - nextTop) < .01 && Math.abs(layoutBottom - nextBottom) < .01;
+    if (!resized && layoutAnimating && sameGoal) return;
+    layoutTop = nextTop; layoutBottom = nextBottom;
+    const moving = Math.abs(visualTop - layoutTop) > .01 || Math.abs(visualBottom - layoutBottom) > .01;
+    if (resized || !palette || reducedMotion.matches || !moving) {
+      visualTop = layoutTop; visualBottom = layoutBottom;
+      layoutAnimating = false;
+      rebuildPalette();
+      if (!frame) paint();
+      return;
+    }
+    layoutFromTop = visualTop; layoutFromBottom = visualBottom;
+    layoutElapsed = 0;
+    layoutAnimating = true;
+    if (!frame) {
+      if (visible()) { lastPaint = performance.now(); frame = requestAnimationFrame(tick); }
+      else paint();
+    }
+  }
+
+  function advanceLayout(delta) {
+    layoutElapsed = Math.min(layoutDuration, layoutElapsed + delta);
+    const progress = layoutElapsed / layoutDuration;
+    const eased = progress * progress * (3 - 2 * progress);
+    visualTop = layoutFromTop + (layoutTop - layoutFromTop) * eased;
+    visualBottom = layoutFromBottom + (layoutBottom - layoutFromBottom) * eased;
+    if (progress >= 1) {
+      visualTop = layoutTop; visualBottom = layoutBottom;
+      layoutAnimating = false;
+    }
     rebuildPalette();
-    if (!frame) paint();
   }
 
   function resetMeter() {
@@ -1076,6 +1111,7 @@ window.CVAudioVisuals = (() => {
       level += ((live ? 1 : 0) - level) * (1 - Math.exp(-wallDelta / (live ? .1 : .13)));
       if (!live && level < .004) level = 0;
       if (live) sample(delta);
+      if (layoutAnimating) advanceLayout(delta);
       elapsed += delta * level;
       // Reactive motion phases. Both freeze with level, so a paused canvas
       // stays byte-stable across idle repaints.
@@ -1083,12 +1119,12 @@ window.CVAudioVisuals = (() => {
       flow += delta * level * (.3 + energy * .85);
       paint();
     }
-    if (live || level > 0) frame = requestAnimationFrame(tick);
+    if (live || level > 0 || layoutAnimating) frame = requestAnimationFrame(tick);
   }
 
   function refresh() {
     if (media?.paused) window.CVAudioEngine.suspend();
-    if (!image) { stopFrames(); level = 0; return; }
+    if (!image) { stopFrames(); level = 0; layoutAnimating = false; return; }
     localize();
     if (!visible()) {
       stopFrames(); level = 0;
@@ -1098,7 +1134,7 @@ window.CVAudioVisuals = (() => {
       return;
     }
     if (!palette) resize();
-    if (playing() || level > 0) {
+    if (playing() || level > 0 || layoutAnimating) {
       if (!frame) { lastPaint = performance.now(); frame = requestAnimationFrame(tick); }
     } else paint();
   }
@@ -1158,6 +1194,7 @@ window.CVAudioVisuals = (() => {
     stopFrames(); level = 0; elapsed = 0; energy = 0; bass = 0; highs = 0;
     waveGain = 1; scopeGain = 1; spin = 0; flow = 0; envelopeClock = 0;
     tunnelBass = 0; tunnelEnergy = 0; tunnelHighs = 0; tunnelTravel = 0; tunnelSpin = 0;
+    layoutAnimating = false;
     clearTimeout(flashTimer); flashTimer = 0; flash?.classList.remove('is-visible');
     bands.fill(0); peaks.fill(0); tunnelBands.fill(0); tunnelPeaks.fill(0); waveform?.fill(128);
     matrix.reset();
