@@ -61,6 +61,14 @@ html[data-theme='light'] #audio-visual-flash {
   color: var(--cyber-text);
   font-family: var(--font-ui);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .audio-caption { transition: opacity 160ms ease; }
+}
+/* Fullscreen audio fades the track caption with the rest of the HUD; reveal()
+   clears video-idle and re-enables the caption buttons on pointer movement. */
+body.video-idle .audio-caption { opacity: 0; }
+body.video-idle .audio-caption,
+body.video-idle .audio-caption * { pointer-events: none !important; }
 /* Cover art sits beside the title block, not above it, so the caption keeps
    the same height with or without a picture and the stage never shifts. */
 .audio-caption-row {

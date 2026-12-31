@@ -7,6 +7,7 @@
 // and viewport; changing tabs, closing, or suspending releases the media source.
 window.CVVideo = (() => {
   const element = document.getElementById('main-video');
+  const audioCaption = document.querySelector('.audio-caption');
   let owner = null;
   let cleanup = null;
   let disposeMp3 = null;
@@ -417,6 +418,7 @@ window.CVVideo = (() => {
     document.body.classList.remove('video-idle');
     const controls = $('video-controls');
     controls.inert = false;
+    if (audioCaption) audioCaption.inert = false;
     $('ghost-close').inert = false;
     if (!active()) return;
     // The side arrows are part of the player chrome in media, so they follow
@@ -440,12 +442,14 @@ window.CVVideo = (() => {
       if (!active() || interacting || !$('video-menu').hidden || !$('video-speed-panel').hidden || window.CVAudioEqualizer.isOpen()) return;
       if (document.querySelector('.modal-overlay.active, #main-menu.open') || !$('shortcuts-popover').hidden) return;
       if (document.querySelector('.video-transport:hover, #ghost-close:hover, #nav-container:hover')) return;
-      if (keyboardFocus && (controls.contains(document.activeElement) || document.activeElement === $('ghost-close'))) return;
+      if (keyboardFocus && (controls.contains(document.activeElement) || document.activeElement === $('ghost-close')
+        || audioCaption?.contains(document.activeElement))) return;
       // Audio has no frame to reveal and its waveform is the content, so the bar
       // is useful at all times; only fullscreen keeps the auto-hide behaviour.
       if (window.CVFormats.isAudio(owner) && !state.isGhost) return;
       document.body.classList.add('video-idle');
       controls.inert = true;
+      if (audioCaption) audioCaption.inert = true;
       $('ghost-close').inert = true;
     }, delay);
   }
@@ -489,6 +493,7 @@ window.CVVideo = (() => {
     clearFlash();
     document.body.classList.remove('video-idle');
     $('video-controls').inert = false;
+    if (audioCaption) audioCaption.inert = false;
     $('ghost-close').inert = false;
     keyboardFocus = false;
     element.pause();

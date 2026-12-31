@@ -343,23 +343,25 @@ window.CVAudioVisuals = (() => {
   }
 
   function ribbon(w, h, unit) {
-    const cy = h * .41 - (bass - .25) * unit * .055 * level, n = wavePoints.length;
+    const area = visualBottom - visualTop, mid = (visualTop + visualBottom) / 2;
+    const up = Math.min(h * .33, area * .46), down = Math.min(h * .2, area * .3);
+    const cy = mid - (bass - .25) * unit * .04 * level, n = wavePoints.length;
     ctx.fillStyle = ribbonGradient; ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = w * (inset + (1 - inset * 2) * i / (n - 1));
-      const y = cy + wavePoints[i] * level * h * .33;
+      const y = cy + wavePoints[i] * level * up;
       if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo(w * (inset + (1 - inset * 2) * i / (n - 1)), cy - wavePoints[i] * level * h * .2);
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(w * (inset + (1 - inset * 2) * i / (n - 1)), cy - wavePoints[i] * level * down);
     ctx.closePath(); ctx.fill();
-    const top = i => cy + wavePoints[i] * level * h * .33;
+    const top = i => cy + wavePoints[i] * level * up;
     line(n, top, unit * .014, color(palette.hue, .08));
     line(n, top, Math.max(1.5, unit * .003 * (1 + bass * .9)), palette.ink);
-    line(n, i => cy - wavePoints[i] * level * h * .2, Math.max(1, unit * .002), palette.secondary);
-    line(n, i => cy + wavePoints[i] * level * h * .1, 1, color(palette.hue + 35, .3));
+    line(n, i => cy - wavePoints[i] * level * down, Math.max(1, unit * .002), palette.secondary);
+    line(n, i => cy + wavePoints[i] * level * down * .5, 1, color(palette.hue + 35, .3));
     // Echo ghosts trail the crests so the ribbon reads as moving energy.
-    line(n, i => cy + wavePoints[i] * level * h * .33 * .62 + unit * .012, 1, color(palette.hue + 20, .2 + level * .16));
-    line(n, i => cy - wavePoints[i] * level * h * .2 * .5 - unit * .012, 1, color(palette.hue + 65, .14 + level * .12));
+    line(n, i => cy + wavePoints[i] * level * up * .62 + unit * .012, 1, color(palette.hue + 20, .2 + level * .16));
+    line(n, i => cy - wavePoints[i] * level * down * .5 - unit * .012, 1, color(palette.hue + 65, .14 + level * .12));
     for (const x of [w * inset, w * (1 - inset)]) {
       ctx.fillStyle = palette.white; ctx.beginPath(); ctx.arc(x, cy, unit * .003, 0, tau); ctx.fill();
     }
@@ -368,8 +370,9 @@ window.CVAudioVisuals = (() => {
   // A scrolling audio-envelope view: the classic editor waveform, full peak
   // silhouette around a centre axis with the RMS body traced inside it.
   function envelope(w, h, unit) {
-    const span = w * (1 - inset * 2), step = span / (slices.length - 1), axis = h * .41;
-    const max = h * .3;
+    const span = w * (1 - inset * 2), step = span / (slices.length - 1);
+    const axis = (visualTop + visualBottom) / 2;
+    const max = Math.min(h * .3, (visualBottom - visualTop) * .46);
     const xAt = i => w * inset + i * step;
     // The history enters at the right edge and scrolls left. While a track
     // starts, the columns it has not reached hold zero and simply show the
@@ -493,19 +496,26 @@ window.CVAudioVisuals = (() => {
   function aurora(w, h, unit) {
     const count = 112;
     const response = Math.min(1, energy * 3.2 + bass * .45 + highs * .7);
+    const area = visualBottom - visualTop;
     for (let layer = 2; layer >= 0; layer--) {
-      const cy = h * (.34 + layer * .055);
+      const cy = visualTop + area * (.42 + layer * .09);
+      const roomDown = Math.max(h * .04, visualBottom - cy - unit * .015);
+      const roomUp = Math.max(h * .04, cy - visualTop);
       const heightAt = i => {
         const x = i / (count - 1), edge = Math.pow(Math.sin(x * Math.PI), .7);
         const value = bands[Math.floor(x * 63)] * .2 + bass * (1 - x) * .7 + energy * x;
         const drift = (.018 + energy * .85 + bass * .1) * level;
         const ripple = (.008 + highs * .16) * level;
-        return cy + edge * (Math.sin(x * 5 + elapsed * .4 + layer * 1.2) * drift
+        const raw = edge * (Math.sin(x * 5 + elapsed * .4 + layer * 1.2) * drift
           + Math.sin(x * 11 - elapsed * .25 + layer) * ripple
           + value * .13) * h * level;
+        // Soft-limit each curtain to the measured band so loud passages flatten
+        // near the caption instead of washing behind it.
+        const room = raw >= 0 ? roomDown : roomUp;
+        return cy + Math.sign(raw) * room * (1 - Math.exp(-Math.abs(raw) / room));
       };
       ctx.fillStyle = auroraGradients[layer]; ctx.globalAlpha = .035 + response * .82;
-      ctx.beginPath(); ctx.moveTo(w * inset, cy - unit * (.03 + response * .16) * level);
+      ctx.beginPath(); ctx.moveTo(w * inset, Math.max(visualTop, cy - unit * (.03 + response * .16) * level));
       for (let i = 0; i < count; i++) ctx.lineTo(w * (inset + (1 - inset * 2) * i / (count - 1)), heightAt(i));
       for (let i = count - 1; i >= 0; i--) {
         const edge = Math.sin(i / (count - 1) * Math.PI);
@@ -715,7 +725,11 @@ window.CVAudioVisuals = (() => {
     const apexX = cx - radius, faceX = cx + radius * .72;
     const faceTop = cy - radius * .9, faceBottom = cy + radius * .9;
     const count = prismTipsX.length, spread = .62 + energy * level * .22;
-    const maxReach = Math.min(w * .54, unit * .78);
+    // Keep the fan inside the caption-safe band: the widest angle plus the
+    // loudest reach give the worst-case vertical travel from each face edge.
+    const room = Math.max(0, Math.min(visualBottom - faceBottom, faceTop - visualTop));
+    const reachLimit = room / (.62 * Math.max(.05, Math.sin(spread + .03)) * 1.04);
+    const maxReach = Math.min(w * .54, unit * .78, reachLimit);
     const beamLeft = w * .055, beamPoints = 96;
 
     ctx.beginPath();
