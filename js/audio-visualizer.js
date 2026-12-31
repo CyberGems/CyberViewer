@@ -99,7 +99,8 @@ window.CVAudioVisuals = (() => {
   // frames are dropped; 64 columns hold roughly the last 2.7 seconds.
   const envelopeStep = 1 / 24;
   let palette = null, backdrop = null, barGradient = null, ribbonGradient = null;
-  let envelopeGradient = null, prismGradient = null, meterGradient = null;
+  let envelopeTopGradient = null, envelopeBottomGradient = null, envelopeCoreGradient = null;
+  let prismGradient = null, meterGradient = null;
   let auroraGradients = [];
   const tau = Math.PI * 2;
   // Horizontal inset of every composition. The canvas spans the whole viewer;
@@ -218,13 +219,24 @@ window.CVAudioVisuals = (() => {
     ribbonGradient.addColorStop(0, color(hue + 65, .08));
     ribbonGradient.addColorStop(.35, color(hue + 65, .7));
     ribbonGradient.addColorStop(.7, color(hue, .85)); ribbonGradient.addColorStop(1, color(hue, .05));
-    // Mirrored halves meet at the centre axis, so both read as one shape.
-    envelopeGradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
-    envelopeGradient.addColorStop(0, color(hue, .9, 72));
-    envelopeGradient.addColorStop(.42, color(hue, .78));
-    envelopeGradient.addColorStop(.5, color(hue + 20, .28, 88));
-    envelopeGradient.addColorStop(.58, color(hue, .78));
-    envelopeGradient.addColorStop(1, color(hue, .9, 72));
+    // The mirrored crests brighten from a quiet axis toward their own rim, so
+    // the centre stays dark instead of washing into a pale band. The RMS core
+    // uses an inverted gradient: dark on the centre line, bright at its edges.
+    const envelopeAxis = (visualTop + visualBottom) / 2;
+    envelopeTopGradient = ctx.createLinearGradient(0, envelopeAxis, 0, visualTop);
+    envelopeTopGradient.addColorStop(0, color(hue + 20, .07));
+    envelopeTopGradient.addColorStop(.55, color(hue, .4));
+    envelopeTopGradient.addColorStop(1, color(hue, .88, 72));
+    envelopeBottomGradient = ctx.createLinearGradient(0, envelopeAxis, 0, visualBottom);
+    envelopeBottomGradient.addColorStop(0, color(hue + 20, .05));
+    envelopeBottomGradient.addColorStop(.55, color(hue + 65, .32));
+    envelopeBottomGradient.addColorStop(1, color(hue + 65, .76, 72));
+    envelopeCoreGradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
+    envelopeCoreGradient.addColorStop(0, color(hue + 25, .7, 82));
+    envelopeCoreGradient.addColorStop(.45, color(hue + 25, .16, 78));
+    envelopeCoreGradient.addColorStop(.5, color(hue + 65, .05, 78));
+    envelopeCoreGradient.addColorStop(.55, color(hue + 65, .16, 78));
+    envelopeCoreGradient.addColorStop(1, color(hue + 65, .66, 82));
     prismGradient = ctx.createLinearGradient(w * .4, h * .25, w * .5, h * .52);
     prismGradient.addColorStop(0, color(hue + 65, .22, 78));
     prismGradient.addColorStop(.45, color(hue, .12, 42));
@@ -510,8 +522,9 @@ window.CVAudioVisuals = (() => {
     }
   }
 
-  // A scrolling audio-envelope view: the classic editor waveform, full peak
-  // silhouette around a centre axis with the RMS body traced inside it.
+  // A scrolling audio-envelope view: the classic editor waveform, a two-tone
+  // peak silhouette around a dark centre axis with the RMS ribbon traced
+  // inside it as a lit-edged core.
   function envelope(w, h, unit) {
     const span = w * (1 - inset * 2), step = span / (slices.length - 1);
     const axis = (visualTop + visualBottom) / 2;
@@ -520,36 +533,35 @@ window.CVAudioVisuals = (() => {
     // The history enters at the right edge and scrolls left. While a track
     // starts, the columns it has not reached hold zero and simply show the
     // axis, so the shape visibly grows out of the right side.
-    ctx.fillStyle = palette.soft; ctx.fillRect(w * inset, axis, span, 1);
-    // A low glow pulses with the bass, grounding the shape to the mix.
-    ctx.fillStyle = color(palette.hue, .05 + bass * level * .22);
-    ctx.fillRect(w * inset, axis + unit * .004, span, unit * .008);
+    ctx.fillStyle = color(palette.hue, .12 + bass * level * .2);
+    ctx.fillRect(w * inset, axis - .5, span, 1);
     const top = i => axis - Math.min(1, slicePeaks[i] * level) * max;
     const bottom = i => axis + Math.min(1, slicePeaks[i] * level) * max;
-    // One closed silhouette: up along the peaks, back along their mirror.
-    ctx.fillStyle = envelopeGradient; ctx.globalAlpha = .5 + level * .45;
-    ctx.beginPath();
-    ctx.moveTo(xAt(0), top(0));
-    for (let i = 1; i < slices.length; i++) ctx.lineTo(xAt(i), top(i));
-    for (let i = slices.length - 1; i >= 0; i--) ctx.lineTo(xAt(i), bottom(i));
-    ctx.closePath(); ctx.fill();
-    // The RMS body sits inside as a brighter, narrower band.
+    const fillHalf = (curve, gradient, alpha) => {
+      ctx.fillStyle = gradient; ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.moveTo(xAt(0), axis);
+      for (let i = 0; i < slices.length; i++) ctx.lineTo(xAt(i), curve(i));
+      ctx.lineTo(xAt(slices.length - 1), axis);
+      ctx.closePath(); ctx.fill();
+    };
+    fillHalf(top, envelopeTopGradient, .55 + level * .35);
+    fillHalf(bottom, envelopeBottomGradient, .55 + level * .35);
+    // The RMS body sits inside as a narrower ribbon whose centre line stays
+    // dark and whose edges glow, so it separates from the crests without a
+    // flat pale fill.
     const rmsTop = i => axis - Math.min(1, slices[i] * level) * max * .82;
     const rmsBottom = i => axis + Math.min(1, slices[i] * level) * max * .82;
-    ctx.fillStyle = color(palette.hue + 25, .55, 80);
-    ctx.globalAlpha = .35 + level * .5;
-    ctx.beginPath();
-    ctx.moveTo(xAt(0), rmsTop(0));
-    for (let i = 1; i < slices.length; i++) ctx.lineTo(xAt(i), rmsTop(i));
-    for (let i = slices.length - 1; i >= 0; i--) ctx.lineTo(xAt(i), rmsBottom(i));
-    ctx.closePath(); ctx.fill();
-    // Crisp crest and mirror lines keep the silhouette legible at a glance.
+    fillHalf(rmsTop, envelopeCoreGradient, .48 + level * .35);
+    fillHalf(rmsBottom, envelopeCoreGradient, .48 + level * .35);
+    // Crisp crest and RMS edges keep the silhouette legible at a glance.
     ctx.globalAlpha = .55 + level * .45;
-    line(slices.length, top, Math.max(1.5, unit * .0028), palette.white);
-    ctx.globalAlpha = .3 + level * .35;
-    line(slices.length, bottom, Math.max(1, unit * .002), palette.ink);
-    ctx.globalAlpha = .22 + level * .3;
-    line(slices.length, rmsTop, 1, color(palette.hue + 65, .85));
+    line(slices.length, top, Math.max(1.5, unit * .0026), palette.white);
+    ctx.globalAlpha = .38 + level * .38;
+    line(slices.length, bottom, Math.max(1.2, unit * .0022), palette.secondary);
+    ctx.globalAlpha = .28 + level * .3;
+    line(slices.length, rmsTop, 1, color(palette.hue + 25, .92, palette.light ? 38 : 86));
+    line(slices.length, rmsBottom, 1, color(palette.hue + 65, .85, palette.light ? 38 : 82));
     ctx.globalAlpha = 1;
   }
 
