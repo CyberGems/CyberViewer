@@ -352,11 +352,13 @@ app.whenReady().then(async () => {
     win.webContents.sendInputEvent({ type: 'mouseMove', ...center });
     await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0';"), 'fullscreen audio controls idle');
     await waitFor(() => evaluate("const c=document.querySelector('.audio-caption'); return c.inert && Number(getComputedStyle(c).opacity) === 0;"), 'fullscreen audio caption fades with the HUD');
+    // The band eases to its idle extent over 160 ms alongside the caption fade.
+    await waitFor(async () => { const extent = await visualExtent(); return extent.bottom > extent.height * .82; }, 'fullscreen idle expands visualization band');
     const idleExtent = await visualExtent();
     assert.ok(idleExtent.bottom > idleExtent.height * .82,
       'Fullscreen idle expands visualizations toward the lower edge: ' + JSON.stringify(idleExtent));
     await evaluate('state.settings.app.hudAutoHideDelay=2200; window.CVVideo.reveal();');
-    await delay(220);
+    await waitFor(async () => { const extent = await visualExtent(); return extent.bottom < idleExtent.bottom - idleExtent.height * .1; }, 'revealed HUD restores the caption-safe band');
     const revealedExtent = await visualExtent();
     assert.ok(revealedExtent.bottom < idleExtent.bottom - idleExtent.height * .1,
       'Revealed fullscreen HUD restores the caption-safe band: ' + JSON.stringify({ idleExtent, revealedExtent }));
@@ -802,6 +804,13 @@ app.whenReady().then(async () => {
       try { return JSON.parse(fs.readFileSync(path.join(dataDir,'settings.json'),'utf8')).app.audioEqualizer?.enabled===true; }
       catch (_) { return false; }
     }, 'enabled equalizer saved');
+    // Keep the short fixture running so the suspended audio graph applies the
+    // bypass and the parameter ramps can settle.
+    await evaluate(`const e=window.CVVideo.element;
+      if(e.ended || e.currentTime>9 || e.paused){ e.pause(); e.currentTime=.4;
+        await new Promise(r=>{ if(!e.seeking) return r(); e.addEventListener('seeked',r,{once:true}); });
+        if(e.paused) await window.CVVideo.toggle(); }`);
+    await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.5;'), 'equalizer bypass playback');
     await evaluate("$('audio-equalizer-power').click();");
     await waitFor(() => {
       try {
