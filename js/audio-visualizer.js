@@ -14,7 +14,7 @@ window.CVAudioVisuals = (() => {
   // cycle can step through the visual styles and land on it predictably. The
   // Set derives from the order so the picker, cycling and validation cannot
   // drift apart.
-  const order = ['spectrum', 'spectrogram', 'waveform', 'envelope', 'radial', 'particles', 'aurora',
+  const order = ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora',
     'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off'];
   const styles = new Set(order);
   const bands = new Float32Array(64);
@@ -61,11 +61,17 @@ window.CVAudioVisuals = (() => {
     } else if (styles.has(saved)) mode = saved;
   } catch (_) { /* optional preferences */ }
   let media = null, image = null, analyser = null;
-  let frequencies = null, waveform = null;
+  let frequencies = null, waveform = null, timeDomain = null;
   let frame = 0, lastPaint = 0, elapsed = 0, level = 0;
   let energy = 0, bass = 0, highs = 0, waveGain = 1, spin = 0, flow = 0;
   let tunnelBass = 0, tunnelEnergy = 0, tunnelHighs = 0, tunnelTravel = 0, tunnelSpin = 0;
   let scopeGain = 1, envelopeClock = 0;
+  // Level meter state in dBFS: smoothed RMS, instantaneous peak, a held peak
+  // that waits before falling, and the latched clip lamp clock.
+  const meterFloor = -60;
+  const meterTicks = [0, -3, -6, -12, -24, -36, -48, -60];
+  let meterRmsDb = meterFloor, meterPeakDb = meterFloor, meterHoldDb = meterFloor;
+  let meterHoldClock = 0, meterClipClock = 0;
   let visualTop = 0, visualBottom = 0;
   // Style-name flash shown after stepping with the arrows or the keyboard. It
   // is a DOM layer over the canvas, so painting stays free of UI state.
@@ -77,7 +83,7 @@ window.CVAudioVisuals = (() => {
   // frames are dropped; 64 columns hold roughly the last 2.7 seconds.
   const envelopeStep = 1 / 24;
   let palette = null, backdrop = null, barGradient = null, ribbonGradient = null;
-  let envelopeGradient = null, prismGradient = null;
+  let envelopeGradient = null, prismGradient = null, meterGradient = null;
   let auroraGradients = [];
   const tau = Math.PI * 2;
   // Horizontal inset of every composition. The canvas spans the whole viewer;
@@ -99,6 +105,7 @@ window.CVAudioVisuals = (() => {
     matrixFrequencies = new Float32Array(analyser.frequencyBinCount);
     waveform = new Uint8Array(analyser.fftSize);
     waveform.fill(128);
+    timeDomain = new Float32Array(analyser.fftSize);
     bandRanges = math.bandRanges(analyser.context.sampleRate, analyser.fftSize, bands.length);
   }
 
@@ -111,6 +118,20 @@ window.CVAudioVisuals = (() => {
       alpha = Math.min(1, alpha * 1.35);
     }
     return `hsla(${hue}, ${palette.gray ? 0 : 88}%, ${lightness}%, ${alpha})`;
+  }
+
+  // Resolve a theme colour token (hex or rgb) to bytes for canvas gradients.
+  function cssRgb(css, name, fallback) {
+    const raw = css.getPropertyValue(name).trim();
+    const long = raw.match(/^#([0-9a-f]{6})$/i);
+    if (long) {
+      const value = parseInt(long[1], 16);
+      return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+    }
+    const short = raw.match(/^#([0-9a-f]{3})$/i);
+    if (short) return short[1].split('').map(digit => parseInt(digit + digit, 16));
+    const parts = raw.match(/[\d.]+/g);
+    return parts && parts.length >= 3 ? parts.slice(0, 3).map(Number) : fallback;
   }
 
   function rebuildPalette() {
@@ -136,6 +157,13 @@ window.CVAudioVisuals = (() => {
     palette.core = light ? '#ffffff' : '#080f1a';
     palette.deep = color(hue, 1, light ? 36 : 11);
     palette.stars = Array.from({ length: 3 }, (_, i) => color(hue + i * 42, 1, lightness));
+    palette.font = css.getPropertyValue('--font-ui').trim() || 'sans-serif';
+    // Meter zones follow the theme's status tokens, so the gray theme keeps
+    // them neutral and the light theme uses its darker readable inks.
+    const meterOk = cssRgb(css, '--cyber-ok', rgb);
+    const meterWarn = cssRgb(css, '--cyber-cache-warning', rgb);
+    const meterClip = cssRgb(css, '--cyber-danger', rgb);
+    palette.meterClip = `rgb(${meterClip[0]}, ${meterClip[1]}, ${meterClip[2]})`;
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
     // A near-black neutral field with a faint vignette. Earlier this was an
     // accent wash at 10% lightness, which read as a coloured patch behind every
@@ -151,6 +179,15 @@ window.CVAudioVisuals = (() => {
     barGradient = ctx.createLinearGradient(0, visualTop, 0, visualBottom);
     barGradient.addColorStop(0, palette.white); barGradient.addColorStop(.25, color(hue + 60, 1, lightness));
     barGradient.addColorStop(.65, color(hue, 1, lightness)); barGradient.addColorStop(1, color(hue, .15, lightness));
+    const meterSpan = Math.min(w * .62, unit * 2.1), meterLeft = (w - meterSpan) / 2;
+    const zone = (bytes, alpha) => `rgba(${bytes[0]}, ${bytes[1]}, ${bytes[2]}, ${alpha})`;
+    meterGradient = ctx.createLinearGradient(meterLeft, 0, meterLeft + meterSpan, 0);
+    meterGradient.addColorStop(0, zone(meterOk, .55));
+    meterGradient.addColorStop(.7, zone(meterOk, .95));
+    meterGradient.addColorStop(.8, zone(meterWarn, 1));
+    meterGradient.addColorStop(.94, zone(meterWarn, 1));
+    meterGradient.addColorStop(.95, zone(meterClip, 1));
+    meterGradient.addColorStop(1, zone(meterClip, 1));
     ribbonGradient = ctx.createLinearGradient(w * inset, 0, w * (1 - inset), 0);
     ribbonGradient.addColorStop(0, color(hue + 65, .08));
     ribbonGradient.addColorStop(.35, color(hue + 65, .7));
@@ -194,11 +231,37 @@ window.CVAudioVisuals = (() => {
     if (!frame) paint();
   }
 
+  function resetMeter() {
+    meterRmsDb = meterFloor; meterPeakDb = meterFloor; meterHoldDb = meterFloor;
+    meterHoldClock = 0; meterClipClock = 0;
+  }
+
   function sample(delta) {
     analyser.getByteFrequencyData(frequencies);
     if (mode === 'grid') {
       analyser.getFloatFrequencyData(matrixFrequencies);
       matrix.update(matrixFrequencies, analyser.context.sampleRate, delta);
+    }
+    if (mode === 'meter') {
+      analyser.getFloatTimeDomainData(timeDomain);
+      let sum = 0, peak = 0;
+      for (let i = 0; i < timeDomain.length; i++) {
+        const value = timeDomain[i];
+        sum += value * value;
+        const magnitude = Math.abs(value);
+        if (magnitude > peak) peak = magnitude;
+      }
+      const rmsDb = math.meterDecibels(Math.sqrt(sum / timeDomain.length), meterFloor);
+      const peakDb = math.meterDecibels(peak, meterFloor);
+      // Fast RMS attack and a slower fall read like a VU movement; the peak
+      // snaps upward, holds for a beat and then falls at a visible rate.
+      meterRmsDb += (rmsDb - meterRmsDb) * (1 - Math.exp(-delta / (rmsDb > meterRmsDb ? .055 : .45)));
+      if (peakDb >= meterPeakDb) meterPeakDb = peakDb;
+      else meterPeakDb += (peakDb - meterPeakDb) * (1 - Math.exp(-delta / .35));
+      if (peakDb >= meterHoldDb) { meterHoldDb = peakDb; meterHoldClock = 1.2; }
+      else if (meterHoldClock > 0) meterHoldClock = Math.max(0, meterHoldClock - delta);
+      else meterHoldDb = Math.max(peakDb, meterHoldDb - delta * 16);
+      meterClipClock = peak >= .98 ? 1.4 : Math.max(0, meterClipClock - delta);
     }
     if (mode === 'waveform' || mode === 'helix' || mode === 'envelope' || mode === 'prism') {
       analyser.getByteTimeDomainData(waveform);
@@ -821,6 +884,79 @@ window.CVAudioVisuals = (() => {
     ctx.fillRect(left, top + height + 1, width, Math.max(1, unit * .0015));
   }
 
+  // A peak-and-RMS level meter driven by float time-domain samples. Both rows
+  // share a -60..0 dBFS scale with a held peak marker, dB ticks and a latched
+  // clip lamp; colour zones come from the active theme's status tokens.
+  function meter(w, h, unit) {
+    const area = visualBottom - visualTop;
+    const span = Math.min(w * .62, unit * 2.1);
+    const left = (w - span) / 2;
+    const barHeight = Math.min(area * .17, unit * .12);
+    const gap = Math.min(area * .075, unit * .05);
+    const labelSize = Math.max(10, unit * .018);
+    const readoutSize = Math.max(12, unit * .024);
+    const top = visualTop + (area - barHeight * 2 - gap) / 2 + readoutSize * .35;
+    const bottom = top + barHeight * 2 + gap;
+    // Pausing fades the readings toward the floor instead of freezing a loud
+    // frame, matching the release tail of the other compositions.
+    const fade = meterFloor * (1 - Math.min(1, Math.max(0, level)));
+    const db = value => Math.max(meterFloor, value + fade);
+    const rmsDb = db(meterRmsDb), peakDb = db(meterPeakDb), holdDb = db(meterHoldDb);
+    const rmsX = left + span * math.meterPosition(rmsDb, meterFloor);
+    const peakX = left + span * math.meterPosition(peakDb, meterFloor);
+    const holdX = left + span * math.meterPosition(holdDb, meterFloor);
+    const rows = [top, top + barHeight + gap];
+    for (const y of rows) {
+      ctx.fillStyle = color(palette.hue, palette.light ? .07 : .055);
+      ctx.fillRect(left, y, span, barHeight);
+      ctx.strokeStyle = palette.soft; ctx.lineWidth = Math.max(1, unit * .0015);
+      ctx.strokeRect(left + .5, y + .5, span - 1, barHeight - 1);
+    }
+    // One dB grid crosses both rows; labels sit under the lower bar.
+    ctx.font = `600 ${labelSize}px ${palette.font}`;
+    ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ctx.strokeStyle = palette.soft; ctx.lineWidth = 1;
+    ctx.fillStyle = palette.white; ctx.globalAlpha = .62;
+    for (const tick of meterTicks) {
+      const x = Math.round(left + span * math.meterPosition(tick, meterFloor)) + .5;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+      const edge = tick === 0 ? 'right' : tick === meterFloor ? 'left' : 'center';
+      ctx.textAlign = edge;
+      ctx.fillText(String(tick), tick === 0 ? x - 2 : tick === meterFloor ? x + 2 : x, bottom + labelSize * .45);
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    // The gradient spans the full track, so each dB zone keeps its colour no
+    // matter how far the bar reaches.
+    ctx.fillStyle = meterGradient;
+    if (rmsX > left) ctx.fillRect(left, top, rmsX - left, barHeight);
+    if (peakX > left) ctx.fillRect(left, top + barHeight + gap, peakX - left, barHeight);
+    if (meterHoldClock > 0 && holdDb > meterFloor + .01) {
+      ctx.fillStyle = palette.white; ctx.globalAlpha = .9;
+      ctx.fillRect(holdX - 1, top + barHeight + gap - unit * .004, Math.max(2, unit * .003), barHeight + unit * .008);
+      ctx.globalAlpha = 1;
+    }
+    // Peak-hold readout and clip lamp at the top-right of the meter block.
+    const lampRadius = Math.max(5, unit * .011);
+    const lampX = left + span - lampRadius - 1, lampY = top - readoutSize * .75;
+    ctx.font = `700 ${readoutSize}px ${palette.font}`;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    ctx.fillStyle = palette.white; ctx.globalAlpha = .88;
+    ctx.fillText(`${Math.round(holdDb)} dB`, lampX - lampRadius - unit * .016, lampY);
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(lampX, lampY, lampRadius, 0, tau);
+    if (meterClipClock > 0 && level > .02) {
+      ctx.globalAlpha = Math.min(1, level);
+      ctx.fillStyle = palette.meterClip; ctx.fill();
+      ctx.strokeStyle = palette.white; ctx.lineWidth = Math.max(1, unit * .0025); ctx.stroke();
+      ctx.beginPath(); ctx.arc(lampX, lampY, lampRadius * 1.9, 0, tau);
+      ctx.globalAlpha = Math.min(.28, level * .28); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = color(palette.hue, .07); ctx.fill();
+      ctx.strokeStyle = palette.soft; ctx.lineWidth = Math.max(1, unit * .0015); ctx.stroke();
+    }
+  }
+
   function paint() {
     if (!palette) return;
     const w = canvas.width, h = canvas.height, unit = Math.min(w, h);
@@ -831,6 +967,7 @@ window.CVAudioVisuals = (() => {
     else if (mode === 'spectrogram') spectrogram(w, h, unit);
     else if (mode === 'waveform') ribbon(w, h, unit);
     else if (mode === 'envelope') envelope(w, h, unit);
+    else if (mode === 'meter') meter(w, h, unit);
     else if (mode === 'radial') eclipse(w, h, unit);
     else if (mode === 'particles') constellation(w, h, unit);
     else if (mode === 'aurora') aurora(w, h, unit);
@@ -961,6 +1098,7 @@ window.CVAudioVisuals = (() => {
     matrix.reset();
     wavePoints.fill(0); slices.fill(0); slicePeaks.fill(0);
     spectrogramLevels.fill(0); spectrogramDirty = true; spectrogramClock = 0;
+    resetMeter();
     image = next && window.CVFormats.isAudio(next) ? next : null;
     stage.hidden = !image;
     document.getElementById('audio-visualizer-row').hidden = !image;
@@ -1062,6 +1200,7 @@ window.CVAudioVisuals = (() => {
     media = element; select.value = mode;
     select.addEventListener('change', () => {
       mode = styles.has(select.value) ? select.value : 'off';
+      if (mode === 'meter') resetMeter();
       try { localStorage.setItem('cv_audio_visualizer', mode); } catch (_) { /* optional */ }
       flashName(mode);
       void updateMode();

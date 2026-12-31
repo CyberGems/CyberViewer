@@ -38,6 +38,24 @@
     return unit * .005 + Math.pow(clamped, .65) * maxBar;
   }
 
+  const METER_FLOOR_DB = -60;
+
+  // dBFS for a linear amplitude, clamped to the meter floor. Silence and
+  // non-finite samples sit at the floor instead of escaping to -Infinity.
+  function meterDecibels(value, floorDb = METER_FLOOR_DB) {
+    const amplitude = Math.abs(Number.isFinite(value) ? value : 0);
+    if (!(amplitude > 1e-6)) return floorDb;
+    return Math.max(floorDb, Math.min(0, 20 * Math.log10(amplitude)));
+  }
+
+  // Linear 0..1 position on a dBFS scale where the floor maps to 0 and 0 dBFS
+  // maps to 1. Used by both the bar width and the matching tick marks.
+  function meterPosition(decibels, floorDb = METER_FLOOR_DB) {
+    const floor = Number.isFinite(floorDb) && floorDb < 0 ? floorDb : METER_FLOOR_DB;
+    const value = Number.isFinite(decibels) ? decibels : floor;
+    return Math.max(0, Math.min(1, (value - floor) / -floor));
+  }
+
   function hslToRgb(hue, saturation, lightness) {
     const s = saturation / 100, l = lightness / 100;
     const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -74,6 +92,6 @@
     return lut;
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = { bandRanges, spectrumHeight, spectrogramLut };
-  else root.CVAudioVisualMath = { bandRanges, spectrumHeight, spectrogramLut };
+  if (typeof module === 'object' && module.exports) module.exports = { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut };
+  else root.CVAudioVisualMath = { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut };
 })(typeof window !== 'undefined' ? window : globalThis);
