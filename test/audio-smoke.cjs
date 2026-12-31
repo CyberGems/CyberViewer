@@ -12,7 +12,7 @@ if (!process.versions.electron) {
   for (const name of formatSamples) fs.copyFileSync(path.join(__dirname, 'fixtures', 'audio', name), path.join(dataDir, sampleName(name)));
   const env = { ...process.env, CV_AUDIO_TEST_DIR: dataDir };
   delete env.ELECTRON_RUN_AS_NODE;
-  // Each phase decodes seven formats, animates twelve styles through both
+  // Each phase decodes seven formats, animates thirteen styles through both
   // audible and silenced samples and reads the full-track waveform. A
   // software-rendered machine needs several minutes; this only catches hangs.
   for (const phase of ['initial', 'restore']) {
@@ -370,6 +370,7 @@ app.whenReady().then(async () => {
       const read = AnalyserNode.prototype.getByteFrequencyData;
       const readFloat = AnalyserNode.prototype.getFloatFrequencyData;
       const readWaveform = AnalyserNode.prototype.getByteTimeDomainData;
+      const readFloatWaveform = AnalyserNode.prototype.getFloatTimeDomainData;
       // __visualizerInput feeds the visualizer a known signal ('silence' or
       // 'loud') so reactivity is measured against a controlled input instead
       // of whatever the track happens to play at that instant.
@@ -391,6 +392,12 @@ app.whenReady().then(async () => {
           for(let i=0;i<bytes.length;i++) bytes[i]=Math.round(128+Math.sin(i/bytes.length*Math.PI*4)*80);
         }
         else readWaveform.call(this,bytes);
+      };
+      AnalyserNode.prototype.getFloatTimeDomainData=function(values){
+        const mode=window.__visualizerInput;
+        if(mode==='silence') values.fill(0);
+        else if(mode==='loud') for(let i=0;i<values.length;i++) values[i]=Math.sin(i/values.length*Math.PI*4);
+        else readFloatWaveform.call(this,values);
       };
       AnalyserNode.prototype.getFloatFrequencyData=function(values){
         const mode=window.__visualizerInput;
@@ -471,7 +478,7 @@ app.whenReady().then(async () => {
     await evaluate('window.CVVideo.element.currentTime=.5;');
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'visualizer playback rewind');
     const renderStats = {}, reactivity = {};
-    for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
+    for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
       await evaluate(`const e=window.CVVideo.element;
         if(e.ended || e.currentTime>8){ e.currentTime=.5;
           await new Promise(resolve=>{ if(!e.seeking) return resolve(); e.addEventListener('seeked',resolve,{once:true}); });
@@ -493,7 +500,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(dataDir, mode + '.png'), (await win.webContents.capturePage()).toPNG());
       assert.equal(await evaluate("return $('audio-canvas').width<=1440 && $('audio-canvas').height<=810;"), true);
       renderStats[mode] = await evaluate('return window.__paintTimes.reduce((a,b)=>a+b,0)/Math.max(1,window.__paintTimes.length);');
-      if (['spectrum', 'spectrogram', 'terrain', 'grid', 'prism', 'aurora'].includes(mode)) {
+      if (['spectrum', 'spectrogram', 'terrain', 'grid', 'prism', 'aurora', 'meter'].includes(mode)) {
         const layout = await evaluate('return window.__visualLayout();');
         console.log(`VISUAL_LAYOUT ${mode} ${JSON.stringify(layout)}`);
         if (mode === 'grid') {
@@ -511,6 +518,9 @@ app.whenReady().then(async () => {
           // bound is not asserted because they sit deeper in the stage.
           if (layout.top >= 0) assert.ok(layout.top < layout.startY,
             mode + ' draws inside the caption-safe area: ' + JSON.stringify(layout));
+        } else if (mode === 'meter') {
+          assert.ok(layout.top >= 0 && layout.top > layout.height * .075 && layout.top < layout.startY,
+            'Levels draws inside the caption-safe area: ' + JSON.stringify(layout));
         } else {
           const topLimit = mode === 'spectrum' ? .18 : .17;
           // 2 px of slack: the runner's smaller work area changes the canvas
@@ -549,8 +559,8 @@ app.whenReady().then(async () => {
       console.log(`AUDIO_REACTIVITY ${mode} ${JSON.stringify(reactivity[mode])}`);
       assert.ok(audible.mean > silent.mean * 1.05 && audible.lit > silent.lit * 1.12 && audible.variance > silent.variance * 1.2,
         mode + ' changes materially when the analyser is silenced: ' + JSON.stringify({ audible, silent }));
-      if (['spectrum', 'spectrogram', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix'].includes(mode)) {
-        const label = { spectrum: 'Spectrum', spectrogram: 'Spectrogram', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix' }[mode];
+      if (['spectrum', 'spectrogram', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix', 'meter'].includes(mode)) {
+        const label = { spectrum: 'Spectrum', spectrogram: 'Spectrogram', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix', meter: 'Levels' }[mode];
         for (const theme of ['cyberviewer', 'gray', 'light']) {
           await evaluate(`applyAppearanceTheme('${theme}','#00d4ff');`);
           await delay(100);

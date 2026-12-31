@@ -850,6 +850,7 @@
     "audio_spectrogram": "Espectrograma",
     "audio_waveform": "Osciloscópio",
     "audio_envelope": "Forma de onda",
+    "audio_meter": "Níveis",
     "audio_radial": "Radial",
     "audio_particles": "Partículas",
     "audio_effects_off": "Efeitos desativados",

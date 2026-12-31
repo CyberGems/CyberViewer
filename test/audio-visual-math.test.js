@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { bandRanges, spectrumHeight, spectrogramLut } = require('../js/audio-visual-math');
+const { bandRanges, spectrumHeight, meterDecibels, meterPosition, spectrogramLut } = require('../js/audio-visual-math');
 
 const duplicates = ranges => {
   let count = 0;
@@ -59,6 +59,24 @@ test('spectrum bars and caps share one height scale', () => {
   assert.equal(spectrumHeight(NaN, unit, maxBar), spectrumHeight(0, unit, maxBar));
   assert.ok(spectrumHeight(.5, unit, maxBar) > unit * .005 + .5 * maxBar,
     'the shared curve lifts mid bands above a linear cap');
+});
+
+test('meter decibels and positions share the -60..0 dBFS scale', () => {
+  assert.equal(meterDecibels(1), 0);
+  assert.ok(Math.abs(meterDecibels(.5) + 6.0206) < .001);
+  assert.ok(Math.abs(meterDecibels(.1) + 20) < .001);
+  assert.equal(meterDecibels(0), -60);
+  assert.equal(meterDecibels(NaN), -60);
+  assert.equal(meterDecibels(2), 0, 'peaks above full scale clamp to 0 dBFS');
+  assert.equal(meterDecibels(.00001, -48), -48);
+  assert.equal(meterPosition(-60), 0);
+  assert.equal(meterPosition(-30), .5);
+  assert.equal(meterPosition(0), 1);
+  assert.equal(meterPosition(-90), 0);
+  assert.equal(meterPosition(6), 1);
+  assert.equal(meterPosition(NaN), 0);
+  assert.equal(meterPosition(-24, -48), .5);
+  assert.equal(meterPosition(-24, 5), .6, 'a non-negative floor falls back to -60 dBFS');
 });
 
 test('spectrogram color table follows the theme palette', () => {

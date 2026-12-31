@@ -850,6 +850,7 @@
     "audio_spectrogram": "Spektrogramm",
     "audio_waveform": "Oszilloskop",
     "audio_envelope": "Wellenform",
+    "audio_meter": "Pegel",
     "audio_radial": "Radial",
     "audio_particles": "Partikel",
     "audio_effects_off": "Effekte aus",

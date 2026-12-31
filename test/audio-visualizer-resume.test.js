@@ -224,6 +224,48 @@ describe('Spectrogram audio visualization', () => {
   });
 });
 
+describe('Levels audio visualization', () => {
+  it('offers the style in the picker and all six languages', () => {
+    assert.match(html, /<option value="meter" data-i18n="audio_meter">Niveles<\/option>/);
+    assert.match(visualizer, /const order = \[[^\]]*'meter'/);
+    assert.equal(i18n.en.audio_meter, 'Levels');
+    assert.equal(i18n.es.audio_meter, 'Niveles');
+    assert.equal(i18n.de.audio_meter, 'Pegel');
+    assert.equal(i18n.fr.audio_meter, 'Niveaux');
+    assert.equal(i18n.it.audio_meter, 'Livelli');
+    assert.equal(i18n.pt.audio_meter, 'Níveis');
+    assert.match(bundledI18n, /"audio_meter":"Levels"/);
+  });
+
+  it('measures RMS and peak in dBFS with held peaks and a clip lamp', () => {
+    const sample = visualizer.match(/function sample\(delta\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(sample, /analyser\.getFloatTimeDomainData\(timeDomain\);/);
+    assert.match(sample, /math\.meterDecibels\(Math\.sqrt\(sum \/ timeDomain\.length\), meterFloor\)/);
+    assert.match(sample, /math\.meterDecibels\(peak, meterFloor\)/);
+    assert.match(sample, /meterHoldClock = 1\.2/);
+    assert.match(sample, /meterClipClock = peak >= \.98 \? 1\.4 : Math\.max\(0, meterClipClock - delta\)/);
+    assert.match(visualizer, /timeDomain = new Float32Array\(analyser\.fftSize\);/);
+    assert.match(visualizer, /if \(mode === 'meter'\) resetMeter\(\);/);
+    assert.match(visualizer, /spectrogramLevels\.fill\(0\); spectrogramDirty = true; spectrogramClock = 0;\s*resetMeter\(\);/);
+    assert.match(visualizer, /function resetMeter\(\) \{[\s\S]*?meterClipClock = 0;/);
+  });
+
+  it('draws themed meter rows, ticks, readout and clip lamp inside the caption-safe band', () => {
+    const meter = visualizer.match(/function meter\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(meter, /const area = visualBottom - visualTop;/);
+    assert.match(meter, /math\.meterPosition\(rmsDb, meterFloor\)/);
+    assert.match(meter, /math\.meterPosition\(peakDb, meterFloor\)/);
+    assert.match(meter, /meterTicks/);
+    assert.match(meter, /meterGradient/);
+    assert.match(meter, /palette\.meterClip/);
+    assert.match(meter, /ctx\.fillText\(`\$\{Math\.round\(holdDb\)\} dB`/);
+    assert.match(visualizer, /cssRgb\(css, '--cyber-ok', rgb\)/);
+    assert.match(visualizer, /cssRgb\(css, '--cyber-cache-warning', rgb\)/);
+    assert.match(visualizer, /cssRgb\(css, '--cyber-danger', rgb\)/);
+    assert.match(visualizer, /else if \(mode === 'meter'\) meter\(w, h, unit\);/);
+  });
+});
+
 describe('fullscreen audio caption fade', () => {
   it('fades, disables and restores the caption with the player idle state', () => {
     const styles = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
