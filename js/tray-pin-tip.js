@@ -156,6 +156,28 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('contextmenu', (event) => event.preventDefault());
 
+// The keyframes start when the stage mounts. Hold the stage until the app icon
+// is decoded so the first run never animates an empty slot while it loads.
+function warmAnimationIcon() {
+  const stage = document.querySelector('.tray-pin-anim-stage');
+  if (!stage) return;
+  let settled = false;
+  const markReady = () => {
+    if (settled) return;
+    settled = true;
+    stage.classList.add('is-ready');
+  };
+  const image = new Image();
+  image.onload = markReady;
+  image.onerror = markReady;
+  image.src = 'assets/icon.png';
+  if (typeof image.decode === 'function') {
+    image.decode().then(markReady).catch(() => { /* onload/onerror still settle */ });
+  }
+  setTimeout(markReady, 1500);
+}
+warmAnimationIcon();
+
 if (typeof ResizeObserver === 'function' && cardEl) {
   const observer = new ResizeObserver(() => measureAndResize());
   observer.observe(cardEl);

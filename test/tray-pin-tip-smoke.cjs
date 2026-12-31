@@ -120,6 +120,14 @@ if (!process.versions.electron) {
           const card = document.querySelector('.card');
           const imgs = [...document.querySelectorAll('.tray-pin-anim-stage img')];
           const restingImg = document.querySelector('.tray-pin-anim-flyout .tray-pin-anim-tile.is-source img');
+          const stage = document.querySelector('.tray-pin-anim-stage');
+          const sourceTile = document.querySelector('.tray-pin-anim-tile.is-source');
+          const dragIcon = document.querySelector('.tray-pin-anim-drag');
+          const flyout = document.querySelector('.tray-pin-anim-flyout');
+          const sourceCs = sourceTile ? getComputedStyle(sourceTile) : null;
+          const dragCs = dragIcon ? getComputedStyle(dragIcon) : null;
+          const sourceRect = sourceTile ? sourceTile.getBoundingClientRect() : null;
+          const flyoutRect = flyout ? flyout.getBoundingClientRect() : null;
           const shellCs = shell ? getComputedStyle(shell) : null;
           const iconCs = icon ? getComputedStyle(icon) : null;
           return {
@@ -144,17 +152,28 @@ if (!process.versions.electron) {
             dontShowChecked: checkInput ? checkInput.checked : false,
             imgCount: imgs.length,
             allImgsLoaded: imgs.every((img) => img.complete && img.naturalWidth > 0),
-            hasRestingIconInFlyout: !!restingImg
+            hasRestingIconInFlyout: !!restingImg,
+            stageReady: stage ? stage.classList.contains('is-ready') : false,
+            stageVisible: stage ? getComputedStyle(stage).visibility === 'visible' : false,
+            sourceOnTopRow: sourceRect && flyoutRect
+              ? (sourceRect.top - flyoutRect.top) < (sourceRect.height + 4)
+              : false,
+            sourceBg: sourceCs ? sourceCs.backgroundColor : '',
+            sourceBorder: sourceCs ? sourceCs.borderTopWidth : '',
+            dragBg: dragCs ? dragCs.backgroundColor : '',
+            dragBorder: dragCs ? dragCs.borderTopWidth : ''
           };
         })()`);
-        if (info.titleText.includes('Mantén CyberViewer') && info.allImgsLoaded && lastResizedHeight >= 260) {
+        if (info.titleText.includes('Mantén CyberViewer') && info.allImgsLoaded && info.stageReady && lastResizedHeight >= 340) {
           break;
         }
       }
 
       assert.match(info.titleText, /CyberViewer/, `${theme}: title names CyberViewer`);
-      assert.ok(info.shellPad[0] >= 16 && info.shellPad[1] >= 18 && info.shellPad[2] >= 20 && info.shellPad[3] >= 18,
+      assert.ok(info.shellPad.every((pad) => pad >= 44),
         `${theme}: shell padding protects box-shadow (${info.shellPad.join(',')})`);
+      assert.equal(info.stageReady, true, `${theme}: animation waits for the decoded icon`);
+      assert.equal(info.stageVisible, true, `${theme}: animation stage is visible once ready`);
       assert.ok(info.iconViewBox.startsWith('-120 -120'), `${theme}: icon viewBox prevents border clipping (${info.iconViewBox})`);
       assert.deepEqual(info.iconSize, [24, 24], `${theme}: icon size is 24x24px`);
       assert.equal(info.hasCaret, true, `${theme}: inline caret badge present`);
@@ -164,7 +183,12 @@ if (!process.versions.electron) {
       assert.equal(info.imgCount, 3, `${theme}: all 3 animation icons present`);
       assert.equal(info.allImgsLoaded, true, `${theme}: all 3 animation icons loaded`);
       assert.equal(info.hasRestingIconInFlyout, true, `${theme}: resting icon lives inside flyout`);
-      assert.ok(lastResizedHeight >= 260, `${theme}: reported card height (${lastResizedHeight})`);
+      assert.equal(info.sourceOnTopRow, true, `${theme}: resting icon sits in the flyout top row`);
+      assert.equal(info.sourceBg, 'rgba(0, 0, 0, 0)', `${theme}: source cell has no highlight background`);
+      assert.equal(info.sourceBorder, '0px', `${theme}: source cell has no highlight border`);
+      assert.equal(info.dragBg, 'rgba(0, 0, 0, 0)', `${theme}: dragged icon has no tile background`);
+      assert.equal(info.dragBorder, '0px', `${theme}: dragged icon has no accent border`);
+      assert.ok(lastResizedHeight >= 340, `${theme}: reported card height (${lastResizedHeight})`);
 
       assert.equal(info.btnColor, 'rgb(255, 255, 255)', `${theme}: primary button uses white text`);
       assert.equal(info.checkColor, 'rgb(255, 255, 255)', `${theme}: checked checkbox uses white ink`);

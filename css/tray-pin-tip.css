@@ -19,7 +19,7 @@
   --text-muted: #94a3b8;
   --text-dim: #64748b;
   --bg-card: linear-gradient(165deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 15, 26, 0.99) 60%, rgba(6, 10, 19, 1) 100%);
-  --card-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.65), 0 0 14px rgba(var(--accent-rgb), 0.14), inset 0 1px 0 rgba(var(--tint-rgb), 0.06);
+  --card-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), 0 0 12px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(var(--tint-rgb), 0.06);
   --status-danger: #f87171;
   --pin-primary-fill: #0e7490;
 }
@@ -44,7 +44,7 @@ html[data-theme='light'] {
   --text-muted: #475569;
   --text-dim: #64748b;
   --bg-card: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 252, 0.99) 60%, rgba(238, 241, 246, 1) 100%);
-  --card-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.24), 0 0 12px rgba(var(--accent-rgb), 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --card-shadow: 0 10px 32px rgba(30, 34, 48, 0.22), 0 0 12px rgba(30, 34, 48, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --status-danger: #b91c1c;
 }
 
@@ -64,11 +64,14 @@ html, body {
   -webkit-user-select: none;
 }
 
+/* The padding is the transparent bleed that lets the card shadow fade out
+   inside the window instead of being clipped (matches TRAY_PIN_TIP_PAD_* in
+   lib/tray-pin-tip.js). */
 .shell {
   height: 100%;
   display: flex;
   align-items: flex-end;
-  padding: 16px 18px 20px;
+  padding: 44px;
   background: transparent;
 }
 
@@ -314,6 +317,16 @@ html, body {
   pointer-events: none;
 }
 
+/* Hold the stage until the app icon is decoded, then start the choreography
+   from the beginning so the first run never shows an empty source cell. */
+.tray-pin-anim-stage:not(.is-ready) {
+  visibility: hidden;
+}
+
+.tray-pin-anim-stage:not(.is-ready) * {
+  animation-play-state: paused;
+}
+
 .tray-pin-anim-desktop-glow {
   position: absolute;
   inset: 0;
@@ -351,8 +364,7 @@ html, body {
 }
 
 .tray-pin-anim-tile.is-source {
-  background: rgba(var(--accent-rgb), 0.15);
-  border: 1px solid rgba(var(--accent-rgb), 0.34);
+  background: transparent;
   animation: trayPinSource 5.2s ease-in-out infinite;
 }
 
@@ -451,15 +463,14 @@ html, body {
 .tray-pin-anim-drag {
   position: absolute;
   right: 112px;
-  bottom: 47px;
+  bottom: 72px;
   width: 20px;
   height: 20px;
   border-radius: 5px;
   display: grid;
   place-items: center;
-  background: rgba(15, 23, 42, 0.98);
-  border: 1px solid rgba(var(--accent-rgb), 0.75);
-  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.48), 0 0 8px rgba(var(--accent-rgb), 0.32);
+  /* No tile, accent border or resting shadow behind the dragged icon: the
+     shadow only appears through drop-shadow once the cursor picks it up. */
   opacity: 0;
   pointer-events: none;
   animation: trayPinDrag 5.2s cubic-bezier(0.32, 0.08, 0.24, 1) infinite;
@@ -502,10 +513,11 @@ html, body {
 }
 
 @keyframes trayPinDrag {
-  0%, 32%   { opacity: 0; transform: translate(0, 0) scale(0.92); }
-  33%       { opacity: 1; transform: translate(0, 0) scale(1.06); }
-  56%       { opacity: 1; transform: translate(28px, 41px) scale(1.06); }
-  61%, 100% { opacity: 0; transform: translate(28px, 41px) scale(0.92); }
+  0%, 32%   { opacity: 0; transform: translate(0, 0) scale(0.92); filter: none; }
+  33%       { opacity: 1; transform: translate(0, 0) scale(1.06); filter: none; }
+  37%       { opacity: 1; transform: translate(0, -2px) scale(1.12); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+  56%       { opacity: 1; transform: translate(28px, 66px) scale(1.06); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+  61%, 100% { opacity: 0; transform: translate(28px, 66px) scale(0.92); filter: none; }
 }
 
 @keyframes trayPinTarget {
@@ -532,8 +544,8 @@ html, body {
   8%        { opacity: 1; transform: translate(0, 0); }
   14%       { transform: translate(0, 1px) scale(0.92); }
   20%       { transform: translate(0, 0) scale(1); }
-  29%       { transform: translate(0, -41px); }
-  33%       { transform: translate(0, -41px) scale(0.9); }
+  29%       { transform: translate(0, -66px); }
+  33%       { transform: translate(0, -66px) scale(0.9); }
   56%       { transform: translate(28px, 0) scale(0.9); }
   62%, 82%  { opacity: 1; transform: translate(28px, 0) scale(1); }
   92%, 100% { opacity: 0; transform: translate(28px, 0); }
@@ -584,12 +596,11 @@ html[data-theme='light'] .tray-pin-anim-flyout {
   border-color: rgba(100, 116, 139, 0.26);
   box-shadow: 0 8px 20px rgba(31, 39, 51, 0.16);
 }
-html[data-theme='light'] .tray-pin-anim-drag {
-  background: #f8fafc;
-  box-shadow: 0 5px 12px rgba(31, 39, 51, 0.22), 0 0 8px rgba(var(--accent-rgb), 0.24);
-}
 html[data-theme='light'] .tray-pin-anim-tile {
   background: rgba(31, 39, 51, 0.06);
+}
+html[data-theme='light'] .tray-pin-anim-tile.is-source {
+  background: transparent;
 }
 html[data-theme='light'] .tray-pin-anim-placeholder {
   background: rgba(31, 39, 51, 0.22);
