@@ -16,6 +16,7 @@ window.CVAudioEngine = (() => {
   const customPresetId = /^custom_[a-z0-9_-]{1,64}$/;
   let settings = defaults();
   let context = null, source = null, preamp = null, limiter = null, analyser = null;
+  let splitter = null, stereoLeft = null, stereoRight = null, stereoMute = null;
   let filters = [];
   let shutdownPromise = null;
 
@@ -119,6 +120,13 @@ window.CVAudioEngine = (() => {
     // 2048 points give 23 Hz bins at 48 kHz, enough to separate the low bands.
     analyser.fftSize = 2048;
     analyser.smoothingTimeConstant = .65;
+    splitter = context.createChannelSplitter(2);
+    stereoLeft = context.createAnalyser();
+    stereoRight = context.createAnalyser();
+    stereoLeft.fftSize = 2048; stereoRight.fftSize = 2048;
+    stereoLeft.smoothingTimeConstant = .65; stereoRight.smoothingTimeConstant = .65;
+    stereoMute = context.createGain();
+    stereoMute.gain.value = 0;
     source.connect(preamp);
     let previous = preamp;
     for (const filter of filters) {
@@ -128,6 +136,14 @@ window.CVAudioEngine = (() => {
     previous.connect(limiter);
     limiter.connect(analyser);
     analyser.connect(context.destination);
+    // Post-limiter stereo taps feed the level meter without altering the
+    // audible path; the muted sink keeps both analyser branches pulled.
+    limiter.connect(splitter);
+    splitter.connect(stereoLeft, 0);
+    splitter.connect(stereoRight, 1);
+    stereoLeft.connect(stereoMute);
+    stereoRight.connect(stereoMute);
+    stereoMute.connect(context.destination);
     applySettings();
   }
 
@@ -150,6 +166,7 @@ window.CVAudioEngine = (() => {
     shutdownPromise = (async () => {
       const closing = context;
       context = null; source = null; preamp = null; limiter = null; analyser = null;
+      splitter = null; stereoLeft = null; stereoRight = null; stereoMute = null;
       filters = [];
       if (closing) await closing.close().catch(() => {});
     })().finally(() => { shutdownPromise = null; });
@@ -270,6 +287,8 @@ window.CVAudioEngine = (() => {
     bands, presets, defaults, normalize, snapshot, prepare, suspend, load,
     setEnabled, setBand, setPreamp, applyPreset, reset,
     getCustomPresets, saveCustomPreset, renameCustomPreset, deleteCustomPreset,
-    isEnabled: () => settings.enabled, isReady: () => !!context, getAnalyser: () => analyser, inspect, shutdown
+    isEnabled: () => settings.enabled, isReady: () => !!context, getAnalyser: () => analyser,
+    getStereoAnalysers: () => (stereoLeft && stereoRight ? { left: stereoLeft, right: stereoRight } : null),
+    inspect, shutdown
   };
 })();

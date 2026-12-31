@@ -249,31 +249,52 @@ describe('Levels audio visualization', () => {
     assert.equal(i18n.fr.audio_meter, 'Niveaux');
     assert.equal(i18n.it.audio_meter, 'Livelli');
     assert.equal(i18n.pt.audio_meter, 'Níveis');
+    assert.equal(i18n.en.audio_meter_left, 'Left');
+    assert.equal(i18n.es.audio_meter_left, 'Izquierda');
+    assert.equal(i18n.de.audio_meter_right, 'Rechts');
+    assert.equal(i18n.fr.audio_meter_right, 'Droite');
+    assert.equal(i18n.it.audio_meter_left, 'Sinistra');
+    assert.equal(i18n.pt.audio_meter_right, 'Direita');
     assert.match(bundledI18n, /"audio_meter":"Levels"/);
+    assert.match(bundledI18n, /"audio_meter_left":"Left"/);
   });
 
-  it('measures RMS and peak in dBFS with held peaks and a clip lamp', () => {
+  it('measures stereo RMS and peak in dBFS with held peaks and a clip lamp', () => {
     const sample = visualizer.match(/function sample\(delta\) \{[\s\S]*?\n  \}/)[0];
-    assert.match(sample, /analyser\.getFloatTimeDomainData\(timeDomain\);/);
-    assert.match(sample, /math\.meterDecibels\(Math\.sqrt\(sum \/ timeDomain\.length\), meterFloor\)/);
-    assert.match(sample, /math\.meterDecibels\(peak, meterFloor\)/);
-    assert.match(sample, /meterHoldClock = 1\.2/);
-    assert.match(sample, /meterClipClock = peak >= \.98 \? 1\.4 : Math\.max\(0, meterClipClock - delta\)/);
+    assert.match(sample, /const left = readMeterChannel\(meterLeft, meterLeftSamples\);/);
+    assert.match(sample, /const right = meterLeft === meterRight \? left : readMeterChannel\(meterRight, meterRightSamples\);/);
+    assert.match(sample, /updateMeterChannel\(0, left, delta\);/);
+    assert.match(sample, /updateMeterChannel\(1, right, delta\);/);
+    assert.match(sample, /meterClipClock = Math\.max\(left\.peak, right\.peak\) >= \.98 \? 1\.4 : Math\.max\(0, meterClipClock - delta\)/);
+    assert.match(visualizer, /function readMeterChannel\(source, samples\) \{[\s\S]*?math\.meterDecibels\(Math\.sqrt\(sum \/ samples\.length\), meterFloor\)/);
+    assert.match(visualizer, /function updateMeterChannel\(index, levels, delta\) \{[\s\S]*?meterHoldClock\[index\] = 1\.2;/);
     assert.match(visualizer, /timeDomain = new Float32Array\(analyser\.fftSize\);/);
+    assert.match(visualizer, /window\.CVAudioEngine\.getStereoAnalysers\?\.\(\)/);
+    assert.match(visualizer, /meterLeft = stereo\.left; meterRight = stereo\.right;/);
+    assert.match(visualizer, /meterLeft = meterRight = analyser;\s*meterLeftSamples = meterRightSamples = timeDomain;/);
+    assert.match(engine, /splitter = context\.createChannelSplitter\(2\);/);
+    assert.match(engine, /limiter\.connect\(splitter\);[\s\S]*?splitter\.connect\(stereoLeft, 0\);[\s\S]*?splitter\.connect\(stereoRight, 1\);/);
+    assert.match(engine, /getStereoAnalysers: \(\) => \(stereoLeft && stereoRight \? \{ left: stereoLeft, right: stereoRight \} : null\)/);
     assert.match(visualizer, /if \(mode === 'meter'\) resetMeter\(\);/);
     assert.match(visualizer, /spectrogramLevels\.fill\(0\); spectrogramDirty = true; spectrogramClock = 0;\s*resetMeter\(\);/);
-    assert.match(visualizer, /function resetMeter\(\) \{[\s\S]*?meterClipClock = 0;/);
+    assert.match(visualizer, /function resetMeter\(\) \{[\s\S]*?meterHoldClock\.fill\(0\); meterClipClock = 0;/);
   });
 
-  it('draws themed meter rows, ticks, readout and clip lamp inside the caption-safe band', () => {
+  it('draws themed stereo rows, ticks, readout and clip lamp inside the caption-safe band', () => {
     const meter = visualizer.match(/function meter\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
     assert.match(meter, /const area = visualBottom - visualTop;/);
+    assert.match(meter, /const blockHeight = barHeight \* 4 \+ rowGap \* 2 \+ groupGap;/);
+    assert.match(meter, /const channels = \[0, 1\]\.map\(channel => \{/);
     assert.match(meter, /math\.meterPosition\(rmsDb, meterFloor\)/);
     assert.match(meter, /math\.meterPosition\(peakDb, meterFloor\)/);
+    assert.match(meter, /ctx\.fillText\(text\('audio_meter_left'\), left, rows\[0\] - labelSize \* \.3\);/);
+    assert.match(meter, /ctx\.fillText\(text\('audio_meter_right'\), left, rows\[2\] - labelSize \* \.3\);/);
     assert.match(meter, /meterTicks/);
     assert.match(meter, /meterGradient/);
+    assert.match(meter, /meterHoldClock\[channel\] > 0/);
     assert.match(meter, /palette\.meterClip/);
     assert.match(meter, /ctx\.fillText\(`\$\{Math\.round\(holdDb\)\} dB`/);
+    assert.match(visualizer, /if \(!frame && palette && visible\(\)\) paint\(\);/);
     assert.match(visualizer, /cssRgb\(css, '--cyber-ok', rgb\)/);
     assert.match(visualizer, /cssRgb\(css, '--cyber-cache-warning', rgb\)/);
     assert.match(visualizer, /cssRgb\(css, '--cyber-danger', rgb\)/);

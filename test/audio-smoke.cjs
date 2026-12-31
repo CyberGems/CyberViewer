@@ -412,7 +412,11 @@ app.whenReady().then(async () => {
       AnalyserNode.prototype.getFloatTimeDomainData=function(values){
         const mode=window.__visualizerInput;
         if(mode==='silence') values.fill(0);
-        else if(mode==='loud') for(let i=0;i<values.length;i++) values[i]=Math.sin(i/values.length*Math.PI*4);
+        else if(mode==='loud'){
+          const stereo=window.CVAudioEngine.getStereoAnalysers?.();
+          const amplitude=stereo && this===stereo.right ? .5 : 1;
+          for(let i=0;i<values.length;i++) values[i]=Math.sin(i/values.length*Math.PI*4)*amplitude;
+        }
         else readFloatWaveform.call(this,values);
       };
       AnalyserNode.prototype.getFloatFrequencyData=function(values){
@@ -493,6 +497,10 @@ app.whenReady().then(async () => {
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime > .15 && window.CVVideo.element.webkitAudioDecodedByteCount > 0;'), 'WAV audio decoded');
     await evaluate('window.CVVideo.element.currentTime=.5;');
     await waitFor(() => evaluate('return !window.CVVideo.element.seeking;'), 'visualizer playback rewind');
+    const stereo = await evaluate(`const s=window.CVAudioEngine.getStereoAnalysers(), mono=window.CVAudioEngine.getAnalyser();
+      return {present:!!s,distinct:!!s && s.left!==s.right && s.left!==mono && s.right!==mono,
+        fft:s && s.left.fftSize===2048 && s.right.fftSize===2048};`);
+    assert.deepEqual(stereo,{present:true,distinct:true,fft:true}, 'Shared graph exposes stereo analyser taps');
     const renderStats = {}, reactivity = {};
     for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
       await evaluate(`const e=window.CVVideo.element;
