@@ -61,15 +61,16 @@ describe('tray pin tip pure helpers', () => {
     assert.equal(tip.clampPinTipHeight(120, 900), tip.TRAY_PIN_TIP_MIN_HEIGHT);
     assert.equal(tip.clampPinTipHeight(999, 500), 500 - tip.TRAY_PIN_TIP_WORK_AREA_SLACK);
 
-    const bounds = tip.computeTrayPinTipBounds({ x: 100, y: 50, width: 1920, height: 1040 }, 310);
+    const bounds = tip.computeTrayPinTipBounds({ x: 100, y: 50, width: 1920, height: 1040 }, 400);
     assert.deepEqual(bounds, {
       x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN,
-      y: 50 + 1040 - 310 - tip.TRAY_PIN_TIP_MARGIN,
-      width: 404,
-      height: 310
+      y: 50 + 1040 - 400 - tip.TRAY_PIN_TIP_MARGIN,
+      width: 456,
+      height: 400
     });
     assert.equal(tip.TRAY_PIN_TIP_MARGIN, 0);
-    assert.equal(tip.TRAY_PIN_TIP_PAD_Y, 36);
+    assert.equal(tip.TRAY_PIN_TIP_PAD_X, 44);
+    assert.equal(tip.TRAY_PIN_TIP_PAD_Y, 88);
   });
 
   it('picks tray center anchor first, then cursor, then null', () => {
@@ -113,7 +114,7 @@ describe('standalone tray pin tip window architecture', () => {
       assert.match(tipHtml, new RegExp(`id="${id}"`), `missing #${id} in tray-pin-tip.html`);
     }
     assert.match(tipHtml, /class="title-icon" viewBox="-120 -120 12358 12356" width="24" height="24"/);
-    assert.match(tipCss, /\.shell\s*\{[\s\S]*?padding:\s*16px 18px 20px;/);
+    assert.match(tipCss, /\.shell\s*\{[\s\S]*?padding:\s*44px;/);
     assert.match(tipCss, /\.title-icon\s*\{[\s\S]*?width:\s*24px;[\s\S]*?height:\s*24px;[\s\S]*?overflow:\s*visible;/);
     assert.match(tipHtml, /class="caret-badge"/);
     assert.match(tipHtml, /class="tray-pin-anim-stage"/);
@@ -130,6 +131,11 @@ describe('standalone tray pin tip window architecture', () => {
     assert.match(tipCss, /\.btn-accent\s*\{[\s\S]*?background:\s*var\(--pin-primary-fill,[\s\S]*?color:\s*#ffffff;/);
     assert.match(tipCss, /\.check-input:checked \+ \.check-box\s*\{[\s\S]*?background:\s*var\(--pin-primary-fill,[\s\S]*?color:\s*#ffffff;/);
     assert.match(tipCss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.tray-pin-anim-flyout/);
+    assert.match(tipCss, /\.tray-pin-anim-stage:not\(\.is-ready\)\s*\{\s*visibility:\s*hidden;/);
+    assert.match(tipCss, /\.tray-pin-anim-stage:not\(\.is-ready\)\s*\*\s*\{\s*animation-play-state:\s*paused;/);
+    assert.match(tipJs, /warmAnimationIcon\(\);/);
+    assert.match(tipCss, /\.tray-pin-anim-tile\.is-source\s*\{[^}]*background:\s*transparent;/);
+    assert.doesNotMatch(tipCss, /\.tray-pin-anim-drag\s*\{[^}]*background:/);
   });
 
   it('wires lifecycle, sandboxed preload, IPC, and renderer delegation cleanly', () => {
