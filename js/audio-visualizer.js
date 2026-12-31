@@ -1,3 +1,4 @@
+/* global state */
 'use strict';
 
 // One bounded canvas and one lazy audio graph. Gradients, bands and particle
@@ -8,8 +9,16 @@ window.CVAudioVisuals = (() => {
   const canvas = document.getElementById('audio-canvas');
   const ctx = canvas.getContext('2d', { alpha: false });
   const select = document.getElementById('audio-visualizer');
+  const panel = document.getElementById('audio-visualizer-panel');
+  const panelToggle = document.getElementById('audio-visualizer-toggle');
+  const panelClose = document.getElementById('audio-visualizer-close');
+  const panelReset = document.getElementById('audio-visualizer-reset');
+  const panelStyle = document.getElementById('audio-visualizer-panel-style');
+  const panelSettings = document.getElementById('audio-visualizer-style-settings');
+  const panelEmpty = document.getElementById('audio-visualizer-empty');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const math = window.CVAudioVisualMath;
+  const settingsModel = window.CVAudioVisualSettings;
   // Every style the picker can reach, in menu order. 'off' stays last so the
   // cycle can step through the visual styles and land on it predictably. The
   // Set derives from the order so the picker, cycling and validation cannot
@@ -22,11 +31,11 @@ window.CVAudioVisuals = (() => {
   const matrix = new window.CVMatrixEnvelope();
   let matrixFrequencies = null;
   let bandRanges = null;
-  // Spectrogram history is a fixed-resolution waterfall: 128 columns at 24
-  // columns per second hold about 5.3 seconds. Levels stay as intensity bytes
-  // so a theme change recolors the stored history through the shared LUT.
+  // Spectrogram history is a fixed-resolution waterfall: 128 columns at the
+  // default 24 columns per second hold about 5.3 seconds (slower settings keep
+  // a longer history, faster settings a shorter one). Levels stay as intensity
+  // bytes so a theme change recolors the stored history through the shared LUT.
   const spectrogramColumns = 128, spectrogramRows = bands.length;
-  const spectrogramStep = 1 / 24;
   const spectrogramLevels = new Uint8Array(spectrogramColumns * spectrogramRows);
   let spectrogramClock = 0, spectrogramDirty = true, spectrogramLut = null;
   let spectrogramCanvas = null, spectrogramContext = null, spectrogramImage = null, spectrogramPixels = null;
@@ -37,10 +46,19 @@ window.CVAudioVisuals = (() => {
   const wavePoints = new Float32Array(192);
   const prismTipsX = new Float32Array(48);
   const prismTipsY = new Float32Array(48);
-  const spiralArms = 3, spiralPoints = 84;
-  const spiralX = new Float32Array(spiralArms * spiralPoints);
-  const spiralY = new Float32Array(spiralArms * spiralPoints);
-  const spiralValue = new Float32Array(spiralArms * spiralPoints);
+  const spiralMaxArms = 4, spiralPoints = 84;
+  // The four Spiral densities share one caption-safe ellipse. Calm drops the
+  // orbit guides and beads and turns slower; extra arms thin and dim slightly
+  // so the inner arms stay readable around the bright core.
+  const spiralVariants = {
+    calm: { arms: 2, turns: 1.18, speed: .55, alpha: .78, glow: .62, width: .9, hue: 86, guides: false, beads: false },
+    duo: { arms: 2, turns: 1.56, speed: .75, alpha: .92, glow: .88, width: 1.02, hue: 92, guides: true, beads: true },
+    trio: { arms: 3, turns: 1.52, speed: .75, alpha: 1, glow: 1, width: 1, hue: 56, guides: true, beads: true },
+    quad: { arms: 4, turns: 1.38, speed: .75, alpha: .86, glow: .8, width: .82, hue: 42, guides: true, beads: true }
+  };
+  const spiralX = new Float32Array(spiralMaxArms * spiralPoints);
+  const spiralY = new Float32Array(spiralMaxArms * spiralPoints);
+  const spiralValue = new Float32Array(spiralMaxArms * spiralPoints);
   const tunnelRings = 18, tunnelSegments = 64;
   const tunnelX = new Float32Array(tunnelRings * tunnelSegments);
   const tunnelY = new Float32Array(tunnelRings * tunnelSegments);
@@ -64,6 +82,12 @@ window.CVAudioVisuals = (() => {
       localStorage.setItem('cv_audio_visualizer', mode);
     } else if (styles.has(saved)) mode = saved;
   } catch (_) { /* optional preferences */ }
+  let visualSettings = settingsModel.defaults();
+  visualSettings.style = styles.has(mode) ? mode : 'spectrum';
+  let visualSignature = JSON.stringify(visualSettings);
+  let styleConfig = visualSettings.settings[mode] || {};
+  let panelOpened = false, initialized = false, saveTimer = 0, localizedLang = '';
+  const panelSettingSelects = [];
   let media = null, image = null, analyser = null;
   let frequencies = null, waveform = null, timeDomain = null;
   let meterLeft = null, meterRight = null, meterLeftSamples = null, meterRightSamples = null;
@@ -331,8 +355,9 @@ window.CVAudioVisuals = (() => {
     meterRmsDb[index] = rms + (levels.rmsDb - rms) * (1 - Math.exp(-delta / (levels.rmsDb > rms ? .055 : .45)));
     if (levels.peakDb >= peak) meterPeakDb[index] = levels.peakDb;
     else meterPeakDb[index] = peak + (levels.peakDb - peak) * (1 - Math.exp(-delta / .35));
+    const holdSeconds = styleConfig.hold === 'short' ? .6 : styleConfig.hold === 'long' ? 2.2 : 1.2;
     if (levels.peakDb >= meterHoldDb[index]) {
-      meterHoldDb[index] = levels.peakDb; meterHoldClock[index] = 1.2;
+      meterHoldDb[index] = levels.peakDb; meterHoldClock[index] = holdSeconds;
     } else if (meterHoldClock[index] > 0) {
       meterHoldClock[index] = Math.max(0, meterHoldClock[index] - delta);
     } else {
@@ -431,6 +456,7 @@ window.CVAudioVisuals = (() => {
     bass += (low / 25 - bass) * (1 - Math.exp(-delta / .1));
     highs += (top / (bands.length - 44) - highs) * (1 - Math.exp(-delta / .1));
     if (mode === 'spectrogram') {
+      const spectrogramStep = 1 / (styleConfig.speed === 'slow' ? 12 : styleConfig.speed === 'fast' ? 48 : 24);
       spectrogramClock += delta;
       while (spectrogramClock >= spectrogramStep) {
         spectrogramClock -= spectrogramStep;
@@ -452,8 +478,10 @@ window.CVAudioVisuals = (() => {
     tunnelBass += (bass - tunnelBass) * (1 - Math.exp(-delta / .28));
     tunnelEnergy += (energy - tunnelEnergy) * (1 - Math.exp(-delta / .24));
     tunnelHighs += (highs - tunnelHighs) * (1 - Math.exp(-delta / .24));
-    tunnelTravel += delta * level * (.035 + tunnelBass * .085 + tunnelEnergy * .018);
-    tunnelSpin += delta * level * (.028 + tunnelEnergy * .06 + tunnelHighs * .018);
+    const tunnelSpeed = visualSettings.settings.tunnel.speed === 'slow' ? .65
+      : visualSettings.settings.tunnel.speed === 'fast' ? 1.5 : 1;
+    tunnelTravel += delta * level * (.035 + tunnelBass * .085 + tunnelEnergy * .018) * tunnelSpeed;
+    tunnelSpin += delta * level * (.028 + tunnelEnergy * .06 + tunnelHighs * .018) * tunnelSpeed;
   }
 
   function line(points, yFor, width, stroke) {
@@ -484,12 +512,14 @@ window.CVAudioVisuals = (() => {
       // Caps flare up while a band is still touching its recent peak. The cap
       // uses the same height curve as the bar, so at rest it stays just above
       // the bar top instead of sinking inside taller bars.
-      const hot = 1 - Math.min(1, (peaks[i] - bands[i]) * 4);
-      ctx.fillStyle = palette.white;
-      ctx.globalAlpha = .2 + level * .5 + hot * .3;
-      const peak = Math.min(1, peaks[i] * level);
-      ctx.fillRect(x, baseline - math.spectrumHeight(peak, unit, maxBar) - 4, width, 2);
-      ctx.globalAlpha = 1;
+      if (styleConfig.peaks !== 'hide') {
+        const hot = 1 - Math.min(1, (peaks[i] - bands[i]) * 4);
+        ctx.fillStyle = palette.white;
+        ctx.globalAlpha = .2 + level * .5 + hot * .3;
+        const peak = Math.min(1, peaks[i] * level);
+        ctx.fillRect(x, baseline - math.spectrumHeight(peak, unit, maxBar) - 4, width, 2);
+        ctx.globalAlpha = 1;
+      }
       // Crosscuts in the field colour make these feel like stacked cells.
       ctx.fillStyle = palette.cutout;
       const segments = Math.min(22, Math.floor(bar / (unit * .015)));
@@ -500,23 +530,24 @@ window.CVAudioVisuals = (() => {
   function ribbon(w, h, unit) {
     const area = visualBottom - visualTop, mid = (visualTop + visualBottom) / 2;
     const up = Math.min(h * .33, area * .46), down = Math.min(h * .2, area * .3);
+    const gain = styleConfig.gain === 'low' ? .7 : styleConfig.gain === 'high' ? 1.35 : 1;
     const cy = mid - (bass - .25) * unit * .04 * level, n = wavePoints.length;
     ctx.fillStyle = ribbonGradient; ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const x = w * (inset + (1 - inset * 2) * i / (n - 1));
-      const y = cy + wavePoints[i] * level * up;
+      const y = cy + wavePoints[i] * level * gain * up;
       if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo(w * (inset + (1 - inset * 2) * i / (n - 1)), cy - wavePoints[i] * level * down);
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo(w * (inset + (1 - inset * 2) * i / (n - 1)), cy - wavePoints[i] * level * gain * down);
     ctx.closePath(); ctx.fill();
-    const top = i => cy + wavePoints[i] * level * up;
+    const top = i => cy + wavePoints[i] * level * gain * up;
     line(n, top, unit * .014, color(palette.hue, .08));
     line(n, top, Math.max(1.5, unit * .003 * (1 + bass * .9)), palette.ink);
-    line(n, i => cy - wavePoints[i] * level * down, Math.max(1, unit * .002), palette.secondary);
-    line(n, i => cy + wavePoints[i] * level * down * .5, 1, color(palette.hue + 35, .3));
+    line(n, i => cy - wavePoints[i] * level * gain * down, Math.max(1, unit * .002), palette.secondary);
+    line(n, i => cy + wavePoints[i] * level * gain * down * .5, 1, color(palette.hue + 35, .3));
     // Echo ghosts trail the crests so the ribbon reads as moving energy.
-    line(n, i => cy + wavePoints[i] * level * up * .62 + unit * .012, 1, color(palette.hue + 20, .2 + level * .16));
-    line(n, i => cy - wavePoints[i] * level * down * .5 - unit * .012, 1, color(palette.hue + 65, .14 + level * .12));
+    line(n, i => cy + wavePoints[i] * level * gain * up * .62 + unit * .012, 1, color(palette.hue + 20, .2 + level * .16));
+    line(n, i => cy - wavePoints[i] * level * gain * down * .5 - unit * .012, 1, color(palette.hue + 65, .14 + level * .12));
     for (const x of [w * inset, w * (1 - inset)]) {
       ctx.fillStyle = palette.white; ctx.beginPath(); ctx.arc(x, cy, unit * .003, 0, tau); ctx.fill();
     }
@@ -528,7 +559,8 @@ window.CVAudioVisuals = (() => {
   function envelope(w, h, unit) {
     const span = w * (1 - inset * 2), step = span / (slices.length - 1);
     const axis = (visualTop + visualBottom) / 2;
-    const max = Math.min(h * .3, (visualBottom - visualTop) * .46);
+    const heightScale = styleConfig.height === 'compact' ? .72 : styleConfig.height === 'tall' ? 1.1 : 1;
+    const max = Math.min(h * .3, (visualBottom - visualTop) * .44) * heightScale;
     const xAt = i => w * inset + i * step;
     // The history enters at the right edge and scrolls left. While a track
     // starts, the columns it has not reached hold zero and simply show the
@@ -593,20 +625,22 @@ window.CVAudioVisuals = (() => {
       }
     }
     ctx.globalAlpha = 1;
-    // A dashed halo slowly orbiting the eclipse speeds up with the energy.
-    ctx.setLineDash([unit * .012, unit * .02]);
-    ctx.lineDashOffset = -spin * unit * .6;
-    ctx.strokeStyle = palette.ink; ctx.globalAlpha = .1 + level * .3;
-    ctx.lineWidth = Math.max(1, unit * .002);
-    ctx.beginPath(); ctx.arc(cx, cy, radius * 1.34, 0, tau); ctx.stroke();
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
-    for (let i = 0; i < 3; i++) {
-      const angle = elapsed * (.16 + i * .04) * (i % 2 ? -1 : 1) + i * 2.1;
-      ctx.strokeStyle = i % 2 ? palette.secondary : palette.ink;
-      ctx.globalAlpha = .16 + level * .55; ctx.lineWidth = unit * (i ? .002 : .005);
-      ctx.beginPath(); ctx.arc(cx, cy, radius * (.77 + i * .115), angle, angle + Math.PI * (1.05 + energy * level)); ctx.stroke();
+    if (styleConfig.orbits !== 'hide') {
+      // A dashed halo slowly orbiting the eclipse speeds up with the energy.
+      ctx.setLineDash([unit * .012, unit * .02]);
+      ctx.lineDashOffset = -spin * unit * .6;
+      ctx.strokeStyle = palette.ink; ctx.globalAlpha = .1 + level * .3;
+      ctx.lineWidth = Math.max(1, unit * .002);
+      ctx.beginPath(); ctx.arc(cx, cy, radius * 1.34, 0, tau); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      for (let i = 0; i < 3; i++) {
+        const angle = elapsed * (.16 + i * .04) * (i % 2 ? -1 : 1) + i * 2.1;
+        ctx.strokeStyle = i % 2 ? palette.secondary : palette.ink;
+        ctx.globalAlpha = .16 + level * .55; ctx.lineWidth = unit * (i ? .002 : .005);
+        ctx.beginPath(); ctx.arc(cx, cy, radius * (.77 + i * .115), angle, angle + Math.PI * (1.05 + energy * level)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
     ctx.fillStyle = palette.ink; ctx.globalAlpha = .2 + bass * level;
     ctx.beginPath(); ctx.arc(cx, cy, unit * (.006 + bass * level * .015), 0, tau); ctx.fill(); ctx.globalAlpha = 1;
   }
@@ -623,9 +657,11 @@ window.CVAudioVisuals = (() => {
     }
     ctx.strokeStyle = palette.ink; ctx.lineWidth = 1;
     // Fixed sparse links replace any quadratic nearest-neighbour search.
-    for (const [a, b] of links) {
-      ctx.globalAlpha = .035 + (bands[a] + bands[b]) * level * .12;
-      ctx.beginPath(); ctx.moveTo(starX[a], starY[a]); ctx.lineTo(starX[b], starY[b]); ctx.stroke();
+    if (styleConfig.links !== 'hide') {
+      for (const [a, b] of links) {
+        ctx.globalAlpha = .035 + (bands[a] + bands[b]) * level * .12;
+        ctx.beginPath(); ctx.moveTo(starX[a], starY[a]); ctx.lineTo(starX[b], starY[b]); ctx.stroke();
+      }
     }
     for (let i = 0; i < stars.length; i++) {
       const p = stars[i], value = bands[i] * level, x = starX[i], y = starY[i];
@@ -652,7 +688,8 @@ window.CVAudioVisuals = (() => {
     const count = 112;
     const response = Math.min(1, energy * 3.2 + bass * .45 + highs * .7);
     const area = visualBottom - visualTop;
-    for (let layer = 2; layer >= 0; layer--) {
+    const layers = styleConfig.layers === '1' ? 1 : styleConfig.layers === '2' ? 2 : 3;
+    for (let layer = layers - 1; layer >= 0; layer--) {
       const cy = visualTop + area * (.42 + layer * .09);
       const roomDown = Math.max(h * .04, visualBottom - cy - unit * .015);
       const roomUp = Math.max(h * .04, cy - visualTop);
@@ -775,7 +812,8 @@ window.CVAudioVisuals = (() => {
 
   // Layered ridges scroll at parallax speeds with the spectrum as skyline.
   function terrain(w, h, unit) {
-    const rows = 7, cols = 72, left = w * inset, span = w * (1 - inset * 2);
+    const rows = styleConfig.rows === '3' ? 3 : styleConfig.rows === '5' ? 5 : 7;
+    const cols = 72, left = w * inset, span = w * (1 - inset * 2);
     const floor = visualBottom - h * .008, area = visualBottom - visualTop;
     for (let r = 0; r < rows; r++) {
       const depth = r / (rows - 1);
@@ -806,7 +844,8 @@ window.CVAudioVisuals = (() => {
   function helix(w, h, unit) {
     const n = 96, cy = (visualTop + visualBottom) / 2, left = w * inset, span = w * (1 - inset * 2);
     const response = Math.min(1, energy * 3.2 + bass * .45);
-    const amp = h * (.025 + response * .16) * level;
+    const ampScale = styleConfig.amplitude === 'low' ? .7 : styleConfig.amplitude === 'high' ? 1.35 : 1;
+    const amp = h * (.025 + response * .16) * level * ampScale;
     const sway = i => {
       const x = i / (n - 1);
       return Math.sin(x * tau * 1.6 - spin * 2.4) * Math.sin(x * Math.PI);
@@ -840,30 +879,33 @@ window.CVAudioVisuals = (() => {
     ctx.globalAlpha = 1;
   }
 
-  // Three spiral arms wrap the spectrum around a luminous core: bass swells
-  // the orbit, each band pushes its stretch outward and the strongest
-  // frequencies light beads along the curve. The ellipse bounds every
-  // rotation inside the caption-safe band.
+  // Spiral arms wrap the spectrum around a luminous core: bass swells the
+  // orbit, each band pushes its stretch outward and the strongest frequencies
+  // light beads along the curve. Every density shares the same ellipse bounds
+  // so every rotation stays inside the caption-safe band.
   function spiral(w, h, unit) {
     const cx = w * .5, cy = (visualTop + visualBottom) / 2;
     const area = visualBottom - visualTop;
     const ry = Math.max(unit * .04, area * .44);
     const rx = Math.min(w * (1 - inset * 2) * .42, Math.max(ry * 1.65, unit * .48));
     const response = Math.min(1, energy * 3.2 + bass * .45 + highs * .7);
-    const rotation = spin * .75;
-    const turns = 1.52;
+    const variant = spiralVariants[styleConfig.style] || spiralVariants.trio;
+    const rotation = spin * .75 * variant.speed;
+    const turns = variant.turns;
     const lightBase = palette.light ? 32 : 56;
-    ctx.strokeStyle = palette.soft;
-    ctx.lineWidth = Math.max(1, unit * .0012);
-    ctx.setLineDash([unit * .015, unit * .026]);
-    ctx.lineDashOffset = -spin * unit * .35;
-    for (let ring = 1; ring <= 2; ring++) {
-      const scale = ring === 1 ? .84 : .98;
-      ctx.globalAlpha = .3 + response * .22;
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx * scale, ry * scale, 0, 0, tau); ctx.stroke();
+    if (variant.guides) {
+      ctx.strokeStyle = palette.soft;
+      ctx.lineWidth = Math.max(1, unit * .0012);
+      ctx.setLineDash([unit * .015, unit * .026]);
+      ctx.lineDashOffset = -spin * unit * .35;
+      for (let ring = 1; ring <= 2; ring++) {
+        const scale = ring === 1 ? .84 : .98;
+        ctx.globalAlpha = .3 + response * .22;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx * scale, ry * scale, 0, 0, tau); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
     }
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
     ctx.fillStyle = color(palette.hue + 52, .04 + bass * level * .13);
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx * (.42 + bass * level * .16), ry * (.42 + bass * level * .16), 0, 0, tau);
@@ -872,9 +914,9 @@ window.CVAudioVisuals = (() => {
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx * (.74 + response * .1), ry * (.74 + response * .1), 0, 0, tau);
     ctx.fill();
-    for (let arm = 0; arm < spiralArms; arm++) {
-      const phase = arm * tau / spiralArms + rotation;
-      const armHue = palette.hue + arm * 56;
+    for (let arm = 0; arm < variant.arms; arm++) {
+      const phase = arm * tau / variant.arms + rotation;
+      const armHue = palette.hue + arm * (variant.hue / variant.arms);
       const armLight = lightBase + arm * 6;
       const base = arm * spiralPoints;
       for (let i = 0; i < spiralPoints; i++) {
@@ -897,31 +939,33 @@ window.CVAudioVisuals = (() => {
       // A wide translucent pass fakes a glow without a per-frame blur.
       trace();
       ctx.strokeStyle = color(armHue + 12, .07 + response * .22, armLight);
-      ctx.globalAlpha = .55;
-      ctx.lineWidth = Math.max(2, unit * (.012 + response * .007));
+      ctx.globalAlpha = .55 * variant.glow;
+      ctx.lineWidth = Math.max(2, unit * (.012 + response * .007) * variant.width);
       ctx.stroke();
       trace();
       ctx.strokeStyle = color(armHue, 1, armLight);
-      ctx.globalAlpha = .05 + response * .82;
-      ctx.lineWidth = Math.max(1, unit * (.0032 + response * .0026));
+      ctx.globalAlpha = (.05 + response * .82) * variant.alpha;
+      ctx.lineWidth = Math.max(1, unit * (.0032 + response * .0026) * variant.width);
       ctx.stroke();
       trace();
       ctx.strokeStyle = palette.white;
-      ctx.globalAlpha = .03 + response * .22;
+      ctx.globalAlpha = (.03 + response * .22) * variant.glow;
       ctx.lineWidth = Math.max(1, unit * .0012);
       ctx.stroke();
-      for (let i = 8; i < spiralPoints; i += 5) {
-        const value = spiralValue[base + i];
-        if (value < .03) continue;
-        const x = spiralX[base + i], y = spiralY[base + i];
-        const size = unit * (.0016 + value * .0052 + bass * level * .0014);
-        ctx.fillStyle = color(armHue + 18, 1, palette.light ? 34 : 78);
-        ctx.globalAlpha = .16 + value * .84;
-        ctx.beginPath(); ctx.arc(x, y, size, 0, tau); ctx.fill();
-        if (value > .55) {
-          ctx.fillStyle = palette.white;
-          ctx.globalAlpha = .25 + (value - .55) * .7;
-          ctx.beginPath(); ctx.arc(x, y, size * .42, 0, tau); ctx.fill();
+      if (variant.beads) {
+        for (let i = 8; i < spiralPoints; i += 5) {
+          const value = spiralValue[base + i];
+          if (value < .03) continue;
+          const x = spiralX[base + i], y = spiralY[base + i];
+          const size = unit * (.0016 + value * .0052 + bass * level * .0014);
+          ctx.fillStyle = color(armHue + 18, 1, palette.light ? 34 : 78);
+          ctx.globalAlpha = .16 + value * .84;
+          ctx.beginPath(); ctx.arc(x, y, size, 0, tau); ctx.fill();
+          if (value > .55) {
+            ctx.fillStyle = palette.white;
+            ctx.globalAlpha = .25 + (value - .55) * .7;
+            ctx.beginPath(); ctx.arc(x, y, size * .42, 0, tau); ctx.fill();
+          }
         }
       }
       const tip = base + spiralPoints - 1;
@@ -946,7 +990,8 @@ window.CVAudioVisuals = (() => {
   // An LED wall: columns climb per frequency, caps fall, top cells blink.
   function ledGrid(w, h, unit) {
     const gap = unit * .01, bottom = visualBottom - h * .02, available = bottom - visualTop;
-    let cell = Math.min(unit * .045, available / 8 - gap);
+    const cellScale = styleConfig.resolution === 'coarse' ? 1.3 : styleConfig.resolution === 'fine' ? .78 : 1;
+    let cell = Math.min(unit * .045 * cellScale, available / 8 - gap);
     // Square cells never stretch: wider windows get more columns and taller
     // windows get more rows inside the caption-safe composition.
     let cols = Math.round((w * (1 - inset * 2) + gap) / (cell + gap));
@@ -982,7 +1027,8 @@ window.CVAudioVisuals = (() => {
     const cx = w * .43, cy = (visualTop + visualBottom) / 2, radius = unit * (.052 + bass * level * .024);
     const apexX = cx - radius, faceX = cx + radius * .72;
     const faceTop = cy - radius * .9, faceBottom = cy + radius * .9;
-    const count = prismTipsX.length, spread = .62 + energy * level * .22;
+    const spreadScale = styleConfig.spread === 'narrow' ? .82 : styleConfig.spread === 'wide' ? 1.18 : 1;
+    const count = prismTipsX.length, spread = (.62 + energy * level * .22) * spreadScale;
     // Keep the fan inside the caption-safe band: the widest angle plus the
     // loudest reach give the worst-case vertical travel from each face edge.
     const room = Math.max(0, Math.min(visualBottom - faceBottom, faceTop - visualTop));
@@ -1260,11 +1306,30 @@ window.CVAudioVisuals = (() => {
   }
 
   function localize() {
-    select.value = mode; canvas.hidden = mode === 'off' || reducedMotion.matches;
+    select.value = mode;
+    if (panelStyle) panelStyle.value = mode;
+    canvas.hidden = mode === 'off' || reducedMotion.matches;
     select.setAttribute('aria-label', text('audio_visualizer'));
     const key = mode === 'off' ? 'audio_effects_off' : reducedMotion.matches ? 'audio_motion_reduced'
       : media?.paused || media?.ended ? 'audio_paused' : `audio_${mode}`;
     document.getElementById('audio-visual-status').textContent = text(key);
+    // Generated panel labels and option text carry data-i18n hooks, but the
+    // select trigger and its accessible name are refreshed here so a language
+    // switch updates the styled control without reopening an active list.
+    const lang = window.CVI18n.language();
+    if (lang !== localizedLang) {
+      localizedLang = lang;
+      if (panelStyle) panelStyle.setAttribute('aria-label', text('audio_visual_style'));
+      if (panelClose) panelClose.setAttribute('aria-label', text('audio_visual_close'));
+      for (const entry of panelSettingSelects) {
+        entry.label.textContent = text(entry.control.label);
+        entry.field.setAttribute('aria-label', text(entry.control.label));
+        for (const option of entry.field.options) {
+          if (option.dataset.i18n) option.textContent = text(option.dataset.i18n);
+        }
+      }
+      window.CVConfigSelects?.sync();
+    }
     // Canvas labels (the meter channel names) follow a language change even
     // while the visual is paused and no animation frame is running.
     if (!frame && palette && visible()) paint();
@@ -1322,6 +1387,7 @@ window.CVAudioVisuals = (() => {
     spectrogramLevels.fill(0); spectrogramDirty = true; spectrogramClock = 0;
     resetMeter();
     image = next && window.CVFormats.isAudio(next) ? next : null;
+    if (!image) setOpen(false);
     stage.hidden = !image;
     document.getElementById('audio-visualizer-row').hidden = !image;
     const tagsEl = document.getElementById('audio-tags');
@@ -1351,6 +1417,183 @@ window.CVAudioVisuals = (() => {
     try { if (media && !media.paused) await prepare(); }
     catch (error) { console.error('Audio visualization failed:', error); }
     resize(); refresh();
+  }
+
+  function syncStyleConfig() {
+    styleConfig = visualSettings.settings[mode] || {};
+  }
+
+  function syncStyleSelectors() {
+    if (select) select.value = mode;
+    if (panelStyle) panelStyle.value = mode;
+  }
+
+  function syncSettingsControls() {
+    for (const entry of panelSettingSelects) {
+      const settings = visualSettings.settings[entry.style] || {};
+      const value = settings[entry.key];
+      entry.field.value = entry.control.values.includes(value) ? value : entry.control.fallback;
+    }
+  }
+
+  function updatePanel() {
+    if (panelReset) panelReset.disabled = mode === 'off';
+    if (panelEmpty) panelEmpty.hidden = mode !== 'off';
+    if (panelSettings) {
+      panelSettings.hidden = mode === 'off';
+      for (const group of panelSettings.querySelectorAll('.audio-visualizer-style-settings')) {
+        group.hidden = group.dataset.style !== mode;
+      }
+    }
+  }
+
+  function repaint() {
+    if (!frame && palette && visible()) paint();
+  }
+
+  function persistVisualSettings() {
+    try { localStorage.setItem('cv_audio_visualizer', mode); } catch (_) { /* optional */ }
+    if (typeof state === 'undefined' || !state?.settings?.app) return;
+    state.settings.app.audioVisualizer = settingsModel.normalize(visualSettings);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = 0;
+      if (typeof state === 'undefined' || !state?.settings?.app) return;
+      window.electronAPI?.saveSettings?.(state.settings.app);
+    }, 120);
+  }
+
+  function setMode(next) {
+    const normalized = styles.has(next) ? next : 'off';
+    if (normalized === mode) {
+      syncStyleSelectors();
+      syncSettingsControls();
+      updatePanel();
+      return;
+    }
+    mode = normalized;
+    visualSettings.style = mode;
+    visualSignature = JSON.stringify(visualSettings);
+    syncStyleConfig();
+    if (mode === 'meter') resetMeter();
+    syncStyleSelectors();
+    syncSettingsControls();
+    updatePanel();
+    window.CVConfigSelects?.sync();
+    flashName(mode);
+    persistVisualSettings();
+    void updateMode();
+  }
+
+  function applySettings(value) {
+    const next = settingsModel.normalize(value);
+    const signature = JSON.stringify(next);
+    const changed = signature !== visualSignature;
+    visualSettings = next;
+    visualSignature = signature;
+    mode = next.style;
+    syncStyleConfig();
+    if (!initialized) return visualSettings;
+    if (changed && mode === 'meter') resetMeter();
+    syncStyleSelectors();
+    syncSettingsControls();
+    updatePanel();
+    window.CVConfigSelects?.sync();
+    if (changed) void updateMode();
+    else repaint();
+    return visualSettings;
+  }
+
+  function resetStyleSettings() {
+    if (mode === 'off') return;
+    const defaults = settingsModel.defaults().settings[mode];
+    visualSettings.settings[mode] = { ...defaults };
+    visualSignature = JSON.stringify(visualSettings);
+    syncStyleConfig();
+    syncSettingsControls();
+    window.CVConfigSelects?.sync();
+    persistVisualSettings();
+    repaint();
+  }
+
+  function setOpen(value, restoreFocus = false) {
+    if (!panel || !panelToggle) return;
+    const opened = value === true && !panelToggle.disabled;
+    if (opened === panelOpened) return;
+    panelOpened = opened;
+    panel.hidden = !panelOpened;
+    panelToggle.setAttribute('aria-expanded', String(panelOpened));
+    if (panelOpened) {
+      window.CVVideo?.closeMenu?.();
+      window.CVAudioEqualizer?.setOpen(false);
+      syncStyleSelectors();
+      syncSettingsControls();
+      updatePanel();
+      window.CVConfigSelects?.sync();
+    } else {
+      window.CVConfigSelects?.close();
+    }
+    window.CVVideo?.reveal?.();
+    if (restoreFocus) {
+      if (panelOpened) {
+        const trigger = panelStyle?.closest('.cfg-select-shell')?.querySelector('.cfg-select-trigger');
+        (trigger || panelClose || panelToggle).focus();
+      } else panelToggle.focus();
+    }
+  }
+
+  function setAvailable(value) {
+    if (!panelToggle) return;
+    const disabled = value !== true;
+    panelToggle.disabled = disabled;
+    if (disabled) setOpen(false);
+  }
+
+  function buildPanel() {
+    if (!panel || !panelStyle || !panelSettings) return;
+    if (panelStyle.options.length === 0) {
+      for (const option of select.options) panelStyle.appendChild(option.cloneNode(true));
+    }
+    panelStyle.value = mode;
+    if (panelSettings.children.length === 0) {
+      for (const style of order) {
+        const controls = settingsModel.controlsFor(style);
+        if (!controls.length) continue;
+        const group = document.createElement('div');
+        group.className = 'audio-visualizer-style-settings';
+        group.dataset.style = style;
+        for (const control of controls) {
+          const row = document.createElement('label');
+          row.className = 'audio-visualizer-setting';
+          const label = document.createElement('span');
+          label.dataset.i18n = control.label;
+          label.textContent = text(control.label);
+          const field = document.createElement('select');
+          field.className = 'cfg-select';
+          field.dataset.settingStyle = style;
+          field.dataset.settingKey = control.key;
+          field.dataset.i18nAria = control.label;
+          field.setAttribute('aria-label', text(control.label));
+          for (const value of control.values) {
+            const option = document.createElement('option');
+            option.value = value;
+            const labelKey = control.labels[value];
+            option.dataset.i18n = labelKey;
+            option.textContent = text(labelKey);
+            field.appendChild(option);
+          }
+          row.append(label, field);
+          group.appendChild(row);
+          panelSettingSelects.push({ style, key: control.key, field, label, control });
+        }
+        panelSettings.appendChild(group);
+      }
+    }
+    window.CVConfigSelects?.enhance(panelStyle);
+    for (const entry of panelSettingSelects) window.CVConfigSelects?.enhance(entry.field);
+    syncStyleSelectors();
+    syncSettingsControls();
+    updatePanel();
   }
 
   // Single entry point for arrows and keyboard: they all drive the real select,
@@ -1418,13 +1661,33 @@ window.CVAudioVisuals = (() => {
   }
 
   function initialize(element) {
-    media = element; select.value = mode;
-    select.addEventListener('change', () => {
-      mode = styles.has(select.value) ? select.value : 'off';
-      if (mode === 'meter') resetMeter();
-      try { localStorage.setItem('cv_audio_visualizer', mode); } catch (_) { /* optional */ }
-      flashName(mode);
-      void updateMode();
+    if (initialized) return;
+    media = element;
+    syncStyleSelectors();
+    buildPanel();
+    select.addEventListener('change', () => setMode(select.value));
+    panelToggle?.addEventListener('click', () => setOpen(!panelOpened, true));
+    panelClose?.addEventListener('click', () => setOpen(false, true));
+    panelReset?.addEventListener('click', resetStyleSettings);
+    panelStyle?.addEventListener('change', () => setMode(panelStyle.value));
+    panelSettings?.addEventListener('change', event => {
+      const field = event.target.closest?.('select[data-setting-style]');
+      if (!field) return;
+      const style = field.dataset.settingStyle;
+      const key = field.dataset.settingKey;
+      const control = settingsModel.controlsFor(style).find(item => item.key === key);
+      if (!control || !control.values.includes(field.value)) return;
+      visualSettings.settings[style][key] = field.value;
+      visualSignature = JSON.stringify(visualSettings);
+      syncStyleConfig();
+      if (style === mode) repaint();
+      persistVisualSettings();
+    });
+    panel?.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !panelOpened) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false, true);
     });
     buildPicker();
     ['playing', 'pause', 'ended', 'emptied'].forEach(event => media.addEventListener(event, refresh));
@@ -1439,6 +1702,12 @@ window.CVAudioVisuals = (() => {
       idleLayout = idle;
       resize();
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    initialized = true;
+    syncStyleSelectors();
+    syncSettingsControls();
+    updatePanel();
+    window.CVConfigSelects?.sync();
   }
-  return { initialize, attach, prepare, refresh, localize, cycle, refreshTags: () => { if (image) void showTags(image); } };
+  return { initialize, attach, prepare, refresh, localize, cycle, applySettings, setOpen, setAvailable,
+    isOpen: () => panelOpened, refreshTags: () => { if (image) void showTags(image); } };
 })();

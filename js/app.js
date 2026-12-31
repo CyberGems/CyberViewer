@@ -310,6 +310,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ttHid
   'btn-prev', 'btn-next', 'video-play', 'video-mute', 'video-back', 'video-forward',
   'video-speed', 'video-more', 'video-fit', 'video-fullscreen', 'video-sound',
   'video-prev', 'video-next', 'video-loop', 'video-auto-advance', 'audio-equalizer-toggle',
+  'audio-visualizer-toggle',
   'youtube-previous', 'youtube-next', 'youtube-loop', 'youtube-copy', 'youtube-browser', 'youtube-fullscreen',
   'audio-name-btn', 'audio-tags', 'audio-cover-btn',
   'btn-welcome-recents-collapse', 'btn-welcome-recents-expand'
@@ -429,6 +430,7 @@ const state = {
       videoVolume: 1,
       videoMuted: false,
       audioEqualizer: window.CVAudioEngine.defaults(),
+      audioVisualizer: window.CVAudioVisualSettings.defaults(),
       showFileName: true,
       navZoomMode: 'reset'
     }
@@ -1929,6 +1931,22 @@ function ensureAppSettings() {
 function persistAppSettings() {
   if (isElectron && window.electronAPI.saveSettings && state.settings && state.settings.app) {
     window.electronAPI.saveSettings(state.settings.app);
+  }
+}
+
+/** Move the pre-settings visual style preference into app settings once. */
+function adoptLegacyVisualizerStyle() {
+  try {
+    const legacy = localStorage.getItem('cv_audio_visualizer');
+    const style = legacy === 'flares' ? 'prism' : legacy;
+    if (!window.CVAudioVisualSettings.styles.includes(style)) return false;
+    state.settings.app.audioVisualizer = {
+      ...window.CVAudioVisualSettings.defaults(),
+      style
+    };
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -11063,6 +11081,7 @@ function getFactoryAppSettings() {
     videoVolume: 1,
     videoMuted: false,
     audioEqualizer: window.CVAudioEngine.defaults(),
+    audioVisualizer: window.CVAudioVisualSettings.defaults(),
     showFileName: true,
     animateGifs: true,
     autoSaveRotation: false,
@@ -11931,6 +11950,7 @@ function applySettings() {
   const s = state.settings.app;
   s.accentColor = normalizeAccentColor(s.accentColor);
   window.CVAudioEqualizer.applySettings(s.audioEqualizer);
+  window.CVAudioVisuals.applySettings(s.audioVisualizer);
 
   // Appearance theme (CyberViewer / gray / light) + accent. Gray accepts the
   // chosen accent tint too; Silver keeps it monochrome.
@@ -12310,6 +12330,10 @@ if (isElectron) {
   window.electronAPI.getSettings().then(async s => {
     if (s && s.app) {
       state.settings.app = { ...state.settings.app, ...s.app };
+      // Older builds kept the active visual style only in localStorage. Move
+      // that preference into the app settings once, then let the sanitizer and
+      // backup path own it.
+      if (!s.app.audioVisualizer && adoptLegacyVisualizerStyle()) persistAppSettings();
       const storedAccent = state.settings.app.accentColor;
       const canonicalAccent = normalizeAccentColor(storedAccent);
       if (canonicalAccent !== storedAccent) {
@@ -12349,6 +12373,7 @@ if (isElectron) {
   }).catch(err => { console.error('Error cargando settings:', err); window.CVWorkspace.restore(); });
 } else {
   // Modo browser
+  adoptLegacyVisualizerStyle();
   applySettings();
   window.CVWorkspace.restore();
 }

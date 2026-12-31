@@ -338,6 +338,9 @@ window.CVVideo = (() => {
     $('audio-equalizer-toggle').disabled = !equalizerAvailable;
     if (!equalizerAvailable) window.CVAudioEqualizer.setAvailable(false);
     else window.CVAudioEqualizer.setAvailable(true);
+    const visualizerAvailable = active() && window.CVFormats.isAudio(state.images[state.current]) && !unavailable;
+    $('audio-visualizer-toggle').disabled = !visualizerAvailable;
+    window.CVAudioVisuals.setAvailable(visualizerAvailable);
     const sound = document.querySelector('.video-sound');
     sound.classList.toggle('audio-unavailable', unavailable);
     sound.setAttribute('aria-label', text(unavailable ? 'video_audio_unavailable' : 'video_volume'));
@@ -364,6 +367,7 @@ window.CVVideo = (() => {
       sync();
       positionVideoMenu();
       window.CVAudioEqualizer.setOpen(false);
+      window.CVAudioVisuals.setOpen(false);
       if (window.CVYouTube.active()) $('youtube-import').focus();
     }
     setSpeedPanel(false);
@@ -390,7 +394,7 @@ window.CVVideo = (() => {
     if (!on) stopSpeedRepeat();
     $('video-speed-panel').hidden = !on;
     $('video-speed').setAttribute('aria-expanded', String(on));
-    if (on) { positionSpeedPanel(); window.CVAudioEqualizer.setOpen(false); }
+    if (on) { positionSpeedPanel(); window.CVAudioEqualizer.setOpen(false); window.CVAudioVisuals.setOpen(false); }
   }
   // The popover floats above its transport bar button, so the button's live
   // viewport position decides `left` at open time (offsetParent-safe).
@@ -439,7 +443,8 @@ window.CVVideo = (() => {
     idleTimer = setTimeout(() => {
       // Paused or ended playback idles too: the bar and the held pause badge
       // go away together with the rest of the chrome.
-      if (!active() || interacting || !$('video-menu').hidden || !$('video-speed-panel').hidden || window.CVAudioEqualizer.isOpen()) return;
+      if (!active() || interacting || !$('video-menu').hidden || !$('video-speed-panel').hidden
+        || window.CVAudioEqualizer.isOpen() || window.CVAudioVisuals.isOpen()) return;
       if (document.querySelector('.modal-overlay.active, #main-menu.open') || !$('shortcuts-popover').hidden) return;
       if (document.querySelector('.video-transport:hover, #ghost-close:hover, #nav-container:hover')) return;
       if (keyboardFocus && (controls.contains(document.activeElement) || document.activeElement === $('ghost-close')
@@ -490,6 +495,7 @@ window.CVVideo = (() => {
     interacting = false;
     closeMenu();
     window.CVAudioEqualizer.setOpen(false);
+    window.CVAudioVisuals.setOpen(false);
     clearFlash();
     document.body.classList.remove('video-idle');
     $('video-controls').inert = false;
@@ -1022,7 +1028,7 @@ window.CVVideo = (() => {
       // to the body, so a press on either belongs to the select, not to a
       // dismissal of the player menu.
       const overSelect = !!event.target.closest('.cfg-select-shell, .cfg-select-menu');
-      const overPopup = !!event.target.closest('#video-menu, #video-more, #video-speed, #video-speed-panel, #audio-equalizer-toggle, #audio-equalizer-panel') || overSelect;
+      const overPopup = !!event.target.closest('#video-menu, #video-more, #video-speed, #video-speed-panel, #audio-equalizer-toggle, #audio-equalizer-panel, #audio-visualizer-toggle, #audio-visualizer-panel') || overSelect;
       // The shared context menu belongs to the same family: a press that
       // dismisses it is not a play/pause press either.
       const overContext = !!event.target.closest('#custom-ctx-menu, .submenu-portal');
@@ -1030,7 +1036,11 @@ window.CVVideo = (() => {
       else menuDismissClick = (($('video-menu') && !$('video-menu').hidden) ||
         ($('video-speed-panel') && !$('video-speed-panel').hidden) ||
         !!document.querySelector('#custom-ctx-menu.open')) && !overPopup;
-      if (!overPopup) { closeMenu(); window.CVAudioEqualizer.setOpen(false); }
+      if (!overPopup) {
+        closeMenu();
+        window.CVAudioEqualizer.setOpen(false);
+        window.CVAudioVisuals.setOpen(false);
+      }
     }, true);
     $('video-play').addEventListener('click', () => void toggle());
     // The audio caption's cover art, title, and subtitle are the nearest thing

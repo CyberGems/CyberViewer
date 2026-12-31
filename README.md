@@ -169,6 +169,8 @@ Most image viewers are either bloated with features you never use or so barebone
 - When the file carries title, artist or album tags, the caption replaces the file name with the title and lists the artist and album below it. A track without tags keeps its plain file name.
 - Embedded cover art appears beside the caption and on sidebar cards, including art found during background scans. Tags are read in the background after playback is already running, so a slow or damaged file never delays it.
 - Click the track title or its cover art to open **Properties** for the playing file, the same inspector `P` opens.
+- The toolbar **Visualization** button opens a settings panel for local audio, styled like the Equalizer. It mirrors the style picker and shows only the controls for the active visualization: peak caps, scroll speed, wave gain, envelope height, peak hold, orbit rings, constellation links, curtain layers, tunnel speed, ridge rows, strand amplitude, Spiral style, cell resolution and fan spread. Reset restores the active style defaults, the panel closes the player menu or Equalizer when opened and closes with `Esc`.
+- Style and per-visualization choices are saved with app settings and backups; a style saved by older builds only in the browser preference migrates on first launch.
 - Choose Spectrum, Spectrogram, Oscilloscope, Waveform, Levels, Radial, Particles, Aurora, Tunnel, Terrain, Helix, Spiral, Matrix, Prism or Effects off from the playback menu, which uses the same styled dropdown as Configuration. The arrows beside the picker, or `V` and `Shift+V`, step through the styles without opening it. The selected style is remembered.
 - Each style draws its own composition from the active theme's palette against a neutral ground that follows the theme (near-black in the dark and gray themes, a light neutral ramp in the light theme), and they all react to the track's bass, highs and overall energy.
 - Tunnel integrates smoothed travel and rotation, interpolates neighbouring frequency bands and softens its curves, so beats bend the mesh without sudden jumps. Oscilloscope averages waveform windows and eases its gain and trace instead of reproducing every raw sample.
@@ -178,7 +180,7 @@ Most image viewers are either bloated with features you never use or so barebone
 - Waveform scrolls an editor-style envelope with two-tone peak crests around a quiet centre axis and a narrower RMS ribbon whose lit edges and dark core separate it from the peaks.
 - Levels plots the left and right channels' RMS and peak levels on a shared -60 to 0 dBFS scale, with held peak markers on each channel, dB ticks and a clip lamp that follow the active theme.
 - Prism turns the live waveform into an incoming beam and splits the frequency spectrum into coloured ribbons: bass expands its core, mids shape the fan and highs spark at the tips.
-- Spiral turns the frequency bands into three rotating arms around a pulsing core: bass swells the orbit, each band pushes its stretch outward and the strongest frequencies light beads along the curve.
+- Spiral wraps the frequency bands into rotating arms around a pulsing core: bass swells the orbit, each band pushes its stretch outward and the strongest frequencies light beads along the curve. Its four styles (Calm, Two arms, Three arms, Four arms) adjust arm count, turns, speed, guides, beads and glow.
 - Visuals ease in when playback starts and settle smoothly when paused or finished, then stop drawing. They run at up to 30 fps on a canvas capped at 1440 × 810 pixels and stop immediately while hidden. Reduced-motion preferences hide the animation and keep the track caption. Playing audio continues when hidden to the tray. In fullscreen, when the HUD hides, the compositions ease into the freed lower space over about 160 ms, matching the caption fade.
 
 ### Codec compatibility
@@ -352,6 +354,7 @@ CyberViewer/
 │   ├── image-history.js Bounded per-tab image snapshots
 │   ├── audio-engine.js  Shared Web Audio DSP graph
 │   ├── audio-equalizer.js Ten-band equalizer and custom presets
+│   ├── audio-visual-settings.js Shared visualization schema and defaults
 │   ├── audio-visualizer.js Reactive audio visualizations
 │   ├── video-player.js  Local media playback controls
 │   ├── youtube-embed.js Isolated embedded YouTube view

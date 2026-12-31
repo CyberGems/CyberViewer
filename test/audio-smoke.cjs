@@ -196,6 +196,25 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return document.body.classList.contains('audio-active') && window.CVVideo.element.paused;"), true);
     assert.ok(await evaluate('return Math.abs(window.CVVideo.element.currentTime - 4) < .2;'));
     assert.equal(await evaluate("return $('audio-visualizer').value;"), 'off');
+    const restoredVisual = await evaluate(`const saved=state.settings.app.audioVisualizer;
+      const styleSelect=$('audio-visualizer-panel-style');
+      $('audio-visualizer-toggle').click();
+      styleSelect.value='spiral'; styleSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      const field=document.querySelector('select[data-setting-style="spiral"]');
+      const speed=document.querySelector('select[data-setting-style="spectrogram"]');
+      return {savedStyle:saved.style,savedSpiral:saved.settings.spiral.style,savedSpeed:saved.settings.spectrogram.speed,
+        open:!$('audio-visualizer-panel').hidden,value:field.value,
+        label:field.closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+        expected:window.CVI18n.t('audio_spiral_quad'),speed:speed.value};`);
+    assert.equal(restoredVisual.savedStyle, 'off');
+    assert.equal(restoredVisual.savedSpiral, 'quad');
+    assert.equal(restoredVisual.savedSpeed, 'fast');
+    assert.equal(restoredVisual.open, true, 'Visualization panel opens after restart');
+    assert.equal(restoredVisual.value, 'quad', 'Spiral variant restores in its control');
+    assert.equal(restoredVisual.speed, 'fast', 'Per-style settings restore in their controls');
+    assert.equal(restoredVisual.label, restoredVisual.expected, 'Restored control label matches the active language');
+    await evaluate(`const styleSelect=$('audio-visualizer-panel-style'); styleSelect.value='off';
+      styleSelect.dispatchEvent(new Event('change',{bubbles:true})); $('audio-visualizer-close').click();`);
     const restoredEqualizer = await evaluate('return window.CVAudioEngine.snapshot();');
     assert.equal(restoredEqualizer.enabled, false);
     assert.equal(restoredEqualizer.preset, 'custom');
@@ -851,6 +870,126 @@ app.whenReady().then(async () => {
     await evaluate("window.CVVideo.closeMenu(); $('audio-equalizer-toggle').click(); $('audio-equalizer-panel').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));");
     assert.equal(await evaluate("return $('audio-equalizer-panel').hidden && document.activeElement===$('audio-equalizer-toggle');"),true,'Escape closes the equalizer and restores toolbar focus');
     assert.ok(await evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'Closing the equalizer clears its spectra');
+    // Visualization settings panel: a toolbar toggle, one schema-driven control
+    // per style, live repaint while paused and settings persistence.
+    assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled;"), false, 'Local audio exposes visualization settings');
+    await evaluate("$('audio-visualizer-toggle').click();");
+    const visualPanel = await evaluate(`const panel=$('audio-visualizer-panel'),rect=panel.getBoundingClientRect();
+      return {hidden:panel.hidden,expanded:$('audio-visualizer-toggle').getAttribute('aria-expanded'),
+        glass:getComputedStyle(panel).backdropFilter,styleOptions:$('audio-visualizer-panel-style').options.length,
+        emptyHidden:$('audio-visualizer-empty').hidden,resetDisabled:$('audio-visualizer-reset').disabled,
+        bounds:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom},width:innerWidth,height:innerHeight};`);
+    assert.equal(visualPanel.hidden, false);
+    assert.equal(visualPanel.expanded, 'true');
+    assert.notEqual(visualPanel.glass, 'none');
+    assert.equal(visualPanel.styleOptions, 15);
+    assert.equal(visualPanel.emptyHidden, true);
+    assert.equal(visualPanel.resetDisabled, false);
+    assert.ok(visualPanel.bounds.left>=0 && visualPanel.bounds.top>=0 && visualPanel.bounds.right<=visualPanel.width && visualPanel.bounds.bottom<=visualPanel.height,
+      'Visualization panel stays inside the viewport: ' + JSON.stringify(visualPanel.bounds));
+    await evaluate("$('audio-equalizer-toggle').click();");
+    assert.equal(await evaluate("return $('audio-visualizer-panel').hidden && !$('audio-equalizer-panel').hidden;"), true,
+      'Opening the equalizer closes visualization settings');
+    await evaluate("$('audio-visualizer-toggle').click();");
+    assert.equal(await evaluate("return !$('audio-visualizer-panel').hidden && $('audio-equalizer-panel').hidden;"), true,
+      'Opening visualization settings closes the equalizer');
+    await evaluate("$('video-more').click();");
+    assert.equal(await evaluate("return $('audio-visualizer-panel').hidden && !$('video-menu').hidden;"), true,
+      'Opening the player menu closes visualization settings');
+    await evaluate("window.CVVideo.closeMenu(); $('audio-visualizer-toggle').click();");
+    const panelStyles = await evaluate(`return (() => {
+      const styleSelect=$('audio-visualizer-panel-style'),out={};
+      for(const option of [...styleSelect.options]){
+        const value=option.value;
+        styleSelect.value=value; styleSelect.dispatchEvent(new Event('change',{bubbles:true}));
+        const groups=[...document.querySelectorAll('#audio-visualizer-style-settings .audio-visualizer-style-settings')];
+        const shown=groups.filter(group=>!group.hidden);
+        const field=shown[0]?.querySelector('select[data-setting-style]');
+        out[value]={groups:groups.length,shown:shown.length,style:shown[0]?.dataset.style||'',
+          fields:shown[0]?.querySelectorAll('select[data-setting-style]').length||0,
+          fieldKey:field?.dataset.settingKey||'',fieldValue:field?.value||'',
+          empty:!$('audio-visualizer-empty').hidden,reset:$('audio-visualizer-reset').disabled,main:$('audio-visualizer').value};
+      }
+      return out;
+    })()`);
+    for (const [style, info] of Object.entries(panelStyles)) {
+      assert.equal(info.groups, 14, 'Every visualization contributes a settings group');
+      assert.equal(info.main, style, 'Panel style selection synchronizes the main picker');
+      if (style === 'off') {
+        assert.equal(info.shown, 0);
+        assert.equal(info.empty, true);
+        assert.equal(info.reset, true);
+      } else {
+        assert.equal(info.shown, 1, style + ' shows exactly one settings group');
+        assert.equal(info.style, style);
+        assert.equal(info.fields, 1, style + ' exposes its control');
+        assert.ok(info.fieldKey, style + ' control has a schema key');
+        assert.ok(info.fieldValue, style + ' control has a value');
+        assert.equal(info.empty, false);
+        assert.equal(info.reset, false);
+      }
+    }
+    // The styled select route updates the native control, settings and trigger.
+    await evaluate(`const s=$('audio-visualizer-panel-style'); s.value='spiral'; s.dispatchEvent(new Event('change',{bubbles:true}));
+      document.querySelector('select[data-setting-style="spiral"]').closest('.cfg-select-shell').querySelector('.cfg-select-trigger').click();`);
+    await waitFor(() => evaluate("return !!document.querySelector('.cfg-select-menu');"), 'spiral settings select opens');
+    assert.equal(await evaluate("return document.querySelectorAll('.cfg-select-menu .cfg-select-option').length;"), 4);
+    await evaluate("document.querySelector('.cfg-select-menu .cfg-select-option').click();");
+    await waitFor(() => evaluate("return state.settings.app.audioVisualizer.settings.spiral.style==='calm';"), 'spiral variant saved');
+    const spiralControl = await evaluate(`const field=document.querySelector('select[data-setting-style="spiral"]');
+      return {value:field.value,label:field.closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+        expected:window.CVI18n.t('audio_spiral_calm')};`);
+    assert.equal(spiralControl.value, 'calm');
+    assert.equal(spiralControl.label, spiralControl.expected, 'Styled select trigger follows the chosen spiral variant');
+    for (const theme of ['cyberviewer', 'gray', 'light']) {
+      await evaluate(`applyAppearanceTheme('${theme}','#00d4ff');`);
+      await delay(100);
+      fs.writeFileSync(path.join(dataDir, `visualizer-panel-${theme}.png`), (await win.webContents.capturePage()).toPNG());
+    }
+    await evaluate("applyAppearanceTheme('cyberviewer','#00d4ff');");
+    // Paused repaint proves each variant produces a distinct composition.
+    await evaluate("window.CVVideo.element.pause(); await new Promise(r=>setTimeout(r,1300));");
+    const calmShot = await evaluate("return $('audio-canvas').toDataURL();");
+    await evaluate(`const field=document.querySelector('select[data-setting-style="spiral"]');
+      field.value='quad'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
+    assert.equal(await evaluate("return state.settings.app.audioVisualizer.settings.spiral.style;"), 'quad');
+    const quadShot = await evaluate("return $('audio-canvas').toDataURL();");
+    assert.notEqual(quadShot, calmShot, 'Spiral variants repaint distinct canvases while paused');
+    // Reset restores only the active style defaults.
+    await evaluate(`const styleSelect=$('audio-visualizer-panel-style'); styleSelect.value='spectrum'; styleSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      const field=document.querySelector('select[data-setting-style="spectrum"]');
+      field.value='hide'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
+    assert.equal(await evaluate("return state.settings.app.audioVisualizer.settings.spectrum.peaks;"), 'hide');
+    await evaluate("$('audio-visualizer-reset').click();");
+    assert.deepEqual(await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
+      return {value:field.value,state:state.settings.app.audioVisualizer.settings.spectrum.peaks};`), { value: 'show', state: 'show' },
+      'Reset restores the active style defaults');
+    // Unavailable media disables the toggle and closes its panel.
+    await evaluate("window.CVAudioVisuals.setAvailable(false);");
+    assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled && $('audio-visualizer-panel').hidden;"), true,
+      'Unavailable audio closes and disables visualization settings');
+    await evaluate("window.CVAudioVisuals.setAvailable(true);");
+    assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled;"), false);
+    await evaluate("$('audio-visualizer-toggle').click(); $('audio-visualizer-panel').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));");
+    assert.equal(await evaluate("return $('audio-visualizer-panel').hidden && document.activeElement===$('audio-visualizer-toggle');"), true,
+      'Escape closes visualization settings and restores toolbar focus');
+    // Keep non-default choices to verify they survive a real restart.
+    await evaluate(`const styleSelect=$('audio-visualizer-panel-style');
+      const setStyle=value=>{styleSelect.value=value;styleSelect.dispatchEvent(new Event('change',{bubbles:true}));};
+      setStyle('spectrogram');
+      const speed=document.querySelector('select[data-setting-style="spectrogram"]');
+      speed.value='fast'; speed.dispatchEvent(new Event('change',{bubbles:true}));
+      setStyle('spiral');
+      const spiral=document.querySelector('select[data-setting-style="spiral"]');
+      spiral.value='quad'; spiral.dispatchEvent(new Event('change',{bubbles:true}));
+      setStyle('spectrum');`);
+    await waitFor(() => {
+      try {
+        const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.audioVisualizer;
+        return saved?.style === 'spectrum' && saved.settings.spiral.style === 'quad' && saved.settings.spectrogram.speed === 'fast';
+      } catch (_) { return false; }
+    }, 'visualization settings saved for restore');
+    console.log('PASS visualization settings panel, per-style controls, spiral variants and persistence');
     await evaluate("$('audio-equalizer-preset').value='vocal'; $('audio-equalizer-preset').dispatchEvent(new Event('change')); $('audio-equalizer-preamp').value='-2'; $('audio-equalizer-preamp').dispatchEvent(new Event('input'));");
     await evaluate("document.querySelectorAll('.audio-equalizer-band-input')[0].value='3'; document.querySelectorAll('.audio-equalizer-band-input')[0].dispatchEvent(new Event('input'));");
     await waitFor(() => {
@@ -1367,12 +1506,14 @@ app.whenReady().then(async () => {
         !document.body.classList.contains('video-idle');`),
     'video keeps the shared side arrows visible and labelled for files');
     assert.equal(await evaluate("return !$('audio-stage').hidden || !$('audio-visualizer-row').hidden || document.body.classList.contains('audio-active');"), false);
+    assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled;"), true, 'Video does not expose audio visualization settings');
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return window.CVVideo.element.currentTime>.1 && window.CVVideo.element.webkitAudioDecodedByteCount>0;'), 'video with audio after audio playback');
     assert.equal(await evaluate('return window.__audioContext.state;'), 'running');
     await open('Picture.png');
     await waitFor(() => evaluate('return !state.transitioning && mainImg.naturalWidth===120;'), 'image after audio and video');
     assert.equal(await evaluate("return !$('audio-stage').hidden || window.CVVideo.active();"), false);
+    assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled;"), true, 'Images do not expose visualization settings');
     await evaluate('openPropertiesForCurrent();');
     assert.equal(await evaluate("return $('modal-properties').dataset.previewKind==='image' && getComputedStyle($('props-preview-stage')).backgroundImage!=='none';"), true,
       'The checker remains available for ordinary image previews');

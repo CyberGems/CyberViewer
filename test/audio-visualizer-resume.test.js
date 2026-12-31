@@ -71,8 +71,9 @@ describe('Tunnel audio visualization', () => {
     assert.match(visualizer, /delta \/ \.22/);
     assert.match(visualizer, /tunnelBass \+= \(bass - tunnelBass\) \* \(1 - Math\.exp\(-delta \/ \.28\)\)/);
     assert.match(visualizer, /tunnelPeaks\[i\] = Math\.max\(tunnelBands\[i\], tunnelPeaks\[i\] - delta \* \.24\)/);
-    assert.match(visualizer, /tunnelTravel \+= delta \* level \* \(\.035 \+ tunnelBass \* \.085 \+ tunnelEnergy \* \.018\);/);
-    assert.match(visualizer, /tunnelSpin \+= delta \* level \* \(\.028 \+ tunnelEnergy \* \.06 \+ tunnelHighs \* \.018\);/);
+    assert.match(visualizer, /const tunnelSpeed = visualSettings\.settings\.tunnel\.speed === 'slow' \? \.65\s*: visualSettings\.settings\.tunnel\.speed === 'fast' \? 1\.5 : 1;/);
+    assert.match(visualizer, /tunnelTravel \+= delta \* level \* \(\.035 \+ tunnelBass \* \.085 \+ tunnelEnergy \* \.018\) \* tunnelSpeed;/);
+    assert.match(visualizer, /tunnelSpin \+= delta \* level \* \(\.028 \+ tunnelEnergy \* \.06 \+ tunnelHighs \* \.018\) \* tunnelSpeed;/);
     assert.match(tunnel, /tunnelOrder\.sort/);
     assert.match(tunnel, /quadraticCurveTo/);
     assert.match(tunnel, /nextBand/);
@@ -154,7 +155,8 @@ describe('caption-safe visualization layout', () => {
     assert.match(ribbon, /const area = visualBottom - visualTop, mid = \(visualTop \+ visualBottom\) \/ 2;/);
     assert.match(ribbon, /const up = Math\.min\(h \* \.33, area \* \.46\), down = Math\.min\(h \* \.2, area \* \.3\);/);
     assert.match(envelope, /const axis = \(visualTop \+ visualBottom\) \/ 2;/);
-    assert.match(envelope, /const max = Math\.min\(h \* \.3, \(visualBottom - visualTop\) \* \.46\);/);
+    assert.match(envelope, /const heightScale = styleConfig\.height === 'compact' \? \.72 : styleConfig\.height === 'tall' \? 1\.1 : 1;/);
+    assert.match(envelope, /const max = Math\.min\(h \* \.3, \(visualBottom - visualTop\) \* \.44\) \* heightScale;/);
     assert.match(prism, /const room = Math\.max\(0, Math\.min\(visualBottom - faceBottom, faceTop - visualTop\)\);/);
     assert.match(prism, /const reachLimit = room \/ \(\.62 \* Math\.max\(\.05, Math\.sin\(spread \+ \.03\)\) \* 1\.04\);/);
     assert.match(prism, /const maxReach = Math\.min\(w \* \.54, unit \* \.78, reachLimit\);/);
@@ -215,6 +217,93 @@ describe('visualization picker and dropdown navigation', () => {
   });
 });
 
+describe('visualization settings panel', () => {
+  it('adds a toolbar toggle and a panel styled like the equalizer', () => {
+    assert.match(html, /<button type="button" id="audio-visualizer-toggle" aria-controls="audio-visualizer-panel" aria-expanded="false" data-i18n-tooltip="audio_visual_panel_hint" disabled>/);
+    assert.match(html, /<section id="audio-visualizer-panel" class="menu-panel audio-visualizer-panel" role="dialog" aria-modal="false" aria-labelledby="audio-visualizer-title" hidden>/);
+    assert.match(html, /id="audio-visualizer-panel-style" class="cfg-select" aria-label="Estilo" data-i18n-aria="audio_visual_style"/);
+    assert.match(html, /id="audio-visualizer-reset"/);
+    assert.match(html, /id="audio-visualizer-style-settings"/);
+    assert.match(html, /id="audio-visualizer-empty"[^>]*data-i18n="audio_visual_none"/);
+    assert.ok(html.indexOf('js/audio-visual-math.js') < html.indexOf('js/audio-visual-settings.js'));
+    assert.ok(html.indexOf('js/audio-visual-settings.js') < html.indexOf('js/audio-visualizer.js'));
+    const styles = fs.readFileSync(path.join(root, 'css', 'video.css'), 'utf8');
+    assert.match(styles, /#audio-visualizer-panel\[hidden\]/);
+    assert.match(styles, /#audio-visualizer-panel \{/);
+    assert.match(styles, /#audio-visualizer-toggle\[aria-expanded="true"\]/);
+    assert.match(styles, /#audio-equalizer-panel,\s*#audio-visualizer-panel \{ width: calc\(100% - 16px\)/);
+    assert.match(styles, /#audio-equalizer-panel:not\(\[hidden\]\),\s*#audio-visualizer-panel:not\(\[hidden\]\) \{ animation: none; \}/);
+  });
+
+  it('builds per-style controls from the shared schema and persists them', () => {
+    assert.match(visualizer, /const settingsModel = window\.CVAudioVisualSettings;/);
+    assert.match(visualizer, /for \(const style of order\) \{\s*const controls = settingsModel\.controlsFor\(style\);/);
+    assert.match(visualizer, /field\.dataset\.settingStyle = style;/);
+    assert.match(visualizer, /field\.dataset\.settingKey = control\.key;/);
+    assert.match(visualizer, /window\.CVConfigSelects\?\.enhance\(entry\.field\)/);
+    assert.match(visualizer, /panelSettings\?\.addEventListener\('change', event => \{/);
+    assert.match(visualizer, /visualSettings\.settings\[style\]\[key\] = field\.value;/);
+    assert.match(visualizer, /function persistVisualSettings\(\) \{[\s\S]*?localStorage\.setItem\('cv_audio_visualizer', mode\);[\s\S]*?state\.settings\.app\.audioVisualizer = settingsModel\.normalize\(visualSettings\);[\s\S]*?window\.electronAPI\?\.saveSettings\?\.\(state\.settings\.app\);/);
+    const apply = visualizer.match(/function applySettings\(value\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(apply, /const next = settingsModel\.normalize\(value\);/);
+    assert.match(apply, /mode = next\.style;/);
+    assert.match(apply, /if \(!initialized\) return visualSettings;/);
+    assert.match(visualizer, /function resetStyleSettings\(\) \{[\s\S]*?settingsModel\.defaults\(\)\.settings\[mode\][\s\S]*?persistVisualSettings\(\);/);
+    assert.match(visualizer, /panelReset\?\.addEventListener\('click', resetStyleSettings\)/);
+    assert.match(visualizer, /panelStyle\?\.addEventListener\('change', \(\) => setMode\(panelStyle\.value\)\)/);
+    assert.match(visualizer, /event\.key !== 'Escape' \|\| !panelOpened/);
+    assert.match(visualizer, /return \{ initialize, attach, prepare, refresh, localize, cycle, applySettings, setOpen, setAvailable,/);
+  });
+
+  it('routes every style through its own setting', () => {
+    for (const pattern of [
+      /if \(styleConfig\.peaks !== 'hide'\) \{/,
+      /const spectrogramStep = 1 \/ \(styleConfig\.speed === 'slow' \? 12 : styleConfig\.speed === 'fast' \? 48 : 24\);/,
+      /const gain = styleConfig\.gain === 'low' \? \.7 : styleConfig\.gain === 'high' \? 1\.35 : 1;/,
+      /const heightScale = styleConfig\.height === 'compact' \? \.72 : styleConfig\.height === 'tall' \? 1\.1 : 1;/,
+      /const holdSeconds = styleConfig\.hold === 'short' \? \.6 : styleConfig\.hold === 'long' \? 2\.2 : 1\.2;/,
+      /if \(styleConfig\.orbits !== 'hide'\) \{/,
+      /if \(styleConfig\.links !== 'hide'\) \{/,
+      /const layers = styleConfig\.layers === '1' \? 1 : styleConfig\.layers === '2' \? 2 : 3;/,
+      /visualSettings\.settings\.tunnel\.speed === 'slow' \? \.65/,
+      /const rows = styleConfig\.rows === '3' \? 3 : styleConfig\.rows === '5' \? 5 : 7;/,
+      /const ampScale = styleConfig\.amplitude === 'low' \? \.7 : styleConfig\.amplitude === 'high' \? 1\.35 : 1;/,
+      /const variant = spiralVariants\[styleConfig\.style\] \|\| spiralVariants\.trio;/,
+      /const cellScale = styleConfig\.resolution === 'coarse' \? 1\.3 : styleConfig\.resolution === 'fine' \? \.78 : 1;/,
+      /const spreadScale = styleConfig\.spread === 'narrow' \? \.82 : styleConfig\.spread === 'wide' \? 1\.18 : 1;/
+    ]) assert.match(visualizer, pattern);
+    assert.match(visualizer, /panelStyle\.options\.length === 0[\s\S]*?panelStyle\.appendChild\(option\.cloneNode\(true\)\);/);
+    assert.match(visualizer, /updatePanel\(\) \{[\s\S]*?group\.hidden = group\.dataset\.style !== mode;/);
+  });
+
+  it('coordinates the panel with the player chrome and migrates legacy style storage', () => {
+    assert.match(player, /const visualizerAvailable = active\(\) && window\.CVFormats\.isAudio\(state\.images\[state\.current\]\) && !unavailable;/);
+    assert.match(player, /\$\('audio-visualizer-toggle'\)\.disabled = !visualizerAvailable;/);
+    assert.match(player, /window\.CVAudioVisuals\.setAvailable\(visualizerAvailable\);/);
+    const setMenu = player.match(/function setMenu\(open\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(setMenu, /window\.CVAudioVisuals\.setOpen\(false\);/);
+    const speed = player.match(/function setSpeedPanel\(on\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(speed, /window\.CVAudioVisuals\.setOpen\(false\)/);
+    assert.match(player, /window\.CVAudioEqualizer\.isOpen\(\) \|\| window\.CVAudioVisuals\.isOpen\(\)/);
+    assert.match(player, /closeMenu\(\);\s*window\.CVAudioEqualizer\.setOpen\(false\);\s*window\.CVAudioVisuals\.setOpen\(false\);/);
+    assert.match(player, /#audio-visualizer-toggle, #audio-visualizer-panel/);
+    assert.match(player, /if \(!overPopup\) \{\s*closeMenu\(\);\s*window\.CVAudioEqualizer\.setOpen\(false\);\s*window\.CVAudioVisuals\.setOpen\(false\);\s*\}/);
+    const equalizer = fs.readFileSync(path.join(root, 'js', 'audio-equalizer.js'), 'utf8');
+    const setOpen = equalizer.match(/function setOpen\(value, restoreFocus = false\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(setOpen, /window\.CVAudioVisuals\?\.setOpen\?\.\(false\)/);
+    const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
+    assert.match(app, /'audio-visualizer-toggle'/);
+    assert.match(app, /audioVisualizer: window\.CVAudioVisualSettings\.defaults\(\)/);
+    assert.match(app, /window\.CVAudioVisuals\.applySettings\(s\.audioVisualizer\);/);
+    assert.match(app, /function adoptLegacyVisualizerStyle\(\) \{[\s\S]*?localStorage\.getItem\('cv_audio_visualizer'\);[\s\S]*?state\.settings\.app\.audioVisualizer = \{[\s\S]*?\.\.\.window\.CVAudioVisualSettings\.defaults\(\),\s*style\s*\};/);
+    assert.match(app, /if \(!s\.app\.audioVisualizer && adoptLegacyVisualizerStyle\(\)\) persistAppSettings\(\);/);
+    const backup = fs.readFileSync(path.join(root, 'lib', 'settings-backup.js'), 'utf8');
+    assert.match(backup, /const VisualSettings = require\('\.\.\/js\/audio-visual-settings\.js'\);/);
+    assert.match(backup, /function pickAudioVisualizer\(value\) \{[\s\S]*?return VisualSettings\.normalize\(value\);/);
+    assert.match(backup, /const visualizer = pickAudioVisualizer\(src\.audioVisualizer\);\s*if \(visualizer\) out\.audioVisualizer = visualizer;/);
+  });
+});
+
 describe('visualization frequency mapping and accessibility', () => {
   it('maps bands from Hz through the shared helper and raises FFT resolution', () => {
     assert.match(engine, /analyser\.fftSize = 2048;/);
@@ -241,10 +330,13 @@ describe('visualization frequency mapping and accessibility', () => {
   it('announces style changes from every path with a live region', () => {
     assert.match(html, /<span id="audio-visual-live" class="video-sr-only" role="status" aria-live="polite"><\/span>/);
     assert.match(visualizer, /if \(liveRegion\) liveRegion\.textContent = label;/);
-    const change = visualizer.match(/select\.addEventListener\('change', \(\) => \{[\s\S]*?\}\);/)[0];
-    assert.match(change, /flashName\(mode\);/);
+    assert.match(visualizer, /select\.addEventListener\('change', \(\) => setMode\(select\.value\)\);/);
+    const mode = visualizer.match(/function setMode\(next\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(mode, /flashName\(mode\);/);
+    assert.match(mode, /persistVisualSettings\(\);/);
     const cycle = visualizer.match(/function cycle\(step\) \{[\s\S]*?\n  \}/)[0];
     assert.doesNotMatch(cycle, /flashName\(next\)/);
+    assert.match(cycle, /select\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\);/);
   });
 });
 
@@ -271,10 +363,19 @@ describe('Spiral audio visualization', () => {
     assert.match(spiral, /const rx = Math\.min\(w \* \(1 - inset \* 2\) \* \.42/);
     assert.match(spiral, /ctx\.ellipse\(cx, cy, rx \* scale, ry \* scale, 0, 0, tau\)/);
     assert.match(spiral, /Math\.min\(1\.035,/);
-    assert.match(spiral, /for \(let arm = 0; arm < spiralArms; arm\+\+\)/);
+    assert.match(spiral, /const variant = spiralVariants\[styleConfig\.style\] \|\| spiralVariants\.trio;/);
+    assert.match(spiral, /for \(let arm = 0; arm < variant\.arms; arm\+\+\)/);
+    assert.match(spiral, /const rotation = spin \* \.75 \* variant\.speed;/);
+    assert.match(spiral, /const armHue = palette\.hue \+ arm \* \(variant\.hue \/ variant\.arms\);/);
+    assert.match(spiral, /if \(variant\.guides\) \{/);
+    assert.match(spiral, /if \(variant\.beads\) \{/);
     assert.match(spiral, /color\(armHue \+ 18, 1, palette\.light \? 34 : 78\)/);
     assert.match(spiral, /ctx\.globalAlpha = \.14 \+ bass \* level \* \.72;/);
-    assert.match(visualizer, /const spiralArms = 3, spiralPoints = 84;/);
+    assert.match(visualizer, /const spiralMaxArms = 4, spiralPoints = 84;/);
+    for (const [name, arms, turns] of [['calm', 2, '1.18'], ['duo', 2, '1.56'], ['trio', 3, '1.52'], ['quad', 4, '1.38']]) {
+      assert.match(visualizer, new RegExp(`${name}: \\{ arms: ${arms}, turns: ${turns},`), `Spiral ${name} variant`);
+    }
+    assert.match(visualizer, /calm: \{[^}]*guides: false, beads: false \}/);
     assert.match(visualizer, /spiralX\[base \+ i\] = cx \+ Math\.cos\(theta\) \* radius \* rx;/);
     assert.match(visualizer, /else if \(mode === 'spiral'\) spiral\(w, h, unit\);/);
   });
@@ -336,7 +437,7 @@ describe('Levels audio visualization', () => {
     assert.match(sample, /updateMeterChannel\(1, right, delta\);/);
     assert.match(sample, /meterClipClock = Math\.max\(left\.peak, right\.peak\) >= \.98 \? 1\.4 : Math\.max\(0, meterClipClock - delta\)/);
     assert.match(visualizer, /function readMeterChannel\(source, samples\) \{[\s\S]*?math\.meterDecibels\(Math\.sqrt\(sum \/ samples\.length\), meterFloor\)/);
-    assert.match(visualizer, /function updateMeterChannel\(index, levels, delta\) \{[\s\S]*?meterHoldClock\[index\] = 1\.2;/);
+    assert.match(visualizer, /function updateMeterChannel\(index, levels, delta\) \{[\s\S]*?const holdSeconds = styleConfig\.hold === 'short' \? \.6 : styleConfig\.hold === 'long' \? 2\.2 : 1\.2;[\s\S]*?meterHoldClock\[index\] = holdSeconds;/);
     assert.match(visualizer, /timeDomain = new Float32Array\(analyser\.fftSize\);/);
     assert.match(visualizer, /window\.CVAudioEngine\.getStereoAnalysers\?\.\(\)/);
     assert.match(visualizer, /meterLeft = stereo\.left; meterRight = stereo\.right;/);
