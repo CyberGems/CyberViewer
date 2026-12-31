@@ -63,8 +63,8 @@ describe('tray pin tip pure helpers', () => {
 
     const bounds = tip.computeTrayPinTipBounds({ x: 100, y: 50, width: 1920, height: 1040 }, 400);
     assert.deepEqual(bounds, {
-      x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN,
-      y: 50 + 1040 - 400 - tip.TRAY_PIN_TIP_MARGIN,
+      x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN + tip.TRAY_PIN_TIP_PAD_X,
+      y: 50 + 1040 - 400 - tip.TRAY_PIN_TIP_MARGIN + tip.TRAY_PIN_TIP_PAD_BOTTOM,
       width: 456,
       height: 400
     });
