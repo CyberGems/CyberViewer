@@ -630,18 +630,25 @@ app.whenReady().then(async () => {
     assert.notEqual(equalizerPanel.glass, 'none');
     assert.ok(equalizerPanel.bounds.left>=0 && equalizerPanel.bounds.top>=0 && equalizerPanel.bounds.right<=equalizerPanel.width && equalizerPanel.bounds.bottom<=equalizerPanel.height,
       'Equalizer stays inside the viewport: ' + JSON.stringify(equalizerPanel.bounds));
-    await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect')].some(r=>Number(r.getAttribute('height'))>4);"), 'equalizer spectrum reacts');
-    const spectrum = await evaluate(`const group=document.querySelector('#audio-equalizer-spectrum'),rects=[...group.querySelectorAll('rect')];
+    await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].some(r=>Number(r.getAttribute('height'))>4);"), 'equalizer spectra react');
+    const eqAnalysers = await evaluate(`const pre=window.CVAudioEngine.getPreAnalyser?.(),post=window.CVAudioEngine.getAnalyser();return {present:!!pre,distinct:!!pre&&pre!==post};`);
+    assert.deepEqual(eqAnalysers,{present:true,distinct:true},'Equalizer exposes a pre-EQ analyser beside the post-EQ analyser');
+    const spectrum = await evaluate(`const group=document.querySelector('#audio-equalizer-spectrum'),pre=document.querySelector('#audio-equalizer-spectrum-pre');
+      const rects=[...group.querySelectorAll('rect')],preRects=[...pre.querySelectorAll('rect')];
       const svg=group.ownerSVGElement,area=svg.querySelector('#audio-equalizer-area');
-      return {count:rects.length,behind:area.previousElementSibling===group,
-        heights:rects.map(r=>Number(r.getAttribute('height'))),
-        xs:rects.map(r=>Number(r.getAttribute('x')))};`);
+      return {count:rects.length,preCount:preRects.length,preBehind:group.previousElementSibling===pre,behind:area.previousElementSibling===group,
+        heights:rects.map(r=>Number(r.getAttribute('height'))),preHeights:preRects.map(r=>Number(r.getAttribute('height'))),
+        xs:rects.map(r=>Number(r.getAttribute('x'))),preXs:preRects.map(r=>Number(r.getAttribute('x')))};`);
     assert.equal(spectrum.count, 10, 'Equalizer draws one spectrum bar per band');
-    assert.ok(spectrum.behind, 'Live spectrum sits behind the equalizer curve');
-    assert.ok(spectrum.heights.some(height => height > 4), 'Live spectrum follows the playing audio: ' + JSON.stringify(spectrum.heights));
+    assert.equal(spectrum.preCount, 10, 'Equalizer draws one pre-EQ spectrum bar per band');
+    assert.ok(spectrum.preBehind, 'Pre-EQ spectrum sits behind the post-EQ spectrum');
+    assert.ok(spectrum.behind, 'Live spectra sit behind the equalizer curve');
+    assert.ok(spectrum.heights.some(height => height > 4), 'Post-EQ spectrum follows the playing audio: ' + JSON.stringify(spectrum.heights));
+    assert.ok(spectrum.preHeights.some(height => height > 4), 'Pre-EQ spectrum follows the playing audio: ' + JSON.stringify(spectrum.preHeights));
     assert.deepEqual(spectrum.xs, Array.from({length:10},(_,i)=>50+i*100-32));
+    assert.deepEqual(spectrum.preXs, Array.from({length:10},(_,i)=>50+i*100-42));
     await evaluate('window.CVVideo.element.pause();');
-    await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'equalizer spectrum clears on pause');
+    await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'equalizer spectra clear on pause');
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.1;'), 'equalizer playback resumes');
     assert.equal(await evaluate('return window.__sourceCount;'), 1, 'Audio and visuals still share one media source');
@@ -788,7 +795,7 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('audio-equalizer-panel').hidden && !$('video-speed-panel').hidden;"),true,'Speed closes the equalizer');
     await evaluate("window.CVVideo.closeMenu(); $('audio-equalizer-toggle').click(); $('audio-equalizer-panel').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));");
     assert.equal(await evaluate("return $('audio-equalizer-panel').hidden && document.activeElement===$('audio-equalizer-toggle');"),true,'Escape closes the equalizer and restores toolbar focus');
-    assert.ok(await evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'Closing the equalizer clears its spectrum');
+    assert.ok(await evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'Closing the equalizer clears its spectra');
     await evaluate("$('audio-equalizer-preset').value='vocal'; $('audio-equalizer-preset').dispatchEvent(new Event('change')); $('audio-equalizer-preamp').value='-2'; $('audio-equalizer-preamp').dispatchEvent(new Event('input'));");
     await evaluate("document.querySelectorAll('.audio-equalizer-band-input')[0].value='3'; document.querySelectorAll('.audio-equalizer-band-input')[0].dispatchEvent(new Event('input'));");
     await waitFor(() => {

@@ -27,7 +27,7 @@ describe('shared audio graph resume guard', () => {
     assert.match(visualizer, /await window\.CVAudioEngine\.prepare\(\)/);
     assert.match(visualizer, /analyser = window\.CVAudioEngine\.getAnalyser\(\)/);
     assert.ok(html.indexOf('js/audio-engine.js') < html.indexOf('js/audio-visualizer.js'));
-    assert.match(engine, /let previous = preamp;/);
+    assert.match(engine, /preamp\.connect\(preAnalyser\);[\s\S]*?let previous = preAnalyser;/);
     assert.match(engine, /previous\.connect\(limiter\)/);
   });
 });

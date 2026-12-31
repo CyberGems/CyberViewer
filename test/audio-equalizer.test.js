@@ -9,6 +9,7 @@ const root = path.join(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('CyberViewer.html');
 const ui = read('js/audio-equalizer.js');
+const engine = read('js/audio-engine.js');
 const styles = read('css/video.css');
 const player = read('js/video-player.js');
 const app = read('js/app.js');
@@ -73,18 +74,29 @@ describe('audio equalizer interface', () => {
     assert.match(ui, /window\.ttBind\(renamePreset\)/);
   });
 
-  it('draws a live spectrum behind the curve only while open and playing', () => {
+  it('draws pre-EQ and post-EQ live spectra behind the curve only while open and playing', () => {
     assert.match(html, /id="audio-equalizer-spectrum"[^>]*fill="url\(#audio-equalizer-spectrum-fill\)"/);
     assert.match(html, /<linearGradient id="audio-equalizer-spectrum-fill"[\s\S]*?--cyber-accent[\s\S]*?--cyber-accent2/);
+    assert.ok(html.indexOf('id="audio-equalizer-spectrum-pre"') < html.indexOf('id="audio-equalizer-spectrum"'),
+      'the pre-EQ spectrum group sits behind the post-EQ spectrum');
     assert.ok(html.indexOf('id="audio-equalizer-spectrum"') < html.indexOf('id="audio-equalizer-area"'),
-      'the spectrum group sits behind the curve area');
-    assert.match(styles, /\.audio-equalizer-spectrum \{ pointer-events: none; \}/);
-    assert.match(styles, /#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum \{ opacity: \.55; \}/);
-    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{\s*\.audio-equalizer-spectrum \{ display: none; \}/);
+      'the spectrum groups sit behind the curve area');
+    assert.match(styles, /\.audio-equalizer-spectrum,\s*\.audio-equalizer-spectrum-pre \{ pointer-events: none; \}/);
+    assert.match(styles, /\.audio-equalizer-spectrum-pre rect \{ fill: rgba\(var\(--cyber-tint-rgb\), 0\.14\); \}/);
+    assert.match(styles, /#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum,\s*#audio-equalizer-panel\[data-enabled="false"\] \.audio-equalizer-spectrum-pre \{ opacity: \.55; \}/);
+    assert.match(styles, /@media \(prefers-reduced-motion: reduce\) \{\s*\.audio-equalizer-spectrum,\s*\.audio-equalizer-spectrum-pre \{ display: none; \}/);
+    assert.match(engine, /preamp\.connect\(preAnalyser\);\s*let previous = preAnalyser;/);
+    assert.match(engine, /getPreAnalyser: \(\) => preAnalyser/);
     assert.match(ui, /getElementById\('audio-equalizer-spectrum'\)/);
+    assert.match(ui, /getElementById\('audio-equalizer-spectrum-pre'\)/);
+    assert.match(ui, /preBar\.setAttribute\('x', String\(50 \+ index \* 100 - 42\)\)/);
     assert.match(ui, /bar\.setAttribute\('x', String\(50 \+ index \* 100 - 32\)\)/);
+    assert.match(ui, /const preAnalyser = window\.CVAudioEngine\.getPreAnalyser\?\.\(\) \|\| analyser;/);
     assert.match(ui, /window\.CVAudioVisualMath\.centerBandRanges\(\s*window\.CVAudioEngine\.bands, analyser\.context\.sampleRate, analyser\.fftSize\)/);
-    assert.match(ui, /spectrumAnalyser\.getByteFrequencyData\(spectrumFrequencies\)/);
+    assert.match(ui, /spectrumAnalyser\.getByteFrequencyData\(spectrumFrequencies\);/);
+    assert.match(ui, /spectrumPreAnalyser\.getByteFrequencyData\(spectrumPreFrequencies\);/);
+    assert.match(ui, /updateSpectrumLevels\(spectrumLevels, spectrumFrequencies, rise, fall\);/);
+    assert.match(ui, /updateSpectrumLevels\(spectrumPreLevels, spectrumPreFrequencies, rise, fall\);/);
     assert.match(ui, /if \(!opened \|\| reducedMotion\.matches \|\| document\.hidden/);
     assert.match(ui, /if \(!spectrumActive\(\)\)/);
     assert.match(ui, /!media\.paused && !media\.ended/);

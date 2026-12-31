@@ -26,15 +26,19 @@ window.CVAudioEqualizer = (() => {
   const area = document.getElementById('audio-equalizer-area');
   const nodesHost = document.getElementById('audio-equalizer-nodes');
   const spectrumHost = document.getElementById('audio-equalizer-spectrum');
+  const spectrumPreHost = document.getElementById('audio-equalizer-spectrum-pre');
   const status = document.getElementById('audio-equalizer-status');
   const svgNs = 'http://www.w3.org/2000/svg';
   const controls = [];
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const spectrumBars = [], spectrumLevels = new Float32Array(window.CVAudioEngine.bands.length);
+  const spectrumBars = [], spectrumPreBars = [];
+  const spectrumLevels = new Float32Array(window.CVAudioEngine.bands.length);
+  const spectrumPreLevels = new Float32Array(window.CVAudioEngine.bands.length);
   let initialized = false, opened = false, saveTimer = 0, presetSignature = '';
   let editing = null;
   let spectrumFrame = 0, spectrumLast = 0;
-  let spectrumAnalyser = null, spectrumFrequencies = null, spectrumRanges = null;
+  let spectrumAnalyser = null, spectrumPreAnalyser = null;
+  let spectrumFrequencies = null, spectrumPreFrequencies = null, spectrumRanges = null;
 
   const text = (key, values = {}) => {
     // Preset names interpolate counted values, so an unknown placeholder leaves
@@ -70,6 +74,16 @@ window.CVAudioEqualizer = (() => {
       const node = document.createElementNS(svgNs, 'circle');
       node.setAttribute('r', '5.5');
       nodesHost.appendChild(node);
+      if (spectrumPreHost) {
+        const preBar = document.createElementNS(svgNs, 'rect');
+        preBar.setAttribute('x', String(50 + index * 100 - 42));
+        preBar.setAttribute('y', '164');
+        preBar.setAttribute('width', '84');
+        preBar.setAttribute('height', '0');
+        preBar.setAttribute('rx', '4');
+        spectrumPreHost.appendChild(preBar);
+        spectrumPreBars.push(preBar);
+      }
       if (spectrumHost) {
         const bar = document.createElementNS(svgNs, 'rect');
         bar.setAttribute('x', String(50 + index * 100 - 32));
@@ -88,32 +102,51 @@ window.CVAudioEqualizer = (() => {
     });
   }
 
-  // The live spectrum reads the shared post-EQ analyser and draws one bar per
-  // equalizer band behind the curve. It only animates while the panel is open
-  // and the track is playing, and stays hidden under reduced motion.
-  function renderSpectrum() {
-    for (let i = 0; i < spectrumBars.length; i++) {
-      const height = spectrumLevels[i] * 140;
-      spectrumBars[i].setAttribute('y', (164 - height).toFixed(1));
-      spectrumBars[i].setAttribute('height', height.toFixed(1));
+  // The live spectrum reads the shared post-EQ analyser and the pre-EQ tap,
+  // drawing one bar per equalizer band behind the curve. It only animates
+  // while the panel is open and the track is playing, and stays hidden under
+  // reduced motion.
+  function renderSpectrumBars(bars, levels) {
+    for (let i = 0; i < bars.length; i++) {
+      const height = levels[i] * 140;
+      bars[i].setAttribute('y', (164 - height).toFixed(1));
+      bars[i].setAttribute('height', height.toFixed(1));
     }
   }
 
+  function renderSpectrum() {
+    renderSpectrumBars(spectrumPreBars, spectrumPreLevels);
+    renderSpectrumBars(spectrumBars, spectrumLevels);
+  }
+
   function clearSpectrum() {
-    spectrumLevels.fill(0);
+    spectrumLevels.fill(0); spectrumPreLevels.fill(0);
     renderSpectrum();
   }
 
   function prepareSpectrum() {
     const analyser = window.CVAudioEngine.getAnalyser();
+    const preAnalyser = window.CVAudioEngine.getPreAnalyser?.() || analyser;
     if (!analyser) return false;
-    if (analyser === spectrumAnalyser && spectrumFrequencies && spectrumRanges) return true;
-    spectrumAnalyser = analyser;
+    if (analyser === spectrumAnalyser && preAnalyser === spectrumPreAnalyser
+      && spectrumFrequencies && spectrumPreFrequencies && spectrumRanges) return true;
+    spectrumAnalyser = analyser; spectrumPreAnalyser = preAnalyser;
     spectrumFrequencies = new Uint8Array(analyser.frequencyBinCount);
+    spectrumPreFrequencies = new Uint8Array(preAnalyser.frequencyBinCount);
     spectrumRanges = window.CVAudioVisualMath.centerBandRanges(
       window.CVAudioEngine.bands, analyser.context.sampleRate, analyser.fftSize);
     clearSpectrum();
     return true;
+  }
+
+  function updateSpectrumLevels(levels, frequencies, rise, fall) {
+    for (let i = 0; i < levels.length; i++) {
+      let peak = 0;
+      const start = spectrumRanges[i * 2], end = spectrumRanges[i * 2 + 1];
+      for (let j = start; j < end; j++) if (frequencies[j] > peak) peak = frequencies[j];
+      const target = Math.min(1, Math.pow(peak / 255, .9));
+      levels[i] += (target - levels[i]) * (target > levels[i] ? rise : fall);
+    }
   }
 
   function spectrumActive() {
@@ -137,14 +170,10 @@ window.CVAudioEqualizer = (() => {
       const delta = spectrumLast ? Math.min(.12, Math.max(.001, (now - spectrumLast) / 1000)) : .016;
       spectrumLast = now;
       spectrumAnalyser.getByteFrequencyData(spectrumFrequencies);
+      spectrumPreAnalyser.getByteFrequencyData(spectrumPreFrequencies);
       const rise = 1 - Math.exp(-delta / .05), fall = 1 - Math.exp(-delta / .22);
-      for (let i = 0; i < spectrumLevels.length; i++) {
-        let peak = 0;
-        const start = spectrumRanges[i * 2], end = spectrumRanges[i * 2 + 1];
-        for (let j = start; j < end; j++) if (spectrumFrequencies[j] > peak) peak = spectrumFrequencies[j];
-        const target = Math.min(1, Math.pow(peak / 255, .9));
-        spectrumLevels[i] += (target - spectrumLevels[i]) * (target > spectrumLevels[i] ? rise : fall);
-      }
+      updateSpectrumLevels(spectrumLevels, spectrumFrequencies, rise, fall);
+      updateSpectrumLevels(spectrumPreLevels, spectrumPreFrequencies, rise, fall);
       renderSpectrum();
     }
     spectrumFrame = requestAnimationFrame(tickSpectrum);

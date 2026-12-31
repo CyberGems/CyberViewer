@@ -15,7 +15,7 @@ window.CVAudioEngine = (() => {
   const maxCustomPresets = 50;
   const customPresetId = /^custom_[a-z0-9_-]{1,64}$/;
   let settings = defaults();
-  let context = null, source = null, preamp = null, limiter = null, analyser = null;
+  let context = null, source = null, preamp = null, limiter = null, analyser = null, preAnalyser = null;
   let splitter = null, stereoLeft = null, stereoRight = null, stereoMute = null;
   let filters = [];
   let shutdownPromise = null;
@@ -127,8 +127,14 @@ window.CVAudioEngine = (() => {
     stereoLeft.smoothingTimeConstant = .65; stereoRight.smoothingTimeConstant = .65;
     stereoMute = context.createGain();
     stereoMute.gain.value = 0;
+    // Pre-EQ tap sits after the preamp and before the filter chain so the
+    // equalizer panel can compare the input spectrum with its output.
+    preAnalyser = context.createAnalyser();
+    preAnalyser.fftSize = 2048;
+    preAnalyser.smoothingTimeConstant = .65;
     source.connect(preamp);
-    let previous = preamp;
+    preamp.connect(preAnalyser);
+    let previous = preAnalyser;
     for (const filter of filters) {
       previous.connect(filter);
       previous = filter;
@@ -165,7 +171,7 @@ window.CVAudioEngine = (() => {
     if (shutdownPromise) return shutdownPromise;
     shutdownPromise = (async () => {
       const closing = context;
-      context = null; source = null; preamp = null; limiter = null; analyser = null;
+      context = null; source = null; preamp = null; limiter = null; analyser = null; preAnalyser = null;
       splitter = null; stereoLeft = null; stereoRight = null; stereoMute = null;
       filters = [];
       if (closing) await closing.close().catch(() => {});
@@ -288,6 +294,7 @@ window.CVAudioEngine = (() => {
     setEnabled, setBand, setPreamp, applyPreset, reset,
     getCustomPresets, saveCustomPreset, renameCustomPreset, deleteCustomPreset,
     isEnabled: () => settings.enabled, isReady: () => !!context, getAnalyser: () => analyser,
+    getPreAnalyser: () => preAnalyser,
     getStereoAnalysers: () => (stereoLeft && stereoRight ? { left: stereoLeft, right: stereoRight } : null),
     inspect, shutdown
   };
