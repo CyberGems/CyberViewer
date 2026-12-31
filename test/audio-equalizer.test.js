@@ -144,7 +144,11 @@ describe('audio equalizer interface', () => {
     assert.match(app, /window\.CVAudioEqualizer\.initialize\(\)/);
     assert.match(app, /window\.CVAudioEqualizer\.localize\(\)/);
     assert.match(app, /window\.CVAudioEqualizer\.applySettings\(s\.audioEqualizer\)/);
-    assert.match(ui, /state\.settings\.app\.audioEqualizer = window\.CVAudioEngine\.snapshot\(\)/);
+    assert.match(ui, /state\.settings\.app\.audioEqualizer = \{\s*\.\.\.window\.CVAudioEngine\.snapshot\(\),\s*spectrumLayers: \{ pre: spectrumLayers\.pre, post: spectrumLayers\.post \}\s*\};/);
+    assert.match(ui, /spectrumLayers\.pre = layers\?\.pre !== false;/);
+    assert.match(ui, /spectrumLayers\.post = layers\?\.post !== false;/);
+    assert.match(ui, /state\.settings\.app\.audioEqualizer\.spectrumLayers = \{ pre: spectrumLayers\.pre, post: spectrumLayers\.post \};/);
+    assert.match(ui, /spectrumLayers\[layer\] = !spectrumLayers\[layer\];\s*applySpectrumLayers\(\);\s*syncSpectrumLayersSetting\(\);\s*scheduleSave\(\);/);
     assert.match(ui, /window\.electronAPI\?\.saveSettings\(state\.settings\.app\)/);
   });
 });

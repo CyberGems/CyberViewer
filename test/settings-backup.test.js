@@ -170,7 +170,8 @@ const LIVE_SAMPLE_VALUES = {
     preset: 'vocal',
     preamp: -2,
     gains: [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1],
-    customPresets: []
+    customPresets: [],
+    spectrumLayers: { pre: true, post: true }
   }
 };
 
@@ -227,8 +228,15 @@ describe('pickSettings', () => {
       preset: 'bass_boost',
       preamp: 12,
       gains: [7, 6, -12, 0, 4, 5, 6, 7, 8, 9],
-      customPresets: []
+      customPresets: [],
+      spectrumLayers: { pre: true, post: true }
     });
+    assert.deepEqual(pickSettings({
+      audioEqualizer: { spectrumLayers: { pre: false, post: 'nope', extra: true } }
+    }).audioEqualizer.spectrumLayers, { pre: false, post: true });
+    assert.deepEqual(pickSettings({
+      audioEqualizer: { spectrumLayers: ['bad'] }
+    }).audioEqualizer.spectrumLayers, { pre: true, post: true });
     assert.equal(pickSettings({ audioEqualizer: [] }).audioEqualizer, undefined);
     assert.equal(pickSettings({ audioEqualizer: { preset: 'unknown' } }).audioEqualizer.preset, 'flat');
   });
@@ -394,7 +402,8 @@ describe('buildBackup / parseBackup', () => {
       modalOverlayOpacity: 68,
       audioEqualizer: {
         enabled: true, preset: 'vocal', preamp: -2, gains: [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1],
-        customPresets: [{ id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }]
+        customPresets: [{ id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }],
+        spectrumLayers: { pre: false, post: true }
       },
       favorites: ['C:\\pics\\one.png', 'C:\\pics\\two.jpg'],
       recentFiles: ['C:\\ignore-me.png'],
@@ -421,6 +430,7 @@ describe('buildBackup / parseBackup', () => {
     assert.deepEqual(parsed.settings.audioEqualizer.customPresets, [{
       id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     }]);
+    assert.deepEqual(parsed.settings.audioEqualizer.spectrumLayers, { pre: false, post: true });
     assert.equal(parsed.favorites.length, 2);
   });
 

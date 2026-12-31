@@ -372,12 +372,21 @@ window.CVAudioEqualizer = (() => {
     renderPresetEditor();
   }
 
+  function syncSpectrumLayersSetting() {
+    if (state?.settings?.app?.audioEqualizer) {
+      state.settings.app.audioEqualizer.spectrumLayers = { pre: spectrumLayers.pre, post: spectrumLayers.post };
+    }
+  }
+
   function scheduleSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = 0;
       if (!state?.settings?.app) return;
-      state.settings.app.audioEqualizer = window.CVAudioEngine.snapshot();
+      state.settings.app.audioEqualizer = {
+        ...window.CVAudioEngine.snapshot(),
+        spectrumLayers: { pre: spectrumLayers.pre, post: spectrumLayers.post }
+      };
       window.electronAPI?.saveSettings(state.settings.app);
     }, 120);
   }
@@ -424,6 +433,8 @@ window.CVAudioEqualizer = (() => {
         if (!(layer in spectrumLayers)) return;
         spectrumLayers[layer] = !spectrumLayers[layer];
         applySpectrumLayers();
+        syncSpectrumLayersSetting();
+        scheduleSave();
       });
     });
     savePreset.addEventListener('click', () => beginPresetEdit('save'));
@@ -473,6 +484,10 @@ window.CVAudioEqualizer = (() => {
 
   function applySettings(value) {
     const settings = window.CVAudioEngine.load(value);
+    const layers = value && typeof value === 'object' ? value.spectrumLayers : null;
+    spectrumLayers.pre = layers?.pre !== false;
+    spectrumLayers.post = layers?.post !== false;
+    applySpectrumLayers();
     if (initialized) render();
     if (settings.enabled && window.CVVideo.active() && !window.CVVideo.element.paused) {
       void window.CVAudioEngine.prepare().then(render);

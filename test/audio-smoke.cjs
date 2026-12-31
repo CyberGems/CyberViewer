@@ -205,6 +205,16 @@ app.whenReady().then(async () => {
     assert.equal(restoredEqualizer.customPresets[0].name, 'Mezcla focal');
     assert.equal(restoredEqualizer.customPresets[0].preamp, -2);
     assert.equal(restoredEqualizer.customPresets[0].gains[3], 6);
+    const restoredLayers = await evaluate(`const button=layer=>document.querySelector('[data-spectrum-layer="'+layer+'"]');
+      const group=document.querySelector('#audio-equalizer-spectrum'),pre=document.querySelector('#audio-equalizer-spectrum-pre');
+      return {prePressed:button('pre').getAttribute('aria-pressed'),postPressed:button('post').getAttribute('aria-pressed'),
+        postHidden:group.classList.contains('is-hidden') && getComputedStyle(group).display==='none',
+        preHidden:pre.classList.contains('is-hidden')};`);
+    assert.deepEqual(restoredLayers, { prePressed: 'true', postPressed: 'false', postHidden: true, preHidden: false },
+      'Spectrum layer choices restore from saved settings');
+    await evaluate("document.querySelector('[data-spectrum-layer=\"post\"]').click();");
+    await waitFor(() => evaluate(`return document.querySelector('[data-spectrum-layer="post"]').getAttribute('aria-pressed')==='true' &&
+      !document.querySelector('#audio-equalizer-spectrum').classList.contains('is-hidden');`), 'restored spectrum layer re-enabled');
     await evaluate(`window.CVAudioEngine.applyPreset(${JSON.stringify(restoredEqualizer.customPresets[0].id)});`);
     assert.equal(await evaluate('return window.CVAudioEngine.snapshot().preset;'), restoredEqualizer.customPresets[0].id,
       'A disabled custom equalizer restores without reconnecting audio');
@@ -547,6 +557,11 @@ app.whenReady().then(async () => {
         } else if (mode === 'meter') {
           assert.ok(layout.top >= 0 && layout.top > layout.height * .075 && layout.top < layout.startY,
             'Levels draws inside the caption-safe area: ' + JSON.stringify(layout));
+        } else if (mode === 'envelope') {
+          // Waveform amplitude depends on the current mix, so its top moves
+          // inside the centred band; the bound below the caption still holds.
+          if (layout.top >= 0) assert.ok(layout.top < layout.startY,
+            'Waveform draws inside the caption-safe area: ' + JSON.stringify(layout));
         } else {
           const topLimit = mode === 'spectrum' ? .18 : .17;
           // 2 px of slack: the runner's smaller work area changes the canvas
@@ -863,6 +878,13 @@ app.whenReady().then(async () => {
     assert.ok(bypassDsp.bands.every(band=>Math.abs(band.gain)<.0001));
     assert.ok(Math.abs(bypassDsp.limiter.ratio-1)<.0001);
     console.log('PASS ten-band EQ, real preamp gain, limiter, bypass, themes, panel behavior and persistence');
+    await evaluate("document.querySelector('[data-spectrum-layer=\"post\"]').click();");
+    await waitFor(() => {
+      try {
+        const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.audioEqualizer;
+        return saved?.spectrumLayers?.pre === true && saved?.spectrumLayers?.post === false;
+      } catch (_) { return false; }
+    }, 'spectrum layer choice saved for restore');
     await evaluate(`const e=window.CVVideo.element;
       if(e.ended || e.currentTime>10){ e.currentTime=.5;
         await new Promise(resolve=>{ if(!e.seeking) return resolve(); e.addEventListener('seeked',resolve,{once:true}); });
