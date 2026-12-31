@@ -163,6 +163,29 @@ describe('caption-safe visualization layout', () => {
   });
 });
 
+describe('Waveform audio visualization', () => {
+  it('draws a split two-tone crest ribbon with a dark centre and lit RMS core', () => {
+    assert.doesNotMatch(visualizer, /envelopeGradient/);
+    assert.match(visualizer, /const envelopeAxis = \(visualTop \+ visualBottom\) \/ 2;/);
+    assert.match(visualizer, /envelopeTopGradient = ctx\.createLinearGradient\(0, envelopeAxis, 0, visualTop\);/);
+    assert.match(visualizer, /envelopeBottomGradient = ctx\.createLinearGradient\(0, envelopeAxis, 0, visualBottom\);/);
+    assert.match(visualizer, /envelopeCoreGradient = ctx\.createLinearGradient\(0, visualTop, 0, visualBottom\);/);
+    assert.match(visualizer, /envelopeCoreGradient\.addColorStop\(0, color\(hue \+ 25, \.7, 82\)\);/);
+    assert.match(visualizer, /envelopeCoreGradient\.addColorStop\(\.5, color\(hue \+ 65, \.05, 78\)\);/);
+    const envelope = visualizer.match(/function envelope\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(envelope, /ctx\.fillStyle = color\(palette\.hue, \.12 \+ bass \* level \* \.2\);/);
+    assert.doesNotMatch(envelope, /axis \+ unit \* \.004/, 'the thick centre glow bar is gone');
+    assert.match(envelope, /fillHalf\(top, envelopeTopGradient, \.55 \+ level \* \.35\);/);
+    assert.match(envelope, /fillHalf\(bottom, envelopeBottomGradient, \.55 \+ level \* \.35\);/);
+    assert.match(envelope, /fillHalf\(rmsTop, envelopeCoreGradient, \.48 \+ level \* \.35\);/);
+    assert.match(envelope, /fillHalf\(rmsBottom, envelopeCoreGradient, \.48 \+ level \* \.35\);/);
+    assert.match(envelope, /line\(slices\.length, top, Math\.max\(1\.5, unit \* \.0026\), palette\.white\);/);
+    assert.match(envelope, /line\(slices\.length, bottom, Math\.max\(1\.2, unit \* \.0022\), palette\.secondary\);/);
+    assert.match(envelope, /line\(slices\.length, rmsTop, 1, color\(palette\.hue \+ 25, \.92, palette\.light \? 38 : 86\)\);/);
+    assert.match(envelope, /line\(slices\.length, rmsBottom, 1, color\(palette\.hue \+ 65, \.85, palette\.light \? 38 : 82\)\);/);
+  });
+});
+
 describe('visualization picker and dropdown navigation', () => {
   it('isolates arrow tooltips and aligns both inside the menu edges', () => {
     assert.match(visualizer, /visualizer-arrow-\$\{direction < 0 \? 'prev' : 'next'\}/);
