@@ -548,6 +548,10 @@
               </button>
               <input id="video-volume" type="range" min="0" max="1" step="0.05" value="1" data-i18n-aria="video_volume">
             </div>
+            <button type="button" id="audio-visualizer-toggle" aria-controls="audio-visualizer-panel" aria-expanded="false" data-i18n-tooltip="audio_visual_panel_hint" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-7 5 14 2.5-7H21"/></svg>
+              <span class="video-sr-only" data-i18n="audio_visualizer">Visualización</span>
+            </button>
             <button type="button" id="audio-equalizer-toggle" aria-controls="audio-equalizer-panel" aria-expanded="false" data-i18n-tooltip="audio_equalizer_hint" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16M3 9h6M9 15h6M15 7h6"/></svg>
               <span class="video-sr-only" data-i18n="audio_equalizer">Ecualizador</span>
@@ -768,6 +772,36 @@
               </div>
               <output id="audio-equalizer-status" role="status" aria-live="polite">Inactivo</output>
             </footer>
+          </section>
+          <section id="audio-visualizer-panel" class="menu-panel audio-visualizer-panel" role="dialog" aria-modal="false" aria-labelledby="audio-visualizer-title" hidden>
+            <header class="audio-visualizer-panel-header">
+              <div class="audio-visualizer-panel-heading">
+                <span class="audio-visualizer-panel-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-7 5 14 2.5-7H21"/></svg>
+                </span>
+                <div>
+                  <h2 id="audio-visualizer-title" data-i18n="audio_visual_panel">Ajustes de visualización</h2>
+                  <p data-i18n="audio_visual_panel_scope">Se aplica a la visualización de audio activa</p>
+                </div>
+              </div>
+              <div class="audio-visualizer-panel-actions">
+                <button type="button" id="audio-visualizer-reset" class="audio-visualizer-reset">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.8 7.1M4 4v6h6"/></svg>
+                  <span data-i18n="audio_visual_reset">Restablecer</span>
+                </button>
+                <button type="button" id="audio-visualizer-close" class="audio-visualizer-close" data-i18n-aria="audio_visual_close">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+            </header>
+            <div class="audio-visualizer-panel-body">
+              <label class="audio-visualizer-panel-row" for="audio-visualizer-panel-style">
+                <span data-i18n="audio_visual_style">Estilo</span>
+                <select id="audio-visualizer-panel-style" class="cfg-select" aria-label="Estilo" data-i18n-aria="audio_visual_style"></select>
+              </label>
+              <div id="audio-visualizer-style-settings" class="audio-visualizer-style-settings"></div>
+              <p id="audio-visualizer-empty" class="audio-visualizer-empty" data-i18n="audio_visual_none" hidden>Elige una visualización para ajustarla.</p>
+            </div>
           </section>
         </div>
       </div>
@@ -2752,6 +2786,7 @@
 <script src="js/mp3-stream.js"></script>
 <script src="js/video-player.js"></script>
 <script src="js/audio-visual-math.js"></script>
+<script src="js/audio-visual-settings.js"></script>
 <script src="js/audio-equalizer.js"></script>
 <script src="js/matrix-envelope.js"></script>
 <script src="js/audio-visualizer.js"></script>

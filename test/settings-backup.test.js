@@ -172,6 +172,25 @@ const LIVE_SAMPLE_VALUES = {
     gains: [-2, -1, 0, 2, 4, 5, 3, 1, 0, -1],
     customPresets: [],
     spectrumLayers: { pre: true, post: true }
+  },
+  audioVisualizer: {
+    style: 'spiral',
+    settings: {
+      spectrum: { peaks: 'hide' },
+      spectrogram: { speed: 'fast' },
+      waveform: { gain: 'high' },
+      envelope: { height: 'tall' },
+      meter: { hold: 'long' },
+      radial: { orbits: 'hide' },
+      particles: { links: 'hide' },
+      aurora: { layers: '2' },
+      tunnel: { speed: 'slow' },
+      terrain: { rows: '5' },
+      helix: { amplitude: 'low' },
+      spiral: { style: 'quad' },
+      grid: { resolution: 'fine' },
+      prism: { spread: 'wide' }
+    }
   }
 };
 
@@ -271,6 +290,72 @@ describe('pickSettings', () => {
         }))
       }
     }).audioEqualizer.customPresets.length, 50);
+  });
+
+  it('sanitizes and keeps the visualization settings', () => {
+    const out = pickSettings({
+      audioVisualizer: {
+        style: 'spiral',
+        settings: {
+          spectrum: { peaks: 'hide', extra: 'drop' },
+          spectrogram: { speed: 'fast' },
+          waveform: { gain: 'loud' },
+          envelope: { height: 'tall' },
+          meter: { hold: 'long' },
+          radial: { orbits: 'hide' },
+          particles: { links: 'hide' },
+          aurora: { layers: 2 },
+          tunnel: { speed: 'slow' },
+          terrain: { rows: 5 },
+          helix: { amplitude: 'low' },
+          spiral: { style: 'quad' },
+          grid: { resolution: 'fine' },
+          prism: { spread: 'wide' }
+        }
+      }
+    });
+    assert.deepEqual(out.audioVisualizer, {
+      style: 'spiral',
+      settings: {
+        spectrum: { peaks: 'hide' },
+        spectrogram: { speed: 'fast' },
+        waveform: { gain: 'normal' },
+        envelope: { height: 'tall' },
+        meter: { hold: 'long' },
+        radial: { orbits: 'hide' },
+        particles: { links: 'hide' },
+        aurora: { layers: '2' },
+        tunnel: { speed: 'slow' },
+        terrain: { rows: '5' },
+        helix: { amplitude: 'low' },
+        spiral: { style: 'quad' },
+        grid: { resolution: 'fine' },
+        prism: { spread: 'wide' }
+      }
+    });
+    assert.equal(pickSettings({ audioVisualizer: 'bad' }).audioVisualizer, undefined);
+    assert.equal(pickSettings({ audioVisualizer: [] }).audioVisualizer, undefined);
+    assert.deepEqual(pickSettings({
+      audioVisualizer: { style: 'unknown', settings: { spectrum: { peaks: 'maybe' }, spiral: ['bad'] } }
+    }).audioVisualizer, {
+      style: 'spectrum',
+      settings: {
+        spectrum: { peaks: 'show' },
+        spectrogram: { speed: 'normal' },
+        waveform: { gain: 'normal' },
+        envelope: { height: 'normal' },
+        meter: { hold: 'normal' },
+        radial: { orbits: 'show' },
+        particles: { links: 'show' },
+        aurora: { layers: '3' },
+        tunnel: { speed: 'normal' },
+        terrain: { rows: '7' },
+        helix: { amplitude: 'normal' },
+        spiral: { style: 'trio' },
+        grid: { resolution: 'normal' },
+        prism: { spread: 'normal' }
+      }
+    });
   });
 
   it('rejects invalid enums and colors', () => {
@@ -405,6 +490,7 @@ describe('buildBackup / parseBackup', () => {
         customPresets: [{ id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }],
         spectrumLayers: { pre: false, post: true }
       },
+      audioVisualizer: LIVE_SAMPLE_VALUES.audioVisualizer,
       favorites: ['C:\\pics\\one.png', 'C:\\pics\\two.jpg'],
       recentFiles: ['C:\\ignore-me.png'],
       updateNotify: { lastNotifiedAvailable: '9.9.9' }
@@ -431,6 +517,7 @@ describe('buildBackup / parseBackup', () => {
       id: 'custom_roundtrip', name: 'Round trip', preamp: 4, gains: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     }]);
     assert.deepEqual(parsed.settings.audioEqualizer.spectrumLayers, { pre: false, post: true });
+    assert.deepEqual(parsed.settings.audioVisualizer, LIVE_SAMPLE_VALUES.audioVisualizer);
     assert.equal(parsed.favorites.length, 2);
   });
 

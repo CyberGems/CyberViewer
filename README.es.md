@@ -169,6 +169,8 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - Cuando el archivo trae etiquetas de título, artista o álbum, el rótulo reemplaza el nombre del archivo por el título y lista el artista y el álbum debajo. Una pista sin etiquetas conserva su nombre de archivo.
 - La carátula integrada aparece junto al rótulo y en las tarjetas de la barra lateral, incluida la encontrada durante los escaneos en segundo plano. Las etiquetas se leen en segundo plano cuando la reproducción ya está en marcha, así que un archivo lento o dañado nunca la retrasa.
 - Haz clic en el título de la pista o en su carátula para abrir **Propiedades** del archivo en reproducción, el mismo inspector que abre `P`.
+- El botón **Visualización** de la barra de herramientas abre un panel de ajustes para audio local, con el mismo estilo que el Ecualizador. Refleja el selector de estilos y muestra solo los controles de la visualización activa: topes de pico, velocidad de desplazamiento, ganancia de onda, altura de la envolvente, retención de pico, anillos orbitales, enlaces de constelación, capas de aurora, velocidad de avance, filas de relieve, amplitud de hebras, estilo de Espiral, resolución de celdas y apertura del abanico. Restablecer recupera los valores predeterminados del estilo activo; el panel cierra el menú del reproductor o el Ecualizador al abrirse y se cierra con `Esc`.
+- El estilo y los ajustes de cada visualización se guardan con la configuración de la aplicación y los respaldos; un estilo guardado por versiones anteriores solo en la preferencia del navegador se migra en el primer inicio.
 - Elige Espectro, Espectrograma, Osciloscopio, Forma de onda, Niveles, Radial, Partículas, Aurora, Túnel, Relieve, Hélice, Espiral, Matriz, Prisma o Efectos desactivados en el menú del reproductor, que usa el mismo desplegable estilizado que la Configuración. Las flechas junto al selector, o `V` y `Shift+V`, recorren los estilos sin abrirlo. Se recuerda el estilo elegido.
 - Cada estilo dibuja su propia composición con la paleta del tema activo sobre un fondo neutro que sigue al tema (casi negro en los temas oscuro y gris, una rampa neutra clara en el tema claro), y todos reaccionan a los bajos, los agudos y la energía general de la pista.
 - Túnel integra avance y rotación suavizados, interpola bandas de frecuencia vecinas y redondea sus curvas, de modo que los golpes deforman la malla sin saltos bruscos. Osciloscopio promedia ventanas de la onda y suaviza la ganancia y la traza en lugar de reproducir cada muestra en bruto.
@@ -178,7 +180,7 @@ La mayoría de los visores de imágenes o están plagados de funciones que nunca
 - Forma de onda desplaza una envolvente estilo editor con crestas de pico bicolores alrededor de un eje central discreto y una cinta RMS más estrecha con bordes iluminados y centro oscuro que se separa de los picos.
 - Niveles traza los niveles RMS y de pico de los canales izquierdo y derecho sobre una escala compartida de -60 a 0 dBFS, con marcadores de pico retenidos en cada canal, marcas en decibelios y un piloto de clip que sigue al tema activo.
 - Prisma convierte la onda en directo en un haz de entrada y divide el espectro de frecuencias en cintas de color: los bajos expanden el núcleo, los medios dan forma al abanico y los agudos destellan en las puntas.
-- Espiral convierte las bandas de frecuencia en tres brazos giratorios alrededor de un núcleo pulsante: los bajos ensanchan la órbita, cada banda empuja su tramo hacia fuera y las frecuencias más fuertes encienden destellos sobre la curva.
+- Espiral convierte las bandas de frecuencia en brazos giratorios alrededor de un núcleo pulsante: los bajos ensanchan la órbita, cada banda empuja su tramo hacia fuera y las frecuencias más fuertes encienden destellos sobre la curva. Sus cuatro estilos (Sobria, Dos brazos, Tres brazos, Cuatro brazos) ajustan número de brazos, vueltas, velocidad, guías, destellos y brillo.
 - Los efectos aparecen suavemente al reproducir y reposan gradualmente al pausar o finalizar, tras lo cual dejan de dibujar. Funcionan hasta a 30 fps en un canvas limitado a 1440 × 810 píxeles y se detienen de inmediato al ocultar la ventana. La preferencia de movimiento reducido oculta la animación y mantiene el rótulo de la pista. El audio en reproducción continúa al ocultar en la bandeja. En pantalla completa, cuando se oculta el HUD, las composiciones se expanden hacia el espacio inferior liberado con una transición suave de unos 160 ms, a juego con el desvanecido del rótulo.
 
 ### Compatibilidad de códecs
@@ -352,6 +354,7 @@ CyberViewer/
 │   ├── image-history.js Instantáneas de imagen acotadas por pestaña
 │   ├── audio-engine.js  Grafo DSP compartido de Web Audio
 │   ├── audio-equalizer.js Ecualizador de diez bandas y preajustes propios
+│   ├── audio-visual-settings.js Esquema y valores de visualización compartidos
 │   ├── audio-visualizer.js Visualizaciones de audio reactivas
 │   ├── video-player.js  Controles de reproducción local
 │   ├── youtube-embed.js Vista aislada de YouTube insertado

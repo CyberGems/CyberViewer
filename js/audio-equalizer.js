@@ -397,6 +397,7 @@ window.CVAudioEqualizer = (() => {
     toggle.setAttribute('aria-expanded', String(opened));
     if (opened) {
       window.CVVideo.closeMenu();
+      window.CVAudioVisuals?.setOpen?.(false);
       render();
       syncSpectrum();
       // Opening the panel is a user gesture, so it can build or resume the
