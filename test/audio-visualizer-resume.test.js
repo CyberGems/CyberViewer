@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const root = path.join(__dirname, '..');
 const visualizer = fs.readFileSync(path.join(root, 'js', 'audio-visualizer.js'), 'utf8');
 const engine = fs.readFileSync(path.join(root, 'js', 'audio-engine.js'), 'utf8');
+const player = fs.readFileSync(path.join(root, 'js', 'video-player.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'CyberViewer.html'), 'utf8');
 const bundledI18n = fs.readFileSync(path.join(root, 'i18n', 'ui.js'), 'utf8');
 const i18n = JSON.parse(fs.readFileSync(path.join(root, 'i18n', 'ui.json'), 'utf8'));
@@ -119,6 +120,22 @@ describe('caption-safe visualization layout', () => {
     assert.match(terrain, /area = visualBottom - visualTop/);
     assert.match(spectrogram, /const height = Math\.max\(h \* \.12, visualBottom - visualTop - h \* \.02\);/);
   });
+
+  it('keeps Waveform, Oscilloscope, Prism and Aurora inside the caption-safe band', () => {
+    const ribbon = visualizer.match(/function ribbon\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    const envelope = visualizer.match(/function envelope\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    const prism = visualizer.match(/function prism\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    const aurora = visualizer.match(/function aurora\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    assert.match(ribbon, /const area = visualBottom - visualTop, mid = \(visualTop \+ visualBottom\) \/ 2;/);
+    assert.match(ribbon, /const up = Math\.min\(h \* \.33, area \* \.46\), down = Math\.min\(h \* \.2, area \* \.3\);/);
+    assert.match(envelope, /const axis = \(visualTop \+ visualBottom\) \/ 2;/);
+    assert.match(envelope, /const max = Math\.min\(h \* \.3, \(visualBottom - visualTop\) \* \.46\);/);
+    assert.match(prism, /const room = Math\.max\(0, Math\.min\(visualBottom - faceBottom, faceTop - visualTop\)\);/);
+    assert.match(prism, /const reachLimit = room \/ \(\.62 \* Math\.max\(\.05, Math\.sin\(spread \+ \.03\)\) \* 1\.04\);/);
+    assert.match(prism, /const maxReach = Math\.min\(w \* \.54, unit \* \.78, reachLimit\);/);
+    assert.match(aurora, /const cy = visualTop \+ area \* \(\.42 \+ layer \* \.09\);/);
+    assert.match(aurora, /return cy \+ Math\.sign\(raw\) \* room \* \(1 - Math\.exp\(-Math\.abs\(raw\) \/ room\)\);/);
+  });
 });
 
 describe('visualization picker and dropdown navigation', () => {
@@ -204,5 +221,18 @@ describe('Spectrogram audio visualization', () => {
     assert.match(spectrogram, /drawImage\(spectrogramCanvas, left, top, width, height\)/);
     assert.match(spectrogram, /visualBottom - visualTop/);
     assert.match(visualizer, /spectrogramLevels\.fill\(0\); spectrogramDirty = true; spectrogramClock = 0;/);
+  });
+});
+
+describe('fullscreen audio caption fade', () => {
+  it('fades, disables and restores the caption with the player idle state', () => {
+    const styles = fs.readFileSync(path.join(root, 'css', 'audio.css'), 'utf8');
+    assert.match(styles, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.audio-caption \{ transition: opacity 160ms ease; \}/);
+    assert.match(styles, /body\.video-idle \.audio-caption \{ opacity: 0; \}/);
+    assert.match(styles, /body\.video-idle \.audio-caption,\s*body\.video-idle \.audio-caption \* \{ pointer-events: none !important; \}/);
+    assert.match(player, /const audioCaption = document\.querySelector\('\.audio-caption'\);/);
+    assert.match(player, /if \(audioCaption\) audioCaption\.inert = false;/);
+    assert.match(player, /if \(audioCaption\) audioCaption\.inert = true;/);
+    assert.match(player, /audioCaption\?\.contains\(document\.activeElement\)/);
   });
 });

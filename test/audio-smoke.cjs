@@ -335,15 +335,19 @@ app.whenReady().then(async () => {
     await delay(450);
     assert.equal(await evaluate("return !document.body.classList.contains('video-idle') && !$('video-controls').inert && getComputedStyle($('video-controls')).opacity === '1';"), true,
       'Windowed audio keeps its transport controls visible after inactivity');
+    assert.equal(await evaluate("const c=document.querySelector('.audio-caption'); return !c.inert && getComputedStyle(c).opacity === '1';"), true,
+      'Windowed audio keeps the track caption visible after inactivity');
     await evaluate("$('video-fullscreen').click();");
     await waitFor(() => win.isFullScreen(), 'audio fullscreen enabled');
     await waitFor(() => evaluate('return state.isGhost;'), 'audio fullscreen viewport');
     const center = await evaluate('return {x:Math.floor(innerWidth/2),y:Math.floor(innerHeight/2)};');
     win.webContents.sendInputEvent({ type: 'mouseMove', ...center });
     await waitFor(() => evaluate("return document.body.classList.contains('video-idle') && $('video-controls').inert && getComputedStyle($('video-controls')).opacity === '0';"), 'fullscreen audio controls idle');
+    await waitFor(() => evaluate("const c=document.querySelector('.audio-caption'); return c.inert && Number(getComputedStyle(c).opacity) === 0;"), 'fullscreen audio caption fades with the HUD');
     await evaluate("window.CVVideo.reveal(); $('video-fullscreen').click();");
     await waitFor(() => !win.isFullScreen(), 'audio fullscreen disabled');
     await waitFor(() => evaluate('return !state.isGhost;'), 'windowed audio restored');
+    assert.equal(await evaluate("return document.querySelector('.audio-caption').inert === false;"), true, 'Leaving idle restores the caption');
     await evaluate('state.settings.app.hudAutoHideDelay=2000; window.CVVideo.reveal();');
     console.log('PASS audio controls stay visible in window and idle only in fullscreen');
     const thumb = await evaluate('return await window.electronAPI.getThumbnail(' + JSON.stringify(wav) + ');');
@@ -380,7 +384,12 @@ app.whenReady().then(async () => {
       AnalyserNode.prototype.getByteTimeDomainData=function(bytes){
         const mode=window.__visualizerInput;
         if(mode==='silence') bytes.fill(128);
-        else if(mode==='loud') for(let i=0;i<bytes.length;i++) bytes[i]=i%2?200:56;
+        else if(mode==='loud'){
+          // Two full cycles across the buffer: a real periodic signal, so the
+          // window averages the oscilloscope plots carry amplitude instead of
+          // cancelling every alternating sample to zero.
+          for(let i=0;i<bytes.length;i++) bytes[i]=Math.round(128+Math.sin(i/bytes.length*Math.PI*4)*80);
+        }
         else readWaveform.call(this,bytes);
       };
       AnalyserNode.prototype.getFloatFrequencyData=function(values){
@@ -401,18 +410,39 @@ app.whenReady().then(async () => {
         signatureContext.drawImage($('audio-canvas'),0,0,64,36);
         return Array.from(signatureContext.getImageData(0,0,64,36).data);
       };
+      // drawImage downscaling samples the source instead of averaging it, so
+      // a thin bright line can vanish or dominate depending on its alignment.
+      // Energy is measured from a true area-averaged 64x36 grid instead.
+      const buckets=(canvas)=>{
+        if(window.__energyBuckets?.width===canvas.width && window.__energyBuckets?.height===canvas.height) return window.__energyBuckets;
+        const columns=new Uint8Array(canvas.width), rows=new Uint8Array(canvas.height);
+        for(let x=0;x<canvas.width;x++) columns[x]=Math.min(63,Math.floor(x*64/canvas.width));
+        for(let y=0;y<canvas.height;y++) rows[y]=Math.min(35,Math.floor(y*36/canvas.height));
+        const counts=new Uint32Array(64*36);
+        for(let y=0;y<canvas.height;y++) for(let x=0;x<canvas.width;x++) counts[rows[y]*64+columns[x]]++;
+        return window.__energyBuckets={width:canvas.width,height:canvas.height,columns,rows,counts};
+      };
       window.__visualEnergy=async()=>{
+        const canvas=$('audio-canvas'), map=buckets(canvas);
+        const sourceContext=canvas.getContext('2d',{willReadFrequently:true});
         const samples=[];
         for(let i=0;i<3;i++){
           await new Promise(resolve=>setTimeout(resolve,70));
-          signatureContext.drawImage($('audio-canvas'),0,0,64,36);
-          const data=signatureContext.getImageData(0,0,64,36).data;
-          let sum=0,squares=0,lit=0;
-          for(let p=0;p<data.length;p+=4){
-            const value=(data[p]+data[p+1]+data[p+2])/3;
-            sum+=value; squares+=value*value; if(value>45) lit++;
+          const source=sourceContext.getImageData(0,0,canvas.width,canvas.height).data;
+          const sums=new Float64Array(64*36);
+          let p=0;
+          for(let y=0;y<canvas.height;y++){
+            const rowBase=map.rows[y]*64;
+            for(let x=0;x<canvas.width;x++,p+=4) sums[rowBase+map.columns[x]]+=(source[p]+source[p+1]+source[p+2])/3;
           }
-          const count=data.length/4,mean=sum/count;
+          let sum=0,squares=0,lit=0;
+          for(let b=0;b<sums.length;b++){
+            const value=sums[b]/map.counts[b];
+            // Thin strokes average down inside one cell, so the lit cutoff sits
+            // at 25: well above the 4-7 backdrop and still reached by line art.
+            sum+=value; squares+=value*value; if(value>25) lit++;
+          }
+          const count=sums.length,mean=sum/count;
           samples.push({mean,lit:lit/count,variance:squares/count-mean*mean});
         }
         return {
@@ -463,7 +493,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(dataDir, mode + '.png'), (await win.webContents.capturePage()).toPNG());
       assert.equal(await evaluate("return $('audio-canvas').width<=1440 && $('audio-canvas').height<=810;"), true);
       renderStats[mode] = await evaluate('return window.__paintTimes.reduce((a,b)=>a+b,0)/Math.max(1,window.__paintTimes.length);');
-      if (['spectrum', 'spectrogram', 'terrain', 'grid'].includes(mode)) {
+      if (['spectrum', 'spectrogram', 'terrain', 'grid', 'prism', 'aurora'].includes(mode)) {
         const layout = await evaluate('return window.__visualLayout();');
         console.log(`VISUAL_LAYOUT ${mode} ${JSON.stringify(layout)}`);
         if (mode === 'grid') {
@@ -476,6 +506,11 @@ app.whenReady().then(async () => {
           // than the spectrum bars but still stay above the caption.
           assert.ok(layout.top >= 0 && layout.top < layout.startY,
             'Spectrogram draws inside the caption-safe area: ' + JSON.stringify(layout));
+        } else if (mode === 'prism' || mode === 'aurora') {
+          // Both shapes keep their lower edge inside the measured band; the top
+          // bound is not asserted because they sit deeper in the stage.
+          if (layout.top >= 0) assert.ok(layout.top < layout.startY,
+            mode + ' draws inside the caption-safe area: ' + JSON.stringify(layout));
         } else {
           const topLimit = mode === 'spectrum' ? .18 : .17;
           // 2 px of slack: the runner's smaller work area changes the canvas
