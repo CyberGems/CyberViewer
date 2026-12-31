@@ -332,12 +332,15 @@ html[data-theme='gray'] #audio-equalizer-power[aria-checked="true"] .video-menu-
 .audio-equalizer-grid path + path { stroke-dasharray: 2 5; opacity: .65; }
 .audio-equalizer-spectrum,
 .audio-equalizer-spectrum-pre { pointer-events: none; }
+.audio-equalizer-spectrum.is-hidden,
+.audio-equalizer-spectrum-pre.is-hidden { display: none; }
 .audio-equalizer-spectrum-pre rect { fill: rgba(var(--cyber-tint-rgb), 0.14); }
 #audio-equalizer-panel[data-enabled="false"] .audio-equalizer-spectrum,
 #audio-equalizer-panel[data-enabled="false"] .audio-equalizer-spectrum-pre { opacity: .55; }
 @media (prefers-reduced-motion: reduce) {
   .audio-equalizer-spectrum,
   .audio-equalizer-spectrum-pre { display: none; }
+  .audio-equalizer-spectrum-layers { display: none; }
 }
 #audio-equalizer-line { filter: drop-shadow(0 0 5px rgba(var(--cyber-accent-rgb), 0.3)); }
 #audio-equalizer-nodes circle {
@@ -372,10 +375,40 @@ html[data-theme='gray'] #audio-equalizer-power[aria-checked="true"] .video-menu-
   color: var(--cyber-muted); font-size: 10px; white-space: nowrap;
 }
 .audio-equalizer-footer {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   min-height: 34px; padding: 7px 18px 10px; color: var(--cyber-muted); font-size: 10px;
 }
 .audio-equalizer-range { font-family: var(--font-digits); }
+.audio-equalizer-spectrum-layers { display: inline-flex; align-items: center; gap: 4px; }
+#audio-equalizer-panel .audio-equalizer-layer {
+  width: auto; min-width: 0; height: 26px; padding: 0 8px; gap: 6px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--cyber-muted);
+  font-size: 10px; font-weight: 600;
+}
+#audio-equalizer-panel .audio-equalizer-layer:hover {
+  color: var(--cyber-menu-text); background: rgba(var(--cyber-tint-rgb), 0.1);
+}
+#audio-equalizer-panel .audio-equalizer-layer[aria-pressed="true"] {
+  color: var(--cyber-menu-text); background: rgba(var(--cyber-tint-rgb), 0.14);
+  border-color: rgba(var(--cyber-tint-rgb), 0.22);
+}
+#audio-equalizer-panel .audio-equalizer-layer[aria-pressed="false"] { opacity: .62; }
+#audio-equalizer-panel .audio-equalizer-layer[aria-pressed="false"] .audio-equalizer-layer-swatch {
+  filter: grayscale(1); opacity: .55;
+}
+#audio-equalizer-panel .audio-equalizer-layer:focus-visible {
+  outline: 1px solid var(--cyber-accent); outline-offset: 2px;
+}
+.audio-equalizer-layer-swatch {
+  width: 12px; height: 12px; flex: 0 0 auto; border-radius: 3px;
+  border: 1px solid rgba(var(--cyber-tint-rgb), 0.28);
+}
+.audio-equalizer-layer-swatch-pre { background: rgba(var(--cyber-tint-rgb), 0.28); }
+.audio-equalizer-layer-swatch-post {
+  background: linear-gradient(to top, var(--cyber-accent), var(--cyber-accent2));
+  border-color: transparent;
+}
 #audio-equalizer-status { color: var(--cyber-accent-ink); font-weight: 600; }
 html[data-theme='light'] #audio-equalizer-power[aria-checked="true"] .video-menu-switch { background: var(--cyber-accent-bright); }
 html[data-theme='light'] #audio-equalizer-power[aria-checked="false"] .video-menu-switch { background: rgba(var(--cyber-tint-rgb), 0.12); }
