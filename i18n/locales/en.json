@@ -873,6 +873,7 @@
     "audio_tunnel": "Tunnel",
     "audio_terrain": "Terrain",
     "audio_helix": "Helix",
+    "audio_spiral": "Spiral",
     "audio_grid": "Matrix",
     "audio_prism": "Prism",
     "audio_equalizer": "Equalizer",

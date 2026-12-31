@@ -140,7 +140,7 @@ describe('caption-safe visualization layout', () => {
     assert.match(visualizer, /if \(live \|\| level > 0 \|\| layoutAnimating\) frame = requestAnimationFrame\(tick\);/);
     assert.match(visualizer, /if \(playing\(\) \|\| level > 0 \|\| layoutAnimating\) \{/);
     assert.match(visualizer, /new MutationObserver\(\(\) => \{\s*const idle = document\.body\.classList\.contains\('video-idle'\);\s*if \(idle === idleLayout\) return;\s*idleLayout = idle;\s*resize\(\);\s*\}\)\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class'\] \}\);/);
-    for (const style of ['eclipse', 'constellation', 'tunnel', 'helix', 'prism']) {
+    for (const style of ['eclipse', 'constellation', 'tunnel', 'helix', 'spiral', 'prism']) {
       const fn = visualizer.match(new RegExp(`function ${style}\\(w, h, unit\\) \\{[\\s\\S]*?\\n  \\}`))[0];
       assert.match(fn, /cy = \(visualTop \+ visualBottom\) \/ 2/, style + ' centres in the measured band');
     }
@@ -222,6 +222,38 @@ describe('visualization frequency mapping and accessibility', () => {
     assert.match(change, /flashName\(mode\);/);
     const cycle = visualizer.match(/function cycle\(step\) \{[\s\S]*?\n  \}/)[0];
     assert.doesNotMatch(cycle, /flashName\(next\)/);
+  });
+});
+
+describe('Spiral audio visualization', () => {
+  it('offers the style in the picker and all six languages', () => {
+    assert.match(html, /<option value="helix" data-i18n="audio_helix">Hélice<\/option>\s*<option value="spiral" data-i18n="audio_spiral">Espiral<\/option>\s*<option value="grid" data-i18n="audio_grid">Matriz<\/option>/);
+    assert.match(visualizer, /'helix', 'spiral', 'grid', 'prism', 'off'/);
+    assert.equal(i18n.en.audio_spiral, 'Spiral');
+    assert.equal(i18n.es.audio_spiral, 'Espiral');
+    assert.equal(i18n.de.audio_spiral, 'Spirale');
+    assert.equal(i18n.fr.audio_spiral, 'Spirale');
+    assert.equal(i18n.it.audio_spiral, 'Spirale');
+    assert.equal(i18n.pt.audio_spiral, 'Espiral');
+    assert.match(bundledI18n, /"audio_spiral":"Spiral"/);
+  });
+
+  it('wraps the spectrum around a rotating ellipse bounded by the caption-safe band', () => {
+    const spiral = visualizer.match(/function spiral\(w, h, unit\) \{[\s\S]*?\n  \}/)[0];
+    for (const source of ['bands', 'bass', 'energy', 'highs', 'spin', 'elapsed', 'level', 'palette.light']) {
+      assert.ok(spiral.includes(source), `Spiral should react to ${source}`);
+    }
+    assert.match(spiral, /const cx = w \* \.5, cy = \(visualTop \+ visualBottom\) \/ 2;/);
+    assert.match(spiral, /const ry = Math\.max\(unit \* \.04, area \* \.44\);/);
+    assert.match(spiral, /const rx = Math\.min\(w \* \(1 - inset \* 2\) \* \.42/);
+    assert.match(spiral, /ctx\.ellipse\(cx, cy, rx \* scale, ry \* scale, 0, 0, tau\)/);
+    assert.match(spiral, /Math\.min\(1\.035,/);
+    assert.match(spiral, /for \(let arm = 0; arm < spiralArms; arm\+\+\)/);
+    assert.match(spiral, /color\(armHue \+ 18, 1, palette\.light \? 34 : 78\)/);
+    assert.match(spiral, /ctx\.globalAlpha = \.14 \+ bass \* level \* \.72;/);
+    assert.match(visualizer, /const spiralArms = 3, spiralPoints = 84;/);
+    assert.match(visualizer, /spiralX\[base \+ i\] = cx \+ Math\.cos\(theta\) \* radius \* rx;/);
+    assert.match(visualizer, /else if \(mode === 'spiral'\) spiral\(w, h, unit\);/);
   });
 });
 

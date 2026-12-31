@@ -504,7 +504,7 @@ app.whenReady().then(async () => {
         fft:s && s.left.fftSize===2048 && s.right.fftSize===2048};`);
     assert.deepEqual(stereo,{present:true,distinct:true,fft:true}, 'Shared graph exposes stereo analyser taps');
     const renderStats = {}, reactivity = {};
-    for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'grid', 'prism']) {
+    for (const mode of ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora', 'tunnel', 'terrain', 'helix', 'spiral', 'grid', 'prism']) {
       await evaluate(`const e=window.CVVideo.element;
         if(e.ended || e.currentTime>8){ e.currentTime=.5;
           await new Promise(resolve=>{ if(!e.seeking) return resolve(); e.addEventListener('seeked',resolve,{once:true}); });
@@ -526,7 +526,7 @@ app.whenReady().then(async () => {
       fs.writeFileSync(path.join(dataDir, mode + '.png'), (await win.webContents.capturePage()).toPNG());
       assert.equal(await evaluate("return $('audio-canvas').width<=1440 && $('audio-canvas').height<=810;"), true);
       renderStats[mode] = await evaluate('return window.__paintTimes.reduce((a,b)=>a+b,0)/Math.max(1,window.__paintTimes.length);');
-      if (['spectrum', 'spectrogram', 'terrain', 'grid', 'prism', 'aurora', 'meter'].includes(mode)) {
+      if (['spectrum', 'spectrogram', 'terrain', 'grid', 'prism', 'aurora', 'meter', 'spiral'].includes(mode)) {
         const layout = await evaluate('return window.__visualLayout();');
         console.log(`VISUAL_LAYOUT ${mode} ${JSON.stringify(layout)}`);
         if (mode === 'grid') {
@@ -585,8 +585,8 @@ app.whenReady().then(async () => {
       console.log(`AUDIO_REACTIVITY ${mode} ${JSON.stringify(reactivity[mode])}`);
       assert.ok(audible.mean > silent.mean * 1.05 && audible.lit > silent.lit * 1.12 && audible.variance > silent.variance * 1.2,
         mode + ' changes materially when the analyser is silenced: ' + JSON.stringify({ audible, silent }));
-      if (['spectrum', 'spectrogram', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix', 'meter'].includes(mode)) {
-        const label = { spectrum: 'Spectrum', spectrogram: 'Spectrogram', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix', meter: 'Levels' }[mode];
+      if (['spectrum', 'spectrogram', 'prism', 'tunnel', 'terrain', 'grid', 'aurora', 'helix', 'spiral', 'meter'].includes(mode)) {
+        const label = { spectrum: 'Spectrum', spectrogram: 'Spectrogram', prism: 'Prism', tunnel: 'Tunnel', terrain: 'Terrain', grid: 'Matrix', aurora: 'Aurora', helix: 'Helix', spiral: 'Spiral', meter: 'Levels' }[mode];
         for (const theme of ['cyberviewer', 'gray', 'light']) {
           await evaluate(`applyAppearanceTheme('${theme}','#00d4ff');`);
           await delay(100);
