@@ -15,7 +15,7 @@ window.CVAudioVisuals = (() => {
   // Set derives from the order so the picker, cycling and validation cannot
   // drift apart.
   const order = ['spectrum', 'spectrogram', 'waveform', 'envelope', 'meter', 'radial', 'particles', 'aurora',
-    'tunnel', 'terrain', 'helix', 'grid', 'prism', 'off'];
+    'tunnel', 'terrain', 'helix', 'spiral', 'grid', 'prism', 'off'];
   const styles = new Set(order);
   const bands = new Float32Array(64);
   const peaks = new Float32Array(64);
@@ -37,6 +37,10 @@ window.CVAudioVisuals = (() => {
   const wavePoints = new Float32Array(192);
   const prismTipsX = new Float32Array(48);
   const prismTipsY = new Float32Array(48);
+  const spiralArms = 3, spiralPoints = 84;
+  const spiralX = new Float32Array(spiralArms * spiralPoints);
+  const spiralY = new Float32Array(spiralArms * spiralPoints);
+  const spiralValue = new Float32Array(spiralArms * spiralPoints);
   const tunnelRings = 18, tunnelSegments = 64;
   const tunnelX = new Float32Array(tunnelRings * tunnelSegments);
   const tunnelY = new Float32Array(tunnelRings * tunnelSegments);
@@ -824,6 +828,109 @@ window.CVAudioVisuals = (() => {
     ctx.globalAlpha = 1;
   }
 
+  // Three spiral arms wrap the spectrum around a luminous core: bass swells
+  // the orbit, each band pushes its stretch outward and the strongest
+  // frequencies light beads along the curve. The ellipse bounds every
+  // rotation inside the caption-safe band.
+  function spiral(w, h, unit) {
+    const cx = w * .5, cy = (visualTop + visualBottom) / 2;
+    const area = visualBottom - visualTop;
+    const ry = Math.max(unit * .04, area * .44);
+    const rx = Math.min(w * (1 - inset * 2) * .42, Math.max(ry * 1.65, unit * .48));
+    const response = Math.min(1, energy * 3.2 + bass * .45 + highs * .7);
+    const rotation = spin * .75;
+    const turns = 1.52;
+    const lightBase = palette.light ? 32 : 56;
+    ctx.strokeStyle = palette.soft;
+    ctx.lineWidth = Math.max(1, unit * .0012);
+    ctx.setLineDash([unit * .015, unit * .026]);
+    ctx.lineDashOffset = -spin * unit * .35;
+    for (let ring = 1; ring <= 2; ring++) {
+      const scale = ring === 1 ? .84 : .98;
+      ctx.globalAlpha = .3 + response * .22;
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * scale, ry * scale, 0, 0, tau); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color(palette.hue + 52, .04 + bass * level * .13);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * (.42 + bass * level * .16), ry * (.42 + bass * level * .16), 0, 0, tau);
+    ctx.fill();
+    ctx.fillStyle = color(palette.hue + 110, .03 + response * .06);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * (.74 + response * .1), ry * (.74 + response * .1), 0, 0, tau);
+    ctx.fill();
+    for (let arm = 0; arm < spiralArms; arm++) {
+      const phase = arm * tau / spiralArms + rotation;
+      const armHue = palette.hue + arm * 56;
+      const armLight = lightBase + arm * 6;
+      const base = arm * spiralPoints;
+      for (let i = 0; i < spiralPoints; i++) {
+        const t = i / (spiralPoints - 1);
+        const band = (Math.floor(t * 61) + arm * 17) % bands.length;
+        const value = bands[band] * level;
+        const theta = phase + t * turns * tau
+          + Math.sin(t * 3.1 + elapsed * .22 + arm * 1.7) * (.018 + value * .025);
+        const radius = Math.min(1.035, (.09 + .91 * Math.pow(t, .86))
+          * (.96 + bass * level * .055 + response * .025) + value * (.095 + bass * level * .035));
+        spiralX[base + i] = cx + Math.cos(theta) * radius * rx;
+        spiralY[base + i] = cy + Math.sin(theta) * radius * ry;
+        spiralValue[base + i] = value;
+      }
+      const trace = () => {
+        ctx.beginPath();
+        ctx.moveTo(spiralX[base], spiralY[base]);
+        for (let i = 1; i < spiralPoints; i++) ctx.lineTo(spiralX[base + i], spiralY[base + i]);
+      };
+      // A wide translucent pass fakes a glow without a per-frame blur.
+      trace();
+      ctx.strokeStyle = color(armHue + 12, .07 + response * .22, armLight);
+      ctx.globalAlpha = .55;
+      ctx.lineWidth = Math.max(2, unit * (.012 + response * .007));
+      ctx.stroke();
+      trace();
+      ctx.strokeStyle = color(armHue, 1, armLight);
+      ctx.globalAlpha = .05 + response * .82;
+      ctx.lineWidth = Math.max(1, unit * (.0032 + response * .0026));
+      ctx.stroke();
+      trace();
+      ctx.strokeStyle = palette.white;
+      ctx.globalAlpha = .03 + response * .22;
+      ctx.lineWidth = Math.max(1, unit * .0012);
+      ctx.stroke();
+      for (let i = 8; i < spiralPoints; i += 5) {
+        const value = spiralValue[base + i];
+        if (value < .03) continue;
+        const x = spiralX[base + i], y = spiralY[base + i];
+        const size = unit * (.0016 + value * .0052 + bass * level * .0014);
+        ctx.fillStyle = color(armHue + 18, 1, palette.light ? 34 : 78);
+        ctx.globalAlpha = .16 + value * .84;
+        ctx.beginPath(); ctx.arc(x, y, size, 0, tau); ctx.fill();
+        if (value > .55) {
+          ctx.fillStyle = palette.white;
+          ctx.globalAlpha = .25 + (value - .55) * .7;
+          ctx.beginPath(); ctx.arc(x, y, size * .42, 0, tau); ctx.fill();
+        }
+      }
+      const tip = base + spiralPoints - 1;
+      ctx.fillStyle = palette.white;
+      ctx.globalAlpha = .12 + response * .55;
+      ctx.beginPath(); ctx.arc(spiralX[tip], spiralY[tip], unit * (.0022 + response * .0018), 0, tau); ctx.fill();
+    }
+    const core = unit * (.005 + bass * level * .019 + response * .003);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color(palette.hue + 52, .12 + response * .26, palette.light ? 36 : 68);
+    ctx.beginPath(); ctx.arc(cx, cy, core * 2.7, 0, tau); ctx.fill();
+    ctx.fillStyle = palette.white;
+    ctx.globalAlpha = .14 + bass * level * .72;
+    ctx.beginPath(); ctx.arc(cx, cy, core, 0, tau); ctx.fill();
+    ctx.strokeStyle = palette.ink;
+    ctx.globalAlpha = .18 + response * .35;
+    ctx.lineWidth = Math.max(1, unit * .0016);
+    ctx.beginPath(); ctx.arc(cx, cy, core * 1.85, 0, tau); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   // An LED wall: columns climb per frequency, caps fall, top cells blink.
   function ledGrid(w, h, unit) {
     const gap = unit * .01, bottom = visualBottom - h * .02, available = bottom - visualTop;
@@ -1071,6 +1178,7 @@ window.CVAudioVisuals = (() => {
     else if (mode === 'tunnel') tunnel(w, h, unit);
     else if (mode === 'terrain') terrain(w, h, unit);
     else if (mode === 'helix') helix(w, h, unit);
+    else if (mode === 'spiral') spiral(w, h, unit);
     else if (mode === 'grid') ledGrid(w, h, unit);
     else if (mode === 'prism') prism(w, h, unit);
     ctx.globalAlpha = 1;
