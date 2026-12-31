@@ -91,11 +91,13 @@ describe('audio equalizer engine', () => {
     const [media] = context.sources;
     const [preamp, stereoMute] = context.gains;
     const [limiter] = context.compressors;
-    const [analyser, stereoLeft, stereoRight] = context.analysers;
+    const [analyser, stereoLeft, stereoRight, preAnalyser] = context.analysers;
     const [splitter] = context.splitters;
     assert.equal(analyser.fftSize, 2048);
+    assert.equal(preAnalyser.fftSize, 2048);
     assert.equal(media.connections[0], preamp);
-    assert.equal(preamp.connections[0], context.filters[0]);
+    assert.equal(preamp.connections[0], preAnalyser);
+    assert.equal(preAnalyser.connections[0], context.filters[0]);
     context.filters.forEach((filter, index) => {
       if (index < context.filters.length - 1) assert.equal(filter.connections[0], context.filters[index + 1]);
     });
@@ -112,6 +114,8 @@ describe('audio equalizer engine', () => {
     assert.deepEqual(stereoRight.connections, [stereoMute]);
     assert.deepEqual(stereoMute.connections, [context.destination]);
     assert.equal(engine.getAnalyser(), analyser);
+    assert.equal(engine.getPreAnalyser(), preAnalyser);
+    assert.notEqual(engine.getPreAnalyser(), engine.getAnalyser());
     const stereo = engine.getStereoAnalysers();
     assert.equal(stereo.left, stereoLeft);
     assert.equal(stereo.right, stereoRight);
@@ -131,6 +135,7 @@ describe('audio equalizer engine', () => {
     assert.equal(context.state, 'closed');
     assert.equal(engine.isReady(), false);
     assert.equal(engine.getAnalyser(), null);
+    assert.equal(engine.getPreAnalyser(), null);
     assert.equal(engine.getStereoAnalysers(), null);
     assert.deepEqual(JSON.parse(JSON.stringify(engine.inspect())),
       { ready: false, state: 'closed', preamp: null, bands: [], limiter: null });
@@ -140,6 +145,7 @@ describe('audio equalizer engine', () => {
     assert.equal(contexts[1].state, 'running');
     assert.equal(engine.isReady(), true);
     assert.ok(engine.getAnalyser());
+    assert.ok(engine.getPreAnalyser());
     assert.ok(engine.getStereoAnalysers().left && engine.getStereoAnalysers().right);
     await engine.shutdown();
     assert.equal(contexts[1].state, 'closed');
@@ -152,8 +158,9 @@ describe('audio equalizer engine', () => {
     engine.applyPreset('bass_boost');
     await engine.prepare();
     const context = contexts[0];
-    const connectionCounts = [context.sources[0], ...context.gains, ...context.filters,
-      ...context.compressors, context.analysers[0]].map(node => node.connections.length);
+    const monitored = [context.sources[0], ...context.gains, ...context.filters,
+      ...context.compressors, ...context.analysers, ...context.splitters];
+    const connectionCounts = monitored.map(node => node.connections.length);
     let state = engine.inspect();
     assert.ok(Math.abs(state.preamp - 10 ** (-2 / 20)) < .000001);
     assert.equal(state.bands.length, 10);
@@ -172,8 +179,7 @@ describe('audio equalizer engine', () => {
     assert.equal(state.limiter.threshold, 0);
     assert.equal(state.limiter.knee, 0);
     assert.equal(state.limiter.ratio, 1);
-    assert.deepEqual([context.sources[0], ...context.gains, ...context.filters,
-      ...context.compressors, context.analysers[0]].map(node => node.connections.length), connectionCounts);
+    assert.deepEqual(monitored.map(node => node.connections.length), connectionCounts);
     engine.setEnabled(true);
     assert.equal(engine.inspect().bands[0].gain, 7);
     engine.setBand(0, 3);
