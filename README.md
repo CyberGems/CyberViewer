@@ -267,7 +267,21 @@ Playback can still vary with codec profile, bitrate, sample rate, channel layout
 
 ## ⬇️ Installation
 
-### Install (Recommended)
+### WinGet (Windows Package Manager)
+
+Install with **WinGet**, the official Windows package manager:
+
+```powershell
+winget install --id CyberGems.CyberViewer --exact --source winget
+```
+
+The package runs the same per-user NSIS installer, so no administrator rights are needed. Keep it current with `winget upgrade --id CyberGems.CyberViewer --exact`, check the published version with `winget show --id CyberGems.CyberViewer --exact`, or remove it with `winget uninstall --id CyberGems.CyberViewer --exact`. For unattended installs, add `--silent --accept-package-agreements --accept-source-agreements`.
+
+WinGet publishes each version after moderator review, so the feed can lag behind the latest GitHub release; use [Releases](https://github.com/CyberGems/CyberViewer/releases/latest) when you need the newest build immediately.
+
+WinGet does not take over a copy that you installed by hand, so `winget upgrade` cannot update that copy. To move to WinGet, uninstall the manual copy first, then run the `winget install` command above. Your settings, favorites and session stay in your user profile and are kept.
+
+### Installer or Portable Build
 
 1. Download the latest installer or portable build from [Releases](https://github.com/CyberGems/CyberViewer/releases/latest)
 2. Run the `CyberViewer-Setup` installer or the portable executable
