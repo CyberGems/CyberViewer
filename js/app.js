@@ -9410,11 +9410,14 @@ function canTakeFocus(node) {
   return typeof node.checkVisibility === 'function' ? node.checkVisibility() : node.getClientRects().length > 0;
 }
 
+let configAppearancePeek = null;
+
 function openModal(id, { focus = null } = {}) {
   // Dialogs never interrupt playback: media keeps running while any panel is
   // open, and the load/unload paths pause only when files actually change.
   const el = $(id);
   if (!el) return;
+  if (id === 'modal-config' && configAppearancePeek) configAppearancePeek.stop();
   hideInterfaceMenus();
   el.classList.add('active');
   el.setAttribute('role', 'dialog');
@@ -9466,6 +9469,7 @@ function closeModal(id) {
     modalStack.splice(entryIndex, 1);
   }
   if (id === 'modal-config') {
+    if (configAppearancePeek) configAppearancePeek.stop();
     resetConfigSearchDom();
     window.CVConfigSelects.close();
     clearConfigAccentPreview();
@@ -11169,6 +11173,10 @@ function scheduleConfigAutosave({ immediate = false, toast = false } = {}) {
   }, 220);
 }
 
+configAppearancePeek = window.CVAppearancePeek
+  ? window.CVAppearancePeek.create({ overlaySelector: '#modal-config' })
+  : null;
+
 document.querySelectorAll('#modal-config .color-opt').forEach(opt => {
   opt.addEventListener('click', () => {
     document.querySelectorAll('#modal-config .color-opt').forEach(o => {
@@ -11177,6 +11185,7 @@ document.querySelectorAll('#modal-config .color-opt').forEach(opt => {
     });
     opt.classList.add('active');
     opt.setAttribute('aria-checked', 'true');
+    if (configAppearancePeek) configAppearancePeek.start(opt);
     setConfigAccentPreview(opt.dataset.color);
     syncThemePreviewAccents(opt.dataset.color);
     scheduleConfigAutosave({ immediate: true });
@@ -11192,6 +11201,7 @@ document.querySelectorAll('#cfg-theme-group .theme-card').forEach(card => {
     });
     card.classList.add('active');
     card.setAttribute('aria-checked', 'true');
+    if (configAppearancePeek) configAppearancePeek.start(card);
     applyAppearanceTheme(card.dataset.themeOpt, state.settings && state.settings.app && state.settings.app.accentColor);
     scheduleConfigAutosave({ immediate: true });
   });

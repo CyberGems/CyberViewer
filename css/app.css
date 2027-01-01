@@ -4899,6 +4899,14 @@
   .modal-overlay.active {
     display: flex;
   }
+  #modal-config.is-peeking {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #modal-config.is-peeking .config-modal-box {
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.75);
+  }
   #modal-cyber-confirm {
     z-index: var(--z-floating-raised);
   }
