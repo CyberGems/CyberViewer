@@ -65,7 +65,7 @@ describe('tray pin tip pure helpers', () => {
     assert.deepEqual(bounds, {
       x: 100 + 1920 - tip.TRAY_PIN_TIP_WIDTH - tip.TRAY_PIN_TIP_MARGIN + tip.TRAY_PIN_TIP_PAD_X,
       y: 50 + 1040 - 400 - tip.TRAY_PIN_TIP_MARGIN + tip.TRAY_PIN_TIP_PAD_BOTTOM,
-      width: 456,
+      width: tip.TRAY_PIN_TIP_WIDTH,
       height: 400
     });
     assert.equal(tip.TRAY_PIN_TIP_MARGIN, 0);
@@ -136,6 +136,36 @@ describe('standalone tray pin tip window architecture', () => {
     assert.match(tipJs, /warmAnimationIcon\(\);/);
     assert.match(tipCss, /\.tray-pin-anim-tile\.is-source\s*\{[^}]*background:\s*transparent;/);
     assert.doesNotMatch(tipCss, /\.tray-pin-anim-drag\s*\{[^}]*background:/);
+  });
+
+  it('keeps both action buttons on one row with suite icons and dismiss on the right', () => {
+    assert.equal(tip.TRAY_PIN_TIP_CARD_WIDTH, 380);
+    assert.match(tipCss, /\.card\s*\{[^}]*width:\s*380px;/);
+    assert.match(tipCss, /\.actions\s*\{[^}]*flex-wrap:\s*nowrap;/);
+    assert.match(tipCss, /\.btn\s*\{[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/);
+    assert.match(tipCss, /\.btn-icon\s*\{[^}]*width:\s*12px;[^}]*height:\s*12px;/);
+    const settingsIndex = tipHtml.indexOf('id="openSettings"');
+    const gotItIndex = tipHtml.indexOf('id="gotIt"');
+    assert.ok(settingsIndex > -1 && gotItIndex > settingsIndex);
+    const settingsMarkup = tipHtml.slice(settingsIndex, tipHtml.indexOf('id="openSettingsLabel"'));
+    assert.match(settingsMarkup, /class="btn btn-ghost"/);
+    assert.match(settingsMarkup, /class="btn-icon"/);
+    assert.match(settingsMarkup, /<circle cx="12" cy="12" r="3"/);
+    assert.doesNotMatch(settingsMarkup, /M18 13v6/);
+    const gotItMarkup = tipHtml.slice(gotItIndex, tipHtml.indexOf('id="gotItLabel"'));
+    assert.match(gotItMarkup, /class="btn btn-accent"/);
+    assert.match(gotItMarkup, /class="btn-icon"/);
+    assert.match(gotItMarkup, /M7 10v12/);
+    assert.match(tipJs, /const gotItLabel = document\.getElementById\('gotItLabel'\);/);
+    assert.match(tipJs, /gotItLabel\.textContent = t\('pinTipGotIt'\);/);
+    assert.match(tipJs, /openSettingsLabel\.textContent = t\('pinTipOpenSettings'\);/);
+  });
+
+  it('fades the slot highlight out fully before it collapses', () => {
+    const keyframes = tipCss.slice(tipCss.indexOf('@keyframes trayPinSlotGlow'));
+    assert.match(keyframes, /^@keyframes trayPinSlotGlow\s*\{\s*0%,\s*35%\s*\{[^}]*border-color:\s*transparent;[^}]*opacity:\s*0;/);
+    assert.match(keyframes, /93%\s*\{\s*width:\s*24px;[^}]*opacity:\s*0;/);
+    assert.match(keyframes, /97%,\s*100%\s*\{[^}]*width:\s*0;[^}]*border-color:\s*transparent;[^}]*opacity:\s*0;/);
   });
 
   it('wires lifecycle, sandboxed preload, IPC, and renderer delegation cleanly', () => {
