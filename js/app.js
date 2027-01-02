@@ -274,7 +274,9 @@ function ttShow(el) {
   ttRenderContent(el, text);
   ttCard.hidden = false;
   ttPositionCard();
-  requestAnimationFrame(() => ttCard.classList.add('is-visible'));
+  requestAnimationFrame(() => {
+    if (ttAnchor === el && ttCard) ttCard.classList.add('is-visible');
+  });
 }
 
 function ttHide() {
@@ -9431,6 +9433,7 @@ function openModal(id, { focus = null } = {}) {
   // open, and the load/unload paths pause only when files actually change.
   const el = $(id);
   if (!el) return;
+  ttHide();
   if (id === 'modal-config' && configAppearancePeek) configAppearancePeek.stop();
   if (id === 'modal-config') clearConfigWarm(el);
   hideInterfaceMenus();
@@ -9476,9 +9479,18 @@ function closeModal(id) {
     // title-bar gear so keyboard users never land on the document body.
     const fallback = id === 'modal-config' ? $('btn-config') : null;
     if (canTakeFocus(opener)) {
-      setTimeout(() => opener.focus({ preventScroll: true }), 0);
+      setTimeout(() => {
+        opener.focus({ preventScroll: true });
+        // Programmatic focus restoration fires the opener's focus tooltip even
+        // though the pointer never hovered it; hide it so it cannot stay pinned
+        // after the dialog closes.
+        ttHide();
+      }, 0);
     } else if (canTakeFocus(fallback)) {
-      setTimeout(() => fallback.focus({ preventScroll: true }), 0);
+      setTimeout(() => {
+        fallback.focus({ preventScroll: true });
+        ttHide();
+      }, 0);
     }
   } else if (entryIndex !== -1) {
     modalStack.splice(entryIndex, 1);

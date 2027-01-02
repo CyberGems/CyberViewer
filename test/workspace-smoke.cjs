@@ -764,6 +764,20 @@ app.whenReady().then(async () => {
       'the titlebar Properties button is gone and the Favorites toggle lives in the titlebar');
     console.log('PASS title bar: document title uses the native drag region; Properties remain accessible from the footer and the Favorites toggle replaces Properties in the titlebar');
 
+    await waitFor(() => evaluate('return !restorePointerPending && Date.now() >= ttRestoreSuppressUntil;'),
+      'restore pointer guard finished (Config tooltip)');
+    await evaluate("$('btn-config').focus(); $('btn-config').click();");
+    await waitFor(() => evaluate("return $('modal-config').classList.contains('active');"), 'Settings opens for the tooltip check');
+    assert.equal(await evaluate(`const tip = $('titlebar-tooltip');
+      return (!tip || (tip.hidden && !tip.classList.contains('is-visible'))) && ttAnchor === null;`), true,
+    'opening Settings hides any visible title-bar tooltip');
+    await evaluate("closeModal('modal-config');");
+    await delay(80);
+    assert.equal(await evaluate(`const tip = $('titlebar-tooltip');
+      return (!tip || (tip.hidden && !tip.classList.contains('is-visible'))) && ttAnchor === null && document.activeElement === $('btn-config');`), true,
+    'closing Settings restores Config focus without leaving its tooltip pinned');
+    console.log('PASS Settings open and close hide the title-bar tooltip even after focus restoration');
+
     const mediaProperties = await evaluate(`const previousImages = state.images;
       const previousCurrent = state.current;
       const previousCurrentIdx = state.currentIdx;

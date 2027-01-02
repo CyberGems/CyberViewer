@@ -878,14 +878,18 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled;"), false, 'Local audio exposes visualization settings');
     await evaluate("$('audio-visualizer-toggle').click();");
     const visualPanel = await evaluate(`const panel=$('audio-visualizer-panel'),rect=panel.getBoundingClientRect();
+      const trigger=select=>select.nextElementSibling;
+      const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,centerY:r.top+r.height/2};};
+      const profile=trigger($('audio-visualizer-panel-profile')),style=trigger($('audio-visualizer-panel-style'));
+      const setting=trigger(document.querySelector('#audio-visualizer-style-settings .audio-visualizer-style-settings:not([hidden]) select[data-setting-style]'));
+      const prev=$('audio-visualizer-prev'),next=$('audio-visualizer-next');
       return {hidden:panel.hidden,expanded:$('audio-visualizer-toggle').getAttribute('aria-expanded'),
         glass:getComputedStyle(panel).backdropFilter,styleOptions:$('audio-visualizer-panel-style').options.length,
         profileOptions:[...$('audio-visualizer-panel-profile').options].map(option=>option.value),
         profileCustomDisabled:$('audio-visualizer-panel-profile').options[3]?.disabled,
-        prevLabel:$('audio-visualizer-prev').getAttribute('aria-label'),
-        nextLabel:$('audio-visualizer-next').getAttribute('aria-label'),
+        prevLabel:prev.getAttribute('aria-label'),nextLabel:next.getAttribute('aria-label'),
         emptyHidden:$('audio-visualizer-empty').hidden,resetDisabled:$('audio-visualizer-reset').disabled,
-        resetAllDisabled:$('audio-visualizer-reset-all').disabled,
+        layout:{profile:box(profile),style:box(style),setting:box(setting),prev:box(prev),next:box(next)},
         bounds:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom},width:innerWidth,height:innerHeight};`);
     assert.equal(visualPanel.hidden, false);
     assert.equal(visualPanel.expanded, 'true');
@@ -897,7 +901,20 @@ app.whenReady().then(async () => {
     assert.equal(visualPanel.nextLabel, 'Visualización siguiente');
     assert.equal(visualPanel.emptyHidden, true);
     assert.equal(visualPanel.resetDisabled, false);
-    assert.equal(visualPanel.resetAllDisabled, true, 'Reset all starts disabled when every style is at its defaults');
+    const layout = visualPanel.layout;
+    for (const name of ['profile', 'style', 'setting']) {
+      assert.ok(Math.abs(layout[name].width - 200) < .6, name + ' selector fills its column: ' + JSON.stringify(layout[name]));
+    }
+    for (const name of ['profile', 'setting']) {
+      assert.ok(Math.abs(layout[name].left - layout.style.left) < .6 && Math.abs(layout[name].right - layout.style.right) < .6,
+        name + ' selector aligns with the style selector: ' + JSON.stringify(layout));
+    }
+    const gapLeft = layout.style.left - layout.prev.right;
+    const gapRight = layout.next.left - layout.style.right;
+    assert.ok(gapLeft >= 4 && gapLeft <= 8, 'left style chevron sits just outside the selector: ' + gapLeft);
+    assert.ok(Math.abs(gapLeft - gapRight) < .6, 'style chevrons are equidistant from the selector: ' + JSON.stringify({ gapLeft, gapRight }));
+    assert.ok(Math.abs(layout.prev.centerY - layout.style.centerY) < 1 && Math.abs(layout.next.centerY - layout.style.centerY) < 1,
+      'style chevrons align vertically with the selector: ' + JSON.stringify(layout));
     assert.ok(visualPanel.bounds.left>=0 && visualPanel.bounds.top>=0 && visualPanel.bounds.right<=visualPanel.width && visualPanel.bounds.bottom<=visualPanel.height,
       'Visualization panel stays inside the viewport: ' + JSON.stringify(visualPanel.bounds));
     await evaluate("$('audio-equalizer-toggle').click();");
@@ -977,6 +994,8 @@ app.whenReady().then(async () => {
     assert.deepEqual(await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
       return {value:field.value,state:state.settings.app.audioVisualizer.settings.spectrum.peaks};`), { value: 'show', state: 'show' },
       'Reset restores the active style defaults');
+    assert.equal(await evaluate("return state.settings.app.audioVisualizer.settings.spiral.style;"), 'quad',
+      'Reset leaves inactive style adjustments untouched');
     // In-panel arrows step styles without opening either dropdown.
     await evaluate("$('audio-visualizer-next').click();");
     const nextStep = await evaluate(`const field=document.querySelector('select[data-setting-style="spectrogram"]');
@@ -991,31 +1010,10 @@ app.whenReady().then(async () => {
     await evaluate("$('audio-visualizer-prev').click();");
     assert.equal(await evaluate("return $('audio-visualizer').value==='spectrum' && $('audio-visualizer-panel-style').value==='spectrum';"), true,
       'Previous arrow returns to the previous style');
-    // Reset all styles clears every per-style adjustment and keeps the active style.
-    await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
-      field.value='hide'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
-    const resetBefore = await evaluate(`return {profile:$('audio-visualizer-panel-profile').value,
-      spiral:document.querySelector('select[data-setting-style="spiral"]').value,
-      resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
-    assert.equal(resetBefore.profile, 'custom');
-    assert.equal(resetBefore.spiral, 'quad');
-    assert.equal(resetBefore.resetAllDisabled, false);
-    await evaluate("$('audio-visualizer-reset-all').click();");
-    const resetAfter = await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
-      return {style:$('audio-visualizer').value,peaks:field.value,statePeaks:state.settings.app.audioVisualizer.settings.spectrum.peaks,
-        spiral:document.querySelector('select[data-setting-style="spiral"]').value,
-        profile:$('audio-visualizer-panel-profile').value,
-        profileLabel:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
-        expectedProfile:window.CVI18n.t('audio_visual_profile_balanced'),
-        resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
-    assert.equal(resetAfter.style, 'spectrum', 'Reset all keeps the active style');
-    assert.equal(resetAfter.peaks, 'show');
-    assert.equal(resetAfter.statePeaks, 'show');
-    assert.equal(resetAfter.spiral, 'trio', 'Reset all clears adjustments of inactive styles');
-    assert.equal(resetAfter.profile, 'balanced');
-    assert.equal(resetAfter.profileLabel, resetAfter.expectedProfile);
-    assert.equal(resetAfter.resetAllDisabled, true);
     // Built-in profiles combine an active style with every style's settings.
+    assert.deepEqual(await evaluate(`return {profile:$('audio-visualizer-panel-profile').value,
+      spiral:document.querySelector('select[data-setting-style="spiral"]').value};`), { profile: 'custom', spiral: 'quad' },
+      'Edited inactive styles show the derived Custom profile');
     await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='sober';
       select.dispatchEvent(new Event('change',{bubbles:true}));`);
     const sober = await evaluate(`return {style:$('audio-visualizer').value,panelStyle:$('audio-visualizer-panel-style').value,
@@ -1023,15 +1021,13 @@ app.whenReady().then(async () => {
       label:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
       expected:window.CVI18n.t('audio_visual_profile_sober'),
       gain:document.querySelector('select[data-setting-style="waveform"]').value,
-      spiral:document.querySelector('select[data-setting-style="spiral"]').value,
-      resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
+      spiral:document.querySelector('select[data-setting-style="spiral"]').value};`);
     assert.equal(sober.style, 'waveform');
     assert.equal(sober.panelStyle, 'waveform');
     assert.equal(sober.profile, 'sober');
     assert.equal(sober.label, sober.expected);
     assert.equal(sober.gain, 'low');
     assert.equal(sober.spiral, 'calm');
-    assert.equal(sober.resetAllDisabled, false);
     await evaluate(`const field=document.querySelector('select[data-setting-style="waveform"]');
       field.value='high'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
     const custom = await evaluate(`return {profile:$('audio-visualizer-panel-profile').value,
@@ -1063,8 +1059,18 @@ app.whenReady().then(async () => {
       'Selecting the derived custom row does not change the active profile');
     await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='balanced';
       select.dispatchEvent(new Event('change',{bubbles:true}));`);
-    assert.equal(await evaluate("return $('audio-visualizer').value==='spectrum' && $('audio-visualizer-panel-profile').value==='balanced' && $('audio-visualizer-reset-all').disabled;"), true,
-      'Balanced restores the defaults and disables Reset all');
+    const balanced = await evaluate(`const field=document.querySelector('select[data-setting-style="spiral"]');
+      return {style:$('audio-visualizer').value,profile:$('audio-visualizer-panel-profile').value,
+        label:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+        expected:window.CVI18n.t('audio_visual_profile_balanced'),
+        spiral:field.value,peaks:document.querySelector('select[data-setting-style="spectrum"]').value,
+        stateSpiral:state.settings.app.audioVisualizer.settings.spiral.style};`);
+    assert.equal(balanced.style, 'spectrum');
+    assert.equal(balanced.profile, 'balanced');
+    assert.equal(balanced.label, balanced.expected);
+    assert.equal(balanced.spiral, 'trio', 'Balanced restores every style to its defaults');
+    assert.equal(balanced.stateSpiral, 'trio');
+    assert.equal(balanced.peaks, 'show');
     // Unavailable media disables the toggle and closes its panel.
     await evaluate("window.CVAudioVisuals.setAvailable(false);");
     assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled && $('audio-visualizer-panel').hidden;"), true,

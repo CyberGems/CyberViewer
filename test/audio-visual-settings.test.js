@@ -159,7 +159,6 @@ describe('visualization settings schema', () => {
     for (const profile of VisualSettings.profiles) required.add(profile.label);
     required.add('audio_visual_profile');
     required.add('audio_visual_profile_custom');
-    required.add('audio_visual_reset_all');
     required.add('audio_visual_prev');
     required.add('audio_visual_next');
     required.add('audio_visual_panel');

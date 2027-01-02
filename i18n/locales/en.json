@@ -856,7 +856,6 @@
     "audio_visual_profile_sober": "Calm",
     "audio_visual_profile_energetic": "Energetic",
     "audio_visual_profile_custom": "Custom",
-    "audio_visual_reset_all": "Reset all styles",
     "audio_visual_close": "Close visualization settings",
     "audio_visual_panel_hint": "Visualization settings",
     "audio_visual_none": "Choose a visualization to adjust it.",
