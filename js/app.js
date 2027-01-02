@@ -12934,6 +12934,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       { slug: 'cybermanager', key: 'about_suite_manager' },
       { slug: 'cybernotes', key: 'about_suite_notes' },
       { slug: 'cyberpaste', key: 'about_suite_paste' },
+      { slug: 'cyberpdf', key: 'about_suite_pdf' },
       { slug: 'cybersnap', key: 'about_suite_snap' },
       { slug: 'cybertray', key: 'about_suite_tray' },
       { slug: 'cyberwall', key: 'about_suite_wall' }
