@@ -537,8 +537,7 @@ html, body {
 
 @keyframes trayPinDrag {
   0%, 31%   { opacity: 0; transform: translate(0, 0) scale(0.9); filter: none; }
-  33%       { opacity: 1; transform: translate(0, -2px) scale(1.08); filter: none; }
-  37%       { opacity: 1; transform: translate(0, -2px) scale(1.08); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
+  33%       { opacity: 1; transform: translate(0, 0) scale(1.08); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
   56%       { opacity: 1; transform: translate(var(--cv-anim-drag-end-x, 27px), var(--cv-anim-drag-end-y, 66px)) scale(1.06); filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)); }
   61%, 100% { opacity: 0; transform: translate(var(--cv-anim-drag-end-x, 27px), var(--cv-anim-drag-end-y, 66px)) scale(0.92); filter: none; }
 }
