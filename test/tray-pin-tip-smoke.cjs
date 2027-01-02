@@ -113,7 +113,7 @@ if (!process.versions.electron) {
           const title = document.getElementById('title');
           const icon = document.querySelector('.title-icon');
           const shell = document.querySelector('.shell');
-          const btn = document.getElementById('openSettings');
+          const btn = document.querySelector('.btn-accent');
           const checkBox = document.querySelector('.check-box');
           const checkRow = document.getElementById('dontShowRow');
           const checkInput = document.getElementById('dontShowInput');
@@ -220,7 +220,7 @@ if (!process.versions.electron) {
           for (let attempt = 0; attempt < 30; attempt += 1) {
             await new Promise((resolve) => setTimeout(resolve, 40));
             tintInfo = await win.webContents.executeJavaScript(`(() => {
-              const btn = document.getElementById('openSettings');
+              const btn = document.querySelector('.btn-accent');
               const checkBox = document.querySelector('.check-box');
               return {
                 btnBg: getComputedStyle(btn).backgroundColor,

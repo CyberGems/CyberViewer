@@ -118,9 +118,14 @@ app.whenReady().then(async () => {
   // and every animation assertion would fail for the wrong reason.
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
   // CI runners disable system animations, which the app honors as reduced
-  // motion: the visualizer then stays off by design. The suite attaches the
-  // debugger later, so override the media query at the DOM level for the
-  // animation checks and restore it before the suite's own reduced-motion test.
+  // motion: the visualizer then stays off by design and CSS @media rules hide
+  // the equalizer spectra and layer buttons. Keep the debugger attached with
+  // the normal preference for the whole suite, and switch it to reduce only
+  // inside the explicit reduced-motion check.
+  win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
   await evaluate(`{
     const descriptor = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
     const noMotion = () => Object.defineProperty(MediaQueryList.prototype, 'matches', {
@@ -800,7 +805,6 @@ app.whenReady().then(async () => {
 
     await evaluate("$('audio-equalizer-rename-preset').click();");
     const previousClipboard = await clipboard.readText();
-    win.webContents.debugger.attach('1.3');
     try {
       await clipboard.writeText('Contexto');
       const inputPoint = await evaluate(`const r=$('audio-equalizer-preset-name').getBoundingClientRect();
@@ -832,7 +836,6 @@ app.whenReady().then(async () => {
       assert.equal(await evaluate("return $('audio-equalizer-preset-name').value;"),beforeDelete.slice(1));
     } finally {
       await clipboard.writeText(previousClipboard);
-      if (win.webContents.debugger.isAttached()) win.webContents.debugger.detach();
     }
     await evaluate("$('audio-equalizer-preset-cancel').click();");
     console.log('PASS custom EQ presets save, rename, duplicate validation, delete confirmation and styled text editing');
@@ -877,14 +880,24 @@ app.whenReady().then(async () => {
     const visualPanel = await evaluate(`const panel=$('audio-visualizer-panel'),rect=panel.getBoundingClientRect();
       return {hidden:panel.hidden,expanded:$('audio-visualizer-toggle').getAttribute('aria-expanded'),
         glass:getComputedStyle(panel).backdropFilter,styleOptions:$('audio-visualizer-panel-style').options.length,
+        profileOptions:[...$('audio-visualizer-panel-profile').options].map(option=>option.value),
+        profileCustomDisabled:$('audio-visualizer-panel-profile').options[3]?.disabled,
+        prevLabel:$('audio-visualizer-prev').getAttribute('aria-label'),
+        nextLabel:$('audio-visualizer-next').getAttribute('aria-label'),
         emptyHidden:$('audio-visualizer-empty').hidden,resetDisabled:$('audio-visualizer-reset').disabled,
+        resetAllDisabled:$('audio-visualizer-reset-all').disabled,
         bounds:{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom},width:innerWidth,height:innerHeight};`);
     assert.equal(visualPanel.hidden, false);
     assert.equal(visualPanel.expanded, 'true');
     assert.notEqual(visualPanel.glass, 'none');
     assert.equal(visualPanel.styleOptions, 15);
+    assert.deepEqual(visualPanel.profileOptions, ['balanced', 'sober', 'energetic', 'custom']);
+    assert.equal(visualPanel.profileCustomDisabled, true, 'Custom is a derived state, not a preset');
+    assert.equal(visualPanel.prevLabel, 'Visualización anterior');
+    assert.equal(visualPanel.nextLabel, 'Visualización siguiente');
     assert.equal(visualPanel.emptyHidden, true);
     assert.equal(visualPanel.resetDisabled, false);
+    assert.equal(visualPanel.resetAllDisabled, true, 'Reset all starts disabled when every style is at its defaults');
     assert.ok(visualPanel.bounds.left>=0 && visualPanel.bounds.top>=0 && visualPanel.bounds.right<=visualPanel.width && visualPanel.bounds.bottom<=visualPanel.height,
       'Visualization panel stays inside the viewport: ' + JSON.stringify(visualPanel.bounds));
     await evaluate("$('audio-equalizer-toggle').click();");
@@ -964,6 +977,94 @@ app.whenReady().then(async () => {
     assert.deepEqual(await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
       return {value:field.value,state:state.settings.app.audioVisualizer.settings.spectrum.peaks};`), { value: 'show', state: 'show' },
       'Reset restores the active style defaults');
+    // In-panel arrows step styles without opening either dropdown.
+    await evaluate("$('audio-visualizer-next').click();");
+    const nextStep = await evaluate(`const field=document.querySelector('select[data-setting-style="spectrogram"]');
+      return {main:$('audio-visualizer').value,panel:$('audio-visualizer-panel-style').value,
+        group:document.querySelector('#audio-visualizer-style-settings .audio-visualizer-style-settings:not([hidden])')?.dataset.style,
+        fieldLabel:field.closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+        expected:window.CVI18n.t('audio_visual_setting_spectrogram_speed')};`);
+    assert.equal(nextStep.main, 'spectrogram', 'Next arrow updates the main picker');
+    assert.equal(nextStep.panel, 'spectrogram', 'Next arrow updates the panel selector');
+    assert.equal(nextStep.group, 'spectrogram', 'Next arrow shows the matching settings group');
+    assert.ok(nextStep.fieldLabel.length > 0);
+    await evaluate("$('audio-visualizer-prev').click();");
+    assert.equal(await evaluate("return $('audio-visualizer').value==='spectrum' && $('audio-visualizer-panel-style').value==='spectrum';"), true,
+      'Previous arrow returns to the previous style');
+    // Reset all styles clears every per-style adjustment and keeps the active style.
+    await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
+      field.value='hide'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
+    const resetBefore = await evaluate(`return {profile:$('audio-visualizer-panel-profile').value,
+      spiral:document.querySelector('select[data-setting-style="spiral"]').value,
+      resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
+    assert.equal(resetBefore.profile, 'custom');
+    assert.equal(resetBefore.spiral, 'quad');
+    assert.equal(resetBefore.resetAllDisabled, false);
+    await evaluate("$('audio-visualizer-reset-all').click();");
+    const resetAfter = await evaluate(`const field=document.querySelector('select[data-setting-style="spectrum"]');
+      return {style:$('audio-visualizer').value,peaks:field.value,statePeaks:state.settings.app.audioVisualizer.settings.spectrum.peaks,
+        spiral:document.querySelector('select[data-setting-style="spiral"]').value,
+        profile:$('audio-visualizer-panel-profile').value,
+        profileLabel:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+        expectedProfile:window.CVI18n.t('audio_visual_profile_balanced'),
+        resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
+    assert.equal(resetAfter.style, 'spectrum', 'Reset all keeps the active style');
+    assert.equal(resetAfter.peaks, 'show');
+    assert.equal(resetAfter.statePeaks, 'show');
+    assert.equal(resetAfter.spiral, 'trio', 'Reset all clears adjustments of inactive styles');
+    assert.equal(resetAfter.profile, 'balanced');
+    assert.equal(resetAfter.profileLabel, resetAfter.expectedProfile);
+    assert.equal(resetAfter.resetAllDisabled, true);
+    // Built-in profiles combine an active style with every style's settings.
+    await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='sober';
+      select.dispatchEvent(new Event('change',{bubbles:true}));`);
+    const sober = await evaluate(`return {style:$('audio-visualizer').value,panelStyle:$('audio-visualizer-panel-style').value,
+      profile:$('audio-visualizer-panel-profile').value,
+      label:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+      expected:window.CVI18n.t('audio_visual_profile_sober'),
+      gain:document.querySelector('select[data-setting-style="waveform"]').value,
+      spiral:document.querySelector('select[data-setting-style="spiral"]').value,
+      resetAllDisabled:$('audio-visualizer-reset-all').disabled};`);
+    assert.equal(sober.style, 'waveform');
+    assert.equal(sober.panelStyle, 'waveform');
+    assert.equal(sober.profile, 'sober');
+    assert.equal(sober.label, sober.expected);
+    assert.equal(sober.gain, 'low');
+    assert.equal(sober.spiral, 'calm');
+    assert.equal(sober.resetAllDisabled, false);
+    await evaluate(`const field=document.querySelector('select[data-setting-style="waveform"]');
+      field.value='high'; field.dispatchEvent(new Event('change',{bubbles:true}));`);
+    const custom = await evaluate(`return {profile:$('audio-visualizer-panel-profile').value,
+      label:$('audio-visualizer-panel-profile').closest('.cfg-select-shell').querySelector('.cfg-select-value').textContent.trim(),
+      expected:window.CVI18n.t('audio_visual_profile_custom')};`);
+    assert.equal(custom.profile, 'custom', 'Editing a profile control leaves the preset');
+    assert.equal(custom.label, custom.expected);
+    await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='energetic';
+      select.dispatchEvent(new Event('change',{bubbles:true}));`);
+    const energetic = await evaluate(`return {style:$('audio-visualizer').value,profile:$('audio-visualizer-panel-profile').value,
+      spread:document.querySelector('select[data-setting-style="prism"]').value,
+      resolution:document.querySelector('select[data-setting-style="grid"]').value,
+      saved:state.settings.app.audioVisualizer.style};`);
+    assert.equal(energetic.style, 'prism');
+    assert.equal(energetic.profile, 'energetic');
+    assert.equal(energetic.spread, 'wide');
+    assert.equal(energetic.resolution, 'fine');
+    assert.equal(energetic.saved, 'prism');
+    await waitFor(() => {
+      try {
+        const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf8')).app.audioVisualizer;
+        return saved?.style === 'prism' && saved.settings.prism.spread === 'wide' && saved.settings.grid.resolution === 'fine';
+      } catch (_) { return false; }
+    }, 'energetic profile saved for restore');
+    const customSelection = await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='custom';
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      return {profile:select.value,style:$('audio-visualizer').value};`);
+    assert.deepEqual(customSelection, { profile: 'energetic', style: 'prism' },
+      'Selecting the derived custom row does not change the active profile');
+    await evaluate(`const select=$('audio-visualizer-panel-profile'); select.value='balanced';
+      select.dispatchEvent(new Event('change',{bubbles:true}));`);
+    assert.equal(await evaluate("return $('audio-visualizer').value==='spectrum' && $('audio-visualizer-panel-profile').value==='balanced' && $('audio-visualizer-reset-all').disabled;"), true,
+      'Balanced restores the defaults and disables Reset all');
     // Unavailable media disables the toggle and closes its panel.
     await evaluate("window.CVAudioVisuals.setAvailable(false);");
     assert.equal(await evaluate("return $('audio-visualizer-toggle').disabled && $('audio-visualizer-panel').hidden;"), true,
@@ -1055,8 +1156,11 @@ app.whenReady().then(async () => {
     assert.notEqual(await evaluate("return $('audio-track-waveform').toDataURL();"), waveBefore,
       'track waveform repaints its played portion');
     console.log('PASS full-track waveform is decoded from the file and drawn across the seek bar');
+    // Start from no-preference before restoring the JS getter so the switch to
+    // reduce always emits a change event, even on a runner whose OS already
+    // reports reduce motion.
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await evaluate('window.__restoreMqlMatches?.();');
-    win.webContents.debugger.attach('1.3');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await waitFor(() => evaluate('return matchMedia("(prefers-reduced-motion: reduce)").matches;'), 'reduced motion');
     await delay(100);
@@ -1064,7 +1168,6 @@ app.whenReady().then(async () => {
     assert.equal(reduced.hidden, true, 'Reduced motion hides the visualization');
     assert.equal(await evaluate("return $('audio-canvas').toDataURL();"), reduced.data, 'Reduced motion keeps the hidden visualization static');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    win.webContents.debugger.detach();
     await delay(100);
     // Dialogs must never interrupt playback (openModal used to pause the media).
     // The 12 s fixture runs out during the checks above, and a completed track
@@ -1087,7 +1190,6 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return !$('modal-config').classList.contains('active') && !window.CVVideo.element.paused;"), true, 'Playback continues after closing the config dialog');
     await evaluate("$('video-more').click();");
     await waitFor(() => evaluate("return !$('video-menu').hidden;"), 'visualization picker menu');
-    win.webContents.debugger.attach('1.3');
     const point = selector => evaluate(`const r=document.querySelector('${selector}').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};`);
     const move = async selector => {
       const pos = await point(selector);
@@ -1169,7 +1271,6 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return !!document.querySelector('.cfg-select-menu');"), false, 'Choosing an option closes the list');
     await evaluate("$('video-more').click();");
     assert.equal(await evaluate("return $('video-menu').hidden;"), true, 'The visualization menu closes after the picker check');
-    win.webContents.debugger.detach();
     console.log('PASS visualization arrows, edge-safe tooltips and dropdown scroll navigation');
     // Clicking the stage to dismiss the More menu must not toggle playback.
     const menuCheck = await evaluate(`

@@ -13,12 +13,17 @@ window.CVAudioVisuals = (() => {
   const panelToggle = document.getElementById('audio-visualizer-toggle');
   const panelClose = document.getElementById('audio-visualizer-close');
   const panelReset = document.getElementById('audio-visualizer-reset');
+  const panelResetAll = document.getElementById('audio-visualizer-reset-all');
+  const panelProfile = document.getElementById('audio-visualizer-panel-profile');
+  const panelPrev = document.getElementById('audio-visualizer-prev');
+  const panelNext = document.getElementById('audio-visualizer-next');
   const panelStyle = document.getElementById('audio-visualizer-panel-style');
   const panelSettings = document.getElementById('audio-visualizer-style-settings');
   const panelEmpty = document.getElementById('audio-visualizer-empty');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const math = window.CVAudioVisualMath;
   const settingsModel = window.CVAudioVisualSettings;
+  const defaultSettingsSignature = JSON.stringify(settingsModel.defaults().settings);
   // Every style the picker can reach, in menu order. 'off' stays last so the
   // cycle can step through the visual styles and land on it predictably. The
   // Set derives from the order so the picker, cycling and validation cannot
@@ -1321,6 +1326,12 @@ window.CVAudioVisuals = (() => {
       localizedLang = lang;
       if (panelStyle) panelStyle.setAttribute('aria-label', text('audio_visual_style'));
       if (panelClose) panelClose.setAttribute('aria-label', text('audio_visual_close'));
+      if (panelProfile) {
+        panelProfile.setAttribute('aria-label', text('audio_visual_profile'));
+        for (const option of panelProfile.options) {
+          if (option.dataset.i18n) option.textContent = text(option.dataset.i18n);
+        }
+      }
       for (const entry of panelSettingSelects) {
         entry.label.textContent = text(entry.control.label);
         entry.field.setAttribute('aria-label', text(entry.control.label));
@@ -1436,8 +1447,19 @@ window.CVAudioVisuals = (() => {
     }
   }
 
+  function settingsAreDefault() {
+    return JSON.stringify(visualSettings.settings) === defaultSettingsSignature;
+  }
+
+  function syncProfileSelector() {
+    if (!panelProfile) return;
+    panelProfile.value = settingsModel.profileFor(visualSettings);
+  }
+
   function updatePanel() {
     if (panelReset) panelReset.disabled = mode === 'off';
+    if (panelResetAll) panelResetAll.disabled = settingsAreDefault();
+    syncProfileSelector();
     if (panelEmpty) panelEmpty.hidden = mode !== 'off';
     if (panelSettings) {
       panelSettings.hidden = mode === 'off';
@@ -1511,9 +1533,37 @@ window.CVAudioVisuals = (() => {
     visualSignature = JSON.stringify(visualSettings);
     syncStyleConfig();
     syncSettingsControls();
+    updatePanel();
     window.CVConfigSelects?.sync();
     persistVisualSettings();
     repaint();
+  }
+
+  function resetAllStyleSettings() {
+    if (settingsAreDefault()) return;
+    visualSettings = settingsModel.normalize({
+      style: mode,
+      settings: settingsModel.defaults().settings
+    });
+    visualSignature = JSON.stringify(visualSettings);
+    syncStyleConfig();
+    syncSettingsControls();
+    updatePanel();
+    window.CVConfigSelects?.sync();
+    persistVisualSettings();
+    repaint();
+  }
+
+  function applyProfile(id) {
+    const profile = settingsModel.profiles.find(item => item.id === id);
+    if (!profile) {
+      syncProfileSelector();
+      return;
+    }
+    const styleChanged = profile.style !== mode;
+    applySettings({ style: profile.style, settings: profile.settings });
+    if (styleChanged) flashName(mode);
+    persistVisualSettings();
   }
 
   function setOpen(value, restoreFocus = false) {
@@ -1555,6 +1605,21 @@ window.CVAudioVisuals = (() => {
       for (const option of select.options) panelStyle.appendChild(option.cloneNode(true));
     }
     panelStyle.value = mode;
+    if (panelProfile && panelProfile.options.length === 0) {
+      for (const profile of settingsModel.profiles) {
+        const option = document.createElement('option');
+        option.value = profile.id;
+        option.dataset.i18n = profile.label;
+        option.textContent = text(profile.label);
+        panelProfile.appendChild(option);
+      }
+      const custom = document.createElement('option');
+      custom.value = 'custom';
+      custom.dataset.i18n = 'audio_visual_profile_custom';
+      custom.textContent = text('audio_visual_profile_custom');
+      custom.disabled = true;
+      panelProfile.appendChild(custom);
+    }
     if (panelSettings.children.length === 0) {
       for (const style of order) {
         const controls = settingsModel.controlsFor(style);
@@ -1590,6 +1655,7 @@ window.CVAudioVisuals = (() => {
       }
     }
     window.CVConfigSelects?.enhance(panelStyle);
+    if (panelProfile) window.CVConfigSelects?.enhance(panelProfile);
     for (const entry of panelSettingSelects) window.CVConfigSelects?.enhance(entry.field);
     syncStyleSelectors();
     syncSettingsControls();
@@ -1669,6 +1735,14 @@ window.CVAudioVisuals = (() => {
     panelToggle?.addEventListener('click', () => setOpen(!panelOpened, true));
     panelClose?.addEventListener('click', () => setOpen(false, true));
     panelReset?.addEventListener('click', resetStyleSettings);
+    panelResetAll?.addEventListener('click', resetAllStyleSettings);
+    panelProfile?.addEventListener('change', () => {
+      const id = panelProfile.value;
+      if (id === 'custom') { syncProfileSelector(); return; }
+      applyProfile(id);
+    });
+    panelPrev?.addEventListener('click', () => cycle(-1));
+    panelNext?.addEventListener('click', () => cycle(1));
     panelStyle?.addEventListener('change', () => setMode(panelStyle.value));
     panelSettings?.addEventListener('change', event => {
       const field = event.target.closest?.('select[data-setting-style]');
@@ -1680,6 +1754,8 @@ window.CVAudioVisuals = (() => {
       visualSettings.settings[style][key] = field.value;
       visualSignature = JSON.stringify(visualSettings);
       syncStyleConfig();
+      updatePanel();
+      window.CVConfigSelects?.sync();
       if (style === mode) repaint();
       persistVisualSettings();
     });

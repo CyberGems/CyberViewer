@@ -13,6 +13,7 @@ const {
   parseBackup,
   applyBackup
 } = require('../lib/settings-backup');
+const VisualSettings = require('../js/audio-visual-settings');
 
 const appJs = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
 
@@ -356,6 +357,21 @@ describe('pickSettings', () => {
         prism: { spread: 'normal' }
       }
     });
+  });
+
+  it('keeps every built-in visualization profile through backup sanitization', () => {
+    for (const profile of VisualSettings.profiles) {
+      const picked = pickSettings({
+        audioVisualizer: {
+          profile: 'ignored-derived-state',
+          style: profile.style,
+          settings: profile.settings
+        }
+      }).audioVisualizer;
+      assert.equal(picked.profile, undefined);
+      assert.equal(VisualSettings.profileFor(picked), profile.id);
+      assert.deepEqual(picked, { style: profile.style, settings: profile.settings });
+    }
   });
 
   it('rejects invalid enums and colors', () => {
