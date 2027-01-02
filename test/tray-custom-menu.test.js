@@ -68,8 +68,8 @@ describe('suite-standard tray popup wiring', () => {
   });
 
   it('ships the complete suite data with icons for every app', () => {
-    assert.equal(suite.count, 10);
-    assert.equal(Array.isArray(suite.apps) && suite.apps.length, 10);
+    assert.equal(suite.count, 11);
+    assert.equal(Array.isArray(suite.apps) && suite.apps.length, 11);
     for (const app of suite.apps) {
       assert.ok(app.slug && app.site, `app ${app.slug} missing site`);
       assert.ok(

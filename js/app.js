@@ -9412,12 +9412,44 @@ function canTakeFocus(node) {
 
 let configAppearancePeek = null;
 
+// Two-phase open: the pending animation frame that reveals the heavy tab
+// content after the shell has painted. Keeping the handle lets a fast
+// open-close-open cycle cancel the stale reveal instead of stacking them.
+//
+// Only the first open of the session goes through the boot phase. Later opens
+// must reveal synchronously: openConfig restores the per-tab scroll position
+// before openModal runs, and a hidden content area would swallow that write.
+let configBootFrame = 0;
+let configBootDone = false;
+function clearConfigBoot(modal) {
+  if (configBootFrame) {
+    cancelAnimationFrame(configBootFrame);
+    configBootFrame = 0;
+  }
+  modal.classList.remove('config-booting');
+}
+function beginConfigBoot(modal) {
+  clearConfigBoot(modal);
+  if (configBootDone) return;
+  configBootDone = true;
+  modal.classList.add('config-booting');
+  configBootFrame = requestAnimationFrame(() => {
+    // The second frame guarantees the shell frame was committed to the
+    // compositor before the content layout lands in a new one.
+    configBootFrame = requestAnimationFrame(() => {
+      configBootFrame = 0;
+      modal.classList.remove('config-booting');
+    });
+  });
+}
+
 function openModal(id, { focus = null } = {}) {
   // Dialogs never interrupt playback: media keeps running while any panel is
   // open, and the load/unload paths pause only when files actually change.
   const el = $(id);
   if (!el) return;
   if (id === 'modal-config' && configAppearancePeek) configAppearancePeek.stop();
+  if (id === 'modal-config') beginConfigBoot(el);
   hideInterfaceMenus();
   el.classList.add('active');
   el.setAttribute('role', 'dialog');
@@ -9470,6 +9502,7 @@ function closeModal(id) {
   }
   if (id === 'modal-config') {
     if (configAppearancePeek) configAppearancePeek.stop();
+    clearConfigBoot(el);
     resetConfigSearchDom();
     window.CVConfigSelects.close();
     clearConfigAccentPreview();
@@ -12901,6 +12934,7 @@ $('btn-go-end').addEventListener('click', (e) => {
       { slug: 'cybermanager', key: 'about_suite_manager' },
       { slug: 'cybernotes', key: 'about_suite_notes' },
       { slug: 'cyberpaste', key: 'about_suite_paste' },
+      { slug: 'cyberpdf', key: 'about_suite_pdf' },
       { slug: 'cybersnap', key: 'about_suite_snap' },
       { slug: 'cybertray', key: 'about_suite_tray' },
       { slug: 'cyberwall', key: 'about_suite_wall' }
