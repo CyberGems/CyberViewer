@@ -8477,6 +8477,13 @@ function dismissToasts() {
 }
 
 function showToast(txt, type = 'info', durationMs = 2500) {
+  // An empty message renders as an unlabeled colored pill, which reads as a
+  // broken banner. Never render it: log the stack so the caller that passed
+  // the empty text shows up in devtools instead.
+  if (!txt || !String(txt).trim()) {
+    console.warn('showToast called with an empty message', new Error().stack);
+    return;
+  }
   const isError = type === 'error' || type === 'danger';
   const activeError = document.querySelector('.cyber-toast[data-toast-type="error"]');
   // An error must not vanish because a later info/success toast arrived.
