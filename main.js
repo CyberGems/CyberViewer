@@ -1215,6 +1215,10 @@ const SUITE_SHORT_DESCS = {
     en: 'Clipboard Manager', es: 'Portapapeles', de: 'Zwischenablage',
     fr: 'Presse-papiers', it: 'Appunti', pt: 'Área de transferência'
   },
+  cyberpdf: {
+    en: 'PDF Reader', es: 'Lector de PDF', de: 'PDF-Reader',
+    fr: 'Lecteur PDF', it: 'Lettore PDF', pt: 'Leitor de PDF'
+  },
   cybersnap: {
     en: 'Screen Capture', es: 'Captura de pantalla', de: 'Bildschirmaufnahme',
     fr: 'Capture d’écran', it: 'Cattura schermo', pt: 'Captura de tela'
