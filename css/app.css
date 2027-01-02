@@ -7269,12 +7269,14 @@
     background: rgba(var(--cyber-shell-7-rgb), 0.18);
   }
 
-  /* Two-phase open (CyberLauncher pattern): the opening click paints the shell,
-     and the heavy tab content mounts on the next frame. display:none, not
-     visibility, so the first frame also skips the layout of the whole subtree;
-     the box has a fixed height, so revealing cannot shift the shell. */
-  #modal-config.config-booting .config-content {
-    display: none;
+  /* Idle pre-warm (see warmConfigPanel in app.js): one off-screen frame that
+     lays out and rasterizes the whole settings subtree so the first real open
+     has no cold-layout lag. Kept outside .active on purpose: warming must not
+     look like an open modal to the app's bookkeeping. */
+  #modal-config.config-warming {
+    display: flex;
+    opacity: 0.01;
+    pointer-events: none;
   }
 
   #modal-config .config-content::-webkit-scrollbar,
