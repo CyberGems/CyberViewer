@@ -13,7 +13,7 @@ const preloadJs = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 const SUITE_SLUGS = [
   'cyberclock', 'cyberlauncher', 'cybermanager', 'cybernotes',
-  'cyberpaste', 'cybersnap', 'cybertray', 'cyberwall'
+  'cyberpaste', 'cyberpdf', 'cybersnap', 'cybertray', 'cyberwall'
 ];
 
 describe('About modal redesign (CyberFeeds pattern)', () => {

@@ -267,7 +267,21 @@ La reproducción también puede variar según el perfil del códec, la tasa de b
 
 ## ⬇️ Instalación
 
-### Instalación (recomendada)
+### WinGet (Windows Package Manager)
+
+Instala con **WinGet** (Windows Package Manager), el gestor de paquetes oficial de Windows:
+
+```powershell
+winget install --id CyberGems.CyberViewer --exact --source winget
+```
+
+El paquete ejecuta el mismo instalador NSIS por usuario, así que no se requieren permisos de administrador. Actualízalo con `winget upgrade --id CyberGems.CyberViewer --exact`, comprueba la versión publicada con `winget show --id CyberGems.CyberViewer --exact` o desinstálalo con `winget uninstall --id CyberGems.CyberViewer --exact`. Para instalaciones desatendidas, añade `--silent --accept-package-agreements --accept-source-agreements`.
+
+WinGet publica cada versión tras una revisión de moderación, así que el catálogo puede ir por detrás del último lanzamiento de GitHub; usa [Releases](https://github.com/CyberGems/CyberViewer/releases/latest) si necesitas la compilación más reciente de inmediato.
+
+WinGet no adopta una copia que instalaste a mano, así que `winget upgrade` no puede actualizarla. Para pasar a WinGet, desinstala primero la copia manual y después ejecuta el comando `winget install` de arriba. Tus ajustes, favoritos y sesión quedan en tu perfil de usuario y se conservan.
+
+### Instalador o versión portable
 
 1. Descarga el instalador más reciente o la build portable desde [Releases](https://github.com/CyberGems/CyberViewer/releases/latest)
 2. Ejecuta el instalador `CyberViewer-Setup` o el ejecutable portable
