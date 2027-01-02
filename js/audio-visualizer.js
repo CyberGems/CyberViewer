@@ -13,7 +13,6 @@ window.CVAudioVisuals = (() => {
   const panelToggle = document.getElementById('audio-visualizer-toggle');
   const panelClose = document.getElementById('audio-visualizer-close');
   const panelReset = document.getElementById('audio-visualizer-reset');
-  const panelResetAll = document.getElementById('audio-visualizer-reset-all');
   const panelProfile = document.getElementById('audio-visualizer-panel-profile');
   const panelPrev = document.getElementById('audio-visualizer-prev');
   const panelNext = document.getElementById('audio-visualizer-next');
@@ -23,7 +22,6 @@ window.CVAudioVisuals = (() => {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const math = window.CVAudioVisualMath;
   const settingsModel = window.CVAudioVisualSettings;
-  const defaultSettingsSignature = JSON.stringify(settingsModel.defaults().settings);
   // Every style the picker can reach, in menu order. 'off' stays last so the
   // cycle can step through the visual styles and land on it predictably. The
   // Set derives from the order so the picker, cycling and validation cannot
@@ -1447,10 +1445,6 @@ window.CVAudioVisuals = (() => {
     }
   }
 
-  function settingsAreDefault() {
-    return JSON.stringify(visualSettings.settings) === defaultSettingsSignature;
-  }
-
   function syncProfileSelector() {
     if (!panelProfile) return;
     panelProfile.value = settingsModel.profileFor(visualSettings);
@@ -1458,7 +1452,6 @@ window.CVAudioVisuals = (() => {
 
   function updatePanel() {
     if (panelReset) panelReset.disabled = mode === 'off';
-    if (panelResetAll) panelResetAll.disabled = settingsAreDefault();
     syncProfileSelector();
     if (panelEmpty) panelEmpty.hidden = mode !== 'off';
     if (panelSettings) {
@@ -1530,21 +1523,6 @@ window.CVAudioVisuals = (() => {
     if (mode === 'off') return;
     const defaults = settingsModel.defaults().settings[mode];
     visualSettings.settings[mode] = { ...defaults };
-    visualSignature = JSON.stringify(visualSettings);
-    syncStyleConfig();
-    syncSettingsControls();
-    updatePanel();
-    window.CVConfigSelects?.sync();
-    persistVisualSettings();
-    repaint();
-  }
-
-  function resetAllStyleSettings() {
-    if (settingsAreDefault()) return;
-    visualSettings = settingsModel.normalize({
-      style: mode,
-      settings: settingsModel.defaults().settings
-    });
     visualSignature = JSON.stringify(visualSettings);
     syncStyleConfig();
     syncSettingsControls();
@@ -1735,7 +1713,6 @@ window.CVAudioVisuals = (() => {
     panelToggle?.addEventListener('click', () => setOpen(!panelOpened, true));
     panelClose?.addEventListener('click', () => setOpen(false, true));
     panelReset?.addEventListener('click', resetStyleSettings);
-    panelResetAll?.addEventListener('click', resetAllStyleSettings);
     panelProfile?.addEventListener('change', () => {
       const id = panelProfile.value;
       if (id === 'custom') { syncProfileSelector(); return; }

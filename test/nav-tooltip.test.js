@@ -31,6 +31,15 @@ describe('nav arrow badge tooltips', () => {
     }
   });
 
+  it('hides portaled tooltips when a modal opens and after focus is restored on close', () => {
+    const open = appJs.match(/function openModal\(id, \{ focus = null \} = \{\}\) \{[\s\S]*?\n\}/)[0];
+    assert.match(open, /if \(!el\) return;\s*ttHide\(\);/);
+    const close = appJs.match(/function closeModal\(id\) \{[\s\S]*?\n\}/)[0];
+    assert.match(close, /setTimeout\(\(\) => \{\s*opener\.focus\(\{ preventScroll: true \}\);[\s\S]*?ttHide\(\);\s*\}, 0\);/);
+    assert.match(close, /setTimeout\(\(\) => \{\s*fallback\.focus\(\{ preventScroll: true \}\);\s*ttHide\(\);\s*\}, 0\);/);
+    assert.match(appJs, /requestAnimationFrame\(\(\) => \{\s*if \(ttAnchor === el && ttCard\) ttCard\.classList\.add\('is-visible'\);\s*\}\);/);
+  });
+
   it('renders one kbd chip per key and keeps combos unsplit', () => {
     assert.match(appJs, /function ttRenderKbd\(kbdText\)/);
     // Tokens split on whitespace or slashes; "Ctrl+Shift+O" has no spaces, so
