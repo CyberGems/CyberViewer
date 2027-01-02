@@ -118,9 +118,14 @@ app.whenReady().then(async () => {
   // and every animation assertion would fail for the wrong reason.
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
   // CI runners disable system animations, which the app honors as reduced
-  // motion: the visualizer then stays off by design. The suite attaches the
-  // debugger later, so override the media query at the DOM level for the
-  // animation checks and restore it before the suite's own reduced-motion test.
+  // motion: the visualizer then stays off by design and CSS @media rules hide
+  // the equalizer spectra and layer buttons. Keep the debugger attached while
+  // the equalizer spectra are checked so both JS matchMedia and CSS media
+  // queries see the normal preference, then detach before media capture.
+  win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
   await evaluate(`{
     const descriptor = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
     const noMotion = () => Object.defineProperty(MediaQueryList.prototype, 'matches', {
@@ -723,6 +728,7 @@ app.whenReady().then(async () => {
     }, 'pre-EQ layer restores');
     await evaluate('window.CVVideo.element.pause();');
     await waitFor(() => evaluate("return [...document.querySelectorAll('#audio-equalizer-spectrum rect, #audio-equalizer-spectrum-pre rect')].every(r=>Number(r.getAttribute('height'))===0);"), 'equalizer spectra clear on pause');
+    win.webContents.debugger.detach();
     await evaluate('await window.CVVideo.toggle();');
     await waitFor(() => evaluate('return !window.CVVideo.element.paused && window.CVVideo.element.currentTime>.1;'), 'equalizer playback resumes');
     assert.equal(await evaluate('return window.__sourceCount;'), 1, 'Audio and visuals still share one media source');
@@ -1169,6 +1175,8 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return !!document.querySelector('.cfg-select-menu');"), false, 'Choosing an option closes the list');
     await evaluate("$('video-more').click();");
     assert.equal(await evaluate("return $('video-menu').hidden;"), true, 'The visualization menu closes after the picker check');
+    // Pointer emulation is done; detach before the video/thumbnail section so
+    // the renderer behaves exactly like a normal session for media capture.
     win.webContents.debugger.detach();
     console.log('PASS visualization arrows, edge-safe tooltips and dropdown scroll navigation');
     // Clicking the stage to dismiss the More menu must not toggle playback.
