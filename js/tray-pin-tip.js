@@ -17,10 +17,95 @@ const gotItLabel = document.getElementById('gotItLabel');
 const openSettingsLabel = document.getElementById('openSettingsLabel');
 const closeBtn = document.getElementById('close');
 const cardEl = document.querySelector('.card');
+const stageEl = document.querySelector('.tray-pin-anim-stage');
 
 let isAutomatic = true;
 let busy = false;
 let resizeRaf = null;
+
+/** Arrow tip inside the cursor SVG viewBox (18x22) and the hold offset: how
+    far the tip sits above-left of the icon centre while the pointer carries it. */
+const CURSOR_TIP = { x: 2.2, y: 1.8, viewW: 18, viewH: 22 };
+const CURSOR_HOLD = { x: -6, y: -5 };
+
+/** Read the real boxes (with the choreography parked at its first frame) and
+    feed the drop and pointer targets to the keyframes through CSS variables,
+    so the dragged icon lands on the open slot centre and each click lands on
+    its target even when the font or the taskbar layout moves the items. */
+function measureChoreography() {
+  if (!stageEl) return;
+  const slotTarget = stageEl.querySelector('.tray-pin-anim-slot-target');
+  const chevron = stageEl.querySelector('.tray-pin-anim-chevron');
+  const drag = stageEl.querySelector('.tray-pin-anim-drag');
+  const cursor = stageEl.querySelector('.tray-pin-anim-cursor');
+  if (!slotTarget || !chevron || !drag || !cursor) return;
+
+  const tracks = typeof stageEl.getAnimations === 'function'
+    ? stageEl.getAnimations({ subtree: true })
+    : [];
+  const parked = tracks
+    .filter((track) => typeof track.currentTime === 'number')
+    .map((track) => ({ track, at: track.currentTime }));
+  for (const item of parked) {
+    try {
+      // Only move the clock. pause()/play() overrides the CSS
+      // animation-play-state, so the choreography stays frozen after is-ready.
+      item.track.currentTime = 0;
+    } catch (error) { /* keep the unfinished frame */ }
+  }
+
+  try {
+    const stageBox = stageEl.getBoundingClientRect();
+    const originX = stageBox.left + stageEl.clientLeft;
+    const originY = stageBox.top + stageEl.clientTop;
+    const slotBox = slotTarget.getBoundingClientRect();
+    const chevronBox = chevron.getBoundingClientRect();
+    // At width 0 the slot keeps its right edge where the open slot ends,
+    // and the chevron is back beside it (the closed position).
+    const slotCenter = {
+      x: slotBox.right - originX - 12,
+      y: slotBox.top - originY + slotBox.height / 2
+    };
+    const chevronCenter = {
+      x: chevronBox.left - originX + chevronBox.width / 2,
+      y: chevronBox.top - originY + chevronBox.height / 2
+    };
+    const dragCenter = {
+      x: drag.offsetLeft + drag.offsetWidth / 2,
+      y: drag.offsetTop + drag.offsetHeight / 2
+    };
+    const cursorBox = {
+      x: cursor.offsetLeft,
+      y: cursor.offsetTop,
+      w: cursor.offsetWidth,
+      h: cursor.offsetHeight
+    };
+    const glyph = Math.min(cursorBox.w / CURSOR_TIP.viewW, cursorBox.h / CURSOR_TIP.viewH);
+    const tip = {
+      x: cursorBox.x + (cursorBox.w - CURSOR_TIP.viewW * glyph) / 2 + CURSOR_TIP.x * glyph,
+      y: cursorBox.y + (cursorBox.h - CURSOR_TIP.viewH * glyph) / 2 + CURSOR_TIP.y * glyph
+    };
+    const round = (value) => Math.round(value * 100) / 100;
+    const set = (name, point) => {
+      stageEl.style.setProperty('--cv-anim-' + name + '-x', round(point.x) + 'px');
+      stageEl.style.setProperty('--cv-anim-' + name + '-y', round(point.y) + 'px');
+    };
+    const aim = (target) => ({
+      x: target.x + CURSOR_HOLD.x - tip.x,
+      y: target.y + CURSOR_HOLD.y - tip.y
+    });
+    set('drag-end', { x: slotCenter.x - dragCenter.x, y: slotCenter.y - dragCenter.y });
+    set('cursor-chev', { x: chevronCenter.x - tip.x, y: chevronCenter.y - tip.y });
+    set('cursor-pick', aim(dragCenter));
+    set('cursor-drop', aim(slotCenter));
+  } finally {
+    for (const item of parked) {
+      try {
+        item.track.currentTime = item.at;
+      } catch (error) { /* restore the best state we can */ }
+    }
+  }
+}
 
 function getApi() {
   return window.trayPinTip || null;
@@ -161,13 +246,13 @@ document.addEventListener('contextmenu', (event) => event.preventDefault());
 // The keyframes start when the stage mounts. Hold the stage until the app icon
 // is decoded so the first run never animates an empty slot while it loads.
 function warmAnimationIcon() {
-  const stage = document.querySelector('.tray-pin-anim-stage');
-  if (!stage) return;
+  if (!stageEl) return;
   let settled = false;
   const markReady = () => {
     if (settled) return;
     settled = true;
-    stage.classList.add('is-ready');
+    measureChoreography();
+    stageEl.classList.add('is-ready');
   };
   const image = new Image();
   image.onload = markReady;
@@ -183,6 +268,13 @@ warmAnimationIcon();
 if (typeof ResizeObserver === 'function' && cardEl) {
   const observer = new ResizeObserver(() => measureAndResize());
   observer.observe(cardEl);
+}
+if (stageEl && typeof ResizeObserver === 'function') {
+  const stageObserver = new ResizeObserver(() => measureChoreography());
+  stageObserver.observe(stageEl);
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => measureChoreography()).catch(() => {});
 }
 
 const api = getApi();
