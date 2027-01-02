@@ -222,7 +222,12 @@ describe('visualization settings panel', () => {
     assert.match(html, /<button type="button" id="audio-visualizer-toggle" aria-controls="audio-visualizer-panel" aria-expanded="false" data-i18n-tooltip="audio_visual_panel_hint" disabled>/);
     assert.match(html, /<section id="audio-visualizer-panel" class="menu-panel audio-visualizer-panel" role="dialog" aria-modal="false" aria-labelledby="audio-visualizer-title" hidden>/);
     assert.match(html, /id="audio-visualizer-panel-style" class="cfg-select" aria-label="Estilo" data-i18n-aria="audio_visual_style"/);
+    assert.match(html, /id="audio-visualizer-panel-profile" class="cfg-select" aria-label="Perfil" data-i18n-aria="audio_visual_profile"/);
+    assert.match(html, /id="audio-visualizer-prev"[^>]*data-i18n-aria="audio_visual_prev"/);
+    assert.match(html, /id="audio-visualizer-next"[^>]*data-i18n-aria="audio_visual_next"/);
     assert.match(html, /id="audio-visualizer-reset"/);
+    assert.match(html, /id="audio-visualizer-reset-all"/);
+    assert.match(html, /data-i18n="audio_visual_reset_all"/);
     assert.match(html, /id="audio-visualizer-style-settings"/);
     assert.match(html, /id="audio-visualizer-empty"[^>]*data-i18n="audio_visual_none"/);
     assert.ok(html.indexOf('js/audio-visual-math.js') < html.indexOf('js/audio-visual-settings.js'));
@@ -233,6 +238,8 @@ describe('visualization settings panel', () => {
     assert.match(styles, /#audio-visualizer-toggle\[aria-expanded="true"\]/);
     assert.match(styles, /#audio-equalizer-panel,\s*#audio-visualizer-panel \{ width: calc\(100% - 16px\)/);
     assert.match(styles, /#audio-equalizer-panel:not\(\[hidden\]\),\s*#audio-visualizer-panel:not\(\[hidden\]\) \{ animation: none; \}/);
+    assert.match(styles, /\.audio-visualizer-style-nav \{/);
+    assert.match(styles, /\.audio-visualizer-panel-footer \{/);
   });
 
   it('builds per-style controls from the shared schema and persists them', () => {
@@ -253,6 +260,26 @@ describe('visualization settings panel', () => {
     assert.match(visualizer, /panelStyle\?\.addEventListener\('change', \(\) => setMode\(panelStyle\.value\)\)/);
     assert.match(visualizer, /event\.key !== 'Escape' \|\| !panelOpened/);
     assert.match(visualizer, /return \{ initialize, attach, prepare, refresh, localize, cycle, applySettings, setOpen, setAvailable,/);
+  });
+
+  it('offers built-in profiles, reset-all and in-panel style navigation', () => {
+    assert.match(visualizer, /const panelProfile = document\.getElementById\('audio-visualizer-panel-profile'\);/);
+    assert.match(visualizer, /const panelResetAll = document\.getElementById\('audio-visualizer-reset-all'\);/);
+    assert.match(visualizer, /const panelPrev = document\.getElementById\('audio-visualizer-prev'\);/);
+    assert.match(visualizer, /const panelNext = document\.getElementById\('audio-visualizer-next'\);/);
+    assert.match(visualizer, /for \(const profile of settingsModel\.profiles\) \{\s*const option = document\.createElement\('option'\);\s*option\.value = profile\.id;/);
+    assert.match(visualizer, /custom\.disabled = true;/);
+    assert.match(visualizer, /window\.CVConfigSelects\?\.enhance\(panelProfile\)/);
+    assert.match(visualizer, /function syncProfileSelector\(\) \{[\s\S]*?panelProfile\.value = settingsModel\.profileFor\(visualSettings\);/);
+    assert.match(visualizer, /panelResetAll\.disabled = settingsAreDefault\(\);/);
+    assert.match(visualizer, /function resetAllStyleSettings\(\) \{[\s\S]*?settingsModel\.defaults\(\)\.settings[\s\S]*?persistVisualSettings\(\);/);
+    assert.match(visualizer, /function applyProfile\(id\) \{[\s\S]*?const profile = settingsModel\.profiles\.find\(item => item\.id === id\);[\s\S]*?applySettings\(\{ style: profile\.style, settings: profile\.settings \}\);/);
+    assert.match(visualizer, /panelProfile\?\.addEventListener\('change', \(\) => \{/);
+    assert.match(visualizer, /panelPrev\?\.addEventListener\('click', \(\) => cycle\(-1\)\);/);
+    assert.match(visualizer, /panelNext\?\.addEventListener\('click', \(\) => cycle\(1\)\);/);
+    assert.match(visualizer, /panelResetAll\?\.addEventListener\('click', resetAllStyleSettings\)/);
+    assert.match(visualizer, /option\.dataset\.i18n = profile\.label;/);
+    assert.match(visualizer, /for \(const option of panelProfile\.options\) \{\s*if \(option\.dataset\.i18n\) option\.textContent = text\(option\.dataset\.i18n\);/);
   });
 
   it('routes every style through its own setting', () => {

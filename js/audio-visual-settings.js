@@ -108,7 +108,92 @@
     return selects[style] || [];
   }
 
-  const api = { styles, defaults, normalize, controlsFor };
+  function applyProfileOverrides(overrides) {
+    const settings = defaults().settings;
+    for (const style of Object.keys(overrides)) {
+      for (const [key, value] of Object.entries(overrides[style])) {
+        if (settings[style] && Object.prototype.hasOwnProperty.call(settings[style], key)) {
+          settings[style][key] = value;
+        }
+      }
+    }
+    return settings;
+  }
+
+  // Ready-made combinations of an active style and every style's settings.
+  // Balanced mirrors the defaults, Calm keeps motion and density low, and
+  // Energetic pushes speed, contrast and layering up.
+  const profiles = [
+    {
+      id: 'balanced',
+      label: 'audio_visual_profile_balanced',
+      style: 'spectrum',
+      settings: applyProfileOverrides({})
+    },
+    {
+      id: 'sober',
+      label: 'audio_visual_profile_sober',
+      style: 'waveform',
+      settings: applyProfileOverrides({
+        spectrum: { peaks: 'hide' },
+        spectrogram: { speed: 'slow' },
+        waveform: { gain: 'low' },
+        envelope: { height: 'compact' },
+        meter: { hold: 'short' },
+        radial: { orbits: 'hide' },
+        particles: { links: 'hide' },
+        aurora: { layers: '1' },
+        tunnel: { speed: 'slow' },
+        terrain: { rows: '3' },
+        helix: { amplitude: 'low' },
+        spiral: { style: 'calm' },
+        grid: { resolution: 'coarse' },
+        prism: { spread: 'narrow' }
+      })
+    },
+    {
+      id: 'energetic',
+      label: 'audio_visual_profile_energetic',
+      style: 'prism',
+      settings: applyProfileOverrides({
+        spectrum: { peaks: 'show' },
+        spectrogram: { speed: 'fast' },
+        waveform: { gain: 'high' },
+        envelope: { height: 'tall' },
+        meter: { hold: 'long' },
+        radial: { orbits: 'show' },
+        particles: { links: 'show' },
+        aurora: { layers: '3' },
+        tunnel: { speed: 'fast' },
+        terrain: { rows: '7' },
+        helix: { amplitude: 'high' },
+        spiral: { style: 'quad' },
+        grid: { resolution: 'fine' },
+        prism: { spread: 'wide' }
+      })
+    }
+  ];
+
+  function profileFor(value) {
+    const normalized = normalize(value);
+    for (const profile of profiles) {
+      if (profile.style !== normalized.style) continue;
+      let matches = true;
+      for (const style of Object.keys(selects)) {
+        for (const control of selects[style]) {
+          if (profile.settings[style][control.key] !== normalized.settings[style][control.key]) {
+            matches = false;
+            break;
+          }
+        }
+        if (!matches) break;
+      }
+      if (matches) return profile.id;
+    }
+    return 'custom';
+  }
+
+  const api = { styles, defaults, normalize, controlsFor, profiles, profileFor };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CVAudioVisualSettings = api;
 })(typeof window !== 'undefined' ? window : globalThis);
