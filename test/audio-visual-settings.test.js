@@ -116,6 +116,38 @@ describe('visualization settings schema', () => {
     assert.equal(bad.settings.spiral.style, 'trio');
   });
 
+  it('defines complete built-in profiles and derives the active profile', () => {
+    assert.deepEqual(VisualSettings.profiles.map(profile => profile.id), ['balanced', 'sober', 'energetic']);
+    const byId = Object.fromEntries(VisualSettings.profiles.map(profile => [profile.id, profile]));
+    assert.equal(byId.balanced.style, 'spectrum');
+    assert.equal(byId.sober.style, 'waveform');
+    assert.equal(byId.energetic.style, 'prism');
+    assert.equal(byId.sober.settings.waveform.gain, 'low');
+    assert.equal(byId.sober.settings.spiral.style, 'calm');
+    assert.equal(byId.energetic.settings.waveform.gain, 'high');
+    assert.equal(byId.energetic.settings.spiral.style, 'quad');
+    assert.equal(byId.energetic.settings.grid.resolution, 'fine');
+    assert.deepEqual(byId.balanced.settings, VisualSettings.defaults().settings);
+    for (const profile of VisualSettings.profiles) {
+      assert.ok(profile.label);
+      assert.ok(VisualSettings.styles.includes(profile.style));
+      assert.notEqual(profile.style, 'off');
+      assert.deepEqual(Object.keys(profile.settings), Object.keys(VisualSettings.defaults().settings));
+      for (const style of Object.keys(profile.settings)) {
+        assert.deepEqual(Object.keys(profile.settings[style]),
+          VisualSettings.controlsFor(style).map(control => control.key));
+      }
+      const normalized = VisualSettings.normalize({ style: profile.style, settings: profile.settings });
+      assert.deepEqual(normalized, { style: profile.style, settings: profile.settings });
+      assert.equal(VisualSettings.profileFor(normalized), profile.id);
+    }
+    assert.equal(VisualSettings.profileFor(VisualSettings.defaults()), 'balanced');
+    const edited = VisualSettings.defaults();
+    edited.settings.spectrum.peaks = 'hide';
+    assert.equal(VisualSettings.profileFor(edited), 'custom');
+    assert.equal(VisualSettings.profileFor({ style: 'waveform', settings: {} }), 'custom');
+  });
+
   it('has real translations for every control label and option in six locales', () => {
     const required = new Set();
     for (const style of VisualSettings.styles) {
@@ -124,6 +156,12 @@ describe('visualization settings schema', () => {
         for (const value of control.values) required.add(control.labels[value]);
       }
     }
+    for (const profile of VisualSettings.profiles) required.add(profile.label);
+    required.add('audio_visual_profile');
+    required.add('audio_visual_profile_custom');
+    required.add('audio_visual_reset_all');
+    required.add('audio_visual_prev');
+    required.add('audio_visual_next');
     required.add('audio_visual_panel');
     required.add('audio_visual_panel_hint');
     required.add('audio_visual_panel_scope');
