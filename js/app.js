@@ -8477,6 +8477,13 @@ function dismissToasts() {
 }
 
 function showToast(txt, type = 'info', durationMs = 2500) {
+  // An empty message renders as an unlabeled colored pill, which reads as a
+  // broken banner. Never render it: log the stack so the caller that passed
+  // the empty text shows up in devtools instead.
+  if (!txt || !String(txt).trim()) {
+    console.warn('showToast called with an empty message', new Error().stack);
+    return;
+  }
   const isError = type === 'error' || type === 'danger';
   const activeError = document.querySelector('.cyber-toast[data-toast-type="error"]');
   // An error must not vanish because a later info/success toast arrived.
@@ -9412,35 +9419,11 @@ function canTakeFocus(node) {
 
 let configAppearancePeek = null;
 
-// Two-phase open: the pending animation frame that reveals the heavy tab
-// content after the shell has painted. Keeping the handle lets a fast
-// open-close-open cycle cancel the stale reveal instead of stacking them.
-//
-// Only the first open of the session goes through the boot phase. Later opens
-// must reveal synchronously: openConfig restores the per-tab scroll position
-// before openModal runs, and a hidden content area would swallow that write.
-let configBootFrame = 0;
-let configBootDone = false;
-function clearConfigBoot(modal) {
-  if (configBootFrame) {
-    cancelAnimationFrame(configBootFrame);
-    configBootFrame = 0;
-  }
-  modal.classList.remove('config-booting');
-}
-function beginConfigBoot(modal) {
-  clearConfigBoot(modal);
-  if (configBootDone) return;
-  configBootDone = true;
-  modal.classList.add('config-booting');
-  configBootFrame = requestAnimationFrame(() => {
-    // The second frame guarantees the shell frame was committed to the
-    // compositor before the content layout lands in a new one.
-    configBootFrame = requestAnimationFrame(() => {
-      configBootFrame = 0;
-      modal.classList.remove('config-booting');
-    });
-  });
+// Cancel an in-flight idle warm-up pass of the settings panel, so an open
+// that lands mid-warm never stays invisible or unfocusable.
+function clearConfigWarm(modal) {
+  modal.classList.remove('config-warming');
+  if (modal.inert) modal.inert = false;
 }
 
 function openModal(id, { focus = null } = {}) {
@@ -9449,7 +9432,7 @@ function openModal(id, { focus = null } = {}) {
   const el = $(id);
   if (!el) return;
   if (id === 'modal-config' && configAppearancePeek) configAppearancePeek.stop();
-  if (id === 'modal-config') beginConfigBoot(el);
+  if (id === 'modal-config') clearConfigWarm(el);
   hideInterfaceMenus();
   el.classList.add('active');
   el.setAttribute('role', 'dialog');
@@ -9502,7 +9485,7 @@ function closeModal(id) {
   }
   if (id === 'modal-config') {
     if (configAppearancePeek) configAppearancePeek.stop();
-    clearConfigBoot(el);
+    clearConfigWarm(el);
     resetConfigSearchDom();
     window.CVConfigSelects.close();
     clearConfigAccentPreview();
@@ -14902,6 +14885,24 @@ window.CVWorkspace.initialize();
 syncEmptyState();
 updateCounter();
 resetHudTimer();
+
+// Warm the settings panel once the app goes idle. The first real open used to
+// pay the cold style, layout, font and compositor work of the whole config
+// subtree at click time, which showed as a one-off lag. One invisible frame
+// here pays that cost at startup instead, so the first open behaves like the
+// warm ones. Display comes from the .config-warming class, never .active, so
+// open/close bookkeeping (focus stack, body flag) never sees this frame.
+function warmConfigPanel() {
+  const el = $('modal-config');
+  if (!el || el.classList.contains('active') || el.classList.contains('config-warming')) return;
+  el.classList.add('config-warming');
+  el.inert = true;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => clearConfigWarm(el));
+  });
+}
+if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warmConfigPanel, { timeout: 12000 });
+else setTimeout(warmConfigPanel, 4000);
 
 // Tell main process the first paint is ready (avoids white flash on win.show)
 if (isElectron && window.electronAPI && typeof window.electronAPI.uiReady === 'function') {
