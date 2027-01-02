@@ -118,9 +118,14 @@ app.whenReady().then(async () => {
   // and every animation assertion would fail for the wrong reason.
   const evaluate = body => win.webContents.executeJavaScript('(async()=>{' + body + '})()', true);
   // CI runners disable system animations, which the app honors as reduced
-  // motion: the visualizer then stays off by design. The suite attaches the
-  // debugger later, so override the media query at the DOM level for the
-  // animation checks and restore it before the suite's own reduced-motion test.
+  // motion: the visualizer then stays off by design and CSS @media rules hide
+  // the equalizer spectra and layer buttons. Keep the debugger attached with
+  // the normal preference for the whole suite, and switch it to reduce only
+  // inside the explicit reduced-motion check.
+  win.webContents.debugger.attach('1.3');
+  await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
   await evaluate(`{
     const descriptor = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
     const noMotion = () => Object.defineProperty(MediaQueryList.prototype, 'matches', {
@@ -800,7 +805,6 @@ app.whenReady().then(async () => {
 
     await evaluate("$('audio-equalizer-rename-preset').click();");
     const previousClipboard = await clipboard.readText();
-    win.webContents.debugger.attach('1.3');
     try {
       await clipboard.writeText('Contexto');
       const inputPoint = await evaluate(`const r=$('audio-equalizer-preset-name').getBoundingClientRect();
@@ -832,7 +836,6 @@ app.whenReady().then(async () => {
       assert.equal(await evaluate("return $('audio-equalizer-preset-name').value;"),beforeDelete.slice(1));
     } finally {
       await clipboard.writeText(previousClipboard);
-      if (win.webContents.debugger.isAttached()) win.webContents.debugger.detach();
     }
     await evaluate("$('audio-equalizer-preset-cancel').click();");
     console.log('PASS custom EQ presets save, rename, duplicate validation, delete confirmation and styled text editing');
@@ -1055,8 +1058,11 @@ app.whenReady().then(async () => {
     assert.notEqual(await evaluate("return $('audio-track-waveform').toDataURL();"), waveBefore,
       'track waveform repaints its played portion');
     console.log('PASS full-track waveform is decoded from the file and drawn across the seek bar');
+    // Start from no-preference before restoring the JS getter so the switch to
+    // reduce always emits a change event, even on a runner whose OS already
+    // reports reduce motion.
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await evaluate('window.__restoreMqlMatches?.();');
-    win.webContents.debugger.attach('1.3');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await waitFor(() => evaluate('return matchMedia("(prefers-reduced-motion: reduce)").matches;'), 'reduced motion');
     await delay(100);
@@ -1064,7 +1070,6 @@ app.whenReady().then(async () => {
     assert.equal(reduced.hidden, true, 'Reduced motion hides the visualization');
     assert.equal(await evaluate("return $('audio-canvas').toDataURL();"), reduced.data, 'Reduced motion keeps the hidden visualization static');
     await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    win.webContents.debugger.detach();
     await delay(100);
     // Dialogs must never interrupt playback (openModal used to pause the media).
     // The 12 s fixture runs out during the checks above, and a completed track
@@ -1087,7 +1092,6 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return !$('modal-config').classList.contains('active') && !window.CVVideo.element.paused;"), true, 'Playback continues after closing the config dialog');
     await evaluate("$('video-more').click();");
     await waitFor(() => evaluate("return !$('video-menu').hidden;"), 'visualization picker menu');
-    win.webContents.debugger.attach('1.3');
     const point = selector => evaluate(`const r=document.querySelector('${selector}').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};`);
     const move = async selector => {
       const pos = await point(selector);
@@ -1169,7 +1173,6 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate("return !!document.querySelector('.cfg-select-menu');"), false, 'Choosing an option closes the list');
     await evaluate("$('video-more').click();");
     assert.equal(await evaluate("return $('video-menu').hidden;"), true, 'The visualization menu closes after the picker check');
-    win.webContents.debugger.detach();
     console.log('PASS visualization arrows, edge-safe tooltips and dropdown scroll navigation');
     // Clicking the stage to dismiss the More menu must not toggle playback.
     const menuCheck = await evaluate(`
