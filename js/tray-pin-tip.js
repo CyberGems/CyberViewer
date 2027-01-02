@@ -13,6 +13,8 @@ const dontShowInputEl = document.getElementById('dontShowInput');
 const dontShowTextEl = document.getElementById('dontShowText');
 const gotItBtn = document.getElementById('gotIt');
 const openSettingsBtn = document.getElementById('openSettings');
+const gotItLabel = document.getElementById('gotItLabel');
+const openSettingsLabel = document.getElementById('openSettingsLabel');
 const closeBtn = document.getElementById('close');
 const cardEl = document.querySelector('.card');
 
@@ -92,8 +94,8 @@ function applyState(state = {}) {
   bodyPrefixEl.textContent = t('pinTipBodyPrefix');
   bodySuffixEl.textContent = t('pinTipBodySuffix');
   dontShowTextEl.textContent = t('pinTipDontShow');
-  gotItBtn.textContent = t('pinTipGotIt');
-  openSettingsBtn.textContent = t('pinTipOpenSettings');
+  gotItLabel.textContent = t('pinTipGotIt');
+  openSettingsLabel.textContent = t('pinTipOpenSettings');
   closeBtn.setAttribute('aria-label', t('pinTipClose'));
 
   if (errorBannerEl) {
